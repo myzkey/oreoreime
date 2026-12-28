@@ -1,0 +1,2433 @@
+[
+  {
+    "id": "DEV0001",
+    "category": "homophone-context",
+    "family": "homophone-context/answer-thaw",
+    "reading": "しつもんにかいとうする",
+    "accepted": [
+      "質問に回答する"
+    ]
+  },
+  {
+    "id": "DEV0002",
+    "category": "homophone-context",
+    "family": "homophone-context/answer-thaw",
+    "reading": "しつもんにかいとうする。",
+    "accepted": [
+      "質問に回答する。"
+    ]
+  },
+  {
+    "id": "DEV0003",
+    "category": "homophone-context",
+    "family": "homophone-context/answer-thaw",
+    "reading": "「しつもんにかいとうする」",
+    "accepted": [
+      "「質問に回答する」"
+    ]
+  },
+  {
+    "id": "DEV0004",
+    "category": "homophone-context",
+    "family": "homophone-context/answer-thaw",
+    "reading": "れいとうしたにくをかいとうする",
+    "accepted": [
+      "冷凍した肉を解凍する"
+    ]
+  },
+  {
+    "id": "DEV0005",
+    "category": "homophone-context",
+    "family": "homophone-context/answer-thaw",
+    "reading": "れいとうしたにくをかいとうする。",
+    "accepted": [
+      "冷凍した肉を解凍する。"
+    ]
+  },
+  {
+    "id": "DEV0006",
+    "category": "homophone-context",
+    "family": "homophone-context/answer-thaw",
+    "reading": "「れいとうしたにくをかいとうする」",
+    "accepted": [
+      "「冷凍した肉を解凍する」"
+    ]
+  },
+  {
+    "id": "DEV0007",
+    "category": "homophone-context",
+    "family": "homophone-context/bridge-chopsticks",
+    "reading": "はしをわたる",
+    "accepted": [
+      "橋を渡る"
+    ]
+  },
+  {
+    "id": "DEV0008",
+    "category": "homophone-context",
+    "family": "homophone-context/bridge-chopsticks",
+    "reading": "はしをわたる。",
+    "accepted": [
+      "橋を渡る。"
+    ]
+  },
+  {
+    "id": "DEV0009",
+    "category": "homophone-context",
+    "family": "homophone-context/bridge-chopsticks",
+    "reading": "「はしをわたる」",
+    "accepted": [
+      "「橋を渡る」"
+    ]
+  },
+  {
+    "id": "DEV0010",
+    "category": "homophone-context",
+    "family": "homophone-context/bridge-chopsticks",
+    "reading": "はしでたべる",
+    "accepted": [
+      "箸で食べる"
+    ]
+  },
+  {
+    "id": "DEV0011",
+    "category": "homophone-context",
+    "family": "homophone-context/bridge-chopsticks",
+    "reading": "はしでたべる。",
+    "accepted": [
+      "箸で食べる。"
+    ]
+  },
+  {
+    "id": "DEV0012",
+    "category": "homophone-context",
+    "family": "homophone-context/bridge-chopsticks",
+    "reading": "「はしでたべる」",
+    "accepted": [
+      "「箸で食べる」"
+    ]
+  },
+  {
+    "id": "DEV0013",
+    "category": "homophone-context",
+    "family": "homophone-context/go-home-frog",
+    "reading": "いえにかえる",
+    "accepted": [
+      "家に帰る"
+    ]
+  },
+  {
+    "id": "DEV0014",
+    "category": "homophone-context",
+    "family": "homophone-context/go-home-frog",
+    "reading": "いえにかえる。",
+    "accepted": [
+      "家に帰る。"
+    ]
+  },
+  {
+    "id": "DEV0015",
+    "category": "homophone-context",
+    "family": "homophone-context/go-home-frog",
+    "reading": "「いえにかえる」",
+    "accepted": [
+      "「家に帰る」"
+    ]
+  },
+  {
+    "id": "DEV0016",
+    "category": "homophone-context",
+    "family": "homophone-context/go-home-frog",
+    "reading": "みずをかえる",
+    "accepted": [
+      "水を替える",
+      "水を換える",
+      "水を変える"
+    ]
+  },
+  {
+    "id": "DEV0017",
+    "category": "homophone-context",
+    "family": "homophone-context/go-home-frog",
+    "reading": "みずをかえる。",
+    "accepted": [
+      "水を替える。",
+      "水を換える。",
+      "水を変える。"
+    ]
+  },
+  {
+    "id": "DEV0018",
+    "category": "homophone-context",
+    "family": "homophone-context/go-home-frog",
+    "reading": "「みずをかえる」",
+    "accepted": [
+      "「水を替える」",
+      "「水を換える」",
+      "「水を変える」"
+    ]
+  },
+  {
+    "id": "DEV0019",
+    "category": "homophone-context",
+    "family": "homophone-context/measure",
+    "reading": "じかんをはかる",
+    "accepted": [
+      "時間を計る",
+      "時間を測る"
+    ]
+  },
+  {
+    "id": "DEV0020",
+    "category": "homophone-context",
+    "family": "homophone-context/measure",
+    "reading": "じかんをはかる。",
+    "accepted": [
+      "時間を計る。",
+      "時間を測る。"
+    ]
+  },
+  {
+    "id": "DEV0021",
+    "category": "homophone-context",
+    "family": "homophone-context/measure",
+    "reading": "「じかんをはかる」",
+    "accepted": [
+      "「時間を計る」",
+      "「時間を測る」"
+    ]
+  },
+  {
+    "id": "DEV0022",
+    "category": "homophone-context",
+    "family": "homophone-context/measure",
+    "reading": "たいじゅうをはかる",
+    "accepted": [
+      "体重を量る",
+      "体重を測る"
+    ]
+  },
+  {
+    "id": "DEV0023",
+    "category": "homophone-context",
+    "family": "homophone-context/measure",
+    "reading": "たいじゅうをはかる。",
+    "accepted": [
+      "体重を量る。",
+      "体重を測る。"
+    ]
+  },
+  {
+    "id": "DEV0024",
+    "category": "homophone-context",
+    "family": "homophone-context/measure",
+    "reading": "「たいじゅうをはかる」",
+    "accepted": [
+      "「体重を量る」",
+      "「体重を測る」"
+    ]
+  },
+  {
+    "id": "DEV0025",
+    "category": "homophone-context",
+    "family": "homophone-context/meet-fit",
+    "reading": "ともだちにあう",
+    "accepted": [
+      "友達に会う",
+      "友だちに会う"
+    ]
+  },
+  {
+    "id": "DEV0026",
+    "category": "homophone-context",
+    "family": "homophone-context/meet-fit",
+    "reading": "ともだちにあう。",
+    "accepted": [
+      "友達に会う。",
+      "友だちに会う。"
+    ]
+  },
+  {
+    "id": "DEV0027",
+    "category": "homophone-context",
+    "family": "homophone-context/meet-fit",
+    "reading": "「ともだちにあう」",
+    "accepted": [
+      "「友達に会う」",
+      "「友だちに会う」"
+    ]
+  },
+  {
+    "id": "DEV0028",
+    "category": "homophone-context",
+    "family": "homophone-context/meet-fit",
+    "reading": "くつがあう",
+    "accepted": [
+      "靴が合う"
+    ]
+  },
+  {
+    "id": "DEV0029",
+    "category": "homophone-context",
+    "family": "homophone-context/meet-fit",
+    "reading": "くつがあう。",
+    "accepted": [
+      "靴が合う。"
+    ]
+  },
+  {
+    "id": "DEV0030",
+    "category": "homophone-context",
+    "family": "homophone-context/meet-fit",
+    "reading": "「くつがあう」",
+    "accepted": [
+      "「靴が合う」"
+    ]
+  },
+  {
+    "id": "DEV0031",
+    "category": "homophone-context",
+    "family": "homophone-context/paper-hair",
+    "reading": "かみにかく",
+    "accepted": [
+      "紙に書く"
+    ]
+  },
+  {
+    "id": "DEV0032",
+    "category": "homophone-context",
+    "family": "homophone-context/paper-hair",
+    "reading": "かみにかく。",
+    "accepted": [
+      "紙に書く。"
+    ]
+  },
+  {
+    "id": "DEV0033",
+    "category": "homophone-context",
+    "family": "homophone-context/paper-hair",
+    "reading": "「かみにかく」",
+    "accepted": [
+      "「紙に書く」"
+    ]
+  },
+  {
+    "id": "DEV0034",
+    "category": "homophone-context",
+    "family": "homophone-context/paper-hair",
+    "reading": "かみをきる",
+    "accepted": [
+      "髪を切る"
+    ]
+  },
+  {
+    "id": "DEV0035",
+    "category": "homophone-context",
+    "family": "homophone-context/paper-hair",
+    "reading": "かみをきる。",
+    "accepted": [
+      "髪を切る。"
+    ]
+  },
+  {
+    "id": "DEV0036",
+    "category": "homophone-context",
+    "family": "homophone-context/paper-hair",
+    "reading": "「かみをきる」",
+    "accepted": [
+      "「髪を切る」"
+    ]
+  },
+  {
+    "id": "DEV0037",
+    "category": "homophone-context",
+    "family": "homophone-context/rain-candy",
+    "reading": "あめがふる",
+    "accepted": [
+      "雨が降る"
+    ]
+  },
+  {
+    "id": "DEV0038",
+    "category": "homophone-context",
+    "family": "homophone-context/rain-candy",
+    "reading": "あめがふる。",
+    "accepted": [
+      "雨が降る。"
+    ]
+  },
+  {
+    "id": "DEV0039",
+    "category": "homophone-context",
+    "family": "homophone-context/rain-candy",
+    "reading": "「あめがふる」",
+    "accepted": [
+      "「雨が降る」"
+    ]
+  },
+  {
+    "id": "DEV0040",
+    "category": "homophone-context",
+    "family": "homophone-context/rain-candy",
+    "reading": "あめをなめる",
+    "accepted": [
+      "飴をなめる",
+      "飴を舐める"
+    ]
+  },
+  {
+    "id": "DEV0041",
+    "category": "homophone-context",
+    "family": "homophone-context/rain-candy",
+    "reading": "あめをなめる。",
+    "accepted": [
+      "飴をなめる。",
+      "飴を舐める。"
+    ]
+  },
+  {
+    "id": "DEV0042",
+    "category": "homophone-context",
+    "family": "homophone-context/rain-candy",
+    "reading": "「あめをなめる」",
+    "accepted": [
+      "「飴をなめる」",
+      "「飴を舐める」"
+    ]
+  },
+  {
+    "id": "DEV0043",
+    "category": "homophone-context",
+    "family": "homophone-context/write-draw",
+    "reading": "てがみをかく",
+    "accepted": [
+      "手紙を書く"
+    ]
+  },
+  {
+    "id": "DEV0044",
+    "category": "homophone-context",
+    "family": "homophone-context/write-draw",
+    "reading": "てがみをかく。",
+    "accepted": [
+      "手紙を書く。"
+    ]
+  },
+  {
+    "id": "DEV0045",
+    "category": "homophone-context",
+    "family": "homophone-context/write-draw",
+    "reading": "「てがみをかく」",
+    "accepted": [
+      "「手紙を書く」"
+    ]
+  },
+  {
+    "id": "DEV0046",
+    "category": "homophone-context",
+    "family": "homophone-context/write-draw",
+    "reading": "えをかく",
+    "accepted": [
+      "絵を描く",
+      "絵を書く"
+    ]
+  },
+  {
+    "id": "DEV0047",
+    "category": "homophone-context",
+    "family": "homophone-context/write-draw",
+    "reading": "えをかく。",
+    "accepted": [
+      "絵を描く。",
+      "絵を書く。"
+    ]
+  },
+  {
+    "id": "DEV0048",
+    "category": "homophone-context",
+    "family": "homophone-context/write-draw",
+    "reading": "「えをかく」",
+    "accepted": [
+      "「絵を描く」",
+      "「絵を書く」"
+    ]
+  },
+  {
+    "id": "DEV0049",
+    "category": "inflection",
+    "family": "inflection/beautiful",
+    "reading": "うつくしい",
+    "accepted": [
+      "美しい"
+    ]
+  },
+  {
+    "id": "DEV0050",
+    "category": "inflection",
+    "family": "inflection/beautiful",
+    "reading": "うつくしい。",
+    "accepted": [
+      "美しい。"
+    ]
+  },
+  {
+    "id": "DEV0051",
+    "category": "inflection",
+    "family": "inflection/beautiful",
+    "reading": "「うつくしい」",
+    "accepted": [
+      "「美しい」"
+    ]
+  },
+  {
+    "id": "DEV0052",
+    "category": "inflection",
+    "family": "inflection/beautiful",
+    "reading": "うつくしかった",
+    "accepted": [
+      "美しかった"
+    ]
+  },
+  {
+    "id": "DEV0053",
+    "category": "inflection",
+    "family": "inflection/beautiful",
+    "reading": "うつくしかった。",
+    "accepted": [
+      "美しかった。"
+    ]
+  },
+  {
+    "id": "DEV0054",
+    "category": "inflection",
+    "family": "inflection/beautiful",
+    "reading": "「うつくしかった」",
+    "accepted": [
+      "「美しかった」"
+    ]
+  },
+  {
+    "id": "DEV0055",
+    "category": "inflection",
+    "family": "inflection/beautiful",
+    "reading": "うつくしくない",
+    "accepted": [
+      "美しくない"
+    ]
+  },
+  {
+    "id": "DEV0056",
+    "category": "inflection",
+    "family": "inflection/beautiful",
+    "reading": "うつくしくない。",
+    "accepted": [
+      "美しくない。"
+    ]
+  },
+  {
+    "id": "DEV0057",
+    "category": "inflection",
+    "family": "inflection/beautiful",
+    "reading": "「うつくしくない」",
+    "accepted": [
+      "「美しくない」"
+    ]
+  },
+  {
+    "id": "DEV0058",
+    "category": "inflection",
+    "family": "inflection/beautiful",
+    "reading": "うつくしければ",
+    "accepted": [
+      "美しければ"
+    ]
+  },
+  {
+    "id": "DEV0059",
+    "category": "inflection",
+    "family": "inflection/beautiful",
+    "reading": "うつくしければ。",
+    "accepted": [
+      "美しければ。"
+    ]
+  },
+  {
+    "id": "DEV0060",
+    "category": "inflection",
+    "family": "inflection/beautiful",
+    "reading": "「うつくしければ」",
+    "accepted": [
+      "「美しければ」"
+    ]
+  },
+  {
+    "id": "DEV0061",
+    "category": "inflection",
+    "family": "inflection/buy",
+    "reading": "かう",
+    "accepted": [
+      "買う"
+    ]
+  },
+  {
+    "id": "DEV0062",
+    "category": "inflection",
+    "family": "inflection/buy",
+    "reading": "かう。",
+    "accepted": [
+      "買う。"
+    ]
+  },
+  {
+    "id": "DEV0063",
+    "category": "inflection",
+    "family": "inflection/buy",
+    "reading": "「かう」",
+    "accepted": [
+      "「買う」"
+    ]
+  },
+  {
+    "id": "DEV0064",
+    "category": "inflection",
+    "family": "inflection/buy",
+    "reading": "かった",
+    "accepted": [
+      "買った"
+    ]
+  },
+  {
+    "id": "DEV0065",
+    "category": "inflection",
+    "family": "inflection/buy",
+    "reading": "かった。",
+    "accepted": [
+      "買った。"
+    ]
+  },
+  {
+    "id": "DEV0066",
+    "category": "inflection",
+    "family": "inflection/buy",
+    "reading": "「かった」",
+    "accepted": [
+      "「買った」"
+    ]
+  },
+  {
+    "id": "DEV0067",
+    "category": "inflection",
+    "family": "inflection/buy",
+    "reading": "かわない",
+    "accepted": [
+      "買わない"
+    ]
+  },
+  {
+    "id": "DEV0068",
+    "category": "inflection",
+    "family": "inflection/buy",
+    "reading": "かわない。",
+    "accepted": [
+      "買わない。"
+    ]
+  },
+  {
+    "id": "DEV0069",
+    "category": "inflection",
+    "family": "inflection/buy",
+    "reading": "「かわない」",
+    "accepted": [
+      "「買わない」"
+    ]
+  },
+  {
+    "id": "DEV0070",
+    "category": "inflection",
+    "family": "inflection/buy",
+    "reading": "かっています",
+    "accepted": [
+      "買っています"
+    ]
+  },
+  {
+    "id": "DEV0071",
+    "category": "inflection",
+    "family": "inflection/buy",
+    "reading": "かっています。",
+    "accepted": [
+      "買っています。"
+    ]
+  },
+  {
+    "id": "DEV0072",
+    "category": "inflection",
+    "family": "inflection/buy",
+    "reading": "「かっています」",
+    "accepted": [
+      "「買っています」"
+    ]
+  },
+  {
+    "id": "DEV0073",
+    "category": "inflection",
+    "family": "inflection/drink",
+    "reading": "のむ",
+    "accepted": [
+      "飲む"
+    ]
+  },
+  {
+    "id": "DEV0074",
+    "category": "inflection",
+    "family": "inflection/drink",
+    "reading": "のむ。",
+    "accepted": [
+      "飲む。"
+    ]
+  },
+  {
+    "id": "DEV0075",
+    "category": "inflection",
+    "family": "inflection/drink",
+    "reading": "「のむ」",
+    "accepted": [
+      "「飲む」"
+    ]
+  },
+  {
+    "id": "DEV0076",
+    "category": "inflection",
+    "family": "inflection/drink",
+    "reading": "のんだ",
+    "accepted": [
+      "飲んだ"
+    ]
+  },
+  {
+    "id": "DEV0077",
+    "category": "inflection",
+    "family": "inflection/drink",
+    "reading": "のんだ。",
+    "accepted": [
+      "飲んだ。"
+    ]
+  },
+  {
+    "id": "DEV0078",
+    "category": "inflection",
+    "family": "inflection/drink",
+    "reading": "「のんだ」",
+    "accepted": [
+      "「飲んだ」"
+    ]
+  },
+  {
+    "id": "DEV0079",
+    "category": "inflection",
+    "family": "inflection/drink",
+    "reading": "のまない",
+    "accepted": [
+      "飲まない"
+    ]
+  },
+  {
+    "id": "DEV0080",
+    "category": "inflection",
+    "family": "inflection/drink",
+    "reading": "のまない。",
+    "accepted": [
+      "飲まない。"
+    ]
+  },
+  {
+    "id": "DEV0081",
+    "category": "inflection",
+    "family": "inflection/drink",
+    "reading": "「のまない」",
+    "accepted": [
+      "「飲まない」"
+    ]
+  },
+  {
+    "id": "DEV0082",
+    "category": "inflection",
+    "family": "inflection/drink",
+    "reading": "のんでいます",
+    "accepted": [
+      "飲んでいます"
+    ]
+  },
+  {
+    "id": "DEV0083",
+    "category": "inflection",
+    "family": "inflection/drink",
+    "reading": "のんでいます。",
+    "accepted": [
+      "飲んでいます。"
+    ]
+  },
+  {
+    "id": "DEV0084",
+    "category": "inflection",
+    "family": "inflection/drink",
+    "reading": "「のんでいます」",
+    "accepted": [
+      "「飲んでいます」"
+    ]
+  },
+  {
+    "id": "DEV0085",
+    "category": "inflection",
+    "family": "inflection/play",
+    "reading": "あそぶ",
+    "accepted": [
+      "遊ぶ"
+    ]
+  },
+  {
+    "id": "DEV0086",
+    "category": "inflection",
+    "family": "inflection/play",
+    "reading": "あそぶ。",
+    "accepted": [
+      "遊ぶ。"
+    ]
+  },
+  {
+    "id": "DEV0087",
+    "category": "inflection",
+    "family": "inflection/play",
+    "reading": "「あそぶ」",
+    "accepted": [
+      "「遊ぶ」"
+    ]
+  },
+  {
+    "id": "DEV0088",
+    "category": "inflection",
+    "family": "inflection/play",
+    "reading": "あそんだ",
+    "accepted": [
+      "遊んだ"
+    ]
+  },
+  {
+    "id": "DEV0089",
+    "category": "inflection",
+    "family": "inflection/play",
+    "reading": "あそんだ。",
+    "accepted": [
+      "遊んだ。"
+    ]
+  },
+  {
+    "id": "DEV0090",
+    "category": "inflection",
+    "family": "inflection/play",
+    "reading": "「あそんだ」",
+    "accepted": [
+      "「遊んだ」"
+    ]
+  },
+  {
+    "id": "DEV0091",
+    "category": "inflection",
+    "family": "inflection/play",
+    "reading": "あそばない",
+    "accepted": [
+      "遊ばない"
+    ]
+  },
+  {
+    "id": "DEV0092",
+    "category": "inflection",
+    "family": "inflection/play",
+    "reading": "あそばない。",
+    "accepted": [
+      "遊ばない。"
+    ]
+  },
+  {
+    "id": "DEV0093",
+    "category": "inflection",
+    "family": "inflection/play",
+    "reading": "「あそばない」",
+    "accepted": [
+      "「遊ばない」"
+    ]
+  },
+  {
+    "id": "DEV0094",
+    "category": "inflection",
+    "family": "inflection/play",
+    "reading": "あそんでいます",
+    "accepted": [
+      "遊んでいます"
+    ]
+  },
+  {
+    "id": "DEV0095",
+    "category": "inflection",
+    "family": "inflection/play",
+    "reading": "あそんでいます。",
+    "accepted": [
+      "遊んでいます。"
+    ]
+  },
+  {
+    "id": "DEV0096",
+    "category": "inflection",
+    "family": "inflection/play",
+    "reading": "「あそんでいます」",
+    "accepted": [
+      "「遊んでいます」"
+    ]
+  },
+  {
+    "id": "DEV0097",
+    "category": "inflection",
+    "family": "inflection/swim",
+    "reading": "およぐ",
+    "accepted": [
+      "泳ぐ"
+    ]
+  },
+  {
+    "id": "DEV0098",
+    "category": "inflection",
+    "family": "inflection/swim",
+    "reading": "およぐ。",
+    "accepted": [
+      "泳ぐ。"
+    ]
+  },
+  {
+    "id": "DEV0099",
+    "category": "inflection",
+    "family": "inflection/swim",
+    "reading": "「およぐ」",
+    "accepted": [
+      "「泳ぐ」"
+    ]
+  },
+  {
+    "id": "DEV0100",
+    "category": "inflection",
+    "family": "inflection/swim",
+    "reading": "およいだ",
+    "accepted": [
+      "泳いだ"
+    ]
+  },
+  {
+    "id": "DEV0101",
+    "category": "inflection",
+    "family": "inflection/swim",
+    "reading": "およいだ。",
+    "accepted": [
+      "泳いだ。"
+    ]
+  },
+  {
+    "id": "DEV0102",
+    "category": "inflection",
+    "family": "inflection/swim",
+    "reading": "「およいだ」",
+    "accepted": [
+      "「泳いだ」"
+    ]
+  },
+  {
+    "id": "DEV0103",
+    "category": "inflection",
+    "family": "inflection/swim",
+    "reading": "およがない",
+    "accepted": [
+      "泳がない"
+    ]
+  },
+  {
+    "id": "DEV0104",
+    "category": "inflection",
+    "family": "inflection/swim",
+    "reading": "およがない。",
+    "accepted": [
+      "泳がない。"
+    ]
+  },
+  {
+    "id": "DEV0105",
+    "category": "inflection",
+    "family": "inflection/swim",
+    "reading": "「およがない」",
+    "accepted": [
+      "「泳がない」"
+    ]
+  },
+  {
+    "id": "DEV0106",
+    "category": "inflection",
+    "family": "inflection/swim",
+    "reading": "およいでいます",
+    "accepted": [
+      "泳いでいます"
+    ]
+  },
+  {
+    "id": "DEV0107",
+    "category": "inflection",
+    "family": "inflection/swim",
+    "reading": "およいでいます。",
+    "accepted": [
+      "泳いでいます。"
+    ]
+  },
+  {
+    "id": "DEV0108",
+    "category": "inflection",
+    "family": "inflection/swim",
+    "reading": "「およいでいます」",
+    "accepted": [
+      "「泳いでいます」"
+    ]
+  },
+  {
+    "id": "DEV0109",
+    "category": "inflection",
+    "family": "inflection/wait",
+    "reading": "まつ",
+    "accepted": [
+      "待つ"
+    ]
+  },
+  {
+    "id": "DEV0110",
+    "category": "inflection",
+    "family": "inflection/wait",
+    "reading": "まつ。",
+    "accepted": [
+      "待つ。"
+    ]
+  },
+  {
+    "id": "DEV0111",
+    "category": "inflection",
+    "family": "inflection/wait",
+    "reading": "「まつ」",
+    "accepted": [
+      "「待つ」"
+    ]
+  },
+  {
+    "id": "DEV0112",
+    "category": "inflection",
+    "family": "inflection/wait",
+    "reading": "まった",
+    "accepted": [
+      "待った"
+    ]
+  },
+  {
+    "id": "DEV0113",
+    "category": "inflection",
+    "family": "inflection/wait",
+    "reading": "まった。",
+    "accepted": [
+      "待った。"
+    ]
+  },
+  {
+    "id": "DEV0114",
+    "category": "inflection",
+    "family": "inflection/wait",
+    "reading": "「まった」",
+    "accepted": [
+      "「待った」"
+    ]
+  },
+  {
+    "id": "DEV0115",
+    "category": "inflection",
+    "family": "inflection/wait",
+    "reading": "またない",
+    "accepted": [
+      "待たない"
+    ]
+  },
+  {
+    "id": "DEV0116",
+    "category": "inflection",
+    "family": "inflection/wait",
+    "reading": "またない。",
+    "accepted": [
+      "待たない。"
+    ]
+  },
+  {
+    "id": "DEV0117",
+    "category": "inflection",
+    "family": "inflection/wait",
+    "reading": "「またない」",
+    "accepted": [
+      "「待たない」"
+    ]
+  },
+  {
+    "id": "DEV0118",
+    "category": "inflection",
+    "family": "inflection/wait",
+    "reading": "まっています",
+    "accepted": [
+      "待っています"
+    ]
+  },
+  {
+    "id": "DEV0119",
+    "category": "inflection",
+    "family": "inflection/wait",
+    "reading": "まっています。",
+    "accepted": [
+      "待っています。"
+    ]
+  },
+  {
+    "id": "DEV0120",
+    "category": "inflection",
+    "family": "inflection/wait",
+    "reading": "「まっています」",
+    "accepted": [
+      "「待っています」"
+    ]
+  },
+  {
+    "id": "DEV0121",
+    "category": "long",
+    "family": "long/long-request",
+    "reading": "あしたのかいぎでつかうしりょうをきょうじゅうにおくってください",
+    "accepted": [
+      "明日の会議で使う資料を今日中に送ってください"
+    ]
+  },
+  {
+    "id": "DEV0122",
+    "category": "long",
+    "family": "long/long-software",
+    "reading": "へんこうしたせっていをほぞんしてからあぷりをさいきどうしてください",
+    "accepted": [
+      "変更した設定を保存してからアプリを再起動してください"
+    ]
+  },
+  {
+    "id": "DEV0123",
+    "category": "long",
+    "family": "long/long-travel",
+    "reading": "らいげつはほっかいどうへりょこうしてさっぽろにとまります",
+    "accepted": [
+      "来月は北海道へ旅行して札幌に泊まります"
+    ]
+  },
+  {
+    "id": "DEV0124",
+    "category": "mixed",
+    "family": "mixed/api",
+    "reading": "APIをこうしんする",
+    "accepted": [
+      "APIを更新する"
+    ]
+  },
+  {
+    "id": "DEV0125",
+    "category": "mixed",
+    "family": "mixed/api",
+    "reading": "JSONをほぞんする",
+    "accepted": [
+      "JSONを保存する"
+    ]
+  },
+  {
+    "id": "DEV0126",
+    "category": "mixed",
+    "family": "mixed/email",
+    "reading": "test@example.com",
+    "accepted": [
+      "test@example.com"
+    ]
+  },
+  {
+    "id": "DEV0127",
+    "category": "mixed",
+    "family": "mixed/email",
+    "reading": "a+b@example.org",
+    "accepted": [
+      "a+b@example.org"
+    ]
+  },
+  {
+    "id": "DEV0128",
+    "category": "mixed",
+    "family": "mixed/identifier",
+    "reading": "file_name.txtをひらく",
+    "accepted": [
+      "file_name.txtを開く"
+    ]
+  },
+  {
+    "id": "DEV0129",
+    "category": "mixed",
+    "family": "mixed/identifier",
+    "reading": "userIDをかくにんする",
+    "accepted": [
+      "userIDを確認する"
+    ]
+  },
+  {
+    "id": "DEV0130",
+    "category": "mixed",
+    "family": "mixed/platform",
+    "reading": "macOSでうごく",
+    "accepted": [
+      "macOSで動く"
+    ]
+  },
+  {
+    "id": "DEV0131",
+    "category": "mixed",
+    "family": "mixed/platform",
+    "reading": "Linuxをつかう",
+    "accepted": [
+      "Linuxを使う"
+    ]
+  },
+  {
+    "id": "DEV0132",
+    "category": "numeric",
+    "family": "numeric/calendar",
+    "reading": "2026ねん12がつ",
+    "accepted": [
+      "2026年12月"
+    ]
+  },
+  {
+    "id": "DEV0133",
+    "category": "numeric",
+    "family": "numeric/calendar",
+    "reading": "4がつ1にち",
+    "accepted": [
+      "4月1日"
+    ]
+  },
+  {
+    "id": "DEV0134",
+    "category": "numeric",
+    "family": "numeric/counter",
+    "reading": "りんごを3こかう",
+    "accepted": [
+      "りんごを3個買う",
+      "リンゴを3個買う",
+      "林檎を3個買う"
+    ]
+  },
+  {
+    "id": "DEV0135",
+    "category": "numeric",
+    "family": "numeric/counter",
+    "reading": "2にんでいく",
+    "accepted": [
+      "2人で行く"
+    ]
+  },
+  {
+    "id": "DEV0136",
+    "category": "numeric",
+    "family": "numeric/measurement",
+    "reading": "5kgのにもつ",
+    "accepted": [
+      "5kgの荷物"
+    ]
+  },
+  {
+    "id": "DEV0137",
+    "category": "numeric",
+    "family": "numeric/measurement",
+    "reading": "10kmはしる",
+    "accepted": [
+      "10km走る"
+    ]
+  },
+  {
+    "id": "DEV0138",
+    "category": "numeric",
+    "family": "numeric/money",
+    "reading": "ぜいこみ1000えん",
+    "accepted": [
+      "税込1000円",
+      "税込み1000円"
+    ]
+  },
+  {
+    "id": "DEV0139",
+    "category": "numeric",
+    "family": "numeric/money",
+    "reading": "りょうきんは500えん",
+    "accepted": [
+      "料金は500円"
+    ]
+  },
+  {
+    "id": "DEV0140",
+    "category": "numeric",
+    "family": "numeric/version",
+    "reading": "だい3はん",
+    "accepted": [
+      "第3版"
+    ]
+  },
+  {
+    "id": "DEV0141",
+    "category": "numeric",
+    "family": "numeric/version",
+    "reading": "version2.0をつかう",
+    "accepted": [
+      "version2.0を使う"
+    ]
+  },
+  {
+    "id": "DEV0142",
+    "category": "proper-noun",
+    "family": "proper-noun/chugoku",
+    "reading": "ひろしまにすんでいます",
+    "accepted": [
+      "広島に住んでいます"
+    ]
+  },
+  {
+    "id": "DEV0143",
+    "category": "proper-noun",
+    "family": "proper-noun/chugoku",
+    "reading": "ひろしまにすんでいます。",
+    "accepted": [
+      "広島に住んでいます。"
+    ]
+  },
+  {
+    "id": "DEV0144",
+    "category": "proper-noun",
+    "family": "proper-noun/chugoku",
+    "reading": "「ひろしまにすんでいます」",
+    "accepted": [
+      "「広島に住んでいます」"
+    ]
+  },
+  {
+    "id": "DEV0145",
+    "category": "proper-noun",
+    "family": "proper-noun/chugoku",
+    "reading": "おかやまへいく",
+    "accepted": [
+      "岡山へ行く"
+    ]
+  },
+  {
+    "id": "DEV0146",
+    "category": "proper-noun",
+    "family": "proper-noun/chugoku",
+    "reading": "おかやまへいく。",
+    "accepted": [
+      "岡山へ行く。"
+    ]
+  },
+  {
+    "id": "DEV0147",
+    "category": "proper-noun",
+    "family": "proper-noun/chugoku",
+    "reading": "「おかやまへいく」",
+    "accepted": [
+      "「岡山へ行く」"
+    ]
+  },
+  {
+    "id": "DEV0148",
+    "category": "proper-noun",
+    "family": "proper-noun/hokkaido",
+    "reading": "さっぽろにすんでいます",
+    "accepted": [
+      "札幌に住んでいます"
+    ]
+  },
+  {
+    "id": "DEV0149",
+    "category": "proper-noun",
+    "family": "proper-noun/hokkaido",
+    "reading": "さっぽろにすんでいます。",
+    "accepted": [
+      "札幌に住んでいます。"
+    ]
+  },
+  {
+    "id": "DEV0150",
+    "category": "proper-noun",
+    "family": "proper-noun/hokkaido",
+    "reading": "「さっぽろにすんでいます」",
+    "accepted": [
+      "「札幌に住んでいます」"
+    ]
+  },
+  {
+    "id": "DEV0151",
+    "category": "proper-noun",
+    "family": "proper-noun/hokkaido",
+    "reading": "ほっかいどうへいく",
+    "accepted": [
+      "北海道へ行く"
+    ]
+  },
+  {
+    "id": "DEV0152",
+    "category": "proper-noun",
+    "family": "proper-noun/hokkaido",
+    "reading": "ほっかいどうへいく。",
+    "accepted": [
+      "北海道へ行く。"
+    ]
+  },
+  {
+    "id": "DEV0153",
+    "category": "proper-noun",
+    "family": "proper-noun/hokkaido",
+    "reading": "「ほっかいどうへいく」",
+    "accepted": [
+      "「北海道へ行く」"
+    ]
+  },
+  {
+    "id": "DEV0154",
+    "category": "proper-noun",
+    "family": "proper-noun/kansai",
+    "reading": "きょうとにすんでいます",
+    "accepted": [
+      "京都に住んでいます"
+    ]
+  },
+  {
+    "id": "DEV0155",
+    "category": "proper-noun",
+    "family": "proper-noun/kansai",
+    "reading": "きょうとにすんでいます。",
+    "accepted": [
+      "京都に住んでいます。"
+    ]
+  },
+  {
+    "id": "DEV0156",
+    "category": "proper-noun",
+    "family": "proper-noun/kansai",
+    "reading": "「きょうとにすんでいます」",
+    "accepted": [
+      "「京都に住んでいます」"
+    ]
+  },
+  {
+    "id": "DEV0157",
+    "category": "proper-noun",
+    "family": "proper-noun/kansai",
+    "reading": "おおさかへいく",
+    "accepted": [
+      "大阪へ行く"
+    ]
+  },
+  {
+    "id": "DEV0158",
+    "category": "proper-noun",
+    "family": "proper-noun/kansai",
+    "reading": "おおさかへいく。",
+    "accepted": [
+      "大阪へ行く。"
+    ]
+  },
+  {
+    "id": "DEV0159",
+    "category": "proper-noun",
+    "family": "proper-noun/kansai",
+    "reading": "「おおさかへいく」",
+    "accepted": [
+      "「大阪へ行く」"
+    ]
+  },
+  {
+    "id": "DEV0160",
+    "category": "proper-noun",
+    "family": "proper-noun/kanto",
+    "reading": "よこはまにすんでいます",
+    "accepted": [
+      "横浜に住んでいます"
+    ]
+  },
+  {
+    "id": "DEV0161",
+    "category": "proper-noun",
+    "family": "proper-noun/kanto",
+    "reading": "よこはまにすんでいます。",
+    "accepted": [
+      "横浜に住んでいます。"
+    ]
+  },
+  {
+    "id": "DEV0162",
+    "category": "proper-noun",
+    "family": "proper-noun/kanto",
+    "reading": "「よこはまにすんでいます」",
+    "accepted": [
+      "「横浜に住んでいます」"
+    ]
+  },
+  {
+    "id": "DEV0163",
+    "category": "proper-noun",
+    "family": "proper-noun/kanto",
+    "reading": "さいたまへいく",
+    "accepted": [
+      "埼玉へ行く",
+      "さいたまへ行く"
+    ]
+  },
+  {
+    "id": "DEV0164",
+    "category": "proper-noun",
+    "family": "proper-noun/kanto",
+    "reading": "さいたまへいく。",
+    "accepted": [
+      "埼玉へ行く。",
+      "さいたまへ行く。"
+    ]
+  },
+  {
+    "id": "DEV0165",
+    "category": "proper-noun",
+    "family": "proper-noun/kanto",
+    "reading": "「さいたまへいく」",
+    "accepted": [
+      "「埼玉へ行く」",
+      "「さいたまへ行く」"
+    ]
+  },
+  {
+    "id": "DEV0166",
+    "category": "proper-noun",
+    "family": "proper-noun/kyushu",
+    "reading": "ふくおかにすんでいます",
+    "accepted": [
+      "福岡に住んでいます"
+    ]
+  },
+  {
+    "id": "DEV0167",
+    "category": "proper-noun",
+    "family": "proper-noun/kyushu",
+    "reading": "ふくおかにすんでいます。",
+    "accepted": [
+      "福岡に住んでいます。"
+    ]
+  },
+  {
+    "id": "DEV0168",
+    "category": "proper-noun",
+    "family": "proper-noun/kyushu",
+    "reading": "「ふくおかにすんでいます」",
+    "accepted": [
+      "「福岡に住んでいます」"
+    ]
+  },
+  {
+    "id": "DEV0169",
+    "category": "proper-noun",
+    "family": "proper-noun/kyushu",
+    "reading": "おきなわへいく",
+    "accepted": [
+      "沖縄へ行く"
+    ]
+  },
+  {
+    "id": "DEV0170",
+    "category": "proper-noun",
+    "family": "proper-noun/kyushu",
+    "reading": "おきなわへいく。",
+    "accepted": [
+      "沖縄へ行く。"
+    ]
+  },
+  {
+    "id": "DEV0171",
+    "category": "proper-noun",
+    "family": "proper-noun/kyushu",
+    "reading": "「おきなわへいく」",
+    "accepted": [
+      "「沖縄へ行く」"
+    ]
+  },
+  {
+    "id": "DEV0172",
+    "category": "punctuation",
+    "family": "punctuation/brackets",
+    "reading": "「にほんご」",
+    "accepted": [
+      "「日本語」"
+    ]
+  },
+  {
+    "id": "DEV0173",
+    "category": "punctuation",
+    "family": "punctuation/brackets",
+    "reading": "（とうきょう）",
+    "accepted": [
+      "（東京）"
+    ]
+  },
+  {
+    "id": "DEV0174",
+    "category": "punctuation",
+    "family": "punctuation/comma",
+    "reading": "きょう、かえります。",
+    "accepted": [
+      "今日、帰ります。"
+    ]
+  },
+  {
+    "id": "DEV0175",
+    "category": "punctuation",
+    "family": "punctuation/comma",
+    "reading": "はい、わかりました。",
+    "accepted": [
+      "はい、分かりました。",
+      "はい、わかりました。"
+    ]
+  },
+  {
+    "id": "DEV0176",
+    "category": "punctuation",
+    "family": "punctuation/decomposed",
+    "reading": "がっこう",
+    "accepted": [
+      "学校"
+    ]
+  },
+  {
+    "id": "DEV0177",
+    "category": "punctuation",
+    "family": "punctuation/decomposed",
+    "reading": "ぱそこん",
+    "accepted": [
+      "パソコン"
+    ]
+  },
+  {
+    "id": "DEV0178",
+    "category": "sentence",
+    "family": "sentence/garden",
+    "reading": "にわにはながさいている",
+    "accepted": [
+      "庭に花が咲いている"
+    ]
+  },
+  {
+    "id": "DEV0179",
+    "category": "sentence",
+    "family": "sentence/garden",
+    "reading": "にわにはながさいている。",
+    "accepted": [
+      "庭に花が咲いている。"
+    ]
+  },
+  {
+    "id": "DEV0180",
+    "category": "sentence",
+    "family": "sentence/garden",
+    "reading": "「にわにはながさいている」",
+    "accepted": [
+      "「庭に花が咲いている」"
+    ]
+  },
+  {
+    "id": "DEV0181",
+    "category": "sentence",
+    "family": "sentence/garden",
+    "reading": "きにみずをあげる",
+    "accepted": [
+      "木に水をあげる"
+    ]
+  },
+  {
+    "id": "DEV0182",
+    "category": "sentence",
+    "family": "sentence/garden",
+    "reading": "きにみずをあげる。",
+    "accepted": [
+      "木に水をあげる。"
+    ]
+  },
+  {
+    "id": "DEV0183",
+    "category": "sentence",
+    "family": "sentence/garden",
+    "reading": "「きにみずをあげる」",
+    "accepted": [
+      "「木に水をあげる」"
+    ]
+  },
+  {
+    "id": "DEV0184",
+    "category": "sentence",
+    "family": "sentence/library",
+    "reading": "としょかんでほんをかりる",
+    "accepted": [
+      "図書館で本を借りる"
+    ]
+  },
+  {
+    "id": "DEV0185",
+    "category": "sentence",
+    "family": "sentence/library",
+    "reading": "としょかんでほんをかりる。",
+    "accepted": [
+      "図書館で本を借りる。"
+    ]
+  },
+  {
+    "id": "DEV0186",
+    "category": "sentence",
+    "family": "sentence/library",
+    "reading": "「としょかんでほんをかりる」",
+    "accepted": [
+      "「図書館で本を借りる」"
+    ]
+  },
+  {
+    "id": "DEV0187",
+    "category": "sentence",
+    "family": "sentence/library",
+    "reading": "かりたほんをかえす",
+    "accepted": [
+      "借りた本を返す"
+    ]
+  },
+  {
+    "id": "DEV0188",
+    "category": "sentence",
+    "family": "sentence/library",
+    "reading": "かりたほんをかえす。",
+    "accepted": [
+      "借りた本を返す。"
+    ]
+  },
+  {
+    "id": "DEV0189",
+    "category": "sentence",
+    "family": "sentence/library",
+    "reading": "「かりたほんをかえす」",
+    "accepted": [
+      "「借りた本を返す」"
+    ]
+  },
+  {
+    "id": "DEV0190",
+    "category": "sentence",
+    "family": "sentence/request",
+    "reading": "しりょうをおくってください",
+    "accepted": [
+      "資料を送ってください"
+    ]
+  },
+  {
+    "id": "DEV0191",
+    "category": "sentence",
+    "family": "sentence/request",
+    "reading": "しりょうをおくってください。",
+    "accepted": [
+      "資料を送ってください。"
+    ]
+  },
+  {
+    "id": "DEV0192",
+    "category": "sentence",
+    "family": "sentence/request",
+    "reading": "「しりょうをおくってください」",
+    "accepted": [
+      "「資料を送ってください」"
+    ]
+  },
+  {
+    "id": "DEV0193",
+    "category": "sentence",
+    "family": "sentence/request",
+    "reading": "ないようをごかくにんください",
+    "accepted": [
+      "内容をご確認ください"
+    ]
+  },
+  {
+    "id": "DEV0194",
+    "category": "sentence",
+    "family": "sentence/request",
+    "reading": "ないようをごかくにんください。",
+    "accepted": [
+      "内容をご確認ください。"
+    ]
+  },
+  {
+    "id": "DEV0195",
+    "category": "sentence",
+    "family": "sentence/request",
+    "reading": "「ないようをごかくにんください」",
+    "accepted": [
+      "「内容をご確認ください」"
+    ]
+  },
+  {
+    "id": "DEV0196",
+    "category": "sentence",
+    "family": "sentence/schedule",
+    "reading": "しゅうまつのよていをきめる",
+    "accepted": [
+      "週末の予定を決める"
+    ]
+  },
+  {
+    "id": "DEV0197",
+    "category": "sentence",
+    "family": "sentence/schedule",
+    "reading": "しゅうまつのよていをきめる。",
+    "accepted": [
+      "週末の予定を決める。"
+    ]
+  },
+  {
+    "id": "DEV0198",
+    "category": "sentence",
+    "family": "sentence/schedule",
+    "reading": "「しゅうまつのよていをきめる」",
+    "accepted": [
+      "「週末の予定を決める」"
+    ]
+  },
+  {
+    "id": "DEV0199",
+    "category": "sentence",
+    "family": "sentence/schedule",
+    "reading": "らいしゅうはしゅっちょうします",
+    "accepted": [
+      "来週は出張します"
+    ]
+  },
+  {
+    "id": "DEV0200",
+    "category": "sentence",
+    "family": "sentence/schedule",
+    "reading": "らいしゅうはしゅっちょうします。",
+    "accepted": [
+      "来週は出張します。"
+    ]
+  },
+  {
+    "id": "DEV0201",
+    "category": "sentence",
+    "family": "sentence/schedule",
+    "reading": "「らいしゅうはしゅっちょうします」",
+    "accepted": [
+      "「来週は出張します」"
+    ]
+  },
+  {
+    "id": "DEV0202",
+    "category": "sentence",
+    "family": "sentence/software",
+    "reading": "へんこうをほぞんしてください",
+    "accepted": [
+      "変更を保存してください"
+    ]
+  },
+  {
+    "id": "DEV0203",
+    "category": "sentence",
+    "family": "sentence/software",
+    "reading": "へんこうをほぞんしてください。",
+    "accepted": [
+      "変更を保存してください。"
+    ]
+  },
+  {
+    "id": "DEV0204",
+    "category": "sentence",
+    "family": "sentence/software",
+    "reading": "「へんこうをほぞんしてください」",
+    "accepted": [
+      "「変更を保存してください」"
+    ]
+  },
+  {
+    "id": "DEV0205",
+    "category": "sentence",
+    "family": "sentence/software",
+    "reading": "さいしんばんにこうしんする",
+    "accepted": [
+      "最新版に更新する"
+    ]
+  },
+  {
+    "id": "DEV0206",
+    "category": "sentence",
+    "family": "sentence/software",
+    "reading": "さいしんばんにこうしんする。",
+    "accepted": [
+      "最新版に更新する。"
+    ]
+  },
+  {
+    "id": "DEV0207",
+    "category": "sentence",
+    "family": "sentence/software",
+    "reading": "「さいしんばんにこうしんする」",
+    "accepted": [
+      "「最新版に更新する」"
+    ]
+  },
+  {
+    "id": "DEV0208",
+    "category": "sentence",
+    "family": "sentence/travel",
+    "reading": "くうこうでにもつをあずける",
+    "accepted": [
+      "空港で荷物を預ける"
+    ]
+  },
+  {
+    "id": "DEV0209",
+    "category": "sentence",
+    "family": "sentence/travel",
+    "reading": "くうこうでにもつをあずける。",
+    "accepted": [
+      "空港で荷物を預ける。"
+    ]
+  },
+  {
+    "id": "DEV0210",
+    "category": "sentence",
+    "family": "sentence/travel",
+    "reading": "「くうこうでにもつをあずける」",
+    "accepted": [
+      "「空港で荷物を預ける」"
+    ]
+  },
+  {
+    "id": "DEV0211",
+    "category": "sentence",
+    "family": "sentence/travel",
+    "reading": "りょかんをよやくする",
+    "accepted": [
+      "旅館を予約する"
+    ]
+  },
+  {
+    "id": "DEV0212",
+    "category": "sentence",
+    "family": "sentence/travel",
+    "reading": "りょかんをよやくする。",
+    "accepted": [
+      "旅館を予約する。"
+    ]
+  },
+  {
+    "id": "DEV0213",
+    "category": "sentence",
+    "family": "sentence/travel",
+    "reading": "「りょかんをよやくする」",
+    "accepted": [
+      "「旅館を予約する」"
+    ]
+  },
+  {
+    "id": "DEV0214",
+    "category": "unknown",
+    "family": "unknown/invented-a",
+    "reading": "ぬぱぞみれ",
+    "accepted": [
+      "ぬぱぞみれ"
+    ]
+  },
+  {
+    "id": "DEV0215",
+    "category": "unknown",
+    "family": "unknown/invented-a",
+    "reading": "ぴゃぞぬれむ",
+    "accepted": [
+      "ぴゃぞぬれむ"
+    ]
+  },
+  {
+    "id": "DEV0216",
+    "category": "unknown",
+    "family": "unknown/invented-b",
+    "reading": "ぞぺらぬぎ",
+    "accepted": [
+      "ぞぺらぬぎ"
+    ]
+  },
+  {
+    "id": "DEV0217",
+    "category": "unknown",
+    "family": "unknown/invented-b",
+    "reading": "むぴゃぞれぬ",
+    "accepted": [
+      "むぴゃぞれぬ"
+    ]
+  },
+  {
+    "id": "DEV0218",
+    "category": "unknown",
+    "family": "unknown/invented-c",
+    "reading": "ぺぞみゃぬら",
+    "accepted": [
+      "ぺぞみゃぬら"
+    ]
+  },
+  {
+    "id": "DEV0219",
+    "category": "unknown",
+    "family": "unknown/invented-c",
+    "reading": "ぬれぞぴゃま",
+    "accepted": [
+      "ぬれぞぴゃま"
+    ]
+  },
+  {
+    "id": "DEV0220",
+    "category": "word",
+    "family": "word/biology",
+    "reading": "さいぼう",
+    "accepted": [
+      "細胞"
+    ]
+  },
+  {
+    "id": "DEV0221",
+    "category": "word",
+    "family": "word/biology",
+    "reading": "さいぼう。",
+    "accepted": [
+      "細胞。"
+    ]
+  },
+  {
+    "id": "DEV0222",
+    "category": "word",
+    "family": "word/biology",
+    "reading": "「さいぼう」",
+    "accepted": [
+      "「細胞」"
+    ]
+  },
+  {
+    "id": "DEV0223",
+    "category": "word",
+    "family": "word/biology",
+    "reading": "いでんし",
+    "accepted": [
+      "遺伝子"
+    ]
+  },
+  {
+    "id": "DEV0224",
+    "category": "word",
+    "family": "word/biology",
+    "reading": "いでんし。",
+    "accepted": [
+      "遺伝子。"
+    ]
+  },
+  {
+    "id": "DEV0225",
+    "category": "word",
+    "family": "word/biology",
+    "reading": "「いでんし」",
+    "accepted": [
+      "「遺伝子」"
+    ]
+  },
+  {
+    "id": "DEV0226",
+    "category": "word",
+    "family": "word/finance",
+    "reading": "けっさん",
+    "accepted": [
+      "決算"
+    ]
+  },
+  {
+    "id": "DEV0227",
+    "category": "word",
+    "family": "word/finance",
+    "reading": "けっさん。",
+    "accepted": [
+      "決算。"
+    ]
+  },
+  {
+    "id": "DEV0228",
+    "category": "word",
+    "family": "word/finance",
+    "reading": "「けっさん」",
+    "accepted": [
+      "「決算」"
+    ]
+  },
+  {
+    "id": "DEV0229",
+    "category": "word",
+    "family": "word/finance",
+    "reading": "ざいむしょひょう",
+    "accepted": [
+      "財務諸表"
+    ]
+  },
+  {
+    "id": "DEV0230",
+    "category": "word",
+    "family": "word/finance",
+    "reading": "ざいむしょひょう。",
+    "accepted": [
+      "財務諸表。"
+    ]
+  },
+  {
+    "id": "DEV0231",
+    "category": "word",
+    "family": "word/finance",
+    "reading": "「ざいむしょひょう」",
+    "accepted": [
+      "「財務諸表」"
+    ]
+  },
+  {
+    "id": "DEV0232",
+    "category": "word",
+    "family": "word/logistics",
+    "reading": "はいそう",
+    "accepted": [
+      "配送"
+    ]
+  },
+  {
+    "id": "DEV0233",
+    "category": "word",
+    "family": "word/logistics",
+    "reading": "はいそう。",
+    "accepted": [
+      "配送。"
+    ]
+  },
+  {
+    "id": "DEV0234",
+    "category": "word",
+    "family": "word/logistics",
+    "reading": "「はいそう」",
+    "accepted": [
+      "「配送」"
+    ]
+  },
+  {
+    "id": "DEV0235",
+    "category": "word",
+    "family": "word/logistics",
+    "reading": "ざいこかんり",
+    "accepted": [
+      "在庫管理"
+    ]
+  },
+  {
+    "id": "DEV0236",
+    "category": "word",
+    "family": "word/logistics",
+    "reading": "ざいこかんり。",
+    "accepted": [
+      "在庫管理。"
+    ]
+  },
+  {
+    "id": "DEV0237",
+    "category": "word",
+    "family": "word/logistics",
+    "reading": "「ざいこかんり」",
+    "accepted": [
+      "「在庫管理」"
+    ]
+  },
+  {
+    "id": "DEV0238",
+    "category": "word",
+    "family": "word/music",
+    "reading": "がっき",
+    "accepted": [
+      "楽器"
+    ]
+  },
+  {
+    "id": "DEV0239",
+    "category": "word",
+    "family": "word/music",
+    "reading": "がっき。",
+    "accepted": [
+      "楽器。"
+    ]
+  },
+  {
+    "id": "DEV0240",
+    "category": "word",
+    "family": "word/music",
+    "reading": "「がっき」",
+    "accepted": [
+      "「楽器」"
+    ]
+  },
+  {
+    "id": "DEV0241",
+    "category": "word",
+    "family": "word/music",
+    "reading": "えんそう",
+    "accepted": [
+      "演奏"
+    ]
+  },
+  {
+    "id": "DEV0242",
+    "category": "word",
+    "family": "word/music",
+    "reading": "えんそう。",
+    "accepted": [
+      "演奏。"
+    ]
+  },
+  {
+    "id": "DEV0243",
+    "category": "word",
+    "family": "word/music",
+    "reading": "「えんそう」",
+    "accepted": [
+      "「演奏」"
+    ]
+  },
+  {
+    "id": "DEV0244",
+    "category": "word",
+    "family": "word/network",
+    "reading": "つうしん",
+    "accepted": [
+      "通信"
+    ]
+  },
+  {
+    "id": "DEV0245",
+    "category": "word",
+    "family": "word/network",
+    "reading": "つうしん。",
+    "accepted": [
+      "通信。"
+    ]
+  },
+  {
+    "id": "DEV0246",
+    "category": "word",
+    "family": "word/network",
+    "reading": "「つうしん」",
+    "accepted": [
+      "「通信」"
+    ]
+  },
+  {
+    "id": "DEV0247",
+    "category": "word",
+    "family": "word/network",
+    "reading": "あんごうか",
+    "accepted": [
+      "暗号化"
+    ]
+  },
+  {
+    "id": "DEV0248",
+    "category": "word",
+    "family": "word/network",
+    "reading": "あんごうか。",
+    "accepted": [
+      "暗号化。"
+    ]
+  },
+  {
+    "id": "DEV0249",
+    "category": "word",
+    "family": "word/network",
+    "reading": "「あんごうか」",
+    "accepted": [
+      "「暗号化」"
+    ]
+  },
+  {
+    "id": "DEV0250",
+    "category": "word",
+    "family": "word/programming",
+    "reading": "かんすう",
+    "accepted": [
+      "関数"
+    ]
+  },
+  {
+    "id": "DEV0251",
+    "category": "word",
+    "family": "word/programming",
+    "reading": "かんすう。",
+    "accepted": [
+      "関数。"
+    ]
+  },
+  {
+    "id": "DEV0252",
+    "category": "word",
+    "family": "word/programming",
+    "reading": "「かんすう」",
+    "accepted": [
+      "「関数」"
+    ]
+  },
+  {
+    "id": "DEV0253",
+    "category": "word",
+    "family": "word/programming",
+    "reading": "へんすう",
+    "accepted": [
+      "変数"
+    ]
+  },
+  {
+    "id": "DEV0254",
+    "category": "word",
+    "family": "word/programming",
+    "reading": "へんすう。",
+    "accepted": [
+      "変数。"
+    ]
+  },
+  {
+    "id": "DEV0255",
+    "category": "word",
+    "family": "word/programming",
+    "reading": "「へんすう」",
+    "accepted": [
+      "「変数」"
+    ]
+  },
+  {
+    "id": "DEV0256",
+    "category": "word",
+    "family": "word/sports",
+    "reading": "きょうぎ",
+    "accepted": [
+      "競技"
+    ]
+  },
+  {
+    "id": "DEV0257",
+    "category": "word",
+    "family": "word/sports",
+    "reading": "きょうぎ。",
+    "accepted": [
+      "競技。"
+    ]
+  },
+  {
+    "id": "DEV0258",
+    "category": "word",
+    "family": "word/sports",
+    "reading": "「きょうぎ」",
+    "accepted": [
+      "「競技」"
+    ]
+  },
+  {
+    "id": "DEV0259",
+    "category": "word",
+    "family": "word/sports",
+    "reading": "けっしょうせん",
+    "accepted": [
+      "決勝戦"
+    ]
+  },
+  {
+    "id": "DEV0260",
+    "category": "word",
+    "family": "word/sports",
+    "reading": "けっしょうせん。",
+    "accepted": [
+      "決勝戦。"
+    ]
+  },
+  {
+    "id": "DEV0261",
+    "category": "word",
+    "family": "word/sports",
+    "reading": "「けっしょうせん」",
+    "accepted": [
+      "「決勝戦」"
+    ]
+  },
+  {
+    "id": "DEV0262",
+    "category": "word",
+    "family": "word/weather",
+    "reading": "たいふう",
+    "accepted": [
+      "台風"
+    ]
+  },
+  {
+    "id": "DEV0263",
+    "category": "word",
+    "family": "word/weather",
+    "reading": "たいふう。",
+    "accepted": [
+      "台風。"
+    ]
+  },
+  {
+    "id": "DEV0264",
+    "category": "word",
+    "family": "word/weather",
+    "reading": "「たいふう」",
+    "accepted": [
+      "「台風」"
+    ]
+  },
+  {
+    "id": "DEV0265",
+    "category": "word",
+    "family": "word/weather",
+    "reading": "てんきよほう",
+    "accepted": [
+      "天気予報"
+    ]
+  },
+  {
+    "id": "DEV0266",
+    "category": "word",
+    "family": "word/weather",
+    "reading": "てんきよほう。",
+    "accepted": [
+      "天気予報。"
+    ]
+  },
+  {
+    "id": "DEV0267",
+    "category": "word",
+    "family": "word/weather",
+    "reading": "「てんきよほう」",
+    "accepted": [
+      "「天気予報」"
+    ]
+  }
+]

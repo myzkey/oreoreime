@@ -1,0 +1,32 @@
+#!/bin/zsh
+set -euo pipefail
+cd "${0:A:h:h}"
+task_ui=false
+task_engine=false
+for task_arg in "$@"; do
+  case "$task_arg" in
+    --ui) task_ui=true ;;
+    --engine) task_engine=true ;;
+    *) print -u2 'Usage: Scripts/test.sh [--ui] [--engine]'; exit 2 ;;
+  esac
+done
+mkdir -p build/qa
+python3 Scripts/check-architecture.py
+python3 Scripts/generate-default-exclusions.py --check
+python3 -m unittest discover -s Tests/CorpusToolsTests
+python3 -m unittest discover -s Tests/NeuralToolsTests
+cargo fmt --manifest-path Packages/CorpusIME/Cargo.toml --check
+cargo clippy --locked --manifest-path Packages/CorpusIME/Cargo.toml --all-targets -- -D warnings
+cargo test --locked --manifest-path Packages/CorpusIME/Cargo.toml
+swift test -c release 2>&1 | tee build/qa/core-tests.log
+if $task_engine; then
+  : "${OREOREIME_ENGINE_CONFIG:?Run Scripts/configure-engine.py and set OREOREIME_ENGINE_CONFIG}"
+  swift run -c release EngineContractTests --corpus Tests/Fixtures/conversion-corpus.json --output build/qa/engine-contract-tests.json
+  task_report="build/qa/quality-$(date +%Y%m%d-%H%M%S).json"
+  swift run -c release EngineContractTests --quality --corpus Tests/Fixtures/quality-corpus.json --record-baseline --output "$task_report"
+  print "Measured quality: $task_report. Use --baseline on subsequent runs to detect regressions."
+fi
+if $task_ui; then
+  Scripts/test-candidate-panel.sh
+  Scripts/test-settings-ui.sh
+fi

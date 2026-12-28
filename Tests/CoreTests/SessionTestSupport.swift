@@ -1,0 +1,147 @@
+import CoreGraphics
+import Foundation
+import Domain
+import Application
+import Infrastructure
+@testable import Session
+
+@MainActor final class TestClient: SessionClient {
+    var applicationIdentifier: String? = "test.allowed"
+    var secureInput = false
+    var caret: CGRect? = CGRect(x: 100, y: 200, width: 1, height: 18)
+    var marked: [(text: String, cursor: Int)] = []
+    var inserted: [String] = []
+    func setMarkedText(_ text: String, cursorUTF16: Int) { marked.append((text, cursorUTF16)) }
+    func insertText(_ text: String) { inserted.append(text) }
+}
+
+@MainActor final class TestPresenter: CandidatePresenting {
+    var onChoose: ((Int) -> Void)?
+    var onPage: ((Int) -> Void)?
+    var onRule: ((Candidate.ID, RuleKind) -> Void)?
+    var onUndo: (() -> Void)?
+    var shortcuts = CandidateShortcuts.defaults
+    func setShortcuts(_ value: CandidateShortcuts) { shortcuts = value }
+    var suggestionMode = false
+    func setSuggestionMode(_ suggesting: Bool) { suggestionMode = suggesting }
+    var undoAvailable = false
+    func setUndoAvailable(_ available: Bool) { undoAvailable = available }
+    var candidates: [Candidate] = []
+    var selected = 0
+    var pageStart = 0
+    var layoutChanges = 0
+    var pageMoves: [Int] = []
+    var visible = false
+    var mismatch = false
+    var reading = ""
+    var message: String?
+    var caret: CGRect?
+    var shows = 0
+    func show(candidates: [Candidate], selected: Int, reading: String, caret: CGRect?, message: String?) {
+        self.candidates = candidates; self.selected = selected; self.reading = reading
+        pageStart = selected / 8 * 8
+        self.message = message; self.caret = caret; visible = !reading.isEmpty; shows += 1
+    }
+    func hide() { visible = false }
+    func selectionMatches(_ index: Int) -> Bool { visible && !mismatch && selected == index }
+    func selectLineIndex(_ line: Int) -> Int? {
+        let index = pageStart + line
+        guard visible, (0..<8).contains(line), candidates.indices.contains(index) else { return nil }
+        selected = index; return index
+    }
+    func scrollPage(_ delta: Int) {
+        pageMoves.append(delta)
+        guard !candidates.isEmpty else { return }
+        pageStart = min(max(0, pageStart / 8 + delta), (candidates.count - 1) / 8) * 8
+    }
+    func toggleLayout() { layoutChanges += 1 }
+    func click(_ index: Int) { selected = index; onChoose?(index) }
+}
+
+actor SessionStore: SessionPolicyStore {
+    struct Confirmation: Sendable { let key: CandidateKey; let app: String?; let secure: Bool }
+    private var value = PolicySnapshot()
+    private var previous: [CandidateKey: CandidateRule]?
+    private(set) var confirmations: [Confirmation] = []
+    private(set) var reads = 0
+    var failWrites = false
+    var failReads = false
+    var failLearning = false
+    private var pauseRead: Int?
+    private var paused: CheckedContinuation<Void, Never>?
+    private var waiters: [(Int, CheckedContinuation<Void, Never>)] = []
+    func snapshot() async throws -> PolicySnapshot {
+        reads += 1
+        let captured = value, number = reads
+        let ready = waiters.filter { $0.0 <= reads }; waiters.removeAll { $0.0 <= reads }
+        ready.forEach { $0.1.resume() }
+        if number == pauseRead { await withCheckedContinuation { paused = $0 } }
+        if failReads { throw TestFailure.store }
+        return captured
+    }
+    func waitForRead(_ number: Int) async {
+        if reads >= number { return }
+        await withCheckedContinuation { waiters.append((number, $0)) }
+    }
+    func pauseSnapshot(_ number: Int) { pauseRead = number }
+    func resumeSnapshot() { pauseRead = nil; paused?.resume(); paused = nil }
+    func configure(failWrites: Bool = false, failReads: Bool = false, failLearning: Bool = false) {
+        self.failWrites = failWrites; self.failReads = failReads; self.failLearning = failLearning
+    }
+    func setRule(_ rule: CandidateRule) throws {
+        if failWrites { throw TestFailure.store }
+        previous = value.rules; value.rules[rule.key] = rule; value.revision += 1
+    }
+    func removeRule(_ id: UUID) throws {
+        if failWrites { throw TestFailure.store }
+        previous = value.rules; value.rules = value.rules.filter { $0.value.id != id }; value.revision += 1
+    }
+    func undoRule() throws {
+        if failWrites { throw TestFailure.store }
+        guard let previous else { throw StorageError.nothingToUndo }
+        value.rules = previous; value.revision += 1; self.previous = nil
+    }
+    func recordConfirmation(_ key: CandidateKey, application: String?, secure: Bool) throws {
+        if failLearning { throw TestFailure.store }
+        confirmations.append(Confirmation(key: key, app: application, secure: secure))
+    }
+    func rules() -> [CandidateKey: CandidateRule] { value.rules }
+}
+
+actor BarrierEngine: ConversionEngine {
+    private(set) var calls: [(reading: String, limit: Int)] = []
+    private var responses: [Int: CheckedContinuation<[Candidate], any Error>] = [:]
+    private var waiters: [(Int, CheckedContinuation<Void, Never>)] = []
+    func candidates(reading: String, limit: Int) async throws -> [Candidate] {
+        calls.append((reading, limit)); let number = calls.count
+        return try await withCheckedThrowingContinuation { continuation in
+            responses[number] = continuation
+            let ready = waiters.filter { $0.0 <= number }; waiters.removeAll { $0.0 <= number }
+            ready.forEach { $0.1.resume() }
+        }
+    }
+    func waitForCall(_ number: Int) async {
+        if calls.count >= number { return }
+        await withCheckedContinuation { waiters.append((number, $0)) }
+    }
+    func finish(_ number: Int, with candidates: [Candidate]) { responses.removeValue(forKey: number)?.resume(returning: candidates) }
+    func fail(_ number: Int) { responses.removeValue(forKey: number)?.resume(throwing: TestFailure.engine) }
+}
+
+func sessionCandidates(_ count: Int = 20, reading: String = "そしき", prefix: String = "候補") throws -> [Candidate] {
+    try (0..<count).map { try testCandidate("\(prefix)\($0 + 1)", reading: reading, rank: $0, count: reading.count) }
+}
+
+@MainActor final class SessionFixture {
+    let client = TestClient(), presenter = TestPresenter(), store = SessionStore()
+    let session: InputSession
+    init(engine: (any ConversionEngine)? = nil, storeAvailable: Bool = true, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { false }, liveConversionEnabled: @escaping @MainActor () -> Bool = { false }, liveDelay: Duration = .milliseconds(1), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }) throws {
+        session = InputSession(composer: RomanComposer(), engine: try engine ?? ScriptedEngine([sessionCandidates()]), store: storeAvailable ? store : nil, presenter: presenter, automaticSuggestionsEnabled: automaticSuggestionsEnabled, liveConversionEnabled: liveConversionEnabled, liveDelay: liveDelay, shortcutSettings: shortcutSettings)
+        session.activate(client)
+    }
+    @discardableResult func press(_ code: UInt16, text: String? = nil, modifiers: KeyModifiers = []) -> Bool {
+        session.handle(InputKey(code, text: text, modifiers: modifiers), client: client)
+    }
+    func type(_ text: String) { for c in text { _ = press(0, text: String(c)) } }
+    func convert(_ input: String = "soshiki") async { type(input); press(49); await session.waitForIdle() }
+}

@@ -1,0 +1,179 @@
+import Foundation
+import CSQLite
+import Domain
+import Application
+
+public enum StorageError: Error { case unavailable, queryFailed, unsupportedSchema, nothingToUndo }
+
+// All SQLite handles and statements belong to this actor. No input text is logged.
+public actor SQLiteStore: SessionPolicyStore, SettingsStore {
+    private var closed = false
+    private let db: OpaquePointer
+    private var cache: PolicySnapshot
+    private var undo: [CandidateRule]?
+    private var learningEnabled = false
+    private var allowedApplications: Set<String> = []
+    public static var defaultURL: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("io.github.myzkey.oreoreime/personal-ime.sqlite3")
+    }
+    public init(url: URL = SQLiteStore.defaultURL) throws {
+        let directory = url.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
+                                               attributes: [.posixPermissions: 0o700])
+        var handle: OpaquePointer?
+        guard sqlite3_open_v2(url.path, &handle, SQLITE_OPEN_CREATE | SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK,
+              let handle else {
+            if let handle { sqlite3_close(handle) }; throw StorageError.unavailable
+        }
+        do {
+            sqlite3_busy_timeout(handle, 1000)
+            let version = try Self.rows(handle, "PRAGMA user_version").first?.first ?? "0"
+            guard version == "0" || version == "1" else { throw StorageError.unsupportedSchema }
+            try Self.execute(handle, "PRAGMA journal_mode=WAL")
+            try Self.execute(handle, "BEGIN IMMEDIATE")
+            try Self.execute(handle, "CREATE TABLE IF NOT EXISTS candidate_rules(id TEXT PRIMARY KEY, reading TEXT NOT NULL CHECK(length(reading)>0), surface TEXT NOT NULL CHECK(length(surface)>0), kind TEXT NOT NULL CHECK(kind IN ('block','pin','boost','demote')), weight INTEGER NOT NULL CHECK(weight BETWEEN 0 AND 3), enabled INTEGER NOT NULL CHECK(enabled IN (0,1)), UNIQUE(reading,surface), CHECK((kind IN ('block','pin') AND weight=0) OR (kind IN ('boost','demote') AND weight BETWEEN 1 AND 3)))")
+            try Self.execute(handle, "CREATE TABLE IF NOT EXISTS user_dictionary(id TEXT PRIMARY KEY, reading TEXT NOT NULL CHECK(length(reading)>0), surface TEXT NOT NULL CHECK(length(surface)>0), annotation TEXT NOT NULL, UNIQUE(reading,surface))")
+            try Self.execute(handle, "CREATE TABLE IF NOT EXISTS candidate_statistics(reading TEXT NOT NULL, surface TEXT NOT NULL, positive_count INTEGER NOT NULL CHECK(positive_count>=0), PRIMARY KEY(reading,surface))")
+            try Self.execute(handle, "CREATE TABLE IF NOT EXISTS preferences(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+            try Self.execute(handle, "PRAGMA user_version=1")
+            try Self.execute(handle, "COMMIT")
+            self.cache = try Self.load(handle, revision: 0)
+            self.db = handle
+            self.learningEnabled = try Self.rows(handle, "SELECT value FROM preferences WHERE key='learningEnabled'").first?.first == "1"
+            let apps = try Self.rows(handle, "SELECT value FROM preferences WHERE key='allowedApplications'").first?.first ?? ""
+            self.allowedApplications = Set(apps.split(separator: "\n").map(String.init))
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        } catch { sqlite3_close(handle); throw error }
+    }
+    // Actor lives for the application lifetime. Test stores can explicitly close their connection.
+    public func close() {
+        guard !closed else { return }
+        sqlite3_close_v2(db); closed = true
+    }
+    public func snapshot() -> PolicySnapshot { cache }
+    public func settingsSnapshot() -> SettingsSnapshot {
+        SettingsSnapshot(policy: cache, learningEnabled: learningEnabled, allowedApplications: allowedApplications, canUndoRule: undo != nil)
+    }
+    public func learningPreferences() -> (enabled: Bool, applications: Set<String>) { (learningEnabled, allowedApplications) }
+    public func setLearning(enabled: Bool, applications: Set<String>, useSaved: Bool) throws {
+        try transaction {
+            try Self.execute(db, "INSERT OR REPLACE INTO preferences VALUES('learningEnabled',?)", [enabled ? "1" : "0"])
+            try Self.execute(db, "INSERT OR REPLACE INTO preferences VALUES('allowedApplications',?)", [applications.sorted().joined(separator: "\n")])
+            try Self.execute(db, "INSERT OR REPLACE INTO preferences VALUES('useLearning',?)", [useSaved ? "1" : "0"])
+        }
+        learningEnabled = enabled; allowedApplications = applications
+    }
+    public func setRule(_ rule: CandidateRule) throws {
+        let previous = Array(cache.rules.values)
+        try transaction {
+            try Self.execute(db, "DELETE FROM candidate_rules WHERE id=?", [rule.id.uuidString])
+            try writeRule(rule)
+        }
+        undo = previous
+    }
+    public func removeRule(_ id: UUID) throws {
+        guard cache.rules.values.contains(where: { $0.id == id }) else { return }
+        let previous = Array(cache.rules.values)
+        try transaction { try Self.execute(db, "DELETE FROM candidate_rules WHERE id=?", [id.uuidString]) }
+        undo = previous
+    }
+    public func undoRule() throws {
+        guard let action = undo else { throw StorageError.nothingToUndo }
+        try transaction {
+            try Self.execute(db, "DELETE FROM candidate_rules")
+            for previous in action { try writeRule(previous) }
+        }
+        undo = nil
+    }
+    public func undoRule(expectedRevision: UInt64) throws {
+        guard cache.revision == expectedRevision else { throw PolicyWriteError.staleRevision }
+        try undoRule()
+    }
+    public func saveEntry(_ entry: DictionaryEntry) throws {
+        try transaction {
+            try Self.execute(db, "DELETE FROM user_dictionary WHERE id=?", [entry.id.uuidString])
+            try Self.execute(db, "INSERT INTO user_dictionary VALUES(?,?,?,?) ON CONFLICT(reading,surface) DO UPDATE SET annotation=excluded.annotation",
+                             [entry.id.uuidString, entry.key.reading, entry.key.surface, entry.annotation])
+        }
+    }
+    public func removeEntry(_ id: UUID) throws {
+        try transaction { try Self.execute(db, "DELETE FROM user_dictionary WHERE id=?", [id.uuidString]) }
+    }
+    public func importEntries(_ entries: [DictionaryEntry]) throws -> DictionaryImportResult {
+        guard !entries.isEmpty else { return DictionaryImportResult(added: 0, skipped: 0) }
+        var added = 0
+        try transaction {
+            for entry in entries {
+                try Self.execute(db, "INSERT INTO user_dictionary VALUES(?,?,?,?) ON CONFLICT(reading,surface) DO NOTHING",
+                    [entry.id.uuidString, entry.key.reading, entry.key.surface, entry.annotation])
+                added += Int(sqlite3_changes(db))
+            }
+        }
+        return DictionaryImportResult(added: added, skipped: entries.count - added)
+    }
+    public func recordConfirmation(_ key: CandidateKey, application: String?, secure: Bool) throws {
+        guard learningEnabled, !secure, let application, allowedApplications.contains(application), !cache.isBlocked(key) else { return }
+        try transaction {
+            try Self.execute(db, "INSERT INTO candidate_statistics VALUES(?,?,1) ON CONFLICT(reading,surface) DO UPDATE SET positive_count=positive_count+1", [key.reading, key.surface])
+        }
+    }
+    public func resetStatistics(key: CandidateKey? = nil) throws {
+        try transaction {
+            if let key { try Self.execute(db, "DELETE FROM candidate_statistics WHERE reading=? AND surface=?", [key.reading, key.surface]) }
+            else { try Self.execute(db, "DELETE FROM candidate_statistics") }
+        }
+    }
+    private func writeRule(_ rule: CandidateRule) throws {
+        _ = try CandidateRule(id: rule.id, key: rule.key, kind: rule.kind, weight: rule.weight, enabled: rule.enabled)
+        try Self.execute(db, "INSERT INTO candidate_rules VALUES(?,?,?,?,?,?) ON CONFLICT(reading,surface) DO UPDATE SET kind=excluded.kind,weight=excluded.weight,enabled=excluded.enabled",
+                         [rule.id.uuidString, rule.key.reading, rule.key.surface, rule.kind.rawValue, String(rule.weight), rule.enabled ? "1" : "0"])
+    }
+    private func transaction(_ body: () throws -> Void) throws {
+        guard !closed else { throw StorageError.unavailable }
+        try Self.execute(db, "BEGIN IMMEDIATE")
+        do {
+            try body()
+            let next = try Self.load(db, revision: cache.revision &+ 1)
+            try Self.execute(db, "COMMIT")
+            cache = next
+        } catch { try? Self.execute(db, "ROLLBACK"); throw error }
+    }
+    private static func load(_ db: OpaquePointer, revision: UInt64) throws -> PolicySnapshot {
+        var result = PolicySnapshot(revision: revision)
+        for row in try rows(db, "SELECT id,reading,surface,kind,weight,enabled FROM candidate_rules") {
+            guard let id = UUID(uuidString: row[0]), let kind = RuleKind(rawValue: row[3]), let weight = Int(row[4]) else { throw StorageError.queryFailed }
+            let key = try CandidateKey(reading: row[1], surface: row[2])
+            result.rules[key] = try CandidateRule(id: id, key: key, kind: kind, weight: weight, enabled: row[5] == "1")
+        }
+        for row in try rows(db, "SELECT id,reading,surface,annotation FROM user_dictionary") {
+            guard let id = UUID(uuidString: row[0]) else { throw StorageError.queryFailed }
+            result.dictionary.append(DictionaryEntry(id: id, key: try CandidateKey(reading: row[1], surface: row[2]), annotation: row[3]))
+        }
+        for row in try rows(db, "SELECT reading,surface,positive_count FROM candidate_statistics") {
+            let key = try CandidateKey(reading: row[0], surface: row[1])
+            result.statistics[key] = CandidateStatistics(key: key, positiveCount: Int(row[2]) ?? 0)
+        }
+        result.useLearning = try rows(db, "SELECT value FROM preferences WHERE key='useLearning'").first?.first != "0"
+        return result
+    }
+    private static func execute(_ db: OpaquePointer, _ sql: String, _ values: [String] = []) throws { _ = try rows(db, sql, values) }
+    private static func rows(_ db: OpaquePointer, _ sql: String, _ values: [String] = []) throws -> [[String]] {
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK, let statement else { throw StorageError.queryFailed }
+        defer { sqlite3_finalize(statement) }
+        for (index, value) in values.enumerated() {
+            let status = value.withCString { sqlite3_bind_text(statement, Int32(index + 1), $0, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self)) }
+            guard status == SQLITE_OK else { throw StorageError.queryFailed }
+        }
+        var result: [[String]] = []
+        while true {
+            let status = sqlite3_step(statement)
+            if status == SQLITE_DONE { return result }
+            guard status == SQLITE_ROW else { throw StorageError.queryFailed }
+            result.append((0..<sqlite3_column_count(statement)).map { column in
+                sqlite3_column_text(statement, column).map { String(cString: $0) } ?? ""
+            })
+        }
+    }
+}

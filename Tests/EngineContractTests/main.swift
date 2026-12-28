@@ -1,0 +1,70 @@
+import Foundation
+import Domain
+import Application
+import Infrastructure
+
+struct CorpusItem: Decodable { let id: String; let roman: String; let reading: String; let surface: String }
+struct EngineCheck: Codable { let id: String; let passed: Bool; let detail: String; let milliseconds: Double }
+
+func milliseconds(_ start: ContinuousClock.Instant) -> Double {
+    let value = start.duration(to: .now).components
+    return Double(value.seconds) * 1000 + Double(value.attoseconds) / 1e15
+}
+
+if CommandLine.arguments.contains("--engine-worker") {
+    try EngineAdapter.runWorker()
+} else if CommandLine.arguments.contains("--quality") {
+    do { exit(try await runQualityChecks() ? 0 : 1) }
+    catch { print("Quality check failed: \(error)"); exit(1) }
+} else if CommandLine.arguments.contains("--performance") {
+    guard let index = CommandLine.arguments.firstIndex(of: "--output"), CommandLine.arguments.indices.contains(index + 1) else { exit(2) }
+    exit(try await runPerformanceChecks(output: URL(fileURLWithPath: CommandLine.arguments[index + 1])) ? 0 : 1)
+} else {
+    // No installed input source, user preferences or personal database is used.
+    let engine = try selectedEngine()
+    do {
+        let args = CommandLine.arguments
+        guard let corpusIndex = args.firstIndex(of: "--corpus"), args.indices.contains(corpusIndex + 1),
+              let outputIndex = args.firstIndex(of: "--output"), args.indices.contains(outputIndex + 1) else {
+            throw CocoaError(.fileReadInvalidFileName)
+        }
+        let corpus = try JSONDecoder().decode([CorpusItem].self, from: Data(contentsOf: URL(fileURLWithPath: args[corpusIndex + 1])))
+        guard !corpus.isEmpty, Set(corpus.map(\.id)).count == corpus.count else { throw CocoaError(.fileReadCorruptFile) }
+        var checks: [EngineCheck] = []
+        for item in corpus {
+            var composer: any CompositionEditing = RomanComposer()
+            composer.insert(item.roman)
+            let reading = try CandidateKey(reading: composer.committedText, surface: composer.committedText).reading
+            let start = ContinuousClock.now
+            let candidates = try await engine.candidates(reading: reading, limit: 100)
+            let valid = composer.committedText == item.reading && reading == item.reading &&
+                !candidates.isEmpty && candidates.count <= 100 && candidates.contains { $0.key.surface == item.surface } &&
+                candidates.enumerated().allSatisfy { rank, candidate in
+                    candidate.key.reading == item.reading && !candidate.key.surface.isEmpty &&
+                        candidate.span == TextSpan(count: item.reading.count) && candidate.engineRank == rank
+                }
+            checks.append(EngineCheck(id: item.id, passed: valid,
+                detail: "\(item.roman) → \(item.reading) → \(item.surface); full-reading spans and sequential ranks", milliseconds: milliseconds(start)))
+        }
+        let first = corpus[0]
+        var start = ContinuousClock.now
+        let repeated = try await engine.candidates(reading: first.reading, limit: 30)
+        checks.append(EngineCheck(id: "ENG09", passed: repeated.count <= 30 && repeated.contains { $0.key.surface == first.surface } && repeated.allSatisfy { $0.key.reading == first.reading },
+            detail: "Alternating readings do not leak composition from the preceding request", milliseconds: milliseconds(start)))
+        await engine.shutdown()
+        start = ContinuousClock.now
+        let restarted = try await engine.candidates(reading: first.reading, limit: 30)
+        checks.append(EngineCheck(id: "ENG10", passed: restarted.contains { $0.key.surface == first.surface },
+            detail: "Explicit worker shutdown is followed by a successful fresh worker launch", milliseconds: milliseconds(start)))
+        await engine.shutdown()
+        let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try encoder.encode(checks).write(to: URL(fileURLWithPath: args[outputIndex + 1]), options: .atomic)
+        for check in checks { print("\(check.passed ? "PASS" : "FAIL") \(check.id): \(check.detail)") }
+        print("Real engine: \(checks.filter(\.passed).count)/\(checks.count) checks passed")
+        exit(checks.allSatisfy(\.passed) ? 0 : 1)
+    } catch {
+        await engine.shutdown()
+        print("Real engine contract test failed: \(error)")
+        exit(1)
+    }
+}

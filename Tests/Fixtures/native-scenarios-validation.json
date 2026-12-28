@@ -1,0 +1,680 @@
+[
+  {
+    "id": "VAL0001",
+    "category": "homophone-context",
+    "family": "homophone-context/hot-thick",
+    "reading": "あついほんをよむ",
+    "accepted": [
+      "厚い本を読む"
+    ]
+  },
+  {
+    "id": "VAL0002",
+    "category": "homophone-context",
+    "family": "homophone-context/hot-thick",
+    "reading": "あついほんをよむ。",
+    "accepted": [
+      "厚い本を読む。"
+    ]
+  },
+  {
+    "id": "VAL0003",
+    "category": "homophone-context",
+    "family": "homophone-context/hot-thick",
+    "reading": "「あついほんをよむ」",
+    "accepted": [
+      "「厚い本を読む」"
+    ]
+  },
+  {
+    "id": "VAL0004",
+    "category": "homophone-context",
+    "family": "homophone-context/hot-thick",
+    "reading": "あついおちゃをのむ",
+    "accepted": [
+      "熱いお茶を飲む"
+    ]
+  },
+  {
+    "id": "VAL0005",
+    "category": "homophone-context",
+    "family": "homophone-context/hot-thick",
+    "reading": "あついおちゃをのむ。",
+    "accepted": [
+      "熱いお茶を飲む。"
+    ]
+  },
+  {
+    "id": "VAL0006",
+    "category": "homophone-context",
+    "family": "homophone-context/hot-thick",
+    "reading": "「あついおちゃをのむ」",
+    "accepted": [
+      "「熱いお茶を飲む」"
+    ]
+  },
+  {
+    "id": "VAL0007",
+    "category": "homophone-context",
+    "family": "homophone-context/science-chemistry",
+    "reading": "かがくはんのう",
+    "accepted": [
+      "化学反応"
+    ]
+  },
+  {
+    "id": "VAL0008",
+    "category": "homophone-context",
+    "family": "homophone-context/science-chemistry",
+    "reading": "かがくはんのう。",
+    "accepted": [
+      "化学反応。"
+    ]
+  },
+  {
+    "id": "VAL0009",
+    "category": "homophone-context",
+    "family": "homophone-context/science-chemistry",
+    "reading": "「かがくはんのう」",
+    "accepted": [
+      "「化学反応」"
+    ]
+  },
+  {
+    "id": "VAL0010",
+    "category": "homophone-context",
+    "family": "homophone-context/science-chemistry",
+    "reading": "かがくぎじゅつ",
+    "accepted": [
+      "科学技術"
+    ]
+  },
+  {
+    "id": "VAL0011",
+    "category": "homophone-context",
+    "family": "homophone-context/science-chemistry",
+    "reading": "かがくぎじゅつ。",
+    "accepted": [
+      "科学技術。"
+    ]
+  },
+  {
+    "id": "VAL0012",
+    "category": "homophone-context",
+    "family": "homophone-context/science-chemistry",
+    "reading": "「かがくぎじゅつ」",
+    "accepted": [
+      "「科学技術」"
+    ]
+  },
+  {
+    "id": "VAL0013",
+    "category": "inflection",
+    "family": "inflection/new",
+    "reading": "あたらしい",
+    "accepted": [
+      "新しい"
+    ]
+  },
+  {
+    "id": "VAL0014",
+    "category": "inflection",
+    "family": "inflection/new",
+    "reading": "あたらしい。",
+    "accepted": [
+      "新しい。"
+    ]
+  },
+  {
+    "id": "VAL0015",
+    "category": "inflection",
+    "family": "inflection/new",
+    "reading": "「あたらしい」",
+    "accepted": [
+      "「新しい」"
+    ]
+  },
+  {
+    "id": "VAL0016",
+    "category": "inflection",
+    "family": "inflection/new",
+    "reading": "あたらしかった",
+    "accepted": [
+      "新しかった"
+    ]
+  },
+  {
+    "id": "VAL0017",
+    "category": "inflection",
+    "family": "inflection/new",
+    "reading": "あたらしかった。",
+    "accepted": [
+      "新しかった。"
+    ]
+  },
+  {
+    "id": "VAL0018",
+    "category": "inflection",
+    "family": "inflection/new",
+    "reading": "「あたらしかった」",
+    "accepted": [
+      "「新しかった」"
+    ]
+  },
+  {
+    "id": "VAL0019",
+    "category": "inflection",
+    "family": "inflection/new",
+    "reading": "あたらしくない",
+    "accepted": [
+      "新しくない"
+    ]
+  },
+  {
+    "id": "VAL0020",
+    "category": "inflection",
+    "family": "inflection/new",
+    "reading": "あたらしくない。",
+    "accepted": [
+      "新しくない。"
+    ]
+  },
+  {
+    "id": "VAL0021",
+    "category": "inflection",
+    "family": "inflection/new",
+    "reading": "「あたらしくない」",
+    "accepted": [
+      "「新しくない」"
+    ]
+  },
+  {
+    "id": "VAL0022",
+    "category": "inflection",
+    "family": "inflection/new",
+    "reading": "あたらしければ",
+    "accepted": [
+      "新しければ"
+    ]
+  },
+  {
+    "id": "VAL0023",
+    "category": "inflection",
+    "family": "inflection/new",
+    "reading": "あたらしければ。",
+    "accepted": [
+      "新しければ。"
+    ]
+  },
+  {
+    "id": "VAL0024",
+    "category": "inflection",
+    "family": "inflection/new",
+    "reading": "「あたらしければ」",
+    "accepted": [
+      "「新しければ」"
+    ]
+  },
+  {
+    "id": "VAL0025",
+    "category": "inflection",
+    "family": "inflection/walk",
+    "reading": "あるく",
+    "accepted": [
+      "歩く"
+    ]
+  },
+  {
+    "id": "VAL0026",
+    "category": "inflection",
+    "family": "inflection/walk",
+    "reading": "あるく。",
+    "accepted": [
+      "歩く。"
+    ]
+  },
+  {
+    "id": "VAL0027",
+    "category": "inflection",
+    "family": "inflection/walk",
+    "reading": "「あるく」",
+    "accepted": [
+      "「歩く」"
+    ]
+  },
+  {
+    "id": "VAL0028",
+    "category": "inflection",
+    "family": "inflection/walk",
+    "reading": "あるいた",
+    "accepted": [
+      "歩いた"
+    ]
+  },
+  {
+    "id": "VAL0029",
+    "category": "inflection",
+    "family": "inflection/walk",
+    "reading": "あるいた。",
+    "accepted": [
+      "歩いた。"
+    ]
+  },
+  {
+    "id": "VAL0030",
+    "category": "inflection",
+    "family": "inflection/walk",
+    "reading": "「あるいた」",
+    "accepted": [
+      "「歩いた」"
+    ]
+  },
+  {
+    "id": "VAL0031",
+    "category": "inflection",
+    "family": "inflection/walk",
+    "reading": "あるかない",
+    "accepted": [
+      "歩かない"
+    ]
+  },
+  {
+    "id": "VAL0032",
+    "category": "inflection",
+    "family": "inflection/walk",
+    "reading": "あるかない。",
+    "accepted": [
+      "歩かない。"
+    ]
+  },
+  {
+    "id": "VAL0033",
+    "category": "inflection",
+    "family": "inflection/walk",
+    "reading": "「あるかない」",
+    "accepted": [
+      "「歩かない」"
+    ]
+  },
+  {
+    "id": "VAL0034",
+    "category": "inflection",
+    "family": "inflection/walk",
+    "reading": "あるいています",
+    "accepted": [
+      "歩いています"
+    ]
+  },
+  {
+    "id": "VAL0035",
+    "category": "inflection",
+    "family": "inflection/walk",
+    "reading": "あるいています。",
+    "accepted": [
+      "歩いています。"
+    ]
+  },
+  {
+    "id": "VAL0036",
+    "category": "inflection",
+    "family": "inflection/walk",
+    "reading": "「あるいています」",
+    "accepted": [
+      "「歩いています」"
+    ]
+  },
+  {
+    "id": "VAL0037",
+    "category": "long",
+    "family": "long/long-cooking",
+    "reading": "れいぞうこにあるやさいをつかってばんごはんをつくります",
+    "accepted": [
+      "冷蔵庫にある野菜を使って晩ご飯を作ります",
+      "冷蔵庫にある野菜を使って晩御飯を作ります"
+    ]
+  },
+  {
+    "id": "VAL0038",
+    "category": "mixed",
+    "family": "mixed/url",
+    "reading": "https://example.com/v1?a=1&b=2",
+    "accepted": [
+      "https://example.com/v1?a=1&b=2"
+    ]
+  },
+  {
+    "id": "VAL0039",
+    "category": "mixed",
+    "family": "mixed/url",
+    "reading": "http://localhost:8080/",
+    "accepted": [
+      "http://localhost:8080/"
+    ]
+  },
+  {
+    "id": "VAL0040",
+    "category": "numeric",
+    "family": "numeric/clock",
+    "reading": "ごご3じ",
+    "accepted": [
+      "午後3時"
+    ]
+  },
+  {
+    "id": "VAL0041",
+    "category": "numeric",
+    "family": "numeric/clock",
+    "reading": "10じ30ぷん",
+    "accepted": [
+      "10時30分"
+    ]
+  },
+  {
+    "id": "VAL0042",
+    "category": "proper-noun",
+    "family": "proper-noun/tohoku",
+    "reading": "せんだいにすんでいます",
+    "accepted": [
+      "仙台に住んでいます"
+    ]
+  },
+  {
+    "id": "VAL0043",
+    "category": "proper-noun",
+    "family": "proper-noun/tohoku",
+    "reading": "せんだいにすんでいます。",
+    "accepted": [
+      "仙台に住んでいます。"
+    ]
+  },
+  {
+    "id": "VAL0044",
+    "category": "proper-noun",
+    "family": "proper-noun/tohoku",
+    "reading": "「せんだいにすんでいます」",
+    "accepted": [
+      "「仙台に住んでいます」"
+    ]
+  },
+  {
+    "id": "VAL0045",
+    "category": "proper-noun",
+    "family": "proper-noun/tohoku",
+    "reading": "あおもりへいく",
+    "accepted": [
+      "青森へ行く"
+    ]
+  },
+  {
+    "id": "VAL0046",
+    "category": "proper-noun",
+    "family": "proper-noun/tohoku",
+    "reading": "あおもりへいく。",
+    "accepted": [
+      "青森へ行く。"
+    ]
+  },
+  {
+    "id": "VAL0047",
+    "category": "proper-noun",
+    "family": "proper-noun/tohoku",
+    "reading": "「あおもりへいく」",
+    "accepted": [
+      "「青森へ行く」"
+    ]
+  },
+  {
+    "id": "VAL0048",
+    "category": "punctuation",
+    "family": "punctuation/emoji",
+    "reading": "😀ありがとう",
+    "accepted": [
+      "😀ありがとう",
+      "😀有難う"
+    ]
+  },
+  {
+    "id": "VAL0049",
+    "category": "punctuation",
+    "family": "punctuation/emoji",
+    "reading": "おめでとう🎉",
+    "accepted": [
+      "おめでとう🎉",
+      "御目出度う🎉"
+    ]
+  },
+  {
+    "id": "VAL0050",
+    "category": "sentence",
+    "family": "sentence/health",
+    "reading": "はやねはやおきをこころがける",
+    "accepted": [
+      "早寝早起きを心がける"
+    ]
+  },
+  {
+    "id": "VAL0051",
+    "category": "sentence",
+    "family": "sentence/health",
+    "reading": "はやねはやおきをこころがける。",
+    "accepted": [
+      "早寝早起きを心がける。"
+    ]
+  },
+  {
+    "id": "VAL0052",
+    "category": "sentence",
+    "family": "sentence/health",
+    "reading": "「はやねはやおきをこころがける」",
+    "accepted": [
+      "「早寝早起きを心がける」"
+    ]
+  },
+  {
+    "id": "VAL0053",
+    "category": "sentence",
+    "family": "sentence/health",
+    "reading": "まいにちうんどうする",
+    "accepted": [
+      "毎日運動する"
+    ]
+  },
+  {
+    "id": "VAL0054",
+    "category": "sentence",
+    "family": "sentence/health",
+    "reading": "まいにちうんどうする。",
+    "accepted": [
+      "毎日運動する。"
+    ]
+  },
+  {
+    "id": "VAL0055",
+    "category": "sentence",
+    "family": "sentence/health",
+    "reading": "「まいにちうんどうする」",
+    "accepted": [
+      "「毎日運動する」"
+    ]
+  },
+  {
+    "id": "VAL0056",
+    "category": "sentence",
+    "family": "sentence/shopping",
+    "reading": "みせでやさいをかう",
+    "accepted": [
+      "店で野菜を買う"
+    ]
+  },
+  {
+    "id": "VAL0057",
+    "category": "sentence",
+    "family": "sentence/shopping",
+    "reading": "みせでやさいをかう。",
+    "accepted": [
+      "店で野菜を買う。"
+    ]
+  },
+  {
+    "id": "VAL0058",
+    "category": "sentence",
+    "family": "sentence/shopping",
+    "reading": "「みせでやさいをかう」",
+    "accepted": [
+      "「店で野菜を買う」"
+    ]
+  },
+  {
+    "id": "VAL0059",
+    "category": "sentence",
+    "family": "sentence/shopping",
+    "reading": "ねだんをひかくする",
+    "accepted": [
+      "値段を比較する"
+    ]
+  },
+  {
+    "id": "VAL0060",
+    "category": "sentence",
+    "family": "sentence/shopping",
+    "reading": "ねだんをひかくする。",
+    "accepted": [
+      "値段を比較する。"
+    ]
+  },
+  {
+    "id": "VAL0061",
+    "category": "sentence",
+    "family": "sentence/shopping",
+    "reading": "「ねだんをひかくする」",
+    "accepted": [
+      "「値段を比較する」"
+    ]
+  },
+  {
+    "id": "VAL0062",
+    "category": "unknown",
+    "family": "unknown/ascii-unknown",
+    "reading": "qzxvJK",
+    "accepted": [
+      "qzxvJK"
+    ]
+  },
+  {
+    "id": "VAL0063",
+    "category": "unknown",
+    "family": "unknown/ascii-unknown",
+    "reading": "zzqv_2026",
+    "accepted": [
+      "zzqv_2026"
+    ]
+  },
+  {
+    "id": "VAL0064",
+    "category": "word",
+    "family": "word/astronomy",
+    "reading": "うちゅう",
+    "accepted": [
+      "宇宙"
+    ]
+  },
+  {
+    "id": "VAL0065",
+    "category": "word",
+    "family": "word/astronomy",
+    "reading": "うちゅう。",
+    "accepted": [
+      "宇宙。"
+    ]
+  },
+  {
+    "id": "VAL0066",
+    "category": "word",
+    "family": "word/astronomy",
+    "reading": "「うちゅう」",
+    "accepted": [
+      "「宇宙」"
+    ]
+  },
+  {
+    "id": "VAL0067",
+    "category": "word",
+    "family": "word/astronomy",
+    "reading": "じゅうりょく",
+    "accepted": [
+      "重力"
+    ]
+  },
+  {
+    "id": "VAL0068",
+    "category": "word",
+    "family": "word/astronomy",
+    "reading": "じゅうりょく。",
+    "accepted": [
+      "重力。"
+    ]
+  },
+  {
+    "id": "VAL0069",
+    "category": "word",
+    "family": "word/astronomy",
+    "reading": "「じゅうりょく」",
+    "accepted": [
+      "「重力」"
+    ]
+  },
+  {
+    "id": "VAL0070",
+    "category": "word",
+    "family": "word/cooking",
+    "reading": "ちょうり",
+    "accepted": [
+      "調理"
+    ]
+  },
+  {
+    "id": "VAL0071",
+    "category": "word",
+    "family": "word/cooking",
+    "reading": "ちょうり。",
+    "accepted": [
+      "調理。"
+    ]
+  },
+  {
+    "id": "VAL0072",
+    "category": "word",
+    "family": "word/cooking",
+    "reading": "「ちょうり」",
+    "accepted": [
+      "「調理」"
+    ]
+  },
+  {
+    "id": "VAL0073",
+    "category": "word",
+    "family": "word/cooking",
+    "reading": "ちょうみりょう",
+    "accepted": [
+      "調味料"
+    ]
+  },
+  {
+    "id": "VAL0074",
+    "category": "word",
+    "family": "word/cooking",
+    "reading": "ちょうみりょう。",
+    "accepted": [
+      "調味料。"
+    ]
+  },
+  {
+    "id": "VAL0075",
+    "category": "word",
+    "family": "word/cooking",
+    "reading": "「ちょうみりょう」",
+    "accepted": [
+      "「調味料」"
+    ]
+  }
+]

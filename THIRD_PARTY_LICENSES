@@ -1,0 +1,20 @@
+Third-party notices for OreoreIME
+
+Original code: Copyright (c) 2026 myzkey. MIT license: LICENSE.
+
+Sparkle 2.11.1: MIT and bundled notices, Licenses/Sparkle.txt.
+Pinned Swift dependency: Package.resolved.
+
+Rust dependencies: Packages/CorpusIME/Cargo.lock.
+Complete crate notices and declarations: Licenses/rust/manifest.json.
+
+Dictionary and model sources: NWJC public surface frequencies (CC BY 4.0),
+official UniDic 2025.12 (BSD option), and Japanese Wikipedia text
+(CC BY-SA / GFDL as declared by its distributors).
+Exact source revisions, URLs, hashes: Data/sources.lock.json.
+Attribution, modifications and conditions: Licenses/README.md.
+
+Anthy public-domain evaluation text: Licenses/Anthy-corpus-notice.md.
+
+Source downloads, generated dictionaries and model weights are not included
+in this repository. Their source conditions continue to apply to derivatives.

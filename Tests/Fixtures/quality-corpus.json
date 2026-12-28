@@ -1,0 +1,1180 @@
+[
+  {
+    "id": "QUAL001",
+    "category": "word",
+    "reading": "そしき",
+    "accepted": [
+      "組織"
+    ]
+  },
+  {
+    "id": "QUAL002",
+    "category": "word",
+    "reading": "まーじ",
+    "accepted": [
+      "マージ"
+    ]
+  },
+  {
+    "id": "QUAL003",
+    "category": "word",
+    "reading": "こーひー",
+    "accepted": [
+      "コーヒー"
+    ]
+  },
+  {
+    "id": "QUAL004",
+    "category": "word",
+    "reading": "すーぱー",
+    "accepted": [
+      "スーパー"
+    ]
+  },
+  {
+    "id": "QUAL005",
+    "category": "word",
+    "reading": "らーめん",
+    "accepted": [
+      "ラーメン"
+    ]
+  },
+  {
+    "id": "QUAL006",
+    "category": "word",
+    "reading": "にほん",
+    "accepted": [
+      "日本"
+    ]
+  },
+  {
+    "id": "QUAL007",
+    "category": "word",
+    "reading": "とうきょう",
+    "accepted": [
+      "東京"
+    ]
+  },
+  {
+    "id": "QUAL008",
+    "category": "word",
+    "reading": "がっこう",
+    "accepted": [
+      "学校"
+    ]
+  },
+  {
+    "id": "QUAL009",
+    "category": "word",
+    "reading": "にほんご",
+    "accepted": [
+      "日本語"
+    ]
+  },
+  {
+    "id": "QUAL010",
+    "category": "word",
+    "reading": "かいぎ",
+    "accepted": [
+      "会議"
+    ]
+  },
+  {
+    "id": "QUAL011",
+    "category": "word",
+    "reading": "かいしゃ",
+    "accepted": [
+      "会社"
+    ]
+  },
+  {
+    "id": "QUAL012",
+    "category": "word",
+    "reading": "かんじ",
+    "accepted": [
+      "漢字"
+    ]
+  },
+  {
+    "id": "QUAL013",
+    "category": "word",
+    "reading": "へんかん",
+    "accepted": [
+      "変換"
+    ]
+  },
+  {
+    "id": "QUAL014",
+    "category": "word",
+    "reading": "にゅうりょく",
+    "accepted": [
+      "入力"
+    ]
+  },
+  {
+    "id": "QUAL015",
+    "category": "word",
+    "reading": "じかん",
+    "accepted": [
+      "時間"
+    ]
+  },
+  {
+    "id": "QUAL016",
+    "category": "word",
+    "reading": "きょう",
+    "accepted": [
+      "今日"
+    ]
+  },
+  {
+    "id": "QUAL017",
+    "category": "word",
+    "reading": "あした",
+    "accepted": [
+      "明日"
+    ]
+  },
+  {
+    "id": "QUAL018",
+    "category": "word",
+    "reading": "きのう",
+    "accepted": [
+      "昨日"
+    ]
+  },
+  {
+    "id": "QUAL019",
+    "category": "word",
+    "reading": "しんぶん",
+    "accepted": [
+      "新聞"
+    ]
+  },
+  {
+    "id": "QUAL020",
+    "category": "word",
+    "reading": "でんわ",
+    "accepted": [
+      "電話"
+    ]
+  },
+  {
+    "id": "QUAL021",
+    "category": "word",
+    "reading": "びょういん",
+    "accepted": [
+      "病院"
+    ]
+  },
+  {
+    "id": "QUAL022",
+    "category": "word",
+    "reading": "しゃしん",
+    "accepted": [
+      "写真"
+    ]
+  },
+  {
+    "id": "QUAL023",
+    "category": "word",
+    "reading": "りょこう",
+    "accepted": [
+      "旅行"
+    ]
+  },
+  {
+    "id": "QUAL024",
+    "category": "word",
+    "reading": "きょうしつ",
+    "accepted": [
+      "教室"
+    ]
+  },
+  {
+    "id": "QUAL025",
+    "category": "word",
+    "reading": "ぱそこん",
+    "accepted": [
+      "パソコン"
+    ]
+  },
+  {
+    "id": "QUAL026",
+    "category": "word",
+    "reading": "こんぴゅーたー",
+    "accepted": [
+      "コンピューター"
+    ]
+  },
+  {
+    "id": "QUAL027",
+    "category": "word",
+    "reading": "けーき",
+    "accepted": [
+      "ケーキ"
+    ]
+  },
+  {
+    "id": "QUAL028",
+    "category": "word",
+    "reading": "ぼーる",
+    "accepted": [
+      "ボール"
+    ]
+  },
+  {
+    "id": "QUAL029",
+    "category": "word",
+    "reading": "かいはつ",
+    "accepted": [
+      "開発"
+    ]
+  },
+  {
+    "id": "QUAL030",
+    "category": "word",
+    "reading": "せってい",
+    "accepted": [
+      "設定"
+    ]
+  },
+  {
+    "id": "QUAL031",
+    "category": "word",
+    "reading": "ほぞん",
+    "accepted": [
+      "保存"
+    ]
+  },
+  {
+    "id": "QUAL032",
+    "category": "word",
+    "reading": "さくじょ",
+    "accepted": [
+      "削除"
+    ]
+  },
+  {
+    "id": "QUAL033",
+    "category": "word",
+    "reading": "けんさく",
+    "accepted": [
+      "検索"
+    ]
+  },
+  {
+    "id": "QUAL034",
+    "category": "word",
+    "reading": "じしょ",
+    "accepted": [
+      "辞書"
+    ]
+  },
+  {
+    "id": "QUAL035",
+    "category": "word",
+    "reading": "がめん",
+    "accepted": [
+      "画面"
+    ]
+  },
+  {
+    "id": "QUAL036",
+    "category": "word",
+    "reading": "もじ",
+    "accepted": [
+      "文字"
+    ]
+  },
+  {
+    "id": "QUAL037",
+    "category": "word",
+    "reading": "じょうほう",
+    "accepted": [
+      "情報"
+    ]
+  },
+  {
+    "id": "QUAL038",
+    "category": "word",
+    "reading": "しごと",
+    "accepted": [
+      "仕事"
+    ]
+  },
+  {
+    "id": "QUAL039",
+    "category": "word",
+    "reading": "でんしゃ",
+    "accepted": [
+      "電車"
+    ]
+  },
+  {
+    "id": "QUAL040",
+    "category": "word",
+    "reading": "えき",
+    "accepted": [
+      "駅"
+    ]
+  },
+  {
+    "id": "QUAL041",
+    "category": "word",
+    "reading": "てんき",
+    "accepted": [
+      "天気"
+    ]
+  },
+  {
+    "id": "QUAL042",
+    "category": "word",
+    "reading": "あめ",
+    "accepted": [
+      "雨"
+    ]
+  },
+  {
+    "id": "QUAL043",
+    "category": "word",
+    "reading": "やま",
+    "accepted": [
+      "山"
+    ]
+  },
+  {
+    "id": "QUAL044",
+    "category": "word",
+    "reading": "かわ",
+    "accepted": [
+      "川"
+    ]
+  },
+  {
+    "id": "QUAL045",
+    "category": "word",
+    "reading": "うみ",
+    "accepted": [
+      "海"
+    ]
+  },
+  {
+    "id": "QUAL046",
+    "category": "word",
+    "reading": "かぞく",
+    "accepted": [
+      "家族"
+    ]
+  },
+  {
+    "id": "QUAL047",
+    "category": "word",
+    "reading": "ともだち",
+    "accepted": [
+      "友達"
+    ]
+  },
+  {
+    "id": "QUAL048",
+    "category": "word",
+    "reading": "せんせい",
+    "accepted": [
+      "先生"
+    ]
+  },
+  {
+    "id": "QUAL049",
+    "category": "word",
+    "reading": "がくせい",
+    "accepted": [
+      "学生"
+    ]
+  },
+  {
+    "id": "QUAL050",
+    "category": "word",
+    "reading": "だいがく",
+    "accepted": [
+      "大学"
+    ]
+  },
+  {
+    "id": "QUAL051",
+    "category": "word",
+    "reading": "としょかん",
+    "accepted": [
+      "図書館"
+    ]
+  },
+  {
+    "id": "QUAL052",
+    "category": "word",
+    "reading": "じゅうしょ",
+    "accepted": [
+      "住所"
+    ]
+  },
+  {
+    "id": "QUAL053",
+    "category": "word",
+    "reading": "なまえ",
+    "accepted": [
+      "名前"
+    ]
+  },
+  {
+    "id": "QUAL054",
+    "category": "word",
+    "reading": "でんしめーる",
+    "accepted": [
+      "電子メール"
+    ]
+  },
+  {
+    "id": "QUAL055",
+    "category": "word",
+    "reading": "ぷろぐらむ",
+    "accepted": [
+      "プログラム"
+    ]
+  },
+  {
+    "id": "QUAL056",
+    "category": "word",
+    "reading": "ふぁいる",
+    "accepted": [
+      "ファイル"
+    ]
+  },
+  {
+    "id": "QUAL057",
+    "category": "word",
+    "reading": "さーばー",
+    "accepted": [
+      "サーバー"
+    ]
+  },
+  {
+    "id": "QUAL058",
+    "category": "word",
+    "reading": "ねっとわーく",
+    "accepted": [
+      "ネットワーク"
+    ]
+  },
+  {
+    "id": "QUAL059",
+    "category": "word",
+    "reading": "せきゅりてぃ",
+    "accepted": [
+      "セキュリティ"
+    ]
+  },
+  {
+    "id": "QUAL060",
+    "category": "word",
+    "reading": "ばっくあっぷ",
+    "accepted": [
+      "バックアップ"
+    ]
+  },
+  {
+    "id": "QUAL061",
+    "category": "homophone",
+    "reading": "はし",
+    "accepted": [
+      "橋",
+      "箸",
+      "端"
+    ]
+  },
+  {
+    "id": "QUAL062",
+    "category": "homophone",
+    "reading": "かみ",
+    "accepted": [
+      "紙",
+      "神",
+      "髪"
+    ]
+  },
+  {
+    "id": "QUAL063",
+    "category": "homophone",
+    "reading": "あめ",
+    "accepted": [
+      "雨",
+      "飴"
+    ]
+  },
+  {
+    "id": "QUAL064",
+    "category": "homophone",
+    "reading": "くも",
+    "accepted": [
+      "雲",
+      "蜘蛛"
+    ]
+  },
+  {
+    "id": "QUAL065",
+    "category": "homophone",
+    "reading": "きしゃ",
+    "accepted": [
+      "記者",
+      "汽車",
+      "貴社"
+    ]
+  },
+  {
+    "id": "QUAL066",
+    "category": "homophone",
+    "reading": "こうせい",
+    "accepted": [
+      "構成",
+      "校正",
+      "公正",
+      "更生"
+    ]
+  },
+  {
+    "id": "QUAL067",
+    "category": "homophone",
+    "reading": "へんしゅう",
+    "accepted": [
+      "編集"
+    ]
+  },
+  {
+    "id": "QUAL068",
+    "category": "homophone",
+    "reading": "かんしょう",
+    "accepted": [
+      "鑑賞",
+      "干渉",
+      "観賞"
+    ]
+  },
+  {
+    "id": "QUAL069",
+    "category": "homophone",
+    "reading": "しょうがい",
+    "accepted": [
+      "障害",
+      "生涯"
+    ]
+  },
+  {
+    "id": "QUAL070",
+    "category": "homophone",
+    "reading": "かいとう",
+    "accepted": [
+      "回答",
+      "解答",
+      "解凍"
+    ]
+  },
+  {
+    "id": "QUAL071",
+    "category": "inflection",
+    "reading": "よむ",
+    "accepted": [
+      "読む"
+    ]
+  },
+  {
+    "id": "QUAL072",
+    "category": "inflection",
+    "reading": "よみます",
+    "accepted": [
+      "読みます"
+    ]
+  },
+  {
+    "id": "QUAL073",
+    "category": "inflection",
+    "reading": "よみました",
+    "accepted": [
+      "読みました"
+    ]
+  },
+  {
+    "id": "QUAL074",
+    "category": "inflection",
+    "reading": "よんだ",
+    "accepted": [
+      "読んだ"
+    ]
+  },
+  {
+    "id": "QUAL075",
+    "category": "inflection",
+    "reading": "よんで",
+    "accepted": [
+      "読んで"
+    ]
+  },
+  {
+    "id": "QUAL076",
+    "category": "inflection",
+    "reading": "よまない",
+    "accepted": [
+      "読まない"
+    ]
+  },
+  {
+    "id": "QUAL077",
+    "category": "inflection",
+    "reading": "かいた",
+    "accepted": [
+      "書いた"
+    ]
+  },
+  {
+    "id": "QUAL078",
+    "category": "inflection",
+    "reading": "かいて",
+    "accepted": [
+      "書いて"
+    ]
+  },
+  {
+    "id": "QUAL079",
+    "category": "inflection",
+    "reading": "かきます",
+    "accepted": [
+      "書きます"
+    ]
+  },
+  {
+    "id": "QUAL080",
+    "category": "inflection",
+    "reading": "はなした",
+    "accepted": [
+      "話した"
+    ]
+  },
+  {
+    "id": "QUAL081",
+    "category": "inflection",
+    "reading": "はなします",
+    "accepted": [
+      "話します"
+    ]
+  },
+  {
+    "id": "QUAL082",
+    "category": "inflection",
+    "reading": "たべる",
+    "accepted": [
+      "食べる"
+    ]
+  },
+  {
+    "id": "QUAL083",
+    "category": "inflection",
+    "reading": "たべました",
+    "accepted": [
+      "食べました"
+    ]
+  },
+  {
+    "id": "QUAL084",
+    "category": "inflection",
+    "reading": "たべない",
+    "accepted": [
+      "食べない"
+    ]
+  },
+  {
+    "id": "QUAL085",
+    "category": "inflection",
+    "reading": "みています",
+    "accepted": [
+      "見ています"
+    ]
+  },
+  {
+    "id": "QUAL086",
+    "category": "inflection",
+    "reading": "いった",
+    "accepted": [
+      "行った"
+    ]
+  },
+  {
+    "id": "QUAL087",
+    "category": "inflection",
+    "reading": "いきます",
+    "accepted": [
+      "行きます"
+    ]
+  },
+  {
+    "id": "QUAL088",
+    "category": "inflection",
+    "reading": "きました",
+    "accepted": [
+      "来ました"
+    ]
+  },
+  {
+    "id": "QUAL089",
+    "category": "inflection",
+    "reading": "きます",
+    "accepted": [
+      "来ます"
+    ]
+  },
+  {
+    "id": "QUAL090",
+    "category": "inflection",
+    "reading": "しました",
+    "accepted": [
+      "しました"
+    ]
+  },
+  {
+    "id": "QUAL091",
+    "category": "inflection",
+    "reading": "あたらしい",
+    "accepted": [
+      "新しい"
+    ]
+  },
+  {
+    "id": "QUAL092",
+    "category": "inflection",
+    "reading": "あたらしく",
+    "accepted": [
+      "新しく"
+    ]
+  },
+  {
+    "id": "QUAL093",
+    "category": "inflection",
+    "reading": "あたらしかった",
+    "accepted": [
+      "新しかった"
+    ]
+  },
+  {
+    "id": "QUAL094",
+    "category": "inflection",
+    "reading": "たかい",
+    "accepted": [
+      "高い"
+    ]
+  },
+  {
+    "id": "QUAL095",
+    "category": "inflection",
+    "reading": "たかかった",
+    "accepted": [
+      "高かった"
+    ]
+  },
+  {
+    "id": "QUAL096",
+    "category": "sentence",
+    "reading": "きょうはいいてんきです",
+    "accepted": [
+      "今日はいい天気です"
+    ]
+  },
+  {
+    "id": "QUAL097",
+    "category": "sentence",
+    "reading": "あしたはあめです",
+    "accepted": [
+      "明日は雨です"
+    ]
+  },
+  {
+    "id": "QUAL098",
+    "category": "sentence",
+    "reading": "きのうはやすみでした",
+    "accepted": [
+      "昨日は休みでした"
+    ]
+  },
+  {
+    "id": "QUAL099",
+    "category": "sentence",
+    "reading": "わたしはがくせいです",
+    "accepted": [
+      "私は学生です"
+    ]
+  },
+  {
+    "id": "QUAL100",
+    "category": "sentence",
+    "reading": "にほんごをべんきょうします",
+    "accepted": [
+      "日本語を勉強します"
+    ]
+  },
+  {
+    "id": "QUAL101",
+    "category": "sentence",
+    "reading": "がっこうにいきます",
+    "accepted": [
+      "学校に行きます"
+    ]
+  },
+  {
+    "id": "QUAL102",
+    "category": "sentence",
+    "reading": "でんしゃでかいしゃにいく",
+    "accepted": [
+      "電車で会社に行く"
+    ]
+  },
+  {
+    "id": "QUAL103",
+    "category": "sentence",
+    "reading": "とうきょうにすんでいます",
+    "accepted": [
+      "東京に住んでいます"
+    ]
+  },
+  {
+    "id": "QUAL104",
+    "category": "sentence",
+    "reading": "ほんをよみます",
+    "accepted": [
+      "本を読みます"
+    ]
+  },
+  {
+    "id": "QUAL105",
+    "category": "sentence",
+    "reading": "しんぶんをよんだ",
+    "accepted": [
+      "新聞を読んだ"
+    ]
+  },
+  {
+    "id": "QUAL106",
+    "category": "sentence",
+    "reading": "てがみをかきました",
+    "accepted": [
+      "手紙を書きました"
+    ]
+  },
+  {
+    "id": "QUAL107",
+    "category": "sentence",
+    "reading": "ごはんをたべました",
+    "accepted": [
+      "ご飯を食べました"
+    ]
+  },
+  {
+    "id": "QUAL108",
+    "category": "sentence",
+    "reading": "こーひーをのみます",
+    "accepted": [
+      "コーヒーを飲みます"
+    ]
+  },
+  {
+    "id": "QUAL109",
+    "category": "sentence",
+    "reading": "あたらしいふぁいるをほぞんする",
+    "accepted": [
+      "新しいファイルを保存する"
+    ]
+  },
+  {
+    "id": "QUAL110",
+    "category": "sentence",
+    "reading": "ふぁいるをさくじょします",
+    "accepted": [
+      "ファイルを削除します"
+    ]
+  },
+  {
+    "id": "QUAL111",
+    "category": "sentence",
+    "reading": "せっていをへんこうする",
+    "accepted": [
+      "設定を変更する"
+    ]
+  },
+  {
+    "id": "QUAL112",
+    "category": "sentence",
+    "reading": "じしょにたんごをとうろくする",
+    "accepted": [
+      "辞書に単語を登録する"
+    ]
+  },
+  {
+    "id": "QUAL113",
+    "category": "sentence",
+    "reading": "にゅうりょくしたもじをへんかんする",
+    "accepted": [
+      "入力した文字を変換する"
+    ]
+  },
+  {
+    "id": "QUAL114",
+    "category": "sentence",
+    "reading": "かいぎのじかんをかくにんする",
+    "accepted": [
+      "会議の時間を確認する"
+    ]
+  },
+  {
+    "id": "QUAL115",
+    "category": "sentence",
+    "reading": "あしたのかいぎはごごです",
+    "accepted": [
+      "明日の会議は午後です"
+    ]
+  },
+  {
+    "id": "QUAL116",
+    "category": "sentence",
+    "reading": "ともだちとりょこうにいく",
+    "accepted": [
+      "友達と旅行に行く"
+    ]
+  },
+  {
+    "id": "QUAL117",
+    "category": "sentence",
+    "reading": "びょういんでせんせいにはなした",
+    "accepted": [
+      "病院で先生に話した"
+    ]
+  },
+  {
+    "id": "QUAL118",
+    "category": "sentence",
+    "reading": "としょかんでほんをかりる",
+    "accepted": [
+      "図書館で本を借りる"
+    ]
+  },
+  {
+    "id": "QUAL119",
+    "category": "sentence",
+    "reading": "なまえとじゅうしょをかいてください",
+    "accepted": [
+      "名前と住所を書いてください"
+    ]
+  },
+  {
+    "id": "QUAL120",
+    "category": "sentence",
+    "reading": "しゃしんをとりました",
+    "accepted": [
+      "写真を撮りました"
+    ]
+  },
+  {
+    "id": "QUAL121",
+    "category": "sentence",
+    "reading": "にほんのぶんかをまなぶ",
+    "accepted": [
+      "日本の文化を学ぶ"
+    ]
+  },
+  {
+    "id": "QUAL122",
+    "category": "sentence",
+    "reading": "このぷろぐらむははやいです",
+    "accepted": [
+      "このプログラムは速いです"
+    ]
+  },
+  {
+    "id": "QUAL123",
+    "category": "sentence",
+    "reading": "さーばーをさいきどうする",
+    "accepted": [
+      "サーバーを再起動する"
+    ]
+  },
+  {
+    "id": "QUAL124",
+    "category": "sentence",
+    "reading": "えきまであるきます",
+    "accepted": [
+      "駅まで歩きます"
+    ]
+  },
+  {
+    "id": "QUAL125",
+    "category": "sentence",
+    "reading": "かぞくとごはんをたべる",
+    "accepted": [
+      "家族とご飯を食べる"
+    ]
+  },
+  {
+    "id": "QUAL126",
+    "category": "sentence",
+    "reading": "けんさくけっかをひょうじする",
+    "accepted": [
+      "検索結果を表示する"
+    ]
+  },
+  {
+    "id": "QUAL127",
+    "category": "sentence",
+    "reading": "へんかんこうほをえらぶ",
+    "accepted": [
+      "変換候補を選ぶ"
+    ]
+  },
+  {
+    "id": "QUAL128",
+    "category": "sentence",
+    "reading": "このじょうほうはただしい",
+    "accepted": [
+      "この情報は正しい"
+    ]
+  },
+  {
+    "id": "QUAL129",
+    "category": "sentence",
+    "reading": "にほんごのにゅうりょく",
+    "accepted": [
+      "日本語の入力"
+    ]
+  },
+  {
+    "id": "QUAL130",
+    "category": "sentence",
+    "reading": "がっこうのせんせい",
+    "accepted": [
+      "学校の先生"
+    ]
+  },
+  {
+    "id": "QUAL131",
+    "category": "sentence",
+    "reading": "かいしゃのじゅうしょ",
+    "accepted": [
+      "会社の住所"
+    ]
+  },
+  {
+    "id": "QUAL132",
+    "category": "sentence",
+    "reading": "でんわばんごうをおしえてください",
+    "accepted": [
+      "電話番号を教えてください"
+    ]
+  },
+  {
+    "id": "QUAL133",
+    "category": "sentence",
+    "reading": "あたらしいじしょをつくる",
+    "accepted": [
+      "新しい辞書を作る"
+    ]
+  },
+  {
+    "id": "QUAL134",
+    "category": "sentence",
+    "reading": "きょうもしごとをします",
+    "accepted": [
+      "今日も仕事をします"
+    ]
+  },
+  {
+    "id": "QUAL135",
+    "category": "sentence",
+    "reading": "しごとがおわりました",
+    "accepted": [
+      "仕事が終わりました"
+    ]
+  },
+  {
+    "id": "QUAL136",
+    "category": "unknown-symbol",
+    "reading": "ほげぴよ",
+    "accepted": [
+      "ほげぴよ",
+      "ホゲピヨ"
+    ]
+  },
+  {
+    "id": "QUAL137",
+    "category": "unknown-symbol",
+    "reading": "ぬめらぞぴ",
+    "accepted": [
+      "ぬめらぞぴ",
+      "ヌメラゾピ"
+    ]
+  },
+  {
+    "id": "QUAL138",
+    "category": "unknown-symbol",
+    "reading": "abcXYZ",
+    "accepted": [
+      "abcXYZ"
+    ]
+  },
+  {
+    "id": "QUAL139",
+    "category": "unknown-symbol",
+    "reading": "2026",
+    "accepted": [
+      "2026"
+    ]
+  },
+  {
+    "id": "QUAL140",
+    "category": "unknown-symbol",
+    "reading": "へんかん、にゅうりょく。",
+    "accepted": [
+      "変換、入力。"
+    ]
+  },
+  {
+    "id": "QUAL141",
+    "category": "unknown-symbol",
+    "reading": "ふぁいる123",
+    "accepted": [
+      "ファイル123"
+    ]
+  },
+  {
+    "id": "QUAL142",
+    "category": "unknown-symbol",
+    "reading": "にほんごIME",
+    "accepted": [
+      "日本語IME"
+    ]
+  },
+  {
+    "id": "QUAL143",
+    "category": "unknown-symbol",
+    "reading": "しごと、おわり。",
+    "accepted": [
+      "仕事、終わり。"
+    ]
+  },
+  {
+    "id": "QUAL144",
+    "category": "unknown-symbol",
+    "reading": "めーる@example.com",
+    "accepted": [
+      "メール@example.com"
+    ]
+  },
+  {
+    "id": "QUAL145",
+    "category": "unknown-symbol",
+    "reading": "😀にほん",
+    "accepted": [
+      "😀日本"
+    ]
+  }
+]

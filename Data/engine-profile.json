@@ -1,0 +1,51 @@
+{
+  "short_weights": [
+    1,
+    1.5,
+    3,
+    1,
+    1,
+    2,
+    -1,
+    0,
+    1,
+    1
+  ],
+  "long_weights": [
+    1,
+    1.5,
+    4,
+    1,
+    1,
+    2,
+    -1,
+    0,
+    0.5,
+    1
+  ],
+  "short_length": 8,
+  "orthography_temperature": 0.93,
+  "orthography_mode": "lemma",
+  "metal_cache_bytes": 134217728,
+  "dictionary": "build/data/engine/dictionary",
+  "model": "build/data/engine/neural",
+  "orthography_model": "build/data/engine/orthography",
+  "base_arguments": [
+    "--dictionary",
+    "build/data/engine/dictionary",
+    "--context-model",
+    "build/data/engine/context/context.bin",
+    "--word-model",
+    "build/data/engine/word/wordlm.bin",
+    "--content-word-model",
+    "build/data/engine/content/wordlm.bin",
+    "--weights",
+    "[1,1.5,4,2,2,2,-1,0,0]",
+    "--unknown-threshold",
+    "14",
+    "--short-weights",
+    "[1,1.5,4,2,2,2,-1,0,0]",
+    "--short-length",
+    "8"
+  ]
+}

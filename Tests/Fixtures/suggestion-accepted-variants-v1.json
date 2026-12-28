@@ -1,0 +1,922 @@
+[
+  {
+    "id": "KEEP-001",
+    "category": "observed-valid-alternative",
+    "reading": "ほーむぺーじ",
+    "accepted": [
+      "ホーム頁"
+    ]
+  },
+  {
+    "id": "KEEP-002",
+    "category": "observed-valid-alternative",
+    "reading": "ほーむぺーじ",
+    "accepted": [
+      "Home頁"
+    ]
+  },
+  {
+    "id": "KEEP-003",
+    "category": "observed-valid-alternative",
+    "reading": "ほーむぺーじ",
+    "accepted": [
+      "HOME頁"
+    ]
+  },
+  {
+    "id": "KEEP-004",
+    "category": "observed-valid-alternative",
+    "reading": "ほーむぺーじ",
+    "accepted": [
+      "home頁"
+    ]
+  },
+  {
+    "id": "KEEP-005",
+    "category": "observed-valid-alternative",
+    "reading": "めもり",
+    "accepted": [
+      "目盛り"
+    ]
+  },
+  {
+    "id": "KEEP-006",
+    "category": "observed-valid-alternative",
+    "reading": "めもり",
+    "accepted": [
+      "目盛"
+    ]
+  },
+  {
+    "id": "KEEP-007",
+    "category": "observed-valid-alternative",
+    "reading": "めもり",
+    "accepted": [
+      "メモり"
+    ]
+  },
+  {
+    "id": "KEEP-008",
+    "category": "observed-valid-alternative",
+    "reading": "えんじん",
+    "accepted": [
+      "円陣"
+    ]
+  },
+  {
+    "id": "KEEP-009",
+    "category": "observed-valid-alternative",
+    "reading": "えんじん",
+    "accepted": [
+      "猿人"
+    ]
+  },
+  {
+    "id": "KEEP-010",
+    "category": "observed-valid-alternative",
+    "reading": "こーひー",
+    "accepted": [
+      "珈琲"
+    ]
+  },
+  {
+    "id": "KEEP-011",
+    "category": "observed-valid-alternative",
+    "reading": "らーめん",
+    "accepted": [
+      "拉麺"
+    ]
+  },
+  {
+    "id": "KEEP-012",
+    "category": "observed-valid-alternative",
+    "reading": "ぱん",
+    "accepted": [
+      "版"
+    ]
+  },
+  {
+    "id": "KEEP-013",
+    "category": "observed-valid-alternative",
+    "reading": "ぱん",
+    "accepted": [
+      "班"
+    ]
+  },
+  {
+    "id": "KEEP-014",
+    "category": "observed-valid-alternative",
+    "reading": "ぱん",
+    "accepted": [
+      "麪包"
+    ]
+  },
+  {
+    "id": "KEEP-015",
+    "category": "observed-valid-alternative",
+    "reading": "ぱん",
+    "accepted": [
+      "麵麭"
+    ]
+  },
+  {
+    "id": "KEEP-016",
+    "category": "observed-valid-alternative",
+    "reading": "ほてる",
+    "accepted": [
+      "火照る"
+    ]
+  },
+  {
+    "id": "KEEP-017",
+    "category": "observed-valid-alternative",
+    "reading": "ほてる",
+    "accepted": [
+      "熱る"
+    ]
+  },
+  {
+    "id": "KEEP-018",
+    "category": "observed-valid-alternative",
+    "reading": "こめんと",
+    "accepted": [
+      "湖面と"
+    ]
+  },
+  {
+    "id": "KEEP-019",
+    "category": "observed-valid-alternative",
+    "reading": "さらだ",
+    "accepted": [
+      "皿だ"
+    ]
+  },
+  {
+    "id": "KEEP-020",
+    "category": "observed-valid-alternative",
+    "reading": "さらだ",
+    "accepted": [
+      "更だ"
+    ]
+  },
+  {
+    "id": "KEEP-021",
+    "category": "observed-valid-alternative",
+    "reading": "さらだ",
+    "accepted": [
+      "沙羅だ"
+    ]
+  },
+  {
+    "id": "KEEP-022",
+    "category": "observed-valid-alternative",
+    "reading": "こんびに",
+    "accepted": [
+      "コンビに"
+    ]
+  },
+  {
+    "id": "KEEP-023",
+    "category": "observed-valid-alternative",
+    "reading": "ぼたん",
+    "accepted": [
+      "牡丹"
+    ]
+  },
+  {
+    "id": "KEEP-024",
+    "category": "observed-valid-alternative",
+    "reading": "ぼたん",
+    "accepted": [
+      "釦"
+    ]
+  },
+  {
+    "id": "KEEP-025",
+    "category": "observed-valid-alternative",
+    "reading": "いんでっくす",
+    "accepted": [
+      "禁書目録"
+    ]
+  },
+  {
+    "id": "KEEP-026",
+    "category": "observed-valid-alternative",
+    "reading": "たおる",
+    "accepted": [
+      "手折る"
+    ]
+  },
+  {
+    "id": "KEEP-027",
+    "category": "observed-valid-alternative",
+    "reading": "かめらでとる",
+    "accepted": [
+      "カメラで取る"
+    ]
+  },
+  {
+    "id": "KEEP-028",
+    "category": "observed-valid-alternative",
+    "reading": "かめらでとる",
+    "accepted": [
+      "カメラでとる"
+    ]
+  },
+  {
+    "id": "KEEP-029",
+    "category": "observed-valid-alternative",
+    "reading": "こーとをきる",
+    "accepted": [
+      "コートを切る"
+    ]
+  },
+  {
+    "id": "KEEP-030",
+    "category": "observed-valid-alternative",
+    "reading": "でーた",
+    "accepted": [
+      "でーた"
+    ]
+  },
+  {
+    "id": "KEEP-031",
+    "category": "observed-valid-alternative",
+    "reading": "かえる",
+    "accepted": [
+      "カエル"
+    ]
+  },
+  {
+    "id": "KEEP-032",
+    "category": "observed-valid-alternative",
+    "reading": "どっとねっと",
+    "accepted": [
+      ".net"
+    ]
+  },
+  {
+    "id": "KEEP-033",
+    "category": "observed-valid-alternative",
+    "reading": "ぺーすと",
+    "accepted": [
+      "ペースと"
+    ]
+  },
+  {
+    "id": "KEEP-034",
+    "category": "observed-valid-alternative",
+    "reading": "ぷれぜんと",
+    "accepted": [
+      "プレゼンと"
+    ]
+  },
+  {
+    "id": "KEEP-035",
+    "category": "deferred-do-not-delete",
+    "reading": "すまーとほん",
+    "accepted": [
+      "スマート本"
+    ]
+  },
+  {
+    "id": "KEEP-036",
+    "category": "deferred-do-not-delete",
+    "reading": "すまーとほん",
+    "accepted": [
+      "SMART本"
+    ]
+  },
+  {
+    "id": "KEEP-037",
+    "category": "deferred-do-not-delete",
+    "reading": "すまーとほん",
+    "accepted": [
+      "smart本"
+    ]
+  },
+  {
+    "id": "KEEP-038",
+    "category": "deferred-do-not-delete",
+    "reading": "こんてなー",
+    "accepted": [
+      "今テナー"
+    ]
+  },
+  {
+    "id": "KEEP-039",
+    "category": "deferred-do-not-delete",
+    "reading": "こんてなー",
+    "accepted": [
+      "今てなー"
+    ]
+  },
+  {
+    "id": "KEEP-040",
+    "category": "deferred-do-not-delete",
+    "reading": "すくりーん",
+    "accepted": [
+      "素クリーン"
+    ]
+  },
+  {
+    "id": "KEEP-041",
+    "category": "deferred-do-not-delete",
+    "reading": "すくりーん",
+    "accepted": [
+      "素Clean"
+    ]
+  },
+  {
+    "id": "KEEP-042",
+    "category": "deferred-do-not-delete",
+    "reading": "ろぐいん",
+    "accepted": [
+      "ログ員"
+    ]
+  },
+  {
+    "id": "KEEP-043",
+    "category": "deferred-do-not-delete",
+    "reading": "ろぐいん",
+    "accepted": [
+      "log員"
+    ]
+  },
+  {
+    "id": "KEEP-044",
+    "category": "deferred-do-not-delete",
+    "reading": "ろぐいん",
+    "accepted": [
+      "ログ院"
+    ]
+  },
+  {
+    "id": "KEEP-045",
+    "category": "deferred-do-not-delete",
+    "reading": "ろぐいん",
+    "accepted": [
+      "log院"
+    ]
+  },
+  {
+    "id": "KEEP-046",
+    "category": "deferred-do-not-delete",
+    "reading": "ろぐいん",
+    "accepted": [
+      "ログ印"
+    ]
+  },
+  {
+    "id": "KEEP-047",
+    "category": "deferred-do-not-delete",
+    "reading": "ろぐいん",
+    "accepted": [
+      "log印"
+    ]
+  },
+  {
+    "id": "KEEP-048",
+    "category": "deferred-do-not-delete",
+    "reading": "でーた",
+    "accepted": [
+      "デーた"
+    ]
+  },
+  {
+    "id": "KEEP-049",
+    "category": "deferred-do-not-delete",
+    "reading": "でーた",
+    "accepted": [
+      "出ーた"
+    ]
+  },
+  {
+    "id": "KEEP-050",
+    "category": "deferred-do-not-delete",
+    "reading": "でーた",
+    "accepted": [
+      "手ーた"
+    ]
+  },
+  {
+    "id": "KEEP-051",
+    "category": "deferred-do-not-delete",
+    "reading": "うぇぶさいと",
+    "accepted": [
+      "Web祭と"
+    ]
+  },
+  {
+    "id": "KEEP-052",
+    "category": "deferred-do-not-delete",
+    "reading": "うぇぶさいと",
+    "accepted": [
+      "WEB祭と"
+    ]
+  },
+  {
+    "id": "KEEP-053",
+    "category": "deferred-do-not-delete",
+    "reading": "うぇぶさいと",
+    "accepted": [
+      "Web際と"
+    ]
+  },
+  {
+    "id": "KEEP-054",
+    "category": "deferred-do-not-delete",
+    "reading": "うぇぶさいと",
+    "accepted": [
+      "web祭と"
+    ]
+  },
+  {
+    "id": "KEEP-055",
+    "category": "deferred-do-not-delete",
+    "reading": "うぇぶさいと",
+    "accepted": [
+      "ウェブ祭と"
+    ]
+  },
+  {
+    "id": "KEEP-056",
+    "category": "deferred-do-not-delete",
+    "reading": "かーてん",
+    "accepted": [
+      "カー店"
+    ]
+  },
+  {
+    "id": "KEEP-057",
+    "category": "deferred-do-not-delete",
+    "reading": "かーてん",
+    "accepted": [
+      "カー展"
+    ]
+  },
+  {
+    "id": "KEEP-058",
+    "category": "deferred-do-not-delete",
+    "reading": "かーてん",
+    "accepted": [
+      "car店"
+    ]
+  },
+  {
+    "id": "KEEP-059",
+    "category": "deferred-do-not-delete",
+    "reading": "かーてん",
+    "accepted": [
+      "car展"
+    ]
+  },
+  {
+    "id": "KEEP-060",
+    "category": "deferred-do-not-delete",
+    "reading": "めんばー",
+    "accepted": [
+      "面バー"
+    ]
+  },
+  {
+    "id": "KEEP-061",
+    "category": "deferred-do-not-delete",
+    "reading": "めんばー",
+    "accepted": [
+      "麺バー"
+    ]
+  },
+  {
+    "id": "KEEP-062",
+    "category": "deferred-do-not-delete",
+    "reading": "まーく",
+    "accepted": [
+      "マー区"
+    ]
+  },
+  {
+    "id": "KEEP-063",
+    "category": "deferred-do-not-delete",
+    "reading": "まーく",
+    "accepted": [
+      "マー句"
+    ]
+  },
+  {
+    "id": "KEEP-064",
+    "category": "deferred-do-not-delete",
+    "reading": "まーく",
+    "accepted": [
+      "マー苦"
+    ]
+  },
+  {
+    "id": "KEEP-065",
+    "category": "deferred-do-not-delete",
+    "reading": "ふぃるた",
+    "accepted": [
+      "フィル田"
+    ]
+  },
+  {
+    "id": "KEEP-066",
+    "category": "deferred-do-not-delete",
+    "reading": "ふぃるた",
+    "accepted": [
+      "フィル他"
+    ]
+  },
+  {
+    "id": "KEEP-067",
+    "category": "deferred-do-not-delete",
+    "reading": "ふぃるた",
+    "accepted": [
+      "フィル多"
+    ]
+  },
+  {
+    "id": "KEEP-068",
+    "category": "deferred-do-not-delete",
+    "reading": "ちょこれーと",
+    "accepted": [
+      "猪口レート"
+    ]
+  },
+  {
+    "id": "KEEP-069",
+    "category": "deferred-do-not-delete",
+    "reading": "りもこん",
+    "accepted": [
+      "リモ懇"
+    ]
+  },
+  {
+    "id": "KEEP-070",
+    "category": "deferred-do-not-delete",
+    "reading": "くらうどか",
+    "accepted": [
+      "クラウドか"
+    ]
+  },
+  {
+    "id": "KEEP-071",
+    "category": "deferred-do-not-delete",
+    "reading": "くらうどか",
+    "accepted": [
+      "クラウド家"
+    ]
+  },
+  {
+    "id": "KEEP-072",
+    "category": "deferred-do-not-delete",
+    "reading": "くらうどか",
+    "accepted": [
+      "クラウド下"
+    ]
+  },
+  {
+    "id": "KEEP-073",
+    "category": "deferred-do-not-delete",
+    "reading": "ぶらうざ",
+    "accepted": [
+      "ブラウ座"
+    ]
+  },
+  {
+    "id": "KEEP-074",
+    "category": "deferred-do-not-delete",
+    "reading": "ぶらうざー",
+    "accepted": [
+      "ブラウ座ー"
+    ]
+  },
+  {
+    "id": "KEEP-075",
+    "category": "deferred-do-not-delete",
+    "reading": "こんぱいら",
+    "accepted": [
+      "コンパ医ら"
+    ]
+  },
+  {
+    "id": "KEEP-076",
+    "category": "deferred-do-not-delete",
+    "reading": "こんぱいら",
+    "accepted": [
+      "コンパ委ら"
+    ]
+  },
+  {
+    "id": "KEEP-077",
+    "category": "deferred-do-not-delete",
+    "reading": "こんぱいらー",
+    "accepted": [
+      "コンパ医らー"
+    ]
+  },
+  {
+    "id": "KEEP-078",
+    "category": "deferred-do-not-delete",
+    "reading": "こんぱいらー",
+    "accepted": [
+      "コンパ委らー"
+    ]
+  },
+  {
+    "id": "KEEP-079",
+    "category": "reviewed-promoted-alternative",
+    "reading": "さーばー",
+    "accepted": [
+      "server"
+    ]
+  },
+  {
+    "id": "KEEP-080",
+    "category": "reviewed-promoted-alternative",
+    "reading": "ねっとわーく",
+    "accepted": [
+      "ねっとわーく"
+    ]
+  },
+  {
+    "id": "KEEP-081",
+    "category": "reviewed-promoted-alternative",
+    "reading": "ぱすわーど",
+    "accepted": [
+      "ぱすわーど"
+    ]
+  },
+  {
+    "id": "KEEP-082",
+    "category": "reviewed-promoted-alternative",
+    "reading": "ふぉるだ",
+    "accepted": [
+      "ふぉるだ"
+    ]
+  },
+  {
+    "id": "KEEP-083",
+    "category": "reviewed-promoted-alternative",
+    "reading": "ふぁいる",
+    "accepted": [
+      "file"
+    ]
+  },
+  {
+    "id": "KEEP-084",
+    "category": "reviewed-promoted-alternative",
+    "reading": "きーぼーど",
+    "accepted": [
+      "きーぼーど"
+    ]
+  },
+  {
+    "id": "KEEP-085",
+    "category": "reviewed-promoted-alternative",
+    "reading": "もにた",
+    "accepted": [
+      "もにた"
+    ]
+  },
+  {
+    "id": "KEEP-086",
+    "category": "reviewed-promoted-alternative",
+    "reading": "ふれーむわーく",
+    "accepted": [
+      "ふれーむわーく"
+    ]
+  },
+  {
+    "id": "KEEP-087",
+    "category": "reviewed-promoted-alternative",
+    "reading": "ふれーむわーく",
+    "accepted": [
+      "framework"
+    ]
+  },
+  {
+    "id": "KEEP-088",
+    "category": "reviewed-promoted-alternative",
+    "reading": "ぱっけーじ",
+    "accepted": [
+      "ぱっけーじ"
+    ]
+  },
+  {
+    "id": "KEEP-089",
+    "category": "reviewed-promoted-alternative",
+    "reading": "きゃっしゅ",
+    "accepted": [
+      "きゃっしゅ"
+    ]
+  },
+  {
+    "id": "KEEP-090",
+    "category": "reviewed-promoted-alternative",
+    "reading": "きゃっしゅ",
+    "accepted": [
+      "cash"
+    ]
+  },
+  {
+    "id": "KEEP-091",
+    "category": "reviewed-promoted-alternative",
+    "reading": "ばーじょん",
+    "accepted": [
+      "version"
+    ]
+  },
+  {
+    "id": "KEEP-092",
+    "category": "reviewed-promoted-alternative",
+    "reading": "ばーじょん",
+    "accepted": [
+      "OreoreIME 0.1"
+    ]
+  },
+  {
+    "id": "KEEP-093",
+    "category": "reviewed-promoted-alternative",
+    "reading": "こんぱいらー",
+    "accepted": [
+      "こんぱいらー"
+    ]
+  },
+  {
+    "id": "KEEP-094",
+    "category": "reviewed-promoted-alternative",
+    "reading": "こんぱいら",
+    "accepted": [
+      "こんぱいら"
+    ]
+  },
+  {
+    "id": "KEEP-095",
+    "category": "reviewed-promoted-alternative",
+    "reading": "めっせーじ",
+    "accepted": [
+      "めっせーじ"
+    ]
+  },
+  {
+    "id": "KEEP-096",
+    "category": "reviewed-promoted-alternative",
+    "reading": "ぷろとこる",
+    "accepted": [
+      "protocol"
+    ]
+  },
+  {
+    "id": "KEEP-097",
+    "category": "reviewed-promoted-alternative",
+    "reading": "おぷしょん",
+    "accepted": [
+      "おぷしょん"
+    ]
+  },
+  {
+    "id": "KEEP-098",
+    "category": "reviewed-promoted-alternative",
+    "reading": "おぷしょん",
+    "accepted": [
+      "option"
+    ]
+  },
+  {
+    "id": "KEEP-099",
+    "category": "reviewed-promoted-alternative",
+    "reading": "だうんろーど",
+    "accepted": [
+      "だうんろーど"
+    ]
+  },
+  {
+    "id": "KEEP-100",
+    "category": "reviewed-promoted-alternative",
+    "reading": "あっぷでーと",
+    "accepted": [
+      "update"
+    ]
+  },
+  {
+    "id": "KEEP-101",
+    "category": "reviewed-promoted-alternative",
+    "reading": "こーひー",
+    "accepted": [
+      "coffee"
+    ]
+  },
+  {
+    "id": "KEEP-102",
+    "category": "reviewed-promoted-alternative",
+    "reading": "らーめん",
+    "accepted": [
+      "老麺"
+    ]
+  },
+  {
+    "id": "KEEP-103",
+    "category": "reviewed-promoted-alternative",
+    "reading": "らーめん",
+    "accepted": [
+      "らー麺"
+    ]
+  },
+  {
+    "id": "KEEP-104",
+    "category": "reviewed-promoted-alternative",
+    "reading": "らーめん",
+    "accepted": [
+      "🍜"
+    ]
+  },
+  {
+    "id": "KEEP-105",
+    "category": "reviewed-promoted-alternative",
+    "reading": "ちょこれーと",
+    "accepted": [
+      "楂古聿"
+    ]
+  },
+  {
+    "id": "KEEP-106",
+    "category": "reviewed-promoted-alternative",
+    "reading": "ちょこれーと",
+    "accepted": [
+      "🍫"
+    ]
+  },
+  {
+    "id": "KEEP-107",
+    "category": "reviewed-promoted-alternative",
+    "reading": "よーぐると",
+    "accepted": [
+      "yogurt"
+    ]
+  },
+  {
+    "id": "KEEP-108",
+    "category": "reviewed-promoted-alternative",
+    "reading": "ぷれぜんと",
+    "accepted": [
+      "ぷれぜんと"
+    ]
+  },
+  {
+    "id": "KEEP-109",
+    "category": "reviewed-promoted-alternative",
+    "reading": "ぷれぜんと",
+    "accepted": [
+      "🎁"
+    ]
+  },
+  {
+    "id": "KEEP-110",
+    "category": "reviewed-promoted-alternative",
+    "reading": "あにめーしょん",
+    "accepted": [
+      "あにめーしょん"
+    ]
+  },
+  {
+    "id": "KEEP-111",
+    "category": "reviewed-promoted-alternative",
+    "reading": "せっしょん",
+    "accepted": [
+      "session"
+    ]
+  },
+  {
+    "id": "KEEP-112",
+    "category": "reviewed-promoted-alternative",
+    "reading": "こーひーをのむ",
+    "accepted": [
+      "コーヒーヲノム"
+    ]
+  },
+  {
+    "id": "KEEP-113",
+    "category": "reviewed-promoted-alternative",
+    "reading": "こーひーをのむ",
+    "accepted": [
+      "こーひーをのむ"
+    ]
+  },
+  {
+    "id": "KEEP-114",
+    "category": "reviewed-promoted-alternative",
+    "reading": "らーめんをたべる",
+    "accepted": [
+      "ラーメンヲタベル"
+    ]
+  },
+  {
+    "id": "KEEP-115",
+    "category": "reviewed-promoted-alternative",
+    "reading": "らーめんをたべる",
+    "accepted": [
+      "らーめんをたべる"
+    ]
+  }
+]

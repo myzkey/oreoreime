@@ -1,0 +1,170 @@
+[
+  {
+    "id": "ENG01",
+    "roman": "soshiki",
+    "reading": "そしき",
+    "surface": "組織"
+  },
+  {
+    "id": "ENG02",
+    "roman": "ma-ji",
+    "reading": "まーじ",
+    "surface": "マージ"
+  },
+  {
+    "id": "ENG03",
+    "roman": "ko-hi-",
+    "reading": "こーひー",
+    "surface": "コーヒー"
+  },
+  {
+    "id": "ENG04",
+    "roman": "su-pa-",
+    "reading": "すーぱー",
+    "surface": "スーパー"
+  },
+  {
+    "id": "ENG05",
+    "roman": "ra-men",
+    "reading": "らーめん",
+    "surface": "ラーメン"
+  },
+  {
+    "id": "ENG06",
+    "roman": "nihon",
+    "reading": "にほん",
+    "surface": "日本"
+  },
+  {
+    "id": "ENG07",
+    "roman": "toukyou",
+    "reading": "とうきょう",
+    "surface": "東京"
+  },
+  {
+    "id": "ENG08",
+    "roman": "gakkou",
+    "reading": "がっこう",
+    "surface": "学校"
+  },
+  {
+    "id": "ENG11",
+    "roman": "nihongo",
+    "reading": "にほんご",
+    "surface": "日本語"
+  },
+  {
+    "id": "ENG12",
+    "roman": "kaigi",
+    "reading": "かいぎ",
+    "surface": "会議"
+  },
+  {
+    "id": "ENG13",
+    "roman": "kaisha",
+    "reading": "かいしゃ",
+    "surface": "会社"
+  },
+  {
+    "id": "ENG14",
+    "roman": "kanji",
+    "reading": "かんじ",
+    "surface": "漢字"
+  },
+  {
+    "id": "ENG15",
+    "roman": "henkan",
+    "reading": "へんかん",
+    "surface": "変換"
+  },
+  {
+    "id": "ENG16",
+    "roman": "nyuuryoku",
+    "reading": "にゅうりょく",
+    "surface": "入力"
+  },
+  {
+    "id": "ENG17",
+    "roman": "jikan",
+    "reading": "じかん",
+    "surface": "時間"
+  },
+  {
+    "id": "ENG18",
+    "roman": "kyou",
+    "reading": "きょう",
+    "surface": "今日"
+  },
+  {
+    "id": "ENG19",
+    "roman": "ashita",
+    "reading": "あした",
+    "surface": "明日"
+  },
+  {
+    "id": "ENG20",
+    "roman": "kinou",
+    "reading": "きのう",
+    "surface": "昨日"
+  },
+  {
+    "id": "ENG21",
+    "roman": "shinbun",
+    "reading": "しんぶん",
+    "surface": "新聞"
+  },
+  {
+    "id": "ENG22",
+    "roman": "denwa",
+    "reading": "でんわ",
+    "surface": "電話"
+  },
+  {
+    "id": "ENG23",
+    "roman": "byouin",
+    "reading": "びょういん",
+    "surface": "病院"
+  },
+  {
+    "id": "ENG24",
+    "roman": "shashin",
+    "reading": "しゃしん",
+    "surface": "写真"
+  },
+  {
+    "id": "ENG25",
+    "roman": "ryokou",
+    "reading": "りょこう",
+    "surface": "旅行"
+  },
+  {
+    "id": "ENG26",
+    "roman": "kyoushitsu",
+    "reading": "きょうしつ",
+    "surface": "教室"
+  },
+  {
+    "id": "ENG27",
+    "roman": "pasokon",
+    "reading": "ぱそこん",
+    "surface": "パソコン"
+  },
+  {
+    "id": "ENG28",
+    "roman": "konpyu-ta-",
+    "reading": "こんぴゅーたー",
+    "surface": "コンピューター"
+  },
+  {
+    "id": "ENG29",
+    "roman": "ke-ki",
+    "reading": "けーき",
+    "surface": "ケーキ"
+  },
+  {
+    "id": "ENG30",
+    "roman": "bo-ru",
+    "reading": "ぼーる",
+    "surface": "ボール"
+  }
+]

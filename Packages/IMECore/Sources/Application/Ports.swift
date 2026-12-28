@@ -1,0 +1,61 @@
+import Foundation
+import Domain
+
+/// The session owns editing; a concrete transliterator is supplied at the edge.
+/// Implementations may be value types and never cross the session's main actor.
+public protocol CompositionEditing {
+    var text: String { get }
+    var committedText: String { get }
+    var cursorUTF16: Int { get }
+    mutating func insert(_ text: String)
+    mutating func deleteBackward()
+    mutating func move(_ delta: Int)
+    mutating func clear()
+}
+
+/// Conversion can read policy but cannot mutate rules or learning preferences.
+public protocol PolicySnapshotReading: Sendable {
+    func snapshot() async throws -> PolicySnapshot
+}
+public protocol PolicyStore: PolicySnapshotReading {
+    func setRule(_ rule: CandidateRule) async throws
+    func removeRule(_ id: UUID) async throws
+    func undoRule() async throws
+    func undoRule(expectedRevision: UInt64) async throws
+}
+public enum PolicyWriteError: Error { case staleRevision }
+public extension PolicyStore {
+    func undoRule(expectedRevision: UInt64) async throws {
+        guard try await snapshot().revision == expectedRevision else { throw PolicyWriteError.staleRevision }
+        try await undoRule()
+    }
+}
+public protocol SessionPolicyStore: PolicyStore {
+    func recordConfirmation(_ key: CandidateKey, application: String?, secure: Bool) async throws
+}
+
+/// Policy and learning preferences captured in one repository operation.
+public struct SettingsSnapshot: Sendable {
+    public let policy: PolicySnapshot
+    public let learningEnabled: Bool
+    public let allowedApplications: Set<String>
+    public let canUndoRule: Bool
+    public init(policy: PolicySnapshot, learningEnabled: Bool, allowedApplications: Set<String>, canUndoRule: Bool = false) {
+        self.policy = policy; self.learningEnabled = learningEnabled; self.allowedApplications = allowedApplications
+        self.canUndoRule = canUndoRule
+    }
+}
+public struct DictionaryImportResult: Sendable {
+    public let added: Int
+    public let skipped: Int
+    public init(added: Int, skipped: Int) { self.added = added; self.skipped = skipped }
+}
+public protocol SettingsStore: PolicyStore {
+    func settingsSnapshot() async throws -> SettingsSnapshot
+    func saveEntry(_ entry: DictionaryEntry) async throws
+    /// Atomic append; existing entries, including their annotation and ID, are preserved.
+    func importEntries(_ entries: [DictionaryEntry]) async throws -> DictionaryImportResult
+    func removeEntry(_ id: UUID) async throws
+    func setLearning(enabled: Bool, applications: Set<String>, useSaved: Bool) async throws
+    func resetStatistics(key: CandidateKey?) async throws
+}

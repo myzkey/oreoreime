@@ -1,0 +1,159 @@
+import Foundation
+
+public enum ValidationError: Error { case emptyText, invalidWeight }
+
+public struct CandidateKey: Hashable, Codable, Sendable {
+    public let reading: String
+    public let surface: String
+    public init(reading: String, surface: String) throws {
+        // ICU's reverse kana transform expands ー to the preceding vowel
+        // (まーじ → まあじ). Preserve it as part of the exact reading key.
+        let normalized = reading.precomposedStringWithCanonicalMapping
+            .components(separatedBy: "ー")
+            .map { $0.applyingTransform(.hiraganaToKatakana, reverse: true) ?? $0 }
+            .joined(separator: "ー")
+        guard !normalized.isEmpty, !surface.isEmpty else { throw ValidationError.emptyText }
+        self.reading = normalized.precomposedStringWithCanonicalMapping
+        self.surface = surface.precomposedStringWithCanonicalMapping
+    }
+}
+
+public struct TextSpan: Hashable, Sendable {
+    public let start: Int
+    public let count: Int
+    public init(start: Int = 0, count: Int) { self.start = start; self.count = count }
+}
+
+public struct Candidate: Hashable, Sendable, Identifiable {
+    public struct ID: Hashable, Sendable {
+        public let key: CandidateKey
+        public let span: TextSpan
+    }
+    public let key: CandidateKey
+    public let span: TextSpan
+    public let engineRank: Int
+    public let isDictionary: Bool
+    public var id: ID { ID(key: key, span: span) }
+    public init(key: CandidateKey, span: TextSpan, engineRank: Int, isDictionary: Bool = false) {
+        self.key = key; self.span = span; self.engineRank = engineRank; self.isDictionary = isDictionary
+    }
+}
+
+public enum RuleKind: String, Codable, CaseIterable, Sendable { case block, pin, boost, demote }
+public struct CandidateRule: Identifiable, Codable, Equatable, Sendable {
+    public let id: UUID
+    public let key: CandidateKey
+    public var kind: RuleKind
+    public var weight: Int
+    public var enabled: Bool
+    public init(id: UUID = UUID(), key: CandidateKey, kind: RuleKind, weight: Int = 0, enabled: Bool = true) throws {
+        guard ((kind == .block || kind == .pin) && weight == 0) ||
+                ((kind == .boost || kind == .demote) && (1...3).contains(weight)) else { throw ValidationError.invalidWeight }
+        self.id = id; self.key = key; self.kind = kind; self.weight = weight; self.enabled = enabled
+    }
+}
+public struct DictionaryEntry: Identifiable, Codable, Equatable, Sendable {
+    public let id: UUID
+    public let key: CandidateKey
+    public let annotation: String
+    public init(id: UUID = UUID(), key: CandidateKey, annotation: String = "") {
+        self.id = id; self.key = key; self.annotation = annotation
+    }
+}
+public struct CandidateStatistics: Codable, Equatable, Sendable {
+    public let key: CandidateKey
+    public var positiveCount: Int
+    public var negativeCount: Int
+    public init(key: CandidateKey, positiveCount: Int = 0, negativeCount: Int = 0) {
+        self.key = key; self.positiveCount = positiveCount; self.negativeCount = negativeCount
+    }
+}
+public struct PolicySnapshot: Sendable {
+    public var revision: UInt64
+    public var rules: [CandidateKey: CandidateRule]
+    public var dictionary: [DictionaryEntry]
+    public var statistics: [CandidateKey: CandidateStatistics]
+    public var useLearning: Bool
+    public init(revision: UInt64 = 0, rules: [CandidateKey: CandidateRule] = [:], dictionary: [DictionaryEntry] = [],
+                statistics: [CandidateKey: CandidateStatistics] = [:], useLearning: Bool = true) {
+        self.revision = revision; self.rules = rules; self.dictionary = dictionary
+        self.statistics = statistics; self.useLearning = useLearning
+    }
+    public func isBlocked(_ key: CandidateKey) -> Bool {
+        if let rule = rules[key] {
+            if rule.enabled { return rule.kind == .block }
+            // Explicitly disabling a block also permits a default exclusion.
+            if rule.kind == .block { return false }
+        }
+        guard DefaultCandidateExclusions.contains(key) else { return false }
+        // A deliberately registered personal spelling takes priority over the
+        // shared defaults. An enabled personal block still wins above.
+        if dictionary.contains(where: { $0.key == key }) { return false }
+        return DefaultCandidateExclusions.contains(key, allowing: { base in
+            if let rule = rules[base] {
+                if rule.enabled { return rule.kind != .block }
+                if rule.kind == .block { return true }
+            }
+            return dictionary.contains { $0.key == base }
+        })
+    }
+}
+
+public enum RankingPolicy {
+    public static func rank(_ candidates: [Candidate], snapshot: PolicySnapshot) -> [Candidate] {
+        var unique: [Candidate.ID: Candidate] = [:]
+        for candidate in candidates where !snapshot.isBlocked(candidate.key) {
+            if let existing = unique[candidate.id] {
+                // Engine score wins when a dictionary entry already exists in the pool.
+                if existing.isDictionary && !candidate.isDictionary || candidate.engineRank < existing.engineRank {
+                    unique[candidate.id] = candidate
+                }
+            } else { unique[candidate.id] = candidate }
+        }
+        func score(_ c: Candidate) -> (Bool, Double) {
+            let rule = snapshot.rules[c.key].flatMap { $0.enabled ? $0 : nil }
+            let stat = snapshot.useLearning ? snapshot.statistics[c.key] : nil
+            let learned = min(0.35, max(-0.35, 0.08 * log1p(Double(stat?.positiveCount ?? 0)) - 0.15 * log1p(Double(stat?.negativeCount ?? 0))))
+            let manual = rule.map { ($0.kind == .boost ? 1.0 : $0.kind == .demote ? -1.0 : 0) * Double($0.weight) * 0.2 } ?? 0
+            let engineBase = c.isDictionary ? 0.95 : 1 / (1 + 0.1 * Double(c.engineRank))
+            // A repeatedly confirmed spelling can outrank the engine even if
+            // it was originally far below the head or restored from history.
+            let base = (stat?.positiveCount ?? 0) > 0 && !c.isDictionary ? 0.9 : engineBase
+            return (rule?.kind == .pin, base + learned + manual)
+        }
+        return unique.values.sorted {
+            let a = score($0), b = score($1)
+            if a.0 != b.0 { return a.0 }
+            if a.1 != b.1 { return a.1 > b.1 }
+            if snapshot.useLearning {
+                // Keep learning after the numerical bonus saturates. Equal
+                // learned scores use actual confirmations before engine rank.
+                let left = snapshot.statistics[$0.key]?.positiveCount ?? 0
+                let right = snapshot.statistics[$1.key]?.positiveCount ?? 0
+                if left != right { return left > right }
+            }
+            if $0.engineRank != $1.engineRank { return $0.engineRank < $1.engineRank }
+            if $0.key.reading != $1.key.reading { return $0.key.reading < $1.key.reading }
+            if $0.key.surface != $1.key.surface { return $0.key.surface < $1.key.surface }
+            if $0.span.start != $1.span.start { return $0.span.start < $1.span.start }
+            return $0.span.count < $1.span.count
+        }
+    }
+}
+
+/// Character offsets stay inside grapheme boundaries; bridge only at the OS boundary.
+public struct CompositionBuffer: Sendable {
+    public private(set) var text = ""
+    public private(set) var cursor = 0
+    public init() {}
+    public mutating func insert(_ value: String) {
+        text.insert(contentsOf: value, at: text.index(text.startIndex, offsetBy: cursor)); cursor += value.count
+    }
+    public mutating func deleteBackward() {
+        guard cursor > 0 else { return }
+        text.remove(at: text.index(text.startIndex, offsetBy: cursor - 1)); cursor -= 1
+    }
+    public mutating func move(_ delta: Int) { cursor = min(text.count, max(0, cursor + delta)) }
+    public mutating func clear() { text = ""; cursor = 0 }
+    public var utf16Cursor: Int { String(text.prefix(cursor)).utf16.count }
+}

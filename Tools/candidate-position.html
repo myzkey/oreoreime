@@ -1,0 +1,100 @@
+<!doctype html><html lang="ja"><meta charset="utf-8">
+<title>OreoreIME 候補位置検証</title>
+<style>
+body{font:14px system-ui;margin:16px;background:#181818;color:#eee;min-height:95vh}
+h1{font-size:22px;margin:0 0 8px}nav{height:90px;overflow:auto;display:flex;gap:5px;flex-wrap:wrap;position:relative;z-index:2;max-width:950px;background:#181818}
+button{font:12px system-ui;padding:5px}#metrics{position:absolute;top:0;right:0;width:1px;height:1px;opacity:.01;pointer-events:none}
+#host{position:fixed;width:320px;z-index:3}.field{box-sizing:border-box;width:100%;min-height:42px;max-height:110px;font:22px/1.5 system-ui;padding:5px 10px;border:1px solid #888;border-radius:8px;color:#fff;background:#292929;resize:none;overflow:auto;white-space:pre-wrap}
+input.field{height:44px}iframe{border:0;width:100%;height:65px}dialog{padding:12px;border-radius:12px;color:white;background:#333;border:1px solid #999;width:340px;margin:0;position:fixed}
+#scrollbox{height:240px;overflow:auto;border:1px solid #777}#scrollcontent{height:600px;padding-top:220px;box-sizing:border-box}
+</style>
+<h1>OreoreIME 候補位置検証</h1><p>固定文字列の専用入力欄です。通信・保存・送信は行いません。</p>
+<nav aria-label="検証ケース"></nav>
+<textarea id="metrics" readonly aria-label="検証用幾何情報" tabindex="-1"></textarea>
+<div id="host"></div>
+<script>
+const cases = /*POSITION_CASES*/ {};
+let field,activeCase,transitionScheduled=false;
+function geometry(){
+ if(!field||!activeCase)return;
+ const c=cases[activeCase],f=field.getBoundingClientRect();let normalized=null;
+ if(field.isContentEditable){
+  let offset=c.prefix.length,first=null,last=null;
+  const walker=field.ownerDocument.createTreeWalker(field,NodeFilter.SHOW_TEXT);
+  while(walker.nextNode()){
+   const node=walker.currentNode;
+   if(offset<node.length){first=[node,offset];last=[node,Math.min(node.length,offset+1)];break}
+   offset-=node.length;
+  }
+  if(first){const r=field.ownerDocument.createRange();r.setStart(...first);r.setEnd(...last);
+   const b=r.getBoundingClientRect();if(b.height>0)normalized=[(b.x-f.x)/f.width,(b.y-f.y)/f.height,b.width/f.width,b.height/f.height]}
+ }
+ if(!field.isContentEditable){
+  const doc=field.ownerDocument,mirror=doc.createElement('div'),style=getComputedStyle(field);
+  for(const name of ['font','line-height','letter-spacing','word-spacing','text-indent','text-align','direction','padding','border','box-sizing','tab-size'])mirror.style.setProperty(name,style.getPropertyValue(name));
+  Object.assign(mirror.style,{position:'fixed',left:'-10000px',top:'0',width:field.offsetWidth+'px',height:'auto',whiteSpace:field.tagName==='INPUT'?'pre':'pre-wrap',overflowWrap:'break-word'});
+  const value=field.value,mark=doc.createElement('span');mirror.append(doc.createTextNode(value.slice(0,c.prefix.length)));mark.textContent=value.slice(c.prefix.length,c.prefix.length+1)||' ';mirror.append(mark,doc.createTextNode(value.slice(c.prefix.length+1)));doc.body.append(mirror);
+  const m=mirror.getBoundingClientRect(),b=mark.getBoundingClientRect();normalized=[(b.x-m.x-field.scrollLeft)/m.width,(b.y-m.y-field.scrollTop)/field.offsetHeight,b.width/m.width,b.height/field.offsetHeight];mirror.remove();
+ }
+ document.querySelector('#metrics').value=JSON.stringify({case:activeCase,normalized,transition:document.body.dataset.transition||'none',pixelRatio:devicePixelRatio,field:[f.x,f.y,f.width,f.height]});
+}
+function place(node,position){
+ const [v,h]=position==='center'?['middle','center']:position.split('-');
+ Object.assign(node.style,{left:'auto',right:'auto',top:'auto',bottom:'auto',transform:''});
+ if(v==='top')node.style.top='8px';else if(v==='bottom')node.style.bottom='8px';else node.style.top='45%';
+ if(h==='left')node.style.left='8px';else if(h==='right')node.style.right='8px';else node.style.left='calc(50% - 160px)';
+}
+function createField(doc,c){
+ const kind=c.kind;let el=doc.createElement(['input','search','shadow','iframe'].includes(kind)?'input':['textarea'].includes(kind)?'textarea':'div');
+ el.className='field';el.id='field';el.setAttribute('aria-label','候補位置検証欄');el.setAttribute('spellcheck','false');
+ if(kind==='search')el.type='search';
+ if(el.tagName==='INPUT'||el.tagName==='TEXTAREA'){el.value=c.prefix;if(el.tagName==='TEXTAREA')el.rows=1}
+ else {el.contentEditable=kind==='plain'?'plaintext-only':'true';el.setAttribute('role','textbox');
+  if(kind==='rich'){const a=doc.createElement('strong'),b=doc.createElement('span');a.textContent=c.prefix.slice(0,3);b.textContent=c.prefix.slice(3);el.append(a,b)}else el.textContent=c.prefix}
+ if(c.rtl)el.dir='rtl';return el;
+}
+function focusField(){
+ field.focus();if(field.isContentEditable){const r=field.ownerDocument.createRange();r.selectNodeContents(field);r.collapse(false);const s=field.ownerDocument.getSelection();s.removeAllRanges();s.addRange(r)}else field.setSelectionRange(field.value.length,field.value.length);
+ field.scrollTop=field.scrollHeight;field.scrollLeft=field.scrollWidth;
+ field.addEventListener('compositionupdate',()=>{requestAnimationFrame(geometry);setTimeout(geometry,60)});
+ field.addEventListener('input',()=>requestAnimationFrame(geometry));
+ field.addEventListener('compositionstart',()=>{
+  if(!cases[activeCase].transition||transitionScheduled)return;transitionScheduled=true;
+  const name=activeCase;setTimeout(()=>{if(name!==activeCase)return;const t=cases[name].transition,host=document.querySelector('#host');
+   if(t==='scroll')window.scrollBy(0,140);
+   if(t==='reflow'){host.style.top='25%';host.style.left='55%';host.style.bottom='auto'}
+   if(t==='font')field.style.fontSize='36px';
+   if(t==='inner-scroll')document.querySelector('#scrollbox').scrollTop+=25;
+   document.body.dataset.transition='done';requestAnimationFrame(geometry);
+  },1300);
+ });
+ requestAnimationFrame(geometry);
+}
+function selectCase(name){
+ const c=cases[name];if(!c)throw Error('Unknown case');
+ const metrics=document.querySelector('#metrics');if(metrics)document.body.append(metrics);
+ document.querySelectorAll('dialog').forEach(d=>{d.close();d.remove()});
+ activeCase=name;transitionScheduled=false;document.body.dataset.case=name;document.body.dataset.transition='none';
+ const host=document.querySelector('#host');host.replaceChildren();host.removeAttribute('style');host.style.width='320px';host.style.position=c.flow?'absolute':'fixed';
+ document.body.style.minHeight=c.flow?'2200px':'95vh';window.scrollTo(0,0);place(host,c.position);
+ if(c.flow){host.style.top='1100px';host.style.bottom='auto';window.scrollTo(0,Math.max(0,1100-innerHeight*.45))}
+ if(c.kind==='iframe'){
+  const frame=document.createElement('iframe');frame.title='候補位置の専用フレーム';frame.srcdoc='<style>body{margin:0}.field{box-sizing:border-box;width:100%;height:44px;font:22px system-ui;color:white;background:#292929;border:1px solid #888;padding:5px 10px}</style>';
+  frame.onload=()=>{field=createField(frame.contentDocument,c);frame.contentDocument.body.append(field);focusField()};host.append(frame);return;
+ }
+ if(c.kind==='shadow'){
+  const container=document.createElement('div');host.append(container);const shadow=container.attachShadow({mode:'open'});
+  const style=document.createElement('style');style.textContent='.field{box-sizing:border-box;width:100%;height:44px;font:22px system-ui;color:white;background:#292929;border:1px solid #888;padding:5px 10px}';shadow.append(style);field=createField(document,c);shadow.append(field);
+ }else if(c.kind==='dialog'){
+  const dialog=document.createElement('dialog');document.body.append(dialog);place(dialog,c.position);field=createField(document,c);dialog.append(field,document.querySelector('#metrics'));dialog.showModal();
+ }else if(c.kind==='overflow'){
+  const box=document.createElement('div');box.id='scrollbox';const content=document.createElement('div');content.id='scrollcontent';field=createField(document,c);content.append(field);box.append(content);host.append(box);box.scrollTop=180;
+ }else{field=createField(document,c);host.append(field);if(c.kind==='transformed'){field.style.transform='scale(.85)';field.style.transformOrigin='top left'}}
+ focusField();
+}
+for(const [name,c] of Object.entries(cases)){
+ const b=document.createElement('button');b.textContent=c.title;b.onclick=()=>selectCase(name);document.querySelector('nav').append(b)
+}
+window.addEventListener('scroll',()=>requestAnimationFrame(geometry),true);window.addEventListener('resize',()=>requestAnimationFrame(geometry));
+selectCase('bottom-prefix');
+</script></html>

@@ -1,0 +1,118 @@
+import AppKit
+import SwiftUI
+import Domain
+import Application
+import Infrastructure
+import SettingsUI
+import SettingsFeature
+import Session
+import Updating
+import ApplicationServices
+
+@MainActor final class Runtime {
+    static let shared = Runtime()
+    private var positionPermissionTarget:String?
+    let store: SQLiteStore?
+    let engine = EngineAdapter()
+    private var shortcutCache: (raw: String?, value: CandidateShortcuts) = (nil, .defaults)
+    private func configuredShortcuts() -> CandidateShortcuts {
+        let raw = UserDefaults.standard.string(forKey: CandidateShortcuts.preferenceKey)
+        if raw != shortcutCache.raw { shortcutCache = (raw, CandidateShortcuts.decode(raw)) }
+        return shortcutCache.value
+    }
+    private var settings: NSWindow?
+    private let settingsNavigation = SettingsNavigation()
+    private final class WeakSession { weak var value: InputSession?; init(_ value: InputSession) { self.value = value } }
+    private var sessions: [WeakSession] = []
+    lazy var updates: UpdateModel = makeUpdates()
+    private func makeUpdates() -> UpdateModel {
+        return UpdateModel(driver: SparkleUpdateDriver(bundle: Bundle.main), preferences: UserDefaults.standard,
+            isInputBusy: { [weak self] in self?.hasPendingInput == true }, quietPeriod: .milliseconds(750),
+            prepareInstallation: { [weak self] in try await self?.prepareUpdate() })
+    }
+    private func prepareUpdate() async throws {
+        let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("io.github.myzkey.oreoreime/UpdateBackups")
+        _ = try await UpdateBackup.shared.create(app: Bundle.main.bundleURL, directory: directory)
+        await engine.shutdown()
+    }
+    private var hasPendingInput: Bool {
+        sessions.removeAll { $0.value == nil }
+        return sessions.contains { $0.value?.hasPendingWork == true }
+    }
+    init() { store = try? SQLiteStore() }
+    func makeInputSession(presenter: any CandidatePresenting) -> InputSession {
+        let session = InputSession(composer: RomanComposer(), engine: engine, store: store, presenter: presenter, automaticSuggestionsEnabled: { UserDefaults.standard.object(forKey: "AutomaticSuggestionsEnabled") as? Bool ?? true }, liveConversionEnabled: { UserDefaults.standard.object(forKey: "LiveConversionEnabled") as? Bool ?? false }, shortcutSettings: { [weak self] in self?.configuredShortcuts() ?? .defaults })
+        sessions.append(WeakSession(session))
+        session.onActivityChanged = { [weak self] in self?.updates.activityChanged() }
+        return session
+    }
+    func installApplicationMenu() {
+        let main = NSMenu()
+        let application = NSMenuItem(); let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "OreoreIME 設定…", action: #selector(AppMenuActions.settings), keyEquivalent: ",").target = AppMenuActions.shared
+        appMenu.addItem(withTitle: "アップデート…", action: #selector(AppMenuActions.updates), keyEquivalent: "").target = AppMenuActions.shared
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "OreoreIME を終了", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        application.submenu = appMenu; main.addItem(application)
+        let file = NSMenuItem(); let fileMenu = NSMenu(title: "ファイル")
+        fileMenu.addItem(withTitle: "ウインドウを閉じる", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        file.submenu = fileMenu; main.addItem(file)
+        let edit = NSMenuItem(); let editMenu = NSMenu(title: "編集")
+        for (title, selector, key) in [("取り消す", "undo:", "z"), ("カット", "cut:", "x"),
+                                       ("コピー", "copy:", "c"), ("ペースト", "paste:", "v"), ("すべてを選択", "selectAll:", "a")] {
+            editMenu.addItem(withTitle: title, action: Selector(selector), keyEquivalent: key)
+        }
+        edit.submenu = editMenu; main.addItem(edit); NSApp.mainMenu = main
+    }
+    func showSettings(section: SettingsSection? = nil) {
+        if let source=AccessibleCaret.lastClientBundleIdentifier {
+            positionPermissionTarget=source
+        } else if let front=NSWorkspace.shared.frontmostApplication?.bundleIdentifier,front != Bundle.main.bundleIdentifier {
+            positionPermissionTarget=front
+        }
+        if let section { settingsNavigation.section = section }
+        if settings == nil {
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 940, height: 780),
+                                  styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
+            window.title = "OreoreIME 設定"
+            window.identifier = NSUserInterfaceItemIdentifier("OreoreIMESettings")
+            window.minSize = NSSize(width: 780, height: 590)
+            let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.1"
+            let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+            let resources = SettingsResources(storageURL: SQLiteStore.defaultURL,
+                licensesURL: Bundle.main.resourceURL?.appendingPathComponent("Licenses"), versionLabel: "\(version)（\(build)）",openPositionPermission: {
+                    AccessibleCaret.requestPermission(for:self.positionPermissionTarget)
+                    if #unavailable(macOS 27.3),let url=URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") { NSWorkspace.shared.open(url) }
+                },positionPermissionGranted:{
+                    guard let target=self.positionPermissionTarget else{return false}
+                    return AccessibleCaret.isGranted(for:target)
+                })
+            window.contentView = NSHostingView(rootView: SettingsView(model: SettingsModel(store: store), resources: resources, navigation: settingsNavigation, updates: updates))
+            window.isReleasedWhenClosed = false; window.center(); settings = window
+        }
+        NSApp.activate(ignoringOtherApps: true); settings?.makeKeyAndOrderFront(nil)
+    }
+    func terminationReply() -> NSApplication.TerminateReply {
+        guard updates.canTerminate else { updates.installationPostponed(); return .terminateCancel }
+        if updates.hasDownloadedUpdate {
+            Task { @MainActor in
+                do {
+                    try await prepareUpdate()
+                    guard updates.canTerminate else { updates.installationPostponed(); NSApp.reply(toApplicationShouldTerminate: false); return }
+                    try UpdateInputSource.prepare()
+                    NSApp.reply(toApplicationShouldTerminate: true)
+                } catch { updates.installationPostponed(); NSApp.reply(toApplicationShouldTerminate: false) }
+            }
+            return .terminateLater
+        }
+        return .terminateNow
+    }
+}
+
+@MainActor private final class AppMenuActions: NSObject {
+    static let shared = AppMenuActions()
+    @objc func settings() { Runtime.shared.showSettings() }
+    @objc func updates() { Runtime.shared.showSettings(section: .updates) }
+}
+

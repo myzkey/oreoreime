@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Fixed protocol faults for EngineAdapter tests; no user data or network access."""
+import json
+import os
+from pathlib import Path
+import sys
+import time
+
+scenario = sys.argv[1]
+state = Path(sys.argv[2])
+first = not state.exists()
+state.write_text('started')
+for line in sys.stdin:
+    request = json.loads(line)
+    payload = b'OREOREIME:' + json.dumps({'surfaces': [request['reading'] + '候補']}, ensure_ascii=False).encode() + b'\n'
+    if first and scenario == 'crash':
+        os._exit(7)
+    if first and scenario == 'partial-eof':
+        os.write(1, payload[:15]); os._exit(0)
+    if first and scenario == 'malformed':
+        os.write(1, b'OREOREIME:{not-json}\n'); continue
+    if first and scenario == 'empty-surface':
+        os.write(1, b'OREOREIME:{"surfaces":[""]}\n'); continue
+    if first and scenario == 'wrong-type':
+        os.write(1, b'OREOREIME:{"surfaces":42}\n'); continue
+    if first and scenario == 'too-many':
+        os.write(1, b'OREOREIME:' + json.dumps({'surfaces':['x'] * 101}).encode() + b'\n'); continue
+    if first and scenario == 'oversized':
+        block = b'x' * 65536
+        for _ in range(65):
+            os.write(1, block)
+        continue
+    if first and scenario == 'timeout':
+        time.sleep(3); continue
+    if first and scenario == 'slow-drip':
+        for _ in range(30):
+            os.write(1, b'x'); time.sleep(0.04)
+        continue
+    if scenario == 'fragmented':
+        for chunk in (payload[:4], payload[4:13], payload[13:-2], payload[-2:]):
+            os.write(1, chunk); time.sleep(0.01)
+    else:
+        if scenario == 'debug-prefix':
+            os.write(1, b'fixed upstream debug line\n')
+        os.write(1, payload)

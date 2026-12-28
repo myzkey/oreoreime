@@ -1,0 +1,72 @@
+# SwiftPM / Rust build products and downloaded dependencies.
+# Keep Package.resolved and Cargo.lock in Git for reproducible builds.
+.build/
+.swiftpm/
+target/
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcresult/
+*.dSYM/
+*.app/
+*.profraw
+*.profdata
+
+# Large source downloads, caches, generated dictionaries and trained models.
+# Current scripts use build/data/ and build/qa/ (already ignored above).
+# Keep only current Data configuration, source locks, curated TSVs,
+# test fixtures, generated Swift sources and required license notices in Git.
+/Data/raw/
+/Data/cache/
+/Data/generated/
+/Data/models/
+*.safetensors
+*.gguf
+*.parquet
+*.arrow
+*.npy
+*.npz
+*.zip
+
+# Personal dictionaries, learning history and local database copies.
+*.sqlite
+*.sqlite3
+*.db
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite3-journal
+*.db-wal
+*.db-shm
+*.db-journal
+
+# Local configuration and private signing credentials; keep example settings.
+/Configuration/*.local.json
+.env
+.env.*
+!.env.example
+!.env.*.example
+!.env.template
+*.private
+*.p12
+*.pfx
+*.p8
+
+# Python tooling, temporary logs and OS/editor state.
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.log
+*.tmp
+*.swp
+*.swo
+*~
+.DS_Store
+._*

@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "texts": [
+    {
+      "spdx_id": "CC-BY-SA-3.0",
+      "path": "Licenses/CC-BY-SA-3.0.txt",
+      "official_url": "https://creativecommons.org/licenses/by-sa/3.0/legalcode",
+      "text_source": "https://raw.githubusercontent.com/spdx/license-list-data/67703f3a37fea2bb626dd88c4ac8adb7f8113209/text/CC-BY-SA-3.0.txt",
+      "revision": "67703f3a37fea2bb626dd88c4ac8adb7f8113209",
+      "bytes": 22240,
+      "sha256": "3f941b3b89cf7b8370ceb83cc76d2120d471b58735d8ca60238a751a48d7f72f"
+    }
+  ]
+}

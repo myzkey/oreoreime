@@ -1,0 +1,45 @@
+{
+  "frequency": {
+    "id": "nwjc-surface-1gram",
+    "file": "nwjc-surface-1gram.zip",
+    "url": "https://raw.githubusercontent.com/masayu-a/NWJC/dec7481bf3d038b28885f7837776d767cf2aa39c/NWJC-n-gram/NWJC-surface-1gram.zip",
+    "revision": "dec7481bf3d038b28885f7837776d767cf2aa39c",
+    "sha256": "b56b624912367c27f807c165f400fbda2cb01d0f6ed97d079faadaf23daba491",
+    "bytes": 73408954,
+    "license": "CC-BY-4.0",
+    "notice_url": "https://raw.githubusercontent.com/masayu-a/NWJC/dec7481bf3d038b28885f7837776d767cf2aa39c/NWJC-n-gram/00README.md",
+    "credit": "National Institute for Japanese Language and Linguistics (2020) NWJC-n-gram (2014-4Q data)",
+    "role": "Surface unigram frequency; not a reading dictionary or sentence corpus"
+  },
+  "dictionary": {
+    "id": "unidic-cwj-202512",
+    "url": "https://clrd.ninjal.ac.jp/unidic_archive/2512/unidic-cwj-202512.zip",
+    "file": "unidic-cwj-202512.zip",
+    "revision": "202512",
+    "bytes": 696086447,
+    "sha256": "d94216b589d15d05c408ed59abc5259086703ebbac14e225b5314e4cd106c4db",
+    "license_selection": "BSD option, subject to matching complete notices in archive",
+    "official_catalog": "https://clrd.ninjal.ac.jp/unidic/download.html",
+    "license_faq": "https://clrd.ninjal.ac.jp/unidic/faq.html"
+  },
+  "text": {
+    "id": "wikimedia-wikipedia-20231101-ja-shard0",
+    "revision": "3e1f92c331f318af862b87e2319ed5dc26d80f5d",
+    "url": "https://huggingface.co/datasets/wikimedia/wikipedia/resolve/3e1f92c331f318af862b87e2319ed5dc26d80f5d/20231101.ja/train-00000-of-00015.parquet",
+    "file": "wikipedia-ja-20231101-shard0.parquet",
+    "bytes": 611504422,
+    "sha256": "4751c14478e712fd637bd83c2cf3537b0e299ea5115e9a78ddededf42f34c29d",
+    "license": "Dataset card states CC BY-SA 3.0 / GFDL; current Wikimedia legal page states CC BY-SA 4.0 / GFDL. Keep attribution and share-alike notices; do not treat as unrestricted data.",
+    "license_url": "https://huggingface.co/datasets/wikimedia/wikipedia",
+    "terms_url": "https://dumps.wikimedia.org/legal.html",
+    "role": "character language model training; no reading labels"
+  },
+  "benchmark": {
+    "id": "anthy-corpus-1",
+    "revision": "70c573d68f3e93168695ebb75e967e53e9b8d66d",
+    "url": "https://raw.githubusercontent.com/netsphere-labs/anthy/70c573d68f3e93168695ebb75e967e53e9b8d66d/corpus/corpus.1.txt",
+    "sha256": "a0207e0c2abf0c5042615288212e37a3d70a708055a18faf90553451c0facc9f",
+    "license": "public domain declaration in source file",
+    "role": "evaluation only; segmented text joined into 1745 JSON cases"
+  }
+}

@@ -1,0 +1,106 @@
+import Foundation
+import Darwin
+import Domain
+import Application
+
+public struct RomanComposer: CompositionEditing {
+    private var value = RomanInput()
+    public init() {}
+    public var text: String { value.text }
+    public var committedText: String { value.committedText }
+    public var cursorUTF16: Int { value.cursorUTF16 }
+    public mutating func insert(_ text: String) { value.insert(text) }
+    public mutating func deleteBackward() { value.deleteBackward() }
+    public mutating func move(_ delta: Int) { value.move(delta) }
+    public mutating func clear() { value.clear() }
+}
+
+struct WorkerRequest: Codable { let reading: String; let limit: Int }
+struct WorkerResponse: Codable {
+    let surfaces: [String]
+    var workerPeakResidentBytes: Int? = nil
+}
+public enum EngineError: Error, Equatable { case disconnected, invalidResponse, inputTooLong, invalidRequest, timedOut }
+
+/// Own Rust/optional neural worker runs outside the input method main thread.
+public actor EngineAdapter: ConversionEngine {
+    private var worker: Process?
+    private var input: FileHandle?
+    private var output: FileHandle?
+    private var buffered = Data()
+    private let executable: URL
+    private let arguments: [String]
+    private let responseTimeout: TimeInterval
+    public init(executable: URL = Bundle.main.executableURL!, arguments: [String] = ["--engine-worker"], responseTimeout: TimeInterval = 5) {
+        precondition(responseTimeout.isFinite && responseTimeout > 0)
+        self.executable = executable; self.arguments = arguments; self.responseTimeout = responseTimeout
+    }
+    public func candidates(reading: String, limit: Int) async throws -> [Domain.Candidate] {
+        guard reading.count <= 256 else { throw EngineError.inputTooLong }
+        guard !reading.isEmpty, (1...100).contains(limit) else { throw EngineError.invalidRequest }
+        do {
+            if worker?.isRunning != true { try start() }
+            var data = try JSONEncoder().encode(WorkerRequest(reading: reading, limit: limit)); data.append(10)
+            try input?.write(contentsOf: data)
+            let deadline = ProcessInfo.processInfo.systemUptime + responseTimeout
+            while true {
+                let remaining = deadline - ProcessInfo.processInfo.systemUptime
+                guard remaining > 0 else { throw EngineError.timedOut }
+                if let end = buffered.firstIndex(of: 10) {
+                    let line = buffered[..<end]; buffered.removeSubrange(...end)
+                    let prefix = Data("OREOREIME:".utf8)
+                    guard line.starts(with: prefix) else { continue } // Discard upstream debug output locally.
+                    guard let response = try? JSONDecoder().decode(WorkerResponse.self, from: line.dropFirst(prefix.count)),
+                          response.surfaces.count <= limit, response.surfaces.allSatisfy({ !$0.isEmpty }) else { throw EngineError.invalidResponse }
+                    return try response.surfaces.enumerated().map { rank, surface in
+                        Domain.Candidate(key: try CandidateKey(reading: reading, surface: surface),
+                                         span: TextSpan(count: reading.count), engineRank: rank)
+                    }
+                }
+                guard let output else { throw EngineError.disconnected }
+                var descriptor = pollfd(fd: output.fileDescriptor, events: Int16(POLLIN), revents: 0)
+                let ready = poll(&descriptor, 1, Int32(min(remaining * 1000 + 1, Double(Int32.max))))
+                if ready < 0, errno == EINTR { continue }
+                guard ready != 0 else { throw EngineError.timedOut }
+                guard ready > 0 else { throw EngineError.disconnected }
+                let chunk = output.availableData
+                guard !chunk.isEmpty else { throw EngineError.disconnected }
+                buffered.append(chunk)
+                guard buffered.count < 4_000_000 else { throw EngineError.invalidResponse }
+            }
+        } catch { shutdown(); throw error }
+    }
+    public func shutdown() {
+        try? input?.close(); try? output?.close()
+        if worker?.isRunning == true { worker?.terminate() }
+        worker = nil; input = nil; output = nil; buffered.removeAll()
+    }
+    private func start() throws {
+        let process = Process(), stdin = Pipe(), stdout = Pipe()
+        process.executableURL = executable; process.arguments = arguments
+        process.standardInput = stdin; process.standardOutput = stdout; process.standardError = FileHandle.nullDevice
+        try process.run()
+        worker = process; input = stdin.fileHandleForWriting; output = stdout.fileHandleForReading; buffered.removeAll()
+        // A crashed worker must produce a write error instead of terminating IME.
+        _ = fcntl(stdin.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+    }
+    public static func runWorker() throws {
+        struct Configuration: Decodable { let executable: String; let arguments: [String] }
+        let configured = ProcessInfo.processInfo.environment["OREOREIME_ENGINE_CONFIG"].map { URL(fileURLWithPath: $0) }
+        guard let url = configured ?? Bundle.main.resourceURL?.appendingPathComponent("EngineRuntime.json"),
+              let data = try? Data(contentsOf: url),
+              let configuration = try? JSONDecoder().decode(Configuration.self, from: data) else { throw EngineError.invalidRequest }
+        func expanded(_ value: String) -> String {
+            value.replacingOccurrences(of: "@RESOURCES@", with: Bundle.main.resourceURL?.path ?? "")
+        }
+        let executable = expanded(configuration.executable)
+        let values = [executable] + configuration.arguments.map(expanded)
+        guard executable.hasPrefix("/"), FileManager.default.isExecutableFile(atPath: executable),
+              !values.contains(where: { $0.contains("\0") }) else { throw EngineError.invalidRequest }
+        let strings = values.map { strdup($0) }
+        defer { strings.forEach { free($0) } }
+        var arguments = strings + [nil]
+        _ = executable.withCString { command in arguments.withUnsafeMutableBufferPointer { execv(command, $0.baseAddress!) } }
+        throw EngineError.disconnected
+    }
+}

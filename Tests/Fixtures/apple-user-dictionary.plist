@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<array>
+  <dict><key>shortcut</key><string>そしき</string><key>phrase</key><string>組織</string></dict>
+  <dict><key>shortcut</key><string>データ</string><key>phrase</key><string>データ</string></dict>
+  <dict><key>shortcut</key><string>でーた</string><key>phrase</key><string>データ</string></dict>
+  <dict><key>shortcut</key><string>あいさつ</string><key>phrase</key><string>いつもありがとうございます。
+よろしくお願いします。😀</string></dict>
+  <dict><key>shortcut</key><string></string><key>phrase</key><string>読みのない単語</string></dict>
+</array>
+</plist>

@@ -1,0 +1,1548 @@
+//! Original serial lattice search. Licensed lexical/connection data are input
+//! files; no external kana-kanji conversion implementation is linked or called.
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::{HashMap, HashSet},
+    ffi::{c_char, c_int, c_void, CStr, CString},
+    fs,
+    io::{self, BufRead, Write},
+    os::fd::AsRawFd,
+    path::Path,
+    sync::Arc,
+    time::Instant,
+};
+use unicode_normalization::UnicodeNormalization;
+mod language_model;
+use language_model::LanguageModel;
+
+#[link(name = "sqlite3")]
+extern "C" {
+    fn sqlite3_open_v2(
+        p: *const c_char,
+        db: *mut *mut c_void,
+        flags: c_int,
+        vfs: *const c_char,
+    ) -> c_int;
+    fn sqlite3_close(db: *mut c_void) -> c_int;
+    fn sqlite3_prepare_v2(
+        db: *mut c_void,
+        sql: *const c_char,
+        n: c_int,
+        s: *mut *mut c_void,
+        tail: *mut *const c_char,
+    ) -> c_int;
+    fn sqlite3_bind_text(
+        s: *mut c_void,
+        i: c_int,
+        t: *const c_char,
+        n: c_int,
+        d: Option<unsafe extern "C" fn(*mut c_void)>,
+    ) -> c_int;
+    fn sqlite3_step(s: *mut c_void) -> c_int;
+    fn sqlite3_reset(s: *mut c_void) -> c_int;
+    fn sqlite3_clear_bindings(s: *mut c_void) -> c_int;
+    fn sqlite3_finalize(s: *mut c_void) -> c_int;
+    fn sqlite3_column_text(s: *mut c_void, i: c_int) -> *const u8;
+    fn sqlite3_column_int(s: *mut c_void, i: c_int) -> c_int;
+    fn sqlite3_column_double(s: *mut c_void, i: c_int) -> f64;
+    fn mmap(
+        address: *mut c_void,
+        length: usize,
+        protection: c_int,
+        flags: c_int,
+        fd: c_int,
+        offset: i64,
+    ) -> *mut c_void;
+    fn munmap(address: *mut c_void, length: usize) -> c_int;
+}
+
+struct MappedMatrix {
+    address: *mut c_void,
+    length: usize,
+}
+impl MappedMatrix {
+    fn open(path: &Path) -> Result<Self, String> {
+        let f = fs::File::open(path).map_err(|e| e.to_string())?;
+        let length = usize::try_from(f.metadata().map_err(|e| e.to_string())?.len())
+            .map_err(|_| "Matrix too large")?;
+        if !(4..=4_000_000_000).contains(&length) {
+            return Err("Invalid matrix length".into());
+        }
+        // POSIX read-only/private mapping: the source artifact is immutable.
+        // This avoids copying a modern UniDic's ~1GB matrix into the heap.
+        let address = unsafe { mmap(std::ptr::null_mut(), length, 1, 2, f.as_raw_fd(), 0) };
+        if address as isize == -1 {
+            return Err("Matrix mapping failed".into());
+        }
+        Ok(Self { address, length })
+    }
+    fn u16(&self, offset: usize) -> u16 {
+        assert!(
+            offset.checked_add(2).is_some_and(|end| end <= self.length),
+            "Matrix access out of bounds"
+        );
+        u16::from_le(unsafe {
+            (self.address.cast::<u8>().add(offset).cast::<u16>()).read_unaligned()
+        })
+    }
+    fn cost(&self, index: usize) -> f64 {
+        self.u16(4 + index * 2) as i16 as f64 / 700.0
+    }
+}
+impl Drop for MappedMatrix {
+    fn drop(&mut self) {
+        unsafe {
+            munmap(self.address, self.length);
+        }
+    }
+}
+
+#[derive(Clone)]
+struct Word {
+    surface: Arc<str>,
+    left: u16,
+    right: u16,
+    lexical: f64,
+    prior: f64,
+    word_id: u32,
+    structural: u8,
+}
+struct Lookup {
+    words: Vec<Word>,
+    more: bool,
+}
+struct BoundText {
+    stmt: *mut c_void,
+    text: CString,
+}
+impl Drop for BoundText {
+    fn drop(&mut self) {
+        unsafe {
+            sqlite3_reset(self.stmt);
+            sqlite3_clear_bindings(self.stmt);
+        }
+    }
+}
+struct Database {
+    db: *mut c_void,
+    stmt: *mut c_void,
+    cache: HashMap<String, Arc<Lookup>>,
+}
+impl Drop for Database {
+    fn drop(&mut self) {
+        unsafe {
+            sqlite3_finalize(self.stmt);
+            sqlite3_close(self.db);
+        }
+    }
+}
+impl Database {
+    fn open(path: &Path) -> Result<Self, String> {
+        let p = CString::new(path.to_string_lossy().as_bytes()).map_err(|e| e.to_string())?;
+        let mut db = std::ptr::null_mut();
+        if unsafe { sqlite3_open_v2(p.as_ptr(), &mut db, 1, std::ptr::null()) } != 0 {
+            if !db.is_null() {
+                unsafe {
+                    sqlite3_close(db);
+                }
+            }
+            return Err("SQLite open failed".into());
+        }
+        let sql=CString::new("SELECT reading,surface,left_id,right_id,lexical,prior,word_id FROM lexicon WHERE reading>=? ORDER BY reading,surface,left_id,right_id").unwrap();
+        let mut stmt = std::ptr::null_mut();
+        if unsafe { sqlite3_prepare_v2(db, sql.as_ptr(), -1, &mut stmt, std::ptr::null_mut()) } != 0
+        {
+            unsafe {
+                sqlite3_close(db);
+            }
+            return Err("SQLite schema failed".into());
+        }
+        Ok(Self {
+            db,
+            stmt,
+            cache: HashMap::new(),
+        })
+    }
+    fn words(&mut self, key: &str) -> Result<Arc<Lookup>, String> {
+        if let Some(v) = self.cache.get(key) {
+            return Ok(v.clone());
+        }
+        let binding = BoundText {
+            stmt: self.stmt,
+            text: CString::new(key).map_err(|e| e.to_string())?,
+        };
+        unsafe {
+            sqlite3_reset(self.stmt);
+            sqlite3_clear_bindings(self.stmt);
+        }
+        // SQLITE_STATIC: the guard clears bindings before its CString drops,
+        // including on malformed-dictionary/error paths.
+        if unsafe { sqlite3_bind_text(self.stmt, 1, binding.text.as_ptr(), -1, None) } != 0 {
+            return Err("SQLite bind failed".into());
+        }
+        let mut values = Vec::new();
+        let mut more = false;
+        loop {
+            let code = unsafe { sqlite3_step(self.stmt) };
+            if code == 101 {
+                break;
+            }
+            if code != 100 {
+                return Err("SQLite step failed".into());
+            }
+            let stored = unsafe { sqlite3_column_text(self.stmt, 0) };
+            if stored.is_null() {
+                return Err("Null reading".into());
+            }
+            let stored = unsafe { CStr::from_ptr(stored as *const c_char) }
+                .to_str()
+                .map_err(|e| e.to_string())?;
+            if stored != key {
+                more = stored.starts_with(key);
+                break;
+            }
+            let text = unsafe { sqlite3_column_text(self.stmt, 1) };
+            if text.is_null() {
+                return Err("Null surface".into());
+            }
+            let surface = unsafe { CStr::from_ptr(text as *const c_char) }
+                .to_str()
+                .map_err(|e| e.to_string())?;
+            if surface.is_empty() {
+                return Err("Empty dictionary surface".into());
+            }
+            let left = unsafe { sqlite3_column_int(self.stmt, 2) };
+            let right = unsafe { sqlite3_column_int(self.stmt, 3) };
+            let lexical = unsafe { sqlite3_column_double(self.stmt, 4) };
+            let prior = unsafe { sqlite3_column_double(self.stmt, 5) };
+            let word_id = unsafe { sqlite3_column_int(self.stmt, 6) };
+            if !(0..65536).contains(&left)
+                || !(0..65536).contains(&right)
+                || word_id <= 0
+                || !lexical.is_finite()
+                || !prior.is_finite()
+                || prior < 0.0
+            {
+                return Err("Invalid dictionary token".into());
+            }
+            values.push(Word {
+                surface: Arc::from(surface.nfc().collect::<String>()),
+                left: left as u16,
+                right: right as u16,
+                lexical,
+                prior,
+                word_id: word_id as u32,
+                structural: 0,
+            });
+        }
+        unsafe {
+            sqlite3_reset(self.stmt);
+            sqlite3_clear_bindings(self.stmt);
+        }
+        if self.cache.len() >= 8192 {
+            self.cache.clear()
+        }
+        values.sort_by(|a, b| {
+            a.lexical
+                .total_cmp(&b.lexical)
+                .then(a.surface.cmp(&b.surface))
+                .then(a.left.cmp(&b.left))
+                .then(a.right.cmp(&b.right))
+        });
+        let values = Arc::new(Lookup {
+            words: values,
+            more,
+        });
+        self.cache.insert(key.to_owned(), values.clone());
+        Ok(values)
+    }
+}
+
+// Additive features: UniDic lexical/connection, conditional NWJC spelling prior,
+// Wikipedia character NLL, Wikipedia word association cost, token count,
+// kanji count, unknown kana count. All are independent of evaluation labels.
+type Features = [f64; 9];
+type CharacterCache = HashMap<([u32; 2], Arc<str>), ([u32; 2], f64)>;
+#[derive(Clone)]
+struct Node {
+    prev: usize,
+    word: Arc<str>,
+    features: Features,
+    score: f64,
+    right: u16,
+    last: u32,
+    content_last: u32,
+    meaning: u64,
+    history: [u32; 2],
+    hash: u64,
+    numeral: bool,
+    counter: bool,
+}
+#[derive(Serialize)]
+struct Alternative {
+    surface: String,
+    features: Features,
+    score: f64,
+}
+fn normalize(s: &str) -> String {
+    s.nfc()
+        .map(|c| {
+            if ('ァ'..='ヶ').contains(&c) {
+                char::from_u32(c as u32 - 96).unwrap()
+            } else {
+                c
+            }
+        })
+        .collect()
+}
+fn rendered(arena: &[Node], mut id: usize) -> String {
+    let mut pieces = Vec::new();
+    while id != 0 {
+        pieces.push(arena[id].word.as_ref());
+        id = arena[id].prev;
+    }
+    let mut out = String::new();
+    for p in pieces.iter().rev() {
+        out.push_str(p);
+    }
+    out
+}
+fn text_hash(mut h: u64, s: &str) -> u64 {
+    for b in s.as_bytes() {
+        h ^= *b as u64;
+        h = h.wrapping_mul(1099511628211);
+    }
+    h
+}
+fn numeral_digit(c: char) -> Option<u128> {
+    "〇一二三四五六七八九"
+        .chars()
+        .position(|a| a == c)
+        .map(|i| i as u128)
+        .or(match c {
+            '零' => Some(0),
+            '壱' => Some(1),
+            '弐' => Some(2),
+            '参' => Some(3),
+            _ => None,
+        })
+}
+fn arabic_number(text: &str) -> Option<String> {
+    if text.is_empty() {
+        return None;
+    }
+    if text.chars().all(|c| numeral_digit(c).is_some()) {
+        return Some(
+            text.chars()
+                .map(|c| char::from_u32(48 + numeral_digit(c).unwrap() as u32).unwrap())
+                .collect(),
+        );
+    }
+    let (mut total, mut section, mut number) = (0u128, 0u128, 0u128);
+    let (mut have_digits, mut have_section) = (false, false);
+    let (mut small, mut large) = (10000u128, u128::MAX);
+    for c in text.chars() {
+        if let Some(d) = numeral_digit(c) {
+            number = number.checked_mul(10)?.checked_add(d)?;
+            have_digits = true;
+            continue;
+        }
+        let unit = match c {
+            '十' | '拾' => 10,
+            '百' => 100,
+            '千' => 1000,
+            '万' => 10000,
+            '億' => 100000000,
+            '兆' => 1000000000000,
+            _ => return None,
+        };
+        if unit < 10000 {
+            if unit >= small {
+                return None;
+            }
+            section =
+                section.checked_add((if have_digits { number } else { 1 }).checked_mul(unit)?)?;
+            number = 0;
+            have_digits = false;
+            have_section = true;
+            small = unit;
+        } else {
+            if unit >= large {
+                return None;
+            }
+            let amount = if have_digits || have_section {
+                section.checked_add(number)?
+            } else {
+                1
+            };
+            total = total.checked_add(amount.checked_mul(unit)?)?;
+            section = 0;
+            number = 0;
+            have_digits = false;
+            have_section = false;
+            large = unit;
+            small = 10000;
+        }
+    }
+    Some(total.checked_add(section)?.checked_add(number)?.to_string())
+}
+fn number_variant(arena: &[Node], mut id: usize) -> Option<String> {
+    let mut pieces = Vec::new();
+    while id != 0 {
+        pieces.push((&arena[id].word, arena[id].numeral, arena[id].counter));
+        id = arena[id].prev;
+    }
+    pieces.reverse();
+    let mut output = String::new();
+    let mut changed = false;
+    let mut i = 0;
+    while i < pieces.len() {
+        if pieces[i].1 {
+            let mut text = String::new();
+            let mut end = i;
+            while end < pieces.len() && pieces[end].1 {
+                text.push_str(pieces[end].0);
+                end += 1;
+            }
+            if end < pieces.len() && pieces[end].2 {
+                if let Some(digits) = arabic_number(&text) {
+                    output.push_str(&digits);
+                    changed = true;
+                } else {
+                    output.push_str(&text);
+                }
+            } else {
+                output.push_str(&text);
+            }
+            i = end;
+        } else {
+            output.push_str(pieces[i].0);
+            i += 1;
+        }
+    }
+    changed.then_some(output)
+}
+#[derive(Default, Deserialize)]
+struct NumberGrammar {
+    numbers: HashSet<u16>,
+    counters: HashSet<u16>,
+}
+fn collect_arena(arena: &mut Vec<Node>, positions: &mut [Vec<usize>]) {
+    let mut live = vec![false; arena.len()];
+    live[0] = true;
+    for id in positions.iter().flatten() {
+        let mut c = *id;
+        while !live[c] {
+            live[c] = true;
+            c = arena[c].prev;
+        }
+    }
+    let mut map = vec![0; arena.len()];
+    let (mut old, mut next) = (0, 0);
+    arena.retain_mut(|n| {
+        let keep = live[old];
+        if keep {
+            map[old] = next;
+            n.prev = map[n.prev];
+            next += 1;
+        }
+        old += 1;
+        keep
+    });
+    for id in positions.iter_mut().flatten() {
+        *id = map[*id];
+    }
+}
+struct WordModel {
+    counts: Vec<u32>,
+    pairs: HashMap<u64, u32>,
+    total: f64,
+}
+// Retain the best three quarters globally, then representatives of alternative
+// content-class histories. Return in original score order, with a hard bound.
+fn diverse_prefixes(
+    ids: Vec<usize>,
+    capacity: usize,
+    signature: impl Fn(usize) -> u64,
+) -> Vec<usize> {
+    if ids.len() <= capacity {
+        return ids;
+    }
+    let primary = capacity * 3 / 4;
+    let mut selected = vec![false; ids.len()];
+    selected[..primary].fill(true);
+    let mut seen: HashSet<u64> = ids[..primary].iter().map(|i| signature(*i)).collect();
+    let mut size = primary;
+    for (position, id) in ids.iter().enumerate().skip(primary) {
+        if seen.insert(signature(*id)) {
+            selected[position] = true;
+            size += 1;
+            if size == capacity {
+                break;
+            }
+        }
+    }
+    for value in &mut selected {
+        if size == capacity {
+            break;
+        }
+        if !*value {
+            *value = true;
+            size += 1;
+        }
+    }
+    ids.into_iter()
+        .zip(selected)
+        .filter_map(|(id, keep)| keep.then_some(id))
+        .collect()
+}
+
+struct SemanticModel {
+    labels: Vec<u16>,
+    costs: Vec<f32>,
+    width: usize,
+}
+impl SemanticModel {
+    fn open(path: &Path) -> Result<Self, String> {
+        let bytes = fs::read(path).map_err(|e| e.to_string())?;
+        if bytes.len() < 20 || &bytes[..8] != b"ORESEM7\0" {
+            return Err("Invalid semantic model header".into());
+        }
+        let n = u32::from_le_bytes(bytes[8..12].try_into().unwrap()) as usize;
+        let classes = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+        if n > 2_000_000
+            || !(2..=4096).contains(&classes)
+            || bytes.len() != 20 + 2 * n + 4 * (classes + 1) * (classes + 1)
+        {
+            return Err("Invalid semantic model shape".into());
+        }
+        let labels: Vec<u16> = bytes[20..20 + 2 * n]
+            .chunks_exact(2)
+            .map(|b| u16::from_le_bytes(b.try_into().unwrap()))
+            .collect();
+        let costs: Vec<f32> = bytes[20 + 2 * n..]
+            .chunks_exact(4)
+            .map(|b| f32::from_le_bytes(b.try_into().unwrap()))
+            .collect();
+        if labels.iter().any(|v| *v as usize > classes) || costs.iter().any(|v| !v.is_finite()) {
+            return Err("Invalid semantic values".into());
+        }
+        Ok(Self {
+            labels,
+            costs,
+            width: classes + 1,
+        })
+    }
+    fn label(&self, word: u32) -> u16 {
+        self.labels.get(word as usize).copied().unwrap_or(0)
+    }
+    fn cost(&self, a: u32, b: u32) -> f64 {
+        let a = self.label(a) as usize;
+        let b = self.label(b) as usize;
+        if a == 0 || b == 0 {
+            0.0
+        } else {
+            self.costs[a * self.width + b] as f64
+        }
+    }
+}
+impl WordModel {
+    fn open(path: &Path) -> Result<Self, String> {
+        let bytes = fs::read(path).map_err(|e| e.to_string())?;
+        if bytes.len() < 16 || &bytes[..8] != b"OREWORD5" {
+            return Err("Invalid word model".into());
+        }
+        let n = u32::from_le_bytes(bytes[8..12].try_into().unwrap()) as usize;
+        let k = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+        if n > 2_000_000 || k > 20_000_000 || bytes.len() != 16 + 4 * n + 12 * k {
+            return Err("Invalid word model size".into());
+        }
+        let counts: Vec<u32> = bytes[16..16 + 4 * n]
+            .chunks_exact(4)
+            .map(|b| u32::from_le_bytes(b.try_into().unwrap()))
+            .collect();
+        let mut pairs = HashMap::with_capacity(k);
+        for b in bytes[16 + 4 * n..].chunks_exact(12) {
+            let key = u64::from_le_bytes(b[..8].try_into().unwrap());
+            let count = u32::from_le_bytes(b[8..].try_into().unwrap());
+            if key >> 32 >= n as u64
+                || (key & 0xffffffff) >= n as u64
+                || count == 0
+                || pairs.insert(key, count).is_some()
+            {
+                return Err("Invalid word pair".into());
+            }
+        }
+        let total = counts.iter().map(|x| *x as f64).sum::<f64>();
+        if total == 0.0 {
+            return Err("Empty word model".into());
+        }
+        Ok(Self {
+            counts,
+            pairs,
+            total,
+        })
+    }
+    fn cost(&self, a: u32, b: u32) -> f64 {
+        if a == 0 || b == 0 {
+            return 0.0;
+        }
+        let ca = self.counts.get(a as usize).copied().unwrap_or(0) as f64;
+        let cb = self.counts.get(b as usize).copied().unwrap_or(0) as f64;
+        if ca == 0.0 || cb == 0.0 {
+            return 0.0;
+        }
+        let pair = self
+            .pairs
+            .get(&((a as u64) << 32 | b as u64))
+            .copied()
+            .unwrap_or(0) as f64;
+        -((pair * self.total / cb + 20.0) / (ca + 20.0))
+            .ln()
+            .clamp(-5.0, 8.0)
+    }
+}
+struct Engine {
+    db: Database,
+    matrix: MappedMatrix,
+    width: usize,
+    height: usize,
+    language: Option<LanguageModel>,
+    words: Option<WordModel>,
+    content: Option<WordModel>,
+    semantic: Option<SemanticModel>,
+    content_lefts: HashSet<u16>,
+    weights: Features,
+    beam: usize,
+    pool: usize,
+    arena: Vec<Node>,
+    number: Option<Word>,
+    unknown_runs: bool,
+    unknown_threshold: Option<f64>,
+    base_weights: Features,
+    short_weights: Option<Features>,
+    short_length: usize,
+    number_grammar: NumberGrammar,
+    numeric_aliases: bool,
+    diverse_beam: bool,
+}
+impl Engine {
+    fn open(path: &Path, weights: Features, beam: usize, pool: usize) -> Result<Self, String> {
+        if !(32..=8192).contains(&beam)
+            || !(100..=8192).contains(&pool)
+            || weights.iter().any(|v| !v.is_finite() || v.abs() > 100.0)
+        {
+            return Err("Invalid configuration".into());
+        }
+        let manifest: serde_json::Value = serde_json::from_slice(
+            &fs::read(path.join("manifest.json")).map_err(|e| e.to_string())?,
+        )
+        .map_err(|e| e.to_string())?;
+        if manifest["external_engine_assets_used"] != false {
+            return Err("Independent corpus data manifest required".into());
+        }
+        let matrix = MappedMatrix::open(&path.join("matrix.bin"))?;
+        let width = matrix.u16(0) as usize;
+        let height = matrix.u16(2) as usize;
+        if width == 0
+            || height == 0
+            || width > 40000
+            || height > 40000
+            || matrix.length != 4 + 2 * width * height
+        {
+            return Err("Invalid matrix".into());
+        }
+        let mut db = Database::open(&path.join("lexicon.sqlite3"))?;
+        // Obtain a number's grammar state from the selected UniDic data. No
+        // external conversion-engine context IDs or evaluation-specific words are used.
+        let mut number = db
+            .words("いち")?
+            .words
+            .iter()
+            .filter(|w| w.surface.as_ref() == "一")
+            .min_by(|a, b| a.lexical.total_cmp(&b.lexical))
+            .cloned();
+        let content_lefts = if path.join("content-lefts.json").exists() {
+            serde_json::from_slice(
+                &fs::read(path.join("content-lefts.json")).map_err(|e| e.to_string())?,
+            )
+            .map_err(|e| e.to_string())?
+        } else {
+            HashSet::new()
+        };
+        let number_grammar = if path.join("number-grammar.json").exists() {
+            serde_json::from_slice(
+                &fs::read(path.join("number-grammar.json")).map_err(|e| e.to_string())?,
+            )
+            .map_err(|e| e.to_string())?
+        } else {
+            NumberGrammar::default()
+        };
+        if !number_grammar.numbers.is_empty() {
+            number = db
+                .words("いち")?
+                .words
+                .iter()
+                .filter(|w| w.surface.as_ref() == "一" && number_grammar.numbers.contains(&w.left))
+                .min_by(|a, b| a.lexical.total_cmp(&b.lexical))
+                .cloned();
+        }
+        if number
+            .as_ref()
+            .is_some_and(|w| w.left as usize >= height || w.right as usize >= width)
+        {
+            return Err("Invalid numeral grammar state".into());
+        }
+        Ok(Self {
+            db,
+            matrix,
+            width,
+            height,
+            language: None,
+            words: None,
+            content: None,
+            semantic: None,
+            content_lefts,
+            weights,
+            beam,
+            pool,
+            arena: Vec::new(),
+            number,
+            unknown_runs: false,
+            unknown_threshold: None,
+            base_weights: weights,
+            short_weights: None,
+            short_length: 8,
+            number_grammar,
+            numeric_aliases: false,
+            diverse_beam: false,
+        })
+    }
+    fn connection(&self, right: u16, left: u16) -> f64 {
+        assert!(
+            (right as usize) < self.width && (left as usize) < self.height,
+            "Invalid matrix context"
+        );
+        self.matrix
+            .cost(right as usize + self.width * left as usize)
+    }
+    fn score(&self, features: &Features) -> f64 {
+        features.iter().zip(self.weights).map(|(a, b)| a * b).sum()
+    }
+    fn prune(&self, mut ids: Vec<usize>, arena: &[Node], finals: bool) -> Vec<usize> {
+        ids.sort_unstable_by(|a, b| arena[*a].score.total_cmp(&arena[*b].score).then(a.cmp(b)));
+        // A hash only selects a collision bucket. Exact rendered surfaces decide
+        // identity; right/word/history retain all future-score dependencies.
+        let mut groups: HashMap<(u64, u16, u32, u32, u64), Vec<usize>> = HashMap::new();
+        let mut output = Vec::new();
+        for id in ids {
+            let n = &arena[id];
+            let key = (
+                n.hash,
+                if finals { 0 } else { n.right },
+                if finals || self.weights[4] == 0.0 {
+                    0
+                } else {
+                    n.last
+                },
+                if finals || self.weights[8] == 0.0 {
+                    0
+                } else if let Some(model) = &self.semantic {
+                    model.label(n.content_last) as u32
+                } else {
+                    n.content_last
+                },
+                if self.diverse_beam && !finals {
+                    n.meaning
+                } else {
+                    0
+                },
+            );
+            let bucket = groups.entry(key).or_default();
+            let same = |other: &usize| {
+                let p = &arena[*other];
+                (p.prev == n.prev && p.word == n.word)
+                    || rendered(arena, *other) == rendered(arena, id)
+            };
+            if bucket.iter().any(same) {
+                continue;
+            }
+            bucket.push(id);
+            output.push(id);
+            if !self.diverse_beam && output.len() == if finals { self.pool } else { self.beam } {
+                break;
+            }
+        }
+        if self.diverse_beam {
+            diverse_prefixes(output, if finals { self.pool } else { self.beam }, |i| {
+                arena[i].meaning
+            })
+        } else {
+            output
+        }
+    }
+    fn candidates(
+        &mut self,
+        input: &str,
+        limit: usize,
+    ) -> Result<(Vec<String>, Vec<Alternative>), String> {
+        let normalized = normalize(input);
+        let size = normalized
+            .chars()
+            .filter(|c| ('ぁ'..='ヿ').contains(c))
+            .count();
+        self.weights = if size <= self.short_length {
+            self.short_weights.unwrap_or(self.base_weights)
+        } else {
+            self.base_weights
+        };
+        if let Some(threshold) = self.unknown_threshold {
+            let previous = self.unknown_runs;
+            self.unknown_runs = false;
+            let baseline = self.search(input, limit);
+            self.unknown_runs = previous;
+            let baseline = baseline?;
+            let whole_kana = normalized
+                .chars()
+                .all(|c| ('ぁ'..='ゖ').contains(&c) || c == 'ー');
+            let unfamiliar = (4..=8).contains(&size)
+                && whole_kana
+                && self.db.words(&normalized)?.words.is_empty();
+            if unfamiliar
+                && baseline
+                    .1
+                    .first()
+                    .is_some_and(|a| a.score / size as f64 > threshold)
+            {
+                self.unknown_runs = true;
+                let result = self.search(input, limit);
+                self.unknown_runs = previous;
+                return result;
+            }
+            Ok(baseline)
+        } else {
+            self.search(input, limit)
+        }
+    }
+    fn search(
+        &mut self,
+        input: &str,
+        limit: usize,
+    ) -> Result<(Vec<String>, Vec<Alternative>), String> {
+        let reading = normalize(input);
+        let chars: Vec<char> = reading.chars().collect();
+        if chars.is_empty()
+            || chars.len() > 256
+            || reading.contains('\0')
+            || !(1..=100).contains(&limit)
+        {
+            return Err("Invalid input".into());
+        }
+        let mut arena = std::mem::take(&mut self.arena);
+        arena.clear();
+        arena.push(Node {
+            prev: 0,
+            word: Arc::from(""),
+            features: [0.0; 9],
+            score: 0.0,
+            right: 0,
+            last: 0,
+            content_last: 0,
+            meaning: 14695981039346656037,
+            history: [0, 0],
+            hash: 14695981039346656037,
+            numeral: false,
+            counter: false,
+        });
+        let mut at = vec![Vec::new(); chars.len() + 1];
+        at[0].push(0);
+        let mut next_collection = 200000;
+        for pos in 0..chars.len() {
+            let previous = self.prune(std::mem::take(&mut at[pos]), &arena, false);
+            let mut key = String::new();
+            let mut edges = Vec::new();
+            for (end, c) in chars.iter().enumerate().skip(pos).take(64) {
+                key.push(*c);
+                let found = self.db.words(&key)?;
+                for w in &found.words {
+                    if w.left as usize >= self.height || w.right as usize >= self.width {
+                        return Err("Dictionary ID out of matrix bounds".into());
+                    }
+                    edges.push((end + 1, w.clone()));
+                }
+                if !found.more {
+                    break;
+                }
+            }
+            let c = chars[pos];
+            let kana = ('ぁ'..='ヿ').contains(&c);
+            if self.unknown_runs && ('ぁ'..='ゖ').contains(&c) {
+                let mut end = pos + 1;
+                while end < chars.len()
+                    && end - pos < 64
+                    && (('ぁ'..='ゖ').contains(&chars[end]) || chars[end] == 'ー')
+                {
+                    end += 1;
+                }
+                if end - pos >= 2 {
+                    let text: String = chars[pos..end].iter().collect();
+                    let katakana: String = text
+                        .chars()
+                        .map(|c| {
+                            if ('ぁ'..='ゖ').contains(&c) {
+                                char::from_u32(c as u32 + 96).unwrap()
+                            } else {
+                                c
+                            }
+                        })
+                        .collect();
+                    for surface in [text, katakana] {
+                        edges.push((
+                            end,
+                            Word {
+                                surface: Arc::from(surface),
+                                left: 0,
+                                right: 0,
+                                lexical: 8.0 + 1.5 * (end - pos) as f64,
+                                prior: 0.0,
+                                word_id: 0,
+                                structural: 1,
+                            },
+                        ));
+                    }
+                }
+            }
+            edges.push((
+                pos + 1,
+                Word {
+                    surface: Arc::from(c.to_string()),
+                    left: 0,
+                    right: 0,
+                    lexical: if kana { 20.0 } else { 0.1 },
+                    prior: 0.0,
+                    word_id: 0,
+                    structural: if kana { 1 } else { 2 },
+                },
+            ));
+            if c.is_ascii_alphanumeric() {
+                let mut end = pos + 1;
+                while end < chars.len()
+                    && (chars[end].is_ascii_alphanumeric() || "._-".contains(chars[end]))
+                {
+                    end += 1;
+                }
+                if end > pos + 1 {
+                    edges.push((
+                        end,
+                        Word {
+                            surface: Arc::from(chars[pos..end].iter().collect::<String>()),
+                            left: 0,
+                            right: 0,
+                            lexical: 0.1,
+                            prior: 0.0,
+                            word_id: 0,
+                            structural: 2,
+                        },
+                    ));
+                }
+            }
+            if c.is_ascii_digit() || ('０'..='９').contains(&c) {
+                let mut end = pos + 1;
+                while end < chars.len()
+                    && (chars[end].is_ascii_digit() || ('０'..='９').contains(&chars[end]))
+                {
+                    end += 1;
+                }
+                if let Some(number) = &self.number {
+                    let mut word = number.clone();
+                    word.surface = Arc::from(chars[pos..end].iter().collect::<String>());
+                    word.lexical = 1.0;
+                    word.prior = 0.0;
+                    word.word_id = 0;
+                    word.structural = 3;
+                    edges.push((end, word));
+                }
+            }
+            let mut lm_cache = CharacterCache::new();
+            for (dest, w) in edges {
+                let mut local: Vec<Node> = Vec::new();
+                for id in &previous {
+                    let n = &arena[*id];
+                    let (history, char_cost) = *lm_cache
+                        .entry((n.history, w.surface.clone()))
+                        .or_insert_with(|| {
+                            self.language
+                                .as_ref()
+                                .map(|m| m.advance(n.history, &w.surface))
+                                .unwrap_or(([0, 0], 0.0))
+                        });
+                    let mut f = n.features;
+                    f[0] += w.lexical;
+                    f[1] += if w.structural == 1 || w.structural == 2 {
+                        0.0
+                    } else {
+                        self.connection(n.right, w.left)
+                    };
+                    f[2] += w.prior;
+                    f[3] += char_cost;
+                    f[4] += self
+                        .words
+                        .as_ref()
+                        .map(|m| m.cost(n.last, w.word_id))
+                        .unwrap_or(0.0);
+                    f[5] += if w.structural == 2 { 0.0 } else { 1.0 };
+                    f[6] += w
+                        .surface
+                        .chars()
+                        .filter(|c| ('\u{3400}'..='\u{9fff}').contains(c))
+                        .count() as f64;
+                    f[7] += if w.structural == 1 { 1.0 } else { 0.0 };
+                    let is_content = self.content_lefts.contains(&w.left) && w.word_id != 0;
+                    let mut content_last = n.content_last;
+                    let mut meaning = n.meaning;
+                    if is_content {
+                        let label = self
+                            .semantic
+                            .as_ref()
+                            .map(|m| m.label(w.word_id) as u32)
+                            .unwrap_or(w.word_id);
+                        if label != 0 {
+                            meaning = meaning.wrapping_mul(1099511628211) ^ label as u64;
+                        }
+                        if let Some(model) = &self.semantic {
+                            if model.label(w.word_id) != 0 {
+                                f[8] += model.cost(n.content_last, w.word_id);
+                                content_last = w.word_id;
+                            }
+                        } else {
+                            f[8] += self
+                                .content
+                                .as_ref()
+                                .map(|m| m.cost(n.content_last, w.word_id))
+                                .unwrap_or(0.0);
+                            content_last = w.word_id;
+                        }
+                    }
+                    let right = if w.structural == 2 { n.right } else { w.right };
+                    if dest == chars.len() {
+                        f[1] += self.connection(right, 0);
+                        if let Some(m) = &self.language {
+                            f[3] += m.next(history, 0);
+                        }
+                    }
+                    local.push(Node {
+                        prev: *id,
+                        word: w.surface.clone(),
+                        features: f,
+                        score: self.score(&f),
+                        right,
+                        last: if w.word_id == 0 { n.last } else { w.word_id },
+                        content_last,
+                        meaning,
+                        history,
+                        hash: text_hash(n.hash, &w.surface),
+                        numeral: self.number_grammar.numbers.contains(&w.left)
+                            && w.surface.chars().all(|c| {
+                                numeral_digit(c).is_some() || "十拾百千万億兆".contains(c)
+                            }),
+                        counter: self.number_grammar.counters.contains(&w.left),
+                    });
+                }
+                local
+                    .sort_unstable_by(|a, b| a.score.total_cmp(&b.score).then(a.prev.cmp(&b.prev)));
+                // At most pool distinct prefixes can contribute to the requested
+                // N-best final surfaces for this fixed edge.
+                for n in local.into_iter().take(self.pool) {
+                    arena.push(n);
+                    at[dest].push(arena.len() - 1);
+                }
+                if at[dest].len() > self.beam.max(self.pool) * 6 {
+                    at[dest] =
+                        self.prune(std::mem::take(&mut at[dest]), &arena, dest == chars.len());
+                }
+            }
+            if arena.len() > 8_000_000 {
+                return Err("Search resource limit".into());
+            }
+            if arena.len() >= next_collection {
+                collect_arena(&mut arena, &mut at);
+                next_collection = 200000.max(arena.len() * 2);
+            }
+        }
+        let ids = self.prune(std::mem::take(&mut at[chars.len()]), &arena, true);
+        let mut alternatives: Vec<Alternative> = ids
+            .iter()
+            .map(|id| Alternative {
+                surface: rendered(&arena, *id),
+                features: arena[*id].features,
+                score: arena[*id].score,
+            })
+            .collect();
+        if self.numeric_aliases {
+            let mut aliases = Vec::new();
+            for (id, original) in ids.iter().zip(&alternatives) {
+                if let Some(surface) = number_variant(&arena, *id) {
+                    let mut f = original.features;
+                    f[2] += 0.5;
+                    if let Some(m) = &self.language {
+                        let (h, c) = m.advance([0, 0], &surface);
+                        f[3] = c + m.next(h, 0);
+                    }
+                    f[6] = surface
+                        .chars()
+                        .filter(|c| ('\u{3400}'..='\u{9fff}').contains(c))
+                        .count() as f64;
+                    aliases.push(Alternative {
+                        surface,
+                        features: f,
+                        score: self.score(&f),
+                    });
+                }
+            }
+            alternatives.extend(aliases);
+            alternatives
+                .sort_by(|a, b| a.score.total_cmp(&b.score).then(a.surface.cmp(&b.surface)));
+            let mut seen = HashSet::new();
+            alternatives.retain(|a| seen.insert(a.surface.clone()));
+            alternatives.truncate(self.pool);
+        }
+        let mut result: Vec<String> = alternatives
+            .iter()
+            .map(|a| a.surface.nfc().collect())
+            .collect();
+        let mut seen = HashSet::new();
+        result.retain(|s| seen.insert(s.clone()));
+        result.truncate(100);
+        let katakana: String = reading
+            .chars()
+            .map(|c| {
+                if ('ぁ'..='ゖ').contains(&c) {
+                    char::from_u32(c as u32 + 96).unwrap()
+                } else {
+                    c
+                }
+            })
+            .collect();
+        for (s, slot) in [(&reading, 9), (&katakana, 99)] {
+            if let Some(i) = result.iter().position(|v| v == s) {
+                if i <= slot {
+                    continue;
+                }
+                result.remove(i);
+            }
+            result.insert(slot.min(result.len()), s.clone());
+        }
+        result.truncate(limit);
+        self.arena = arena;
+        Ok((result, alternatives))
+    }
+}
+#[derive(Deserialize)]
+struct Request {
+    reading: String,
+    limit: usize,
+}
+fn argument(args: &[String], flag: &str) -> Option<String> {
+    args.iter()
+        .position(|a| a == flag)
+        .and_then(|i| args.get(i + 1))
+        .cloned()
+}
+fn run() -> Result<(), String> {
+    let args: Vec<String> = std::env::args().collect();
+    let dictionary = argument(&args, "--dictionary").ok_or("--dictionary required")?;
+    let weights: Features = serde_json::from_str(
+        &argument(&args, "--weights").unwrap_or("[1,1,0.5,0.15,0,0,0,0,0]".into()),
+    )
+    .map_err(|e| e.to_string())?;
+    let beam = argument(&args, "--beam")
+        .unwrap_or("512".into())
+        .parse()
+        .map_err(|_| "Invalid beam")?;
+    let pool = argument(&args, "--pool")
+        .unwrap_or("512".into())
+        .parse()
+        .map_err(|_| "Invalid pool")?;
+    let mut engine = Engine::open(Path::new(&dictionary), weights, beam, pool)?;
+    engine.unknown_runs = args.iter().any(|v| v == "--unknown-runs");
+    engine.numeric_aliases = args.iter().any(|v| v == "--numeric-aliases");
+    engine.diverse_beam = args.iter().any(|v| v == "--diverse-beam");
+    if engine.numeric_aliases && engine.number_grammar.counters.is_empty() {
+        return Err("UniDic number grammar missing".into());
+    }
+    if let Some(value) = argument(&args, "--unknown-threshold") {
+        let value: f64 = value.parse().map_err(|_| "Invalid unknown threshold")?;
+        if !value.is_finite() || !(1.0..=100.0).contains(&value) {
+            return Err("Invalid unknown threshold".into());
+        }
+        engine.unknown_threshold = Some(value);
+    }
+    if let Some(value) = argument(&args, "--short-weights") {
+        let weights: Features = serde_json::from_str(&value).map_err(|e| e.to_string())?;
+        if weights.iter().any(|v| !v.is_finite() || v.abs() > 100.0) {
+            return Err("Invalid short weights".into());
+        }
+        engine.short_weights = Some(weights);
+    }
+    engine.short_length = argument(&args, "--short-length")
+        .unwrap_or("8".into())
+        .parse()
+        .map_err(|_| "Invalid short length")?;
+    if !(1..=64).contains(&engine.short_length) {
+        return Err("Invalid short length".into());
+    }
+    if let Some(path) = argument(&args, "--context-model") {
+        engine.language = Some(LanguageModel::open(Path::new(&path))?);
+    }
+    if let Some(path) = argument(&args, "--word-model") {
+        engine.words = Some(WordModel::open(Path::new(&path))?);
+    }
+    if let Some(path) = argument(&args, "--content-word-model") {
+        engine.content = Some(WordModel::open(Path::new(&path))?);
+    }
+    if let Some(path) = argument(&args, "--semantic-model") {
+        engine.semantic = Some(SemanticModel::open(Path::new(&path))?);
+    }
+    if engine.semantic.is_some() && engine.content.is_some() {
+        return Err("Choose exact-content or semantic-class model, not both".into());
+    }
+    let short = engine.short_weights.unwrap_or(weights);
+    if ((weights[3] != 0.0 || short[3] != 0.0) && engine.language.is_none())
+        || ((weights[4] != 0.0 || short[4] != 0.0) && engine.words.is_none())
+    {
+        return Err("Configured model missing".into());
+    }
+    if (weights[8] != 0.0 || short[8] != 0.0)
+        && ((engine.content.is_none() && engine.semantic.is_none())
+            || engine.content_lefts.is_empty())
+    {
+        return Err("Content model/grammar metadata missing".into());
+    }
+    if let Some(corpus) = argument(&args, "--corpus") {
+        let items: Vec<serde_json::Value> =
+            serde_json::from_slice(&fs::read(corpus).map_err(|e| e.to_string())?)
+                .map_err(|e| e.to_string())?;
+        if items.is_empty() {
+            return Err("Empty corpus".into());
+        }
+        let output = argument(&args, "--output").ok_or("--output required")?;
+        if Path::new(&output).exists() {
+            return Err("Refusing overwrite".into());
+        }
+        let mut rows = Vec::new();
+        let mut counts = [0; 3];
+        for item in items {
+            let reading = item["reading"].as_str().ok_or("Missing reading")?;
+            let start = Instant::now();
+            let (candidates, alternatives) = engine.candidates(reading, 100)?;
+            let elapsed = start.elapsed().as_secs_f64() * 1000.0;
+            let accepted = item["accepted"].as_array().ok_or("Missing labels")?;
+            for (i, k) in [1, 10, 100].iter().enumerate() {
+                counts[i] += usize::from(
+                    candidates
+                        .iter()
+                        .take(*k)
+                        .any(|s| accepted.iter().any(|v| v.as_str() == Some(s.as_str()))),
+                );
+            }
+            rows.push(serde_json::json!({"item":item,"candidates":candidates,"milliseconds":elapsed,"alternatives":if args.iter().any(|s|s=="--trace"){alternatives}else{Vec::new()}}));
+        }
+        fs::write(output,serde_json::to_vec(&serde_json::json!({"results":rows,"counts":counts,"weights":weights,"beam":beam,"pool":pool,"engine":"corpus-ime-v5","external_engine_assets_used":false})).unwrap()).map_err(|e|e.to_string())?;
+        eprintln!("{} cases: {:?}", rows.len(), counts);
+    } else {
+        for line in io::stdin().lock().lines() {
+            let request: Request = serde_json::from_str(&line.map_err(|e| e.to_string())?)
+                .map_err(|e| e.to_string())?;
+            let (surfaces, alternatives) = engine.candidates(&request.reading, request.limit)?;
+            let payload = if args.iter().any(|v| v == "--trace") {
+                serde_json::json!({"surfaces":surfaces,"alternatives":alternatives})
+            } else {
+                serde_json::json!({"surfaces":surfaces})
+            };
+            println!("OREOREIME:{}", payload);
+            io::stdout().flush().map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
+fn main() {
+    if let Err(e) = run() {
+        eprintln!("{e}");
+        std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    extern "C" {
+        fn sqlite3_exec(
+            db: *mut c_void,
+            sql: *const c_char,
+            cb: *mut c_void,
+            arg: *mut c_void,
+            error: *mut *mut c_char,
+        ) -> c_int;
+    }
+    static SEQUENCE: AtomicUsize = AtomicUsize::new(0);
+    struct Fixture {
+        path: std::path::PathBuf,
+    }
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.path);
+        }
+    }
+    fn fixture(sql: &str) -> Fixture {
+        let path = std::env::temp_dir().join(format!(
+            "corpus-ime-{}-{}",
+            std::process::id(),
+            SEQUENCE.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir(&path).unwrap();
+        fs::write(
+            path.join("manifest.json"),
+            b"{\"external_engine_assets_used\":false}",
+        )
+        .unwrap();
+        let mut b = Vec::new();
+        b.extend(2u16.to_le_bytes());
+        b.extend(2u16.to_le_bytes());
+        for cost in [0i16, 700, 1400, 2100] {
+            b.extend(cost.to_le_bytes());
+        }
+        fs::write(path.join("matrix.bin"), b).unwrap();
+        let name = CString::new(path.join("lexicon.sqlite3").to_str().unwrap()).unwrap();
+        let mut db = std::ptr::null_mut();
+        assert_eq!(
+            unsafe { sqlite3_open_v2(name.as_ptr(), &mut db, 6, std::ptr::null()) },
+            0
+        );
+        let schema=CString::new(format!("CREATE TABLE lexicon(reading TEXT,surface TEXT,left_id INT,right_id INT,lexical REAL,prior REAL,word_id INT,PRIMARY KEY(reading,surface,left_id,right_id)) WITHOUT ROWID;{sql}")).unwrap();
+        assert_eq!(
+            unsafe {
+                sqlite3_exec(
+                    db,
+                    schema.as_ptr(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                )
+            },
+            0
+        );
+        unsafe {
+            sqlite3_close(db);
+        }
+        Fixture { path }
+    }
+    fn weights() -> Features {
+        [1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    }
+    #[test]
+    fn nfc_and_katakana_keep_ascii_and_symbols() {
+        assert_eq!(normalize("カ\u{3099}A？😀"), "がA？😀");
+    }
+    #[test]
+    fn diversity_keeps_global_head_and_alternative_histories_in_score_order() {
+        assert_eq!(
+            diverse_prefixes((0..40).collect(), 8, |i| (i / 10) as u64),
+            vec![0, 1, 2, 3, 4, 5, 10, 20]
+        );
+        assert_eq!(
+            diverse_prefixes((0..40).collect(), 8, |_| 1),
+            (0..8).collect::<Vec<_>>()
+        );
+        assert_eq!(
+            diverse_prefixes(vec![4, 2, 9], 8, |i| i as u64),
+            vec![4, 2, 9]
+        );
+    }
+    #[test]
+    fn semantic_model_rejects_corruption_and_ignores_unknown_words() {
+        let f = fixture("");
+        let path = f.path.join("semantic.bin");
+        let mut bytes = b"ORESEM7\0".to_vec();
+        bytes.extend(3u32.to_le_bytes());
+        bytes.extend(2u32.to_le_bytes());
+        bytes.extend(2u32.to_le_bytes());
+        for label in [0u16, 1, 2] {
+            bytes.extend(label.to_le_bytes());
+        }
+        for value in [0f32, 0., 0., 0., -1., 2., 0., 3., -2.] {
+            bytes.extend(value.to_le_bytes());
+        }
+        fs::write(&path, &bytes).unwrap();
+        let model = SemanticModel::open(&path).unwrap();
+        assert_eq!(model.cost(1, 2), 2.0);
+        assert_eq!(model.cost(2, 1), 3.0);
+        assert_eq!(model.cost(1, 999), 0.0);
+        let mut broken = bytes.clone();
+        broken[22..24].copy_from_slice(&3u16.to_le_bytes());
+        fs::write(&path, broken).unwrap();
+        assert!(SemanticModel::open(&path).is_err());
+        let mut broken = bytes.clone();
+        broken[26..30].copy_from_slice(&f32::NAN.to_le_bytes());
+        fs::write(&path, broken).unwrap();
+        assert!(SemanticModel::open(&path).is_err());
+        fs::write(&path, &bytes[..bytes.len() - 1]).unwrap();
+        assert!(SemanticModel::open(&path).is_err());
+    }
+    #[test]
+    fn semantic_context_crosses_noncontent_words() {
+        let f = fixture("INSERT INTO lexicon VALUES ('あ','亜',1,0,0,0,1),('あ','阿',1,0,0,0,2),('の','の',0,0,0,0,3),('い','伊',1,0,0,0,4);");
+        let mut e = Engine::open(&f.path, weights(), 32, 100).unwrap();
+        e.content_lefts.insert(1);
+        e.semantic = Some(SemanticModel {
+            labels: vec![0, 1, 2, 0, 1],
+            costs: vec![0., 0., 0., 0., -2., 2., 0., 2., -2.],
+            width: 3,
+        });
+        e.base_weights[8] = 1.0;
+        let (_, alternatives) = e.candidates("あのい", 100).unwrap();
+        let cost = |s: &str| {
+            alternatives
+                .iter()
+                .find(|a| a.surface == s)
+                .unwrap()
+                .features[8]
+        };
+        assert_eq!(cost("亜の伊"), -2.0);
+        assert_eq!(cost("阿の伊"), 2.0);
+    }
+    #[test]
+    fn uni_matrix_orientation_and_scale() {
+        let f = fixture("");
+        let e = Engine::open(&f.path, weights(), 32, 100).unwrap();
+        assert_eq!(e.connection(1, 0), 1.0);
+        assert_eq!(e.connection(0, 1), 2.0);
+    }
+    #[test]
+    fn lexical_priors_and_eos_are_both_applied() {
+        let f =
+            fixture("INSERT INTO lexicon VALUES ('あ','亜',0,1,0,0,1),('あ','阿',0,0,0.5,0,2);");
+        let mut e = Engine::open(&f.path, weights(), 32, 100).unwrap();
+        let (v, _) = e.candidates("あ", 100).unwrap();
+        assert_eq!(v[0], "阿");
+    }
+    #[test]
+    fn every_limit_is_a_prefix_and_literals_survive() {
+        let f = fixture("INSERT INTO lexicon VALUES ('あ','亜',0,0,1,0,1),('あ','阿',0,0,2,0,2);");
+        let mut e = Engine::open(&f.path, weights(), 32, 100).unwrap();
+        let full = e.candidates("あ", 100).unwrap().0;
+        assert!(full.contains(&"あ".into()) && full.contains(&"ア".into()));
+        for limit in 1..=100 {
+            assert_eq!(
+                e.candidates("あ", limit).unwrap().0,
+                full.iter().take(limit).cloned().collect::<Vec<_>>()
+            );
+        }
+    }
+    #[test]
+    fn sqlite_error_path_resets_binding() {
+        let f =
+            fixture("INSERT INTO lexicon VALUES ('あ','亜',0,0,1,0,1),('い','伊',65536,0,1,0,2);");
+        let mut db = Database::open(&f.path.join("lexicon.sqlite3")).unwrap();
+        assert!(db.words("い").is_err());
+        assert_eq!(db.words("あ").unwrap().words[0].surface.as_ref(), "亜");
+    }
+    #[test]
+    fn dictionary_ids_must_fit_selected_matrix() {
+        let f = fixture("INSERT INTO lexicon VALUES ('あ','亜',3,0,1,0,1);");
+        let mut e = Engine::open(&f.path, weights(), 32, 100).unwrap();
+        assert!(e.candidates("あ", 100).is_err());
+    }
+    #[test]
+    fn rejects_wrong_origin_marker_and_truncated_matrix() {
+        let f = fixture("");
+        fs::write(f.path.join("manifest.json"), b"{}").unwrap();
+        assert!(Engine::open(&f.path, weights(), 32, 100).is_err());
+        fs::write(
+            f.path.join("manifest.json"),
+            b"{\"external_engine_assets_used\":false}",
+        )
+        .unwrap();
+        fs::write(f.path.join("matrix.bin"), [0, 0]).unwrap();
+        assert!(Engine::open(&f.path, weights(), 32, 100).is_err());
+    }
+    #[test]
+    fn protocol_rejects_invalid_input_without_search() {
+        let f = fixture("");
+        let mut e = Engine::open(&f.path, weights(), 32, 100).unwrap();
+        for s in ["".into(), "a\0".into(), "あ".repeat(257)] {
+            assert!(e.candidates(&s, 100).is_err());
+        }
+        assert!(e.candidates("あ", 0).is_err());
+        assert!(e.candidates("あ", 101).is_err());
+    }
+    #[test]
+    fn word_association_uses_independent_counts() {
+        let m = WordModel {
+            counts: vec![0, 100, 50, 1000],
+            pairs: HashMap::from([(1u64 << 32 | 2, 40)]),
+            total: 1150.0,
+        };
+        assert!(m.cost(1, 2) < m.cost(1, 3));
+        assert_eq!(m.cost(0, 2), 0.0);
+        assert_eq!(m.cost(1, 100), 0.0);
+    }
+    #[test]
+    fn mapped_asymmetric_matrix_uses_correct_axis_and_signed_values() {
+        let f = fixture("");
+        let mut bytes = Vec::new();
+        bytes.extend(3u16.to_le_bytes());
+        bytes.extend(2u16.to_le_bytes());
+        for n in [-700i16, 0, 700, 1400, 2100, 2800] {
+            bytes.extend(n.to_le_bytes());
+        }
+        fs::write(f.path.join("matrix.bin"), bytes).unwrap();
+        let engine = Engine::open(&f.path, weights(), 32, 100).unwrap();
+        assert_eq!(engine.connection(0, 0), -1.0);
+        assert_eq!(engine.connection(2, 1), 4.0);
+    }
+    #[test]
+    fn empty_surface_is_rejected_and_next_lookup_still_works() {
+        let f = fixture("INSERT INTO lexicon VALUES ('あ','',0,0,1,0,1),('い','伊',0,0,1,0,2);");
+        let mut db = Database::open(&f.path.join("lexicon.sqlite3")).unwrap();
+        assert!(db.words("あ").is_err());
+        assert_eq!(db.words("い").unwrap().words[0].surface.as_ref(), "伊");
+    }
+    #[test]
+    fn numeral_parser_combines_units_instead_of_concatenating_digits() {
+        for (source, target) in [
+            ("二十", "20"),
+            ("三千五百六", "3506"),
+            ("二〇二六", "2026"),
+            ("壱万弐千", "12000"),
+            ("〇万", "0"),
+            ("零百", "0"),
+            (
+                "一兆二千三百四十五億六千七百八十九万一千二百三十四",
+                "1234567891234",
+            ),
+        ] {
+            assert_eq!(arabic_number(source).as_deref(), Some(target));
+        }
+        for source in ["", "一万億", "二百百", "一郎"] {
+            assert!(arabic_number(source).is_none());
+        }
+    }
+    #[test]
+    fn numeral_aliases_require_counter_state_and_keep_original_surface() {
+        let f=fixture("INSERT INTO lexicon VALUES ('に','二',0,0,1,0,1),('じゅう','十',0,0,1,0,2),('こ','個',1,1,1,0,3),('ろう','郎',0,0,1,0,4);");
+        fs::write(
+            f.path.join("number-grammar.json"),
+            b"{\"numbers\":[0],\"counters\":[1]}",
+        )
+        .unwrap();
+        let mut e = Engine::open(&f.path, weights(), 64, 100).unwrap();
+        e.numeric_aliases = true;
+        let values = e.candidates("にじゅうこ", 100).unwrap().0;
+        assert!(values.contains(&"二十個".into()) && values.contains(&"20個".into()));
+        assert!(!values.contains(&"210個".into()));
+        let values = e.candidates("にろう", 100).unwrap().0;
+        assert!(values.contains(&"二郎".into()));
+        assert!(!values.contains(&"2郎".into()));
+    }
+}

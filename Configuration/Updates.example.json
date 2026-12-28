@@ -1,0 +1,4 @@
+{
+  "feedURL": "https://github.com/myzkey/oreoreime/releases/latest/download/appcast.xml",
+  "publicKeyFile": "~/.config/oreoreime/updates/ed25519.public"
+}

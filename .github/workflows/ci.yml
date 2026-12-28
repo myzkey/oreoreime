@@ -1,0 +1,28 @@
+name: macOS
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  source-tests:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: '1.91.0'
+          components: rustfmt, clippy
+      - name: Check source contracts and Rust lint
+        run: Scripts/test.sh
+      - name: Build input method
+        run: swift build -c release --product OreoreIME
+      - name: Upload source test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: source-test-reports
+          path: |
+            build/qa/core-tests.log
+            build/qa/architecture-check.json

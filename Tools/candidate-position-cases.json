@@ -1,0 +1,441 @@
+{
+  "top-empty": {
+    "title": "上端・空欄",
+    "kind": "textarea",
+    "position": "top-left",
+    "prefix": ""
+  },
+  "bottom-prefix": {
+    "title": "下端・既存文",
+    "kind": "textarea",
+    "position": "bottom-left",
+    "prefix": "一旦今は自前の"
+  },
+  "middle-emoji": {
+    "title": "中央・絵文字の後",
+    "kind": "textarea",
+    "position": "center",
+    "prefix": "検証😀👨‍👩‍👧‍👦の"
+  },
+  "bottom-editable": {
+    "title": "下端・contenteditable",
+    "kind": "editable",
+    "position": "bottom-left",
+    "prefix": "一旦今は自前の"
+  },
+  "bottom-wrap": {
+    "title": "下端・折り返し",
+    "kind": "editable",
+    "position": "bottom-left",
+    "prefix": "折り返し位置を確認するための文章です。折り返し位置を確認するための文章です。折り返し位置を確認するための文章です。折り返し位置を確認するための文章です。\n次の行の"
+  },
+  "scrolled": {
+    "title": "スクロール後",
+    "kind": "editable",
+    "position": "center",
+    "prefix": "スクロール後の入力欄で",
+    "flow": true
+  },
+  "input-top-left": {
+    "title": "input-top-left",
+    "kind": "input",
+    "position": "top-left",
+    "prefix": "一旦今は自前の"
+  },
+  "input-top-center": {
+    "title": "input-top-center",
+    "kind": "input",
+    "position": "top-center",
+    "prefix": "一旦今は自前の"
+  },
+  "input-top-right": {
+    "title": "input-top-right",
+    "kind": "input",
+    "position": "top-right",
+    "prefix": "画面の端で既存の長い文章に続けて入力する"
+  },
+  "input-middle-left": {
+    "title": "input-middle-left",
+    "kind": "input",
+    "position": "middle-left",
+    "prefix": "一旦今は自前の"
+  },
+  "input-center": {
+    "title": "input-center",
+    "kind": "input",
+    "position": "center",
+    "prefix": "一旦今は自前の"
+  },
+  "input-middle-right": {
+    "title": "input-middle-right",
+    "kind": "input",
+    "position": "middle-right",
+    "prefix": "画面の端で既存の長い文章に続けて入力する"
+  },
+  "input-bottom-left": {
+    "title": "input-bottom-left",
+    "kind": "input",
+    "position": "bottom-left",
+    "prefix": "一旦今は自前の"
+  },
+  "input-bottom-center": {
+    "title": "input-bottom-center",
+    "kind": "input",
+    "position": "bottom-center",
+    "prefix": "一旦今は自前の"
+  },
+  "input-bottom-right": {
+    "title": "input-bottom-right",
+    "kind": "input",
+    "position": "bottom-right",
+    "prefix": "画面の端で既存の長い文章に続けて入力する"
+  },
+  "search-top-left": {
+    "title": "search-top-left",
+    "kind": "search",
+    "position": "top-left",
+    "prefix": "一旦今は自前の"
+  },
+  "search-top-center": {
+    "title": "search-top-center",
+    "kind": "search",
+    "position": "top-center",
+    "prefix": "一旦今は自前の"
+  },
+  "search-top-right": {
+    "title": "search-top-right",
+    "kind": "search",
+    "position": "top-right",
+    "prefix": "画面の端で既存の長い文章に続けて入力する"
+  },
+  "search-middle-left": {
+    "title": "search-middle-left",
+    "kind": "search",
+    "position": "middle-left",
+    "prefix": "一旦今は自前の"
+  },
+  "search-center": {
+    "title": "search-center",
+    "kind": "search",
+    "position": "center",
+    "prefix": "一旦今は自前の"
+  },
+  "search-middle-right": {
+    "title": "search-middle-right",
+    "kind": "search",
+    "position": "middle-right",
+    "prefix": "画面の端で既存の長い文章に続けて入力する"
+  },
+  "search-bottom-left": {
+    "title": "search-bottom-left",
+    "kind": "search",
+    "position": "bottom-left",
+    "prefix": "一旦今は自前の"
+  },
+  "search-bottom-center": {
+    "title": "search-bottom-center",
+    "kind": "search",
+    "position": "bottom-center",
+    "prefix": "一旦今は自前の"
+  },
+  "search-bottom-right": {
+    "title": "search-bottom-right",
+    "kind": "search",
+    "position": "bottom-right",
+    "prefix": "画面の端で既存の長い文章に続けて入力する"
+  },
+  "textarea-top-left": {
+    "title": "textarea-top-left",
+    "kind": "textarea",
+    "position": "top-left",
+    "prefix": "一旦今は自前の"
+  },
+  "textarea-top-center": {
+    "title": "textarea-top-center",
+    "kind": "textarea",
+    "position": "top-center",
+    "prefix": "一旦今は自前の"
+  },
+  "textarea-top-right": {
+    "title": "textarea-top-right",
+    "kind": "textarea",
+    "position": "top-right",
+    "prefix": "画面の端で既存の長い文章に続けて入力する"
+  },
+  "textarea-middle-left": {
+    "title": "textarea-middle-left",
+    "kind": "textarea",
+    "position": "middle-left",
+    "prefix": "一旦今は自前の"
+  },
+  "textarea-center": {
+    "title": "textarea-center",
+    "kind": "textarea",
+    "position": "center",
+    "prefix": "一旦今は自前の"
+  },
+  "textarea-middle-right": {
+    "title": "textarea-middle-right",
+    "kind": "textarea",
+    "position": "middle-right",
+    "prefix": "画面の端で既存の長い文章に続けて入力する"
+  },
+  "textarea-bottom-left": {
+    "title": "textarea-bottom-left",
+    "kind": "textarea",
+    "position": "bottom-left",
+    "prefix": "一旦今は自前の"
+  },
+  "textarea-bottom-center": {
+    "title": "textarea-bottom-center",
+    "kind": "textarea",
+    "position": "bottom-center",
+    "prefix": "一旦今は自前の"
+  },
+  "textarea-bottom-right": {
+    "title": "textarea-bottom-right",
+    "kind": "textarea",
+    "position": "bottom-right",
+    "prefix": "画面の端で既存の長い文章に続けて入力する"
+  },
+  "editable-top-left": {
+    "title": "editable-top-left",
+    "kind": "editable",
+    "position": "top-left",
+    "prefix": "一旦今は自前の"
+  },
+  "editable-top-center": {
+    "title": "editable-top-center",
+    "kind": "editable",
+    "position": "top-center",
+    "prefix": "一旦今は自前の"
+  },
+  "editable-top-right": {
+    "title": "editable-top-right",
+    "kind": "editable",
+    "position": "top-right",
+    "prefix": "画面の端で既存の長い文章に続けて入力する"
+  },
+  "editable-middle-left": {
+    "title": "editable-middle-left",
+    "kind": "editable",
+    "position": "middle-left",
+    "prefix": "一旦今は自前の"
+  },
+  "editable-center": {
+    "title": "editable-center",
+    "kind": "editable",
+    "position": "center",
+    "prefix": "一旦今は自前の"
+  },
+  "editable-middle-right": {
+    "title": "editable-middle-right",
+    "kind": "editable",
+    "position": "middle-right",
+    "prefix": "画面の端で既存の長い文章に続けて入力する"
+  },
+  "editable-bottom-left": {
+    "title": "editable-bottom-left",
+    "kind": "editable",
+    "position": "bottom-left",
+    "prefix": "一旦今は自前の"
+  },
+  "editable-bottom-center": {
+    "title": "editable-bottom-center",
+    "kind": "editable",
+    "position": "bottom-center",
+    "prefix": "一旦今は自前の"
+  },
+  "editable-bottom-right": {
+    "title": "editable-bottom-right",
+    "kind": "editable",
+    "position": "bottom-right",
+    "prefix": "画面の端で既存の長い文章に続けて入力する"
+  },
+  "rich-top-right": {
+    "title": "rich-top-right",
+    "kind": "rich",
+    "position": "top-right",
+    "prefix": "一旦今は自前の"
+  },
+  "rich-center": {
+    "title": "rich-center",
+    "kind": "rich",
+    "position": "center",
+    "prefix": "一旦今は自前の"
+  },
+  "rich-bottom-left": {
+    "title": "rich-bottom-left",
+    "kind": "rich",
+    "position": "bottom-left",
+    "prefix": "一旦今は自前の"
+  },
+  "plain-top-right": {
+    "title": "plain-top-right",
+    "kind": "plain",
+    "position": "top-right",
+    "prefix": "一旦今は自前の"
+  },
+  "plain-center": {
+    "title": "plain-center",
+    "kind": "plain",
+    "position": "center",
+    "prefix": "一旦今は自前の"
+  },
+  "plain-bottom-left": {
+    "title": "plain-bottom-left",
+    "kind": "plain",
+    "position": "bottom-left",
+    "prefix": "一旦今は自前の"
+  },
+  "iframe-top-right": {
+    "title": "iframe-top-right",
+    "kind": "iframe",
+    "position": "top-right",
+    "prefix": "一旦今は自前の"
+  },
+  "iframe-center": {
+    "title": "iframe-center",
+    "kind": "iframe",
+    "position": "center",
+    "prefix": "一旦今は自前の"
+  },
+  "iframe-bottom-left": {
+    "title": "iframe-bottom-left",
+    "kind": "iframe",
+    "position": "bottom-left",
+    "prefix": "一旦今は自前の"
+  },
+  "shadow-top-right": {
+    "title": "shadow-top-right",
+    "kind": "shadow",
+    "position": "top-right",
+    "prefix": "一旦今は自前の"
+  },
+  "shadow-center": {
+    "title": "shadow-center",
+    "kind": "shadow",
+    "position": "center",
+    "prefix": "一旦今は自前の"
+  },
+  "shadow-bottom-left": {
+    "title": "shadow-bottom-left",
+    "kind": "shadow",
+    "position": "bottom-left",
+    "prefix": "一旦今は自前の"
+  },
+  "dialog-top-right": {
+    "title": "dialog-top-right",
+    "kind": "dialog",
+    "position": "top-right",
+    "prefix": "一旦今は自前の"
+  },
+  "dialog-center": {
+    "title": "dialog-center",
+    "kind": "dialog",
+    "position": "center",
+    "prefix": "一旦今は自前の"
+  },
+  "dialog-bottom-left": {
+    "title": "dialog-bottom-left",
+    "kind": "dialog",
+    "position": "bottom-left",
+    "prefix": "一旦今は自前の"
+  },
+  "transformed-top-right": {
+    "title": "transformed-top-right",
+    "kind": "transformed",
+    "position": "top-right",
+    "prefix": "一旦今は自前の"
+  },
+  "transformed-center": {
+    "title": "transformed-center",
+    "kind": "transformed",
+    "position": "center",
+    "prefix": "一旦今は自前の"
+  },
+  "transformed-bottom-left": {
+    "title": "transformed-bottom-left",
+    "kind": "transformed",
+    "position": "bottom-left",
+    "prefix": "一旦今は自前の"
+  },
+  "overflow-top-right": {
+    "title": "overflow-top-right",
+    "kind": "overflow",
+    "position": "top-right",
+    "prefix": "一旦今は自前の"
+  },
+  "overflow-center": {
+    "title": "overflow-center",
+    "kind": "overflow",
+    "position": "center",
+    "prefix": "一旦今は自前の"
+  },
+  "overflow-bottom-left": {
+    "title": "overflow-bottom-left",
+    "kind": "overflow",
+    "position": "bottom-left",
+    "prefix": "一旦今は自前の"
+  },
+  "dynamic-scroll": {
+    "title": "dynamic-scroll",
+    "kind": "editable",
+    "position": "center",
+    "prefix": "一旦今は自前の",
+    "transition": "scroll",
+    "flow": true
+  },
+  "dynamic-reflow": {
+    "title": "dynamic-reflow",
+    "kind": "editable",
+    "position": "center",
+    "prefix": "一旦今は自前の",
+    "transition": "reflow",
+    "flow": false
+  },
+  "dynamic-font": {
+    "title": "dynamic-font",
+    "kind": "editable",
+    "position": "center",
+    "prefix": "一旦今は自前の",
+    "transition": "font",
+    "flow": false
+  },
+  "dynamic-inner-scroll": {
+    "title": "dynamic-inner-scroll",
+    "kind": "overflow",
+    "position": "center",
+    "prefix": "一旦今は自前の",
+    "transition": "inner-scroll",
+    "flow": false
+  },
+  "rtl-input-top-right": {
+    "title": "rtl-input-top-right",
+    "kind": "input",
+    "position": "top-right",
+    "prefix": "עבריתの後の",
+    "rtl": true
+  },
+  "rtl-input-bottom-left": {
+    "title": "rtl-input-bottom-left",
+    "kind": "input",
+    "position": "bottom-left",
+    "prefix": "עבריתの後の",
+    "rtl": true
+  },
+  "rtl-editable-top-right": {
+    "title": "rtl-editable-top-right",
+    "kind": "editable",
+    "position": "top-right",
+    "prefix": "עבריתの後の",
+    "rtl": true
+  },
+  "rtl-editable-bottom-left": {
+    "title": "rtl-editable-bottom-left",
+    "kind": "editable",
+    "position": "bottom-left",
+    "prefix": "עבריתの後の",
+    "rtl": true
+  }
+}

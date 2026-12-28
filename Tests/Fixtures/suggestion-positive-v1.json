@@ -1,0 +1,2300 @@
+[
+  {
+    "id": "LOAN-001",
+    "category": "loanword",
+    "reading": "でーた",
+    "accepted": [
+      "データ"
+    ]
+  },
+  {
+    "id": "LOAN-002",
+    "category": "loanword",
+    "reading": "でーたべーす",
+    "accepted": [
+      "データベース"
+    ]
+  },
+  {
+    "id": "LOAN-003",
+    "category": "loanword",
+    "reading": "さーばー",
+    "accepted": [
+      "サーバー",
+      "サーバ"
+    ]
+  },
+  {
+    "id": "LOAN-004",
+    "category": "loanword",
+    "reading": "さーば",
+    "accepted": [
+      "サーバー",
+      "サーバ"
+    ]
+  },
+  {
+    "id": "LOAN-005",
+    "category": "loanword",
+    "reading": "ぶらうざー",
+    "accepted": [
+      "ブラウザー",
+      "ブラウザ"
+    ]
+  },
+  {
+    "id": "LOAN-006",
+    "category": "loanword",
+    "reading": "ぶらうざ",
+    "accepted": [
+      "ブラウザー",
+      "ブラウザ"
+    ]
+  },
+  {
+    "id": "LOAN-007",
+    "category": "loanword",
+    "reading": "あぷり",
+    "accepted": [
+      "アプリ"
+    ]
+  },
+  {
+    "id": "LOAN-008",
+    "category": "loanword",
+    "reading": "あぷりけーしょん",
+    "accepted": [
+      "アプリケーション"
+    ]
+  },
+  {
+    "id": "LOAN-009",
+    "category": "loanword",
+    "reading": "そふとうぇあ",
+    "accepted": [
+      "ソフトウェア"
+    ]
+  },
+  {
+    "id": "LOAN-010",
+    "category": "loanword",
+    "reading": "はーどうぇあ",
+    "accepted": [
+      "ハードウェア"
+    ]
+  },
+  {
+    "id": "LOAN-011",
+    "category": "loanword",
+    "reading": "しすてむ",
+    "accepted": [
+      "システム"
+    ]
+  },
+  {
+    "id": "LOAN-012",
+    "category": "loanword",
+    "reading": "ねっとわーく",
+    "accepted": [
+      "ネットワーク"
+    ]
+  },
+  {
+    "id": "LOAN-013",
+    "category": "loanword",
+    "reading": "いんたーねっと",
+    "accepted": [
+      "インターネット"
+    ]
+  },
+  {
+    "id": "LOAN-014",
+    "category": "loanword",
+    "reading": "うぇぶさいと",
+    "accepted": [
+      "ウェブサイト"
+    ]
+  },
+  {
+    "id": "LOAN-015",
+    "category": "loanword",
+    "reading": "ほーむぺーじ",
+    "accepted": [
+      "ホームページ"
+    ]
+  },
+  {
+    "id": "LOAN-016",
+    "category": "loanword",
+    "reading": "あかうんと",
+    "accepted": [
+      "アカウント"
+    ]
+  },
+  {
+    "id": "LOAN-017",
+    "category": "loanword",
+    "reading": "ぱすわーど",
+    "accepted": [
+      "パスワード"
+    ]
+  },
+  {
+    "id": "LOAN-018",
+    "category": "loanword",
+    "reading": "ろぐいん",
+    "accepted": [
+      "ログイン"
+    ]
+  },
+  {
+    "id": "LOAN-019",
+    "category": "loanword",
+    "reading": "ろぐあうと",
+    "accepted": [
+      "ログアウト"
+    ]
+  },
+  {
+    "id": "LOAN-020",
+    "category": "loanword",
+    "reading": "ろぐ",
+    "accepted": [
+      "ログ"
+    ]
+  },
+  {
+    "id": "LOAN-021",
+    "category": "loanword",
+    "reading": "ふぉるだー",
+    "accepted": [
+      "フォルダー",
+      "フォルダ"
+    ]
+  },
+  {
+    "id": "LOAN-022",
+    "category": "loanword",
+    "reading": "ふぉるだ",
+    "accepted": [
+      "フォルダー",
+      "フォルダ"
+    ]
+  },
+  {
+    "id": "LOAN-023",
+    "category": "loanword",
+    "reading": "ふぁいる",
+    "accepted": [
+      "ファイル"
+    ]
+  },
+  {
+    "id": "LOAN-024",
+    "category": "loanword",
+    "reading": "めーる",
+    "accepted": [
+      "メール"
+    ]
+  },
+  {
+    "id": "LOAN-025",
+    "category": "loanword",
+    "reading": "めーらー",
+    "accepted": [
+      "メーラー"
+    ]
+  },
+  {
+    "id": "LOAN-026",
+    "category": "loanword",
+    "reading": "きーぼーど",
+    "accepted": [
+      "キーボード"
+    ]
+  },
+  {
+    "id": "LOAN-027",
+    "category": "loanword",
+    "reading": "まうす",
+    "accepted": [
+      "マウス"
+    ]
+  },
+  {
+    "id": "LOAN-028",
+    "category": "loanword",
+    "reading": "でぃすぷれい",
+    "accepted": [
+      "ディスプレイ"
+    ]
+  },
+  {
+    "id": "LOAN-029",
+    "category": "loanword",
+    "reading": "もにたー",
+    "accepted": [
+      "モニター",
+      "モニタ"
+    ]
+  },
+  {
+    "id": "LOAN-030",
+    "category": "loanword",
+    "reading": "もにた",
+    "accepted": [
+      "モニター",
+      "モニタ"
+    ]
+  },
+  {
+    "id": "LOAN-031",
+    "category": "loanword",
+    "reading": "ぷりんたー",
+    "accepted": [
+      "プリンター",
+      "プリンタ"
+    ]
+  },
+  {
+    "id": "LOAN-032",
+    "category": "loanword",
+    "reading": "ぷりんた",
+    "accepted": [
+      "プリンター",
+      "プリンタ"
+    ]
+  },
+  {
+    "id": "LOAN-033",
+    "category": "loanword",
+    "reading": "すきゃなー",
+    "accepted": [
+      "スキャナー",
+      "スキャナ"
+    ]
+  },
+  {
+    "id": "LOAN-034",
+    "category": "loanword",
+    "reading": "すきゃな",
+    "accepted": [
+      "スキャナー",
+      "スキャナ"
+    ]
+  },
+  {
+    "id": "LOAN-035",
+    "category": "loanword",
+    "reading": "すくりーん",
+    "accepted": [
+      "スクリーン"
+    ]
+  },
+  {
+    "id": "LOAN-036",
+    "category": "loanword",
+    "reading": "こぴー",
+    "accepted": [
+      "コピー"
+    ]
+  },
+  {
+    "id": "LOAN-037",
+    "category": "loanword",
+    "reading": "ぺーすと",
+    "accepted": [
+      "ペースト"
+    ]
+  },
+  {
+    "id": "LOAN-038",
+    "category": "loanword",
+    "reading": "こめんと",
+    "accepted": [
+      "コメント"
+    ]
+  },
+  {
+    "id": "LOAN-039",
+    "category": "loanword",
+    "reading": "こみっと",
+    "accepted": [
+      "コミット"
+    ]
+  },
+  {
+    "id": "LOAN-040",
+    "category": "loanword",
+    "reading": "ぷろぐらむ",
+    "accepted": [
+      "プログラム"
+    ]
+  },
+  {
+    "id": "LOAN-041",
+    "category": "loanword",
+    "reading": "ぷろぐらまー",
+    "accepted": [
+      "プログラマー"
+    ]
+  },
+  {
+    "id": "LOAN-042",
+    "category": "loanword",
+    "reading": "ぷろぐらみんぐ",
+    "accepted": [
+      "プログラミング"
+    ]
+  },
+  {
+    "id": "LOAN-043",
+    "category": "loanword",
+    "reading": "こーど",
+    "accepted": [
+      "コード"
+    ]
+  },
+  {
+    "id": "LOAN-044",
+    "category": "loanword",
+    "reading": "らいぶらりー",
+    "accepted": [
+      "ライブラリー",
+      "ライブラリ"
+    ]
+  },
+  {
+    "id": "LOAN-045",
+    "category": "loanword",
+    "reading": "らいぶらり",
+    "accepted": [
+      "ライブラリー",
+      "ライブラリ"
+    ]
+  },
+  {
+    "id": "LOAN-046",
+    "category": "loanword",
+    "reading": "ふれーむわーく",
+    "accepted": [
+      "フレームワーク"
+    ]
+  },
+  {
+    "id": "LOAN-047",
+    "category": "loanword",
+    "reading": "もじゅーる",
+    "accepted": [
+      "モジュール"
+    ]
+  },
+  {
+    "id": "LOAN-048",
+    "category": "loanword",
+    "reading": "ぱっけーじ",
+    "accepted": [
+      "パッケージ"
+    ]
+  },
+  {
+    "id": "LOAN-049",
+    "category": "loanword",
+    "reading": "ぷろじぇくと",
+    "accepted": [
+      "プロジェクト"
+    ]
+  },
+  {
+    "id": "LOAN-050",
+    "category": "loanword",
+    "reading": "りぽじとりー",
+    "accepted": [
+      "リポジトリー",
+      "リポジトリ"
+    ]
+  },
+  {
+    "id": "LOAN-051",
+    "category": "loanword",
+    "reading": "りぽじとり",
+    "accepted": [
+      "リポジトリー",
+      "リポジトリ"
+    ]
+  },
+  {
+    "id": "LOAN-052",
+    "category": "loanword",
+    "reading": "すとれーじ",
+    "accepted": [
+      "ストレージ"
+    ]
+  },
+  {
+    "id": "LOAN-053",
+    "category": "loanword",
+    "reading": "めもりー",
+    "accepted": [
+      "メモリー",
+      "メモリ"
+    ]
+  },
+  {
+    "id": "LOAN-054",
+    "category": "loanword",
+    "reading": "めもり",
+    "accepted": [
+      "メモリー",
+      "メモリ"
+    ]
+  },
+  {
+    "id": "LOAN-055",
+    "category": "loanword",
+    "reading": "きゃっしゅ",
+    "accepted": [
+      "キャッシュ"
+    ]
+  },
+  {
+    "id": "LOAN-056",
+    "category": "loanword",
+    "reading": "くらうど",
+    "accepted": [
+      "クラウド"
+    ]
+  },
+  {
+    "id": "LOAN-057",
+    "category": "loanword",
+    "reading": "ばっくあっぷ",
+    "accepted": [
+      "バックアップ"
+    ]
+  },
+  {
+    "id": "LOAN-058",
+    "category": "loanword",
+    "reading": "せきゅりてぃー",
+    "accepted": [
+      "セキュリティー",
+      "セキュリティ"
+    ]
+  },
+  {
+    "id": "LOAN-059",
+    "category": "loanword",
+    "reading": "せきゅりてぃ",
+    "accepted": [
+      "セキュリティー",
+      "セキュリティ"
+    ]
+  },
+  {
+    "id": "LOAN-060",
+    "category": "loanword",
+    "reading": "あるごりずむ",
+    "accepted": [
+      "アルゴリズム"
+    ]
+  },
+  {
+    "id": "LOAN-061",
+    "category": "loanword",
+    "reading": "あくせす",
+    "accepted": [
+      "アクセス"
+    ]
+  },
+  {
+    "id": "LOAN-062",
+    "category": "loanword",
+    "reading": "あどれす",
+    "accepted": [
+      "アドレス"
+    ]
+  },
+  {
+    "id": "LOAN-063",
+    "category": "loanword",
+    "reading": "えんじん",
+    "accepted": [
+      "エンジン"
+    ]
+  },
+  {
+    "id": "LOAN-064",
+    "category": "loanword",
+    "reading": "えらー",
+    "accepted": [
+      "エラー"
+    ]
+  },
+  {
+    "id": "LOAN-065",
+    "category": "loanword",
+    "reading": "てすと",
+    "accepted": [
+      "テスト"
+    ]
+  },
+  {
+    "id": "LOAN-066",
+    "category": "loanword",
+    "reading": "りりーす",
+    "accepted": [
+      "リリース"
+    ]
+  },
+  {
+    "id": "LOAN-067",
+    "category": "loanword",
+    "reading": "ばーじょん",
+    "accepted": [
+      "バージョン"
+    ]
+  },
+  {
+    "id": "LOAN-068",
+    "category": "loanword",
+    "reading": "こんぱいらー",
+    "accepted": [
+      "コンパイラー",
+      "コンパイラ"
+    ]
+  },
+  {
+    "id": "LOAN-069",
+    "category": "loanword",
+    "reading": "こんぱいら",
+    "accepted": [
+      "コンパイラー",
+      "コンパイラ"
+    ]
+  },
+  {
+    "id": "LOAN-070",
+    "category": "loanword",
+    "reading": "つーる",
+    "accepted": [
+      "ツール"
+    ]
+  },
+  {
+    "id": "LOAN-071",
+    "category": "loanword",
+    "reading": "ぷろせす",
+    "accepted": [
+      "プロセス"
+    ]
+  },
+  {
+    "id": "LOAN-072",
+    "category": "loanword",
+    "reading": "こんてなー",
+    "accepted": [
+      "コンテナー",
+      "コンテナ"
+    ]
+  },
+  {
+    "id": "LOAN-073",
+    "category": "loanword",
+    "reading": "こんてな",
+    "accepted": [
+      "コンテナー",
+      "コンテナ"
+    ]
+  },
+  {
+    "id": "LOAN-074",
+    "category": "loanword",
+    "reading": "ぱらめーたー",
+    "accepted": [
+      "パラメーター",
+      "パラメータ"
+    ]
+  },
+  {
+    "id": "LOAN-075",
+    "category": "loanword",
+    "reading": "ぱらめーた",
+    "accepted": [
+      "パラメーター",
+      "パラメータ"
+    ]
+  },
+  {
+    "id": "LOAN-076",
+    "category": "loanword",
+    "reading": "ゆーざー",
+    "accepted": [
+      "ユーザー",
+      "ユーザ"
+    ]
+  },
+  {
+    "id": "LOAN-077",
+    "category": "loanword",
+    "reading": "ゆーざ",
+    "accepted": [
+      "ユーザー",
+      "ユーザ"
+    ]
+  },
+  {
+    "id": "LOAN-078",
+    "category": "loanword",
+    "reading": "たいむあうと",
+    "accepted": [
+      "タイムアウト"
+    ]
+  },
+  {
+    "id": "LOAN-079",
+    "category": "loanword",
+    "reading": "めっせーじ",
+    "accepted": [
+      "メッセージ"
+    ]
+  },
+  {
+    "id": "LOAN-080",
+    "category": "loanword",
+    "reading": "ぷろとこる",
+    "accepted": [
+      "プロトコル"
+    ]
+  },
+  {
+    "id": "LOAN-081",
+    "category": "loanword",
+    "reading": "さーびす",
+    "accepted": [
+      "サービス"
+    ]
+  },
+  {
+    "id": "LOAN-082",
+    "category": "loanword",
+    "reading": "おぷしょん",
+    "accepted": [
+      "オプション"
+    ]
+  },
+  {
+    "id": "LOAN-083",
+    "category": "loanword",
+    "reading": "さぽーと",
+    "accepted": [
+      "サポート"
+    ]
+  },
+  {
+    "id": "LOAN-084",
+    "category": "loanword",
+    "reading": "だうんろーど",
+    "accepted": [
+      "ダウンロード"
+    ]
+  },
+  {
+    "id": "LOAN-085",
+    "category": "loanword",
+    "reading": "あっぷろーど",
+    "accepted": [
+      "アップロード"
+    ]
+  },
+  {
+    "id": "LOAN-086",
+    "category": "loanword",
+    "reading": "あっぷでーと",
+    "accepted": [
+      "アップデート"
+    ]
+  },
+  {
+    "id": "LOAN-087",
+    "category": "loanword",
+    "reading": "いんすとーる",
+    "accepted": [
+      "インストール"
+    ]
+  },
+  {
+    "id": "LOAN-088",
+    "category": "loanword",
+    "reading": "あんいんすとーる",
+    "accepted": [
+      "アンインストール"
+    ]
+  },
+  {
+    "id": "LOAN-089",
+    "category": "loanword",
+    "reading": "おんらいん",
+    "accepted": [
+      "オンライン"
+    ]
+  },
+  {
+    "id": "LOAN-090",
+    "category": "loanword",
+    "reading": "おふらいん",
+    "accepted": [
+      "オフライン"
+    ]
+  },
+  {
+    "id": "LOAN-091",
+    "category": "loanword",
+    "reading": "おーぷんそーす",
+    "accepted": [
+      "オープンソース"
+    ]
+  },
+  {
+    "id": "LOAN-092",
+    "category": "loanword",
+    "reading": "いんたーふぇーす",
+    "accepted": [
+      "インターフェース",
+      "インタフェース"
+    ]
+  },
+  {
+    "id": "LOAN-093",
+    "category": "loanword",
+    "reading": "いんたふぇーす",
+    "accepted": [
+      "インターフェース",
+      "インタフェース"
+    ]
+  },
+  {
+    "id": "LOAN-094",
+    "category": "loanword",
+    "reading": "こんぴゅーたー",
+    "accepted": [
+      "コンピューター",
+      "コンピュータ"
+    ]
+  },
+  {
+    "id": "LOAN-095",
+    "category": "loanword",
+    "reading": "こんぴゅーた",
+    "accepted": [
+      "コンピューター",
+      "コンピュータ"
+    ]
+  },
+  {
+    "id": "LOAN-096",
+    "category": "loanword",
+    "reading": "ういるす",
+    "accepted": [
+      "ウイルス",
+      "ウィルス"
+    ]
+  },
+  {
+    "id": "LOAN-097",
+    "category": "loanword",
+    "reading": "うぃるす",
+    "accepted": [
+      "ウイルス",
+      "ウィルス"
+    ]
+  },
+  {
+    "id": "LOAN-098",
+    "category": "loanword",
+    "reading": "こーひー",
+    "accepted": [
+      "コーヒー"
+    ]
+  },
+  {
+    "id": "LOAN-099",
+    "category": "loanword",
+    "reading": "すーぱー",
+    "accepted": [
+      "スーパー"
+    ]
+  },
+  {
+    "id": "LOAN-100",
+    "category": "loanword",
+    "reading": "らーめん",
+    "accepted": [
+      "ラーメン"
+    ]
+  },
+  {
+    "id": "LOAN-101",
+    "category": "loanword",
+    "reading": "ぱん",
+    "accepted": [
+      "パン"
+    ]
+  },
+  {
+    "id": "LOAN-102",
+    "category": "loanword",
+    "reading": "かれー",
+    "accepted": [
+      "カレー"
+    ]
+  },
+  {
+    "id": "LOAN-103",
+    "category": "loanword",
+    "reading": "すーぷ",
+    "accepted": [
+      "スープ"
+    ]
+  },
+  {
+    "id": "LOAN-104",
+    "category": "loanword",
+    "reading": "さらだ",
+    "accepted": [
+      "サラダ"
+    ]
+  },
+  {
+    "id": "LOAN-105",
+    "category": "loanword",
+    "reading": "とまと",
+    "accepted": [
+      "トマト"
+    ]
+  },
+  {
+    "id": "LOAN-106",
+    "category": "loanword",
+    "reading": "ばなな",
+    "accepted": [
+      "バナナ"
+    ]
+  },
+  {
+    "id": "LOAN-107",
+    "category": "loanword",
+    "reading": "ちょこれーと",
+    "accepted": [
+      "チョコレート"
+    ]
+  },
+  {
+    "id": "LOAN-108",
+    "category": "loanword",
+    "reading": "あいすくりーむ",
+    "accepted": [
+      "アイスクリーム"
+    ]
+  },
+  {
+    "id": "LOAN-109",
+    "category": "loanword",
+    "reading": "けーき",
+    "accepted": [
+      "ケーキ"
+    ]
+  },
+  {
+    "id": "LOAN-110",
+    "category": "loanword",
+    "reading": "ちーず",
+    "accepted": [
+      "チーズ"
+    ]
+  },
+  {
+    "id": "LOAN-111",
+    "category": "loanword",
+    "reading": "よーぐると",
+    "accepted": [
+      "ヨーグルト"
+    ]
+  },
+  {
+    "id": "LOAN-112",
+    "category": "loanword",
+    "reading": "れすとらん",
+    "accepted": [
+      "レストラン"
+    ]
+  },
+  {
+    "id": "LOAN-113",
+    "category": "loanword",
+    "reading": "ほてる",
+    "accepted": [
+      "ホテル"
+    ]
+  },
+  {
+    "id": "LOAN-114",
+    "category": "loanword",
+    "reading": "かふぇ",
+    "accepted": [
+      "カフェ"
+    ]
+  },
+  {
+    "id": "LOAN-115",
+    "category": "loanword",
+    "reading": "こんびに",
+    "accepted": [
+      "コンビニ"
+    ]
+  },
+  {
+    "id": "LOAN-116",
+    "category": "loanword",
+    "reading": "てれび",
+    "accepted": [
+      "テレビ"
+    ]
+  },
+  {
+    "id": "LOAN-117",
+    "category": "loanword",
+    "reading": "らじお",
+    "accepted": [
+      "ラジオ"
+    ]
+  },
+  {
+    "id": "LOAN-118",
+    "category": "loanword",
+    "reading": "かめら",
+    "accepted": [
+      "カメラ"
+    ]
+  },
+  {
+    "id": "LOAN-119",
+    "category": "loanword",
+    "reading": "すまーとふぉん",
+    "accepted": [
+      "スマートフォン",
+      "スマートホン"
+    ]
+  },
+  {
+    "id": "LOAN-120",
+    "category": "loanword",
+    "reading": "すまーとほん",
+    "accepted": [
+      "スマートフォン",
+      "スマートホン"
+    ]
+  },
+  {
+    "id": "LOAN-121",
+    "category": "loanword",
+    "reading": "すまほ",
+    "accepted": [
+      "スマホ"
+    ]
+  },
+  {
+    "id": "LOAN-122",
+    "category": "loanword",
+    "reading": "たぶれっと",
+    "accepted": [
+      "タブレット"
+    ]
+  },
+  {
+    "id": "LOAN-123",
+    "category": "loanword",
+    "reading": "えあこん",
+    "accepted": [
+      "エアコン"
+    ]
+  },
+  {
+    "id": "LOAN-124",
+    "category": "loanword",
+    "reading": "りもこん",
+    "accepted": [
+      "リモコン"
+    ]
+  },
+  {
+    "id": "LOAN-125",
+    "category": "loanword",
+    "reading": "えれべーたー",
+    "accepted": [
+      "エレベーター"
+    ]
+  },
+  {
+    "id": "LOAN-126",
+    "category": "loanword",
+    "reading": "えすかれーたー",
+    "accepted": [
+      "エスカレーター"
+    ]
+  },
+  {
+    "id": "LOAN-127",
+    "category": "loanword",
+    "reading": "まんしょん",
+    "accepted": [
+      "マンション"
+    ]
+  },
+  {
+    "id": "LOAN-128",
+    "category": "loanword",
+    "reading": "あぱーと",
+    "accepted": [
+      "アパート"
+    ]
+  },
+  {
+    "id": "LOAN-129",
+    "category": "loanword",
+    "reading": "てーぶる",
+    "accepted": [
+      "テーブル"
+    ]
+  },
+  {
+    "id": "LOAN-130",
+    "category": "loanword",
+    "reading": "そふぁー",
+    "accepted": [
+      "ソファー",
+      "ソファ"
+    ]
+  },
+  {
+    "id": "LOAN-131",
+    "category": "loanword",
+    "reading": "そふぁ",
+    "accepted": [
+      "ソファー",
+      "ソファ"
+    ]
+  },
+  {
+    "id": "LOAN-132",
+    "category": "loanword",
+    "reading": "べっど",
+    "accepted": [
+      "ベッド"
+    ]
+  },
+  {
+    "id": "LOAN-133",
+    "category": "loanword",
+    "reading": "かーてん",
+    "accepted": [
+      "カーテン"
+    ]
+  },
+  {
+    "id": "LOAN-134",
+    "category": "loanword",
+    "reading": "たおる",
+    "accepted": [
+      "タオル"
+    ]
+  },
+  {
+    "id": "LOAN-135",
+    "category": "loanword",
+    "reading": "しゃつ",
+    "accepted": [
+      "シャツ"
+    ]
+  },
+  {
+    "id": "LOAN-136",
+    "category": "loanword",
+    "reading": "こーと",
+    "accepted": [
+      "コート"
+    ]
+  },
+  {
+    "id": "LOAN-137",
+    "category": "loanword",
+    "reading": "すーつ",
+    "accepted": [
+      "スーツ"
+    ]
+  },
+  {
+    "id": "LOAN-138",
+    "category": "loanword",
+    "reading": "すきー",
+    "accepted": [
+      "スキー"
+    ]
+  },
+  {
+    "id": "LOAN-139",
+    "category": "loanword",
+    "reading": "すけーと",
+    "accepted": [
+      "スケート"
+    ]
+  },
+  {
+    "id": "LOAN-140",
+    "category": "loanword",
+    "reading": "てにす",
+    "accepted": [
+      "テニス"
+    ]
+  },
+  {
+    "id": "LOAN-141",
+    "category": "loanword",
+    "reading": "さっかー",
+    "accepted": [
+      "サッカー"
+    ]
+  },
+  {
+    "id": "LOAN-142",
+    "category": "loanword",
+    "reading": "ばす",
+    "accepted": [
+      "バス"
+    ]
+  },
+  {
+    "id": "LOAN-143",
+    "category": "loanword",
+    "reading": "たくしー",
+    "accepted": [
+      "タクシー"
+    ]
+  },
+  {
+    "id": "LOAN-144",
+    "category": "loanword",
+    "reading": "とらっく",
+    "accepted": [
+      "トラック"
+    ]
+  },
+  {
+    "id": "LOAN-145",
+    "category": "loanword",
+    "reading": "どらいばー",
+    "accepted": [
+      "ドライバー"
+    ]
+  },
+  {
+    "id": "LOAN-146",
+    "category": "loanword",
+    "reading": "みーてぃんぐ",
+    "accepted": [
+      "ミーティング"
+    ]
+  },
+  {
+    "id": "LOAN-147",
+    "category": "loanword",
+    "reading": "すけじゅーる",
+    "accepted": [
+      "スケジュール"
+    ]
+  },
+  {
+    "id": "LOAN-148",
+    "category": "loanword",
+    "reading": "かれんだー",
+    "accepted": [
+      "カレンダー"
+    ]
+  },
+  {
+    "id": "LOAN-149",
+    "category": "loanword",
+    "reading": "ぷれぜんと",
+    "accepted": [
+      "プレゼント"
+    ]
+  },
+  {
+    "id": "LOAN-150",
+    "category": "loanword",
+    "reading": "ぼーなす",
+    "accepted": [
+      "ボーナス"
+    ]
+  },
+  {
+    "id": "LOAN-151",
+    "category": "loanword",
+    "reading": "きゃんぺーん",
+    "accepted": [
+      "キャンペーン"
+    ]
+  },
+  {
+    "id": "LOAN-152",
+    "category": "loanword",
+    "reading": "ぼらんてぃあ",
+    "accepted": [
+      "ボランティア"
+    ]
+  },
+  {
+    "id": "LOAN-153",
+    "category": "loanword",
+    "reading": "こみゅにけーしょん",
+    "accepted": [
+      "コミュニケーション"
+    ]
+  },
+  {
+    "id": "LOAN-154",
+    "category": "loanword",
+    "reading": "ちーむ",
+    "accepted": [
+      "チーム"
+    ]
+  },
+  {
+    "id": "LOAN-155",
+    "category": "loanword",
+    "reading": "めんばー",
+    "accepted": [
+      "メンバー"
+    ]
+  },
+  {
+    "id": "LOAN-156",
+    "category": "loanword",
+    "reading": "ぱーてぃー",
+    "accepted": [
+      "パーティー",
+      "パーティ"
+    ]
+  },
+  {
+    "id": "LOAN-157",
+    "category": "loanword",
+    "reading": "ぱーてぃ",
+    "accepted": [
+      "パーティー",
+      "パーティ"
+    ]
+  },
+  {
+    "id": "LOAN-158",
+    "category": "loanword",
+    "reading": "にゅーす",
+    "accepted": [
+      "ニュース"
+    ]
+  },
+  {
+    "id": "LOAN-159",
+    "category": "loanword",
+    "reading": "いんたびゅー",
+    "accepted": [
+      "インタビュー"
+    ]
+  },
+  {
+    "id": "LOAN-160",
+    "category": "loanword",
+    "reading": "あんけーと",
+    "accepted": [
+      "アンケート"
+    ]
+  },
+  {
+    "id": "LOAN-161",
+    "category": "loanword",
+    "reading": "ぼたん",
+    "accepted": [
+      "ボタン"
+    ]
+  },
+  {
+    "id": "LOAN-162",
+    "category": "loanword",
+    "reading": "めにゅー",
+    "accepted": [
+      "メニュー"
+    ]
+  },
+  {
+    "id": "LOAN-163",
+    "category": "loanword",
+    "reading": "あいこん",
+    "accepted": [
+      "アイコン"
+    ]
+  },
+  {
+    "id": "LOAN-164",
+    "category": "loanword",
+    "reading": "あにめーしょん",
+    "accepted": [
+      "アニメーション"
+    ]
+  },
+  {
+    "id": "LOAN-165",
+    "category": "loanword",
+    "reading": "いんでっくす",
+    "accepted": [
+      "インデックス"
+    ]
+  },
+  {
+    "id": "LOAN-166",
+    "category": "loanword",
+    "reading": "いんすたんす",
+    "accepted": [
+      "インスタンス"
+    ]
+  },
+  {
+    "id": "LOAN-167",
+    "category": "loanword",
+    "reading": "すくりぷと",
+    "accepted": [
+      "スクリプト"
+    ]
+  },
+  {
+    "id": "LOAN-168",
+    "category": "loanword",
+    "reading": "かーそる",
+    "accepted": [
+      "カーソル"
+    ]
+  },
+  {
+    "id": "LOAN-169",
+    "category": "loanword",
+    "reading": "きゃんせる",
+    "accepted": [
+      "キャンセル"
+    ]
+  },
+  {
+    "id": "LOAN-170",
+    "category": "loanword",
+    "reading": "くりっく",
+    "accepted": [
+      "クリック"
+    ]
+  },
+  {
+    "id": "LOAN-171",
+    "category": "loanword",
+    "reading": "すくろーる",
+    "accepted": [
+      "スクロール"
+    ]
+  },
+  {
+    "id": "LOAN-172",
+    "category": "loanword",
+    "reading": "せっしょん",
+    "accepted": [
+      "セッション"
+    ]
+  },
+  {
+    "id": "LOAN-173",
+    "category": "loanword",
+    "reading": "とーくん",
+    "accepted": [
+      "トークン"
+    ]
+  },
+  {
+    "id": "LOAN-174",
+    "category": "loanword",
+    "reading": "とらんざくしょん",
+    "accepted": [
+      "トランザクション"
+    ]
+  },
+  {
+    "id": "LOAN-175",
+    "category": "loanword",
+    "reading": "はんどらー",
+    "accepted": [
+      "ハンドラー"
+    ]
+  },
+  {
+    "id": "LOAN-176",
+    "category": "loanword",
+    "reading": "ばっふぁー",
+    "accepted": [
+      "バッファー",
+      "バッファ"
+    ]
+  },
+  {
+    "id": "LOAN-177",
+    "category": "loanword",
+    "reading": "ばっふぁ",
+    "accepted": [
+      "バッファー",
+      "バッファ"
+    ]
+  },
+  {
+    "id": "LOAN-178",
+    "category": "loanword",
+    "reading": "ふぃるたー",
+    "accepted": [
+      "フィルター",
+      "フィルタ"
+    ]
+  },
+  {
+    "id": "LOAN-179",
+    "category": "loanword",
+    "reading": "ふぃるた",
+    "accepted": [
+      "フィルター",
+      "フィルタ"
+    ]
+  },
+  {
+    "id": "LOAN-180",
+    "category": "loanword",
+    "reading": "ぷれびゅー",
+    "accepted": [
+      "プレビュー"
+    ]
+  },
+  {
+    "id": "LOAN-181",
+    "category": "loanword",
+    "reading": "ぽいんたー",
+    "accepted": [
+      "ポインター",
+      "ポインタ"
+    ]
+  },
+  {
+    "id": "LOAN-182",
+    "category": "loanword",
+    "reading": "ぽいんた",
+    "accepted": [
+      "ポインター",
+      "ポインタ"
+    ]
+  },
+  {
+    "id": "LOAN-183",
+    "category": "loanword",
+    "reading": "まーかー",
+    "accepted": [
+      "マーカー"
+    ]
+  },
+  {
+    "id": "LOAN-184",
+    "category": "loanword",
+    "reading": "まーく",
+    "accepted": [
+      "マーク"
+    ]
+  },
+  {
+    "id": "PHRASE-001",
+    "category": "loan-phrase",
+    "reading": "でーたをほぞんする",
+    "accepted": [
+      "データを保存する"
+    ]
+  },
+  {
+    "id": "PHRASE-002",
+    "category": "loan-phrase",
+    "reading": "でーたべーすをこうしんする",
+    "accepted": [
+      "データベースを更新する"
+    ]
+  },
+  {
+    "id": "PHRASE-003",
+    "category": "loan-phrase",
+    "reading": "さーばーにせつぞくする",
+    "accepted": [
+      "サーバーに接続する",
+      "サーバに接続する"
+    ]
+  },
+  {
+    "id": "PHRASE-004",
+    "category": "loan-phrase",
+    "reading": "ぶらうざーをひらく",
+    "accepted": [
+      "ブラウザーを開く",
+      "ブラウザを開く"
+    ]
+  },
+  {
+    "id": "PHRASE-005",
+    "category": "loan-phrase",
+    "reading": "あぷりをきどうする",
+    "accepted": [
+      "アプリを起動する"
+    ]
+  },
+  {
+    "id": "PHRASE-006",
+    "category": "loan-phrase",
+    "reading": "そふとうぇあをこうしんする",
+    "accepted": [
+      "ソフトウェアを更新する"
+    ]
+  },
+  {
+    "id": "PHRASE-007",
+    "category": "loan-phrase",
+    "reading": "はーどうぇあをこうかんする",
+    "accepted": [
+      "ハードウェアを交換する"
+    ]
+  },
+  {
+    "id": "PHRASE-008",
+    "category": "loan-phrase",
+    "reading": "しすてむをかくにんする",
+    "accepted": [
+      "システムを確認する"
+    ]
+  },
+  {
+    "id": "PHRASE-009",
+    "category": "loan-phrase",
+    "reading": "ねっとわーくをせっていする",
+    "accepted": [
+      "ネットワークを設定する"
+    ]
+  },
+  {
+    "id": "PHRASE-010",
+    "category": "loan-phrase",
+    "reading": "いんたーねっとをつかう",
+    "accepted": [
+      "インターネットを使う"
+    ]
+  },
+  {
+    "id": "PHRASE-011",
+    "category": "loan-phrase",
+    "reading": "うぇぶさいとをひらく",
+    "accepted": [
+      "ウェブサイトを開く"
+    ]
+  },
+  {
+    "id": "PHRASE-012",
+    "category": "loan-phrase",
+    "reading": "あかうんとをさくせいする",
+    "accepted": [
+      "アカウントを作成する"
+    ]
+  },
+  {
+    "id": "PHRASE-013",
+    "category": "loan-phrase",
+    "reading": "ぱすわーどをへんこうする",
+    "accepted": [
+      "パスワードを変更する"
+    ]
+  },
+  {
+    "id": "PHRASE-014",
+    "category": "loan-phrase",
+    "reading": "ふぉるだーにほぞんする",
+    "accepted": [
+      "フォルダーに保存する",
+      "フォルダに保存する"
+    ]
+  },
+  {
+    "id": "PHRASE-015",
+    "category": "loan-phrase",
+    "reading": "ふぁいるをほぞんする",
+    "accepted": [
+      "ファイルを保存する"
+    ]
+  },
+  {
+    "id": "PHRASE-016",
+    "category": "loan-phrase",
+    "reading": "めーるをそうしんする",
+    "accepted": [
+      "メールを送信する"
+    ]
+  },
+  {
+    "id": "PHRASE-017",
+    "category": "loan-phrase",
+    "reading": "きーぼーどをせつぞくする",
+    "accepted": [
+      "キーボードを接続する"
+    ]
+  },
+  {
+    "id": "PHRASE-018",
+    "category": "loan-phrase",
+    "reading": "まうすをせつぞくする",
+    "accepted": [
+      "マウスを接続する"
+    ]
+  },
+  {
+    "id": "PHRASE-019",
+    "category": "loan-phrase",
+    "reading": "もにたーをせつぞくする",
+    "accepted": [
+      "モニターを接続する",
+      "モニタを接続する"
+    ]
+  },
+  {
+    "id": "PHRASE-020",
+    "category": "loan-phrase",
+    "reading": "ぷりんたーでいんさつする",
+    "accepted": [
+      "プリンターで印刷する",
+      "プリンタで印刷する"
+    ]
+  },
+  {
+    "id": "PHRASE-021",
+    "category": "loan-phrase",
+    "reading": "こめんとをかく",
+    "accepted": [
+      "コメントを書く"
+    ]
+  },
+  {
+    "id": "PHRASE-022",
+    "category": "loan-phrase",
+    "reading": "ぷろぐらむをじっこうする",
+    "accepted": [
+      "プログラムを実行する"
+    ]
+  },
+  {
+    "id": "PHRASE-023",
+    "category": "loan-phrase",
+    "reading": "こーどをしゅうせいする",
+    "accepted": [
+      "コードを修正する"
+    ]
+  },
+  {
+    "id": "PHRASE-024",
+    "category": "loan-phrase",
+    "reading": "らいぶらりーをついかする",
+    "accepted": [
+      "ライブラリーを追加する",
+      "ライブラリを追加する"
+    ]
+  },
+  {
+    "id": "PHRASE-025",
+    "category": "loan-phrase",
+    "reading": "ぱっけーじをこうしんする",
+    "accepted": [
+      "パッケージを更新する"
+    ]
+  },
+  {
+    "id": "PHRASE-026",
+    "category": "loan-phrase",
+    "reading": "ぷろじぇくとをさくせいする",
+    "accepted": [
+      "プロジェクトを作成する"
+    ]
+  },
+  {
+    "id": "PHRASE-027",
+    "category": "loan-phrase",
+    "reading": "めもりーをぞうせつする",
+    "accepted": [
+      "メモリーを増設する",
+      "メモリを増設する"
+    ]
+  },
+  {
+    "id": "PHRASE-028",
+    "category": "loan-phrase",
+    "reading": "きゃっしゅをさくじょする",
+    "accepted": [
+      "キャッシュを削除する"
+    ]
+  },
+  {
+    "id": "PHRASE-029",
+    "category": "loan-phrase",
+    "reading": "くらうどにほぞんする",
+    "accepted": [
+      "クラウドに保存する"
+    ]
+  },
+  {
+    "id": "PHRASE-030",
+    "category": "loan-phrase",
+    "reading": "ばっくあっぷをさくせいする",
+    "accepted": [
+      "バックアップを作成する"
+    ]
+  },
+  {
+    "id": "PHRASE-031",
+    "category": "loan-phrase",
+    "reading": "えらーをかくにんする",
+    "accepted": [
+      "エラーを確認する"
+    ]
+  },
+  {
+    "id": "PHRASE-032",
+    "category": "loan-phrase",
+    "reading": "てすとをじっこうする",
+    "accepted": [
+      "テストを実行する"
+    ]
+  },
+  {
+    "id": "PHRASE-033",
+    "category": "loan-phrase",
+    "reading": "ばーじょんをかくにんする",
+    "accepted": [
+      "バージョンを確認する"
+    ]
+  },
+  {
+    "id": "PHRASE-034",
+    "category": "loan-phrase",
+    "reading": "ゆーざーをついかする",
+    "accepted": [
+      "ユーザーを追加する",
+      "ユーザを追加する"
+    ]
+  },
+  {
+    "id": "PHRASE-035",
+    "category": "loan-phrase",
+    "reading": "めっせーじをそうしんする",
+    "accepted": [
+      "メッセージを送信する"
+    ]
+  },
+  {
+    "id": "PHRASE-036",
+    "category": "loan-phrase",
+    "reading": "さーびすをりようする",
+    "accepted": [
+      "サービスを利用する"
+    ]
+  },
+  {
+    "id": "PHRASE-037",
+    "category": "loan-phrase",
+    "reading": "おぷしょんをせっていする",
+    "accepted": [
+      "オプションを設定する"
+    ]
+  },
+  {
+    "id": "PHRASE-038",
+    "category": "loan-phrase",
+    "reading": "さぽーとにといあわせる",
+    "accepted": [
+      "サポートに問い合わせる"
+    ]
+  },
+  {
+    "id": "PHRASE-039",
+    "category": "loan-phrase",
+    "reading": "あっぷでーとをてきようする",
+    "accepted": [
+      "アップデートを適用する"
+    ]
+  },
+  {
+    "id": "PHRASE-040",
+    "category": "loan-phrase",
+    "reading": "こーひーをのむ",
+    "accepted": [
+      "コーヒーを飲む"
+    ]
+  },
+  {
+    "id": "PHRASE-041",
+    "category": "loan-phrase",
+    "reading": "すーぱーでかう",
+    "accepted": [
+      "スーパーで買う"
+    ]
+  },
+  {
+    "id": "PHRASE-042",
+    "category": "loan-phrase",
+    "reading": "らーめんをたべる",
+    "accepted": [
+      "ラーメンを食べる"
+    ]
+  },
+  {
+    "id": "PHRASE-043",
+    "category": "loan-phrase",
+    "reading": "かれーをつくる",
+    "accepted": [
+      "カレーを作る"
+    ]
+  },
+  {
+    "id": "PHRASE-044",
+    "category": "loan-phrase",
+    "reading": "ほてるをよやくする",
+    "accepted": [
+      "ホテルを予約する"
+    ]
+  },
+  {
+    "id": "PHRASE-045",
+    "category": "loan-phrase",
+    "reading": "こんびにでかう",
+    "accepted": [
+      "コンビニで買う"
+    ]
+  },
+  {
+    "id": "PHRASE-046",
+    "category": "loan-phrase",
+    "reading": "てれびをみる",
+    "accepted": [
+      "テレビを見る"
+    ]
+  },
+  {
+    "id": "PHRASE-047",
+    "category": "loan-phrase",
+    "reading": "かめらでとる",
+    "accepted": [
+      "カメラで撮る"
+    ]
+  },
+  {
+    "id": "PHRASE-048",
+    "category": "loan-phrase",
+    "reading": "すまーとふぉんをつかう",
+    "accepted": [
+      "スマートフォンを使う",
+      "スマートホンを使う"
+    ]
+  },
+  {
+    "id": "PHRASE-049",
+    "category": "loan-phrase",
+    "reading": "りもこんをさがす",
+    "accepted": [
+      "リモコンを探す"
+    ]
+  },
+  {
+    "id": "PHRASE-050",
+    "category": "loan-phrase",
+    "reading": "えれべーたーにのる",
+    "accepted": [
+      "エレベーターに乗る"
+    ]
+  },
+  {
+    "id": "PHRASE-051",
+    "category": "loan-phrase",
+    "reading": "えすかれーたーにのる",
+    "accepted": [
+      "エスカレーターに乗る"
+    ]
+  },
+  {
+    "id": "PHRASE-052",
+    "category": "loan-phrase",
+    "reading": "まんしょんにすむ",
+    "accepted": [
+      "マンションに住む"
+    ]
+  },
+  {
+    "id": "PHRASE-053",
+    "category": "loan-phrase",
+    "reading": "てーぶるにおく",
+    "accepted": [
+      "テーブルに置く"
+    ]
+  },
+  {
+    "id": "PHRASE-054",
+    "category": "loan-phrase",
+    "reading": "たおるでふく",
+    "accepted": [
+      "タオルで拭く"
+    ]
+  },
+  {
+    "id": "PHRASE-055",
+    "category": "loan-phrase",
+    "reading": "こーとをきる",
+    "accepted": [
+      "コートを着る"
+    ]
+  },
+  {
+    "id": "PHRASE-056",
+    "category": "loan-phrase",
+    "reading": "さっかーをする",
+    "accepted": [
+      "サッカーをする"
+    ]
+  },
+  {
+    "id": "PHRASE-057",
+    "category": "loan-phrase",
+    "reading": "ばすにのる",
+    "accepted": [
+      "バスに乗る"
+    ]
+  },
+  {
+    "id": "PHRASE-058",
+    "category": "loan-phrase",
+    "reading": "たくしーをよぶ",
+    "accepted": [
+      "タクシーを呼ぶ"
+    ]
+  },
+  {
+    "id": "PHRASE-059",
+    "category": "loan-phrase",
+    "reading": "かれんだーをみる",
+    "accepted": [
+      "カレンダーを見る"
+    ]
+  },
+  {
+    "id": "GUARD-001",
+    "category": "positive-control",
+    "reading": "こうしょう",
+    "accepted": [
+      "交渉",
+      "高尚",
+      "校章",
+      "考証",
+      "公称",
+      "工廠",
+      "公娼",
+      "口承"
+    ]
+  },
+  {
+    "id": "GUARD-002",
+    "category": "positive-control",
+    "reading": "かいとう",
+    "accepted": [
+      "回答",
+      "解答",
+      "怪盗",
+      "解凍",
+      "快投"
+    ]
+  },
+  {
+    "id": "GUARD-003",
+    "category": "positive-control",
+    "reading": "あめ",
+    "accepted": [
+      "雨",
+      "飴"
+    ]
+  },
+  {
+    "id": "GUARD-004",
+    "category": "positive-control",
+    "reading": "はし",
+    "accepted": [
+      "橋",
+      "箸",
+      "端"
+    ]
+  },
+  {
+    "id": "GUARD-005",
+    "category": "positive-control",
+    "reading": "かえる",
+    "accepted": [
+      "帰る",
+      "変える",
+      "替える",
+      "返る",
+      "換える",
+      "蛙"
+    ]
+  },
+  {
+    "id": "GUARD-006",
+    "category": "positive-control",
+    "reading": "しょうがい",
+    "accepted": [
+      "障害",
+      "障がい",
+      "生涯",
+      "渉外"
+    ]
+  },
+  {
+    "id": "GUARD-007",
+    "category": "positive-control",
+    "reading": "しめきり",
+    "accepted": [
+      "締切",
+      "締め切り",
+      "〆切"
+    ]
+  },
+  {
+    "id": "GUARD-008",
+    "category": "positive-control",
+    "reading": "とりあつかい",
+    "accepted": [
+      "取扱",
+      "取り扱い",
+      "取扱い"
+    ]
+  },
+  {
+    "id": "GUARD-009",
+    "category": "positive-control",
+    "reading": "うけつけ",
+    "accepted": [
+      "受付",
+      "受け付け"
+    ]
+  },
+  {
+    "id": "GUARD-010",
+    "category": "positive-control",
+    "reading": "すきー",
+    "accepted": [
+      "スキー",
+      "好きー"
+    ]
+  },
+  {
+    "id": "GUARD-011",
+    "category": "positive-control",
+    "reading": "でーたがた",
+    "accepted": [
+      "データ型"
+    ]
+  },
+  {
+    "id": "GUARD-012",
+    "category": "positive-control",
+    "reading": "めーるびん",
+    "accepted": [
+      "メール便"
+    ]
+  },
+  {
+    "id": "GUARD-013",
+    "category": "positive-control",
+    "reading": "さーばーがわ",
+    "accepted": [
+      "サーバー側"
+    ]
+  },
+  {
+    "id": "GUARD-014",
+    "category": "positive-control",
+    "reading": "かーどがいしゃ",
+    "accepted": [
+      "カード会社"
+    ]
+  },
+  {
+    "id": "GUARD-015",
+    "category": "positive-control",
+    "reading": "ほーむがめん",
+    "accepted": [
+      "ホーム画面"
+    ]
+  },
+  {
+    "id": "GUARD-016",
+    "category": "positive-control",
+    "reading": "そーすこーど",
+    "accepted": [
+      "ソースコード"
+    ]
+  },
+  {
+    "id": "GUARD-017",
+    "category": "positive-control",
+    "reading": "こぴーき",
+    "accepted": [
+      "コピー機"
+    ]
+  },
+  {
+    "id": "GUARD-018",
+    "category": "positive-control",
+    "reading": "てすとよう",
+    "accepted": [
+      "テスト用"
+    ]
+  },
+  {
+    "id": "GUARD-019",
+    "category": "positive-control",
+    "reading": "くらうどか",
+    "accepted": [
+      "クラウド化"
+    ]
+  },
+  {
+    "id": "GUARD-020",
+    "category": "positive-control",
+    "reading": "ゆーざーめい",
+    "accepted": [
+      "ユーザー名"
+    ]
+  },
+  {
+    "id": "GUARD-021",
+    "category": "positive-control",
+    "reading": "ふーりえへんかん",
+    "accepted": [
+      "フーリエ変換"
+    ]
+  },
+  {
+    "id": "GUARD-022",
+    "category": "positive-control",
+    "reading": "うぇぶかいぎ",
+    "accepted": [
+      "Web会議",
+      "ウェブ会議"
+    ]
+  },
+  {
+    "id": "GUARD-023",
+    "category": "positive-control",
+    "reading": "えーぴーあいせっけい",
+    "accepted": [
+      "API設計"
+    ]
+  },
+  {
+    "id": "GUARD-024",
+    "category": "positive-control",
+    "reading": "ぴーでぃーえふけいしき",
+    "accepted": [
+      "PDF形式"
+    ]
+  },
+  {
+    "id": "GUARD-025",
+    "category": "positive-control",
+    "reading": "しーげんご",
+    "accepted": [
+      "C言語"
+    ]
+  },
+  {
+    "id": "GUARD-026",
+    "category": "positive-control",
+    "reading": "しーぷらすぷらす",
+    "accepted": [
+      "C++"
+    ]
+  },
+  {
+    "id": "GUARD-027",
+    "category": "positive-control",
+    "reading": "どっとねっと",
+    "accepted": [
+      ".NET",
+      "ドットネット"
+    ]
+  },
+  {
+    "id": "GUARD-028",
+    "category": "positive-control",
+    "reading": "とうきょうとっきょきょかきょく",
+    "accepted": [
+      "東京特許許可局"
+    ]
+  },
+  {
+    "id": "GUARD-029",
+    "category": "positive-control",
+    "reading": "みやざき",
+    "accepted": [
+      "宮崎",
+      "宮﨑"
+    ]
+  },
+  {
+    "id": "GUARD-030",
+    "category": "positive-control",
+    "reading": "さいとう",
+    "accepted": [
+      "斎藤",
+      "齋藤",
+      "斉藤"
+    ]
+  },
+  {
+    "id": "GUARD-031",
+    "category": "positive-control",
+    "reading": "わたなべ",
+    "accepted": [
+      "渡辺",
+      "渡邊",
+      "渡邉"
+    ]
+  },
+  {
+    "id": "GUARD-032",
+    "category": "positive-control",
+    "reading": "デー他",
+    "accepted": [
+      "デー他"
+    ]
+  },
+  {
+    "id": "GUARD-033",
+    "category": "positive-control",
+    "reading": "でーたに「デー他」とひょうじされる",
+    "accepted": [
+      "データに「デー他」と表示される"
+    ]
+  }
+]
