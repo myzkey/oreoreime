@@ -1,0 +1,201 @@
+#!/usr/bin/env python3
+"""Capture the exact local decoder pool and compare frozen consensus trials."""
+import argparse
+import hashlib
+import json
+import math
+from pathlib import Path
+import subprocess
+import time
+
+ROOT=Path(__file__).resolve().parents[3]
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def capture(args):
+    from contracts import validate_word_ids
+    from orthography import Orthography, compress
+    from scorer import Scorer, mx
+    from worker import ranked, merge_symbols
+    config=json.loads(args.configuration.read_text())
+    validate_word_ids(config['base_arguments'])
+    mx.set_cache_limit(config['metal_cache_bytes'])
+    scorer=Scorer(Path(config['model']))
+    orthography=Orthography(Path(config['orthography_model']),config['orthography_mode'])
+    process=subprocess.Popen([str(args.worker),*config['base_arguments'],'--trace'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+    args.output.mkdir(parents=True,exist_ok=True)
+    try:
+        for path in args.corpus:
+            destination=args.output/(path.stem+'.jsonl')
+            if destination.exists():raise ValueError('Refusing overwrite: '+str(destination))
+            items=json.loads(path.read_text())
+            with destination.open('x') as stream:
+                for index,item in enumerate(items):
+                    started=time.perf_counter()
+                    reading=item['reading']
+                    process.stdin.write(json.dumps({'reading':reading,'limit':100},ensure_ascii=False)+'\n');process.stdin.flush()
+                    line=process.stdout.readline()
+                    if not line.startswith('OREOREIME:'):raise ValueError('Rust capture disconnected')
+                    response=json.loads(line[10:]);alternatives=response['alternatives']
+                    neural=scorer.scores([a['surface'] for a in alternatives])
+                    weights=config['long_weights'] if sum('ぁ'<=c<='ヿ' for c in reading)>config['short_length'] else config['short_weights']
+                    candidates=ranked(alternatives,neural,weights,reading,orthography,config['orthography_temperature'],None if response.get('symbolCandidates') else config.get('consensus'))
+                    candidates=merge_symbols(candidates,reading,response.get('symbolCandidates',[]),response.get('symbolWordPriority',0))
+                    entries=sorted(((a['surface'],sum(x*y for x,y in zip([*a['features'],n],weights))) for a,n in zip(alternatives,neural)),key=lambda r:(r[1],r[0]))
+                    seen=set();entries=[entry for entry in entries if not(entry[0] in seen or seen.add(entry[0]))][:100]
+                    if config['orthography_temperature']<1:
+                        entries=compress(entries,[orthography.key(s) for s,_ in entries],config['orthography_temperature'])
+                    scores=dict(entries);fallback=max(scores.values())+32
+                    record={'item':item,'candidates':candidates,'costs':[scores.get(s,fallback) for s in candidates],
+                            'lemmas':[orthography.key(s) for s in candidates],'symbol':bool(response.get('symbolCandidates')),
+                            'pool_contains_accepted':any(a['surface'] in item['accepted'] for a in alternatives),
+                            'milliseconds':1000*(time.perf_counter()-started)}
+                    stream.write(json.dumps(record,ensure_ascii=False)+'\n');stream.flush()
+                    if (index+1)%100==0:print(path.stem,index+1,'/',len(items),flush=True)
+            metadata={'corpus_sha256':digest(path),'configuration_sha256':digest(args.configuration),'model_manifest_sha256':digest(Path(config['model'])/'manifest.json'),
+                      'dictionary_manifest_sha256':digest(Path(config['dictionary'])/'manifest.json'),'worker_sha256':digest(args.worker),'rows':len(items)}
+            destination.with_suffix('.meta.json').write_text(json.dumps(metadata,indent=2)+'\n')
+            print('Captured',path.stem,len(items),flush=True)
+    finally:
+        process.stdin.close()
+        try:process.wait(timeout=5)
+        except subprocess.TimeoutExpired:process.kill();process.wait()
+
+
+def rank(row,config):
+    from reranking import consensus
+    if row['symbol']:return row['candidates']
+    return consensus(row['candidates'],row['costs'],config,row['lemmas'])
+
+
+def measure(rows,configuration=None):
+    results=[];times=[]
+    for row in rows:
+        started=time.perf_counter()
+        old=row['candidates'];new=rank(row,configuration) if configuration else old
+        times.append(1000*(time.perf_counter()-started))
+        accepted=row['item']['accepted']
+        oldrank=next((i+1 for i,s in enumerate(old) if s in accepted),101)
+        newrank=next((i+1 for i,s in enumerate(new) if s in accepted),101)
+        results.append(dict(id=row['item']['id'],category=row['item']['category'],old=oldrank,new=newrank,changed=old[0]!=new[0]))
+    return {'cases':len(rows),'top1':sum(r['new']==1 for r in results),'top10':sum(r['new']<=10 for r in results),'top100':sum(r['new']<=100 for r in results),
+            'gains_top1':[r['id'] for r in results if r['old']!=1 and r['new']==1],
+            'losses_top1':[r['id'] for r in results if r['old']==1 and r['new']!=1],
+            'losses_top10':[r['id'] for r in results if r['old']<=10 and r['new']>10],
+            'changed':sum(r['changed'] for r in results),'extra_p95_ms':sorted(times)[max(0,math.ceil(len(times)*.95)-1)],'results':results}
+
+
+def screen(args):
+    plan=json.loads(args.plan.read_text())
+    metadata=json.loads(args.capture.with_suffix('.meta.json').read_text())
+    if metadata['corpus_sha256'] != plan['corpora_sha256']['native-scenarios-development']:
+        raise ValueError('Only the declared development corpus may select a configuration')
+    rows=[json.loads(line) for line in args.capture.read_text().splitlines()]
+    if len(rows) != metadata['rows'] or len({r['item']['id'] for r in rows}) != len(rows):
+        raise ValueError('Incomplete or duplicate capture')
+    rows=[r for r in rows if r['item']['id'] not in plan['excluded_development_ids']]
+    trials=[]
+    for config in plan['trials']:
+        result=measure(rows,config);result['configuration']=config
+        trials.append(result)
+        print(config['name'],'top1',result['top1'],'gains',len(result['gains_top1']),'losses',len(result['losses_top1']),flush=True)
+    eligible=[r for r in trials if r['gains_top1'] and not r['losses_top1'] and not r['losses_top10'] and r['extra_p95_ms'] <= 10]
+    best=max(eligible,key=lambda r:(r['top1'],-r['extra_p95_ms'])) if eligible else None
+    report={'baseline':measure(rows),'trials':trials,'selected':best['configuration'] if best else None,'plan_sha256':digest(args.plan),'capture_sha256':digest(args.capture)}
+    if args.output.exists():raise ValueError('Refusing overwrite')
+    args.output.write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
+
+
+def check(args):
+    plan=json.loads(args.plan.read_text())
+    if plan.get('round') == 2:
+        selected=plan['configuration']
+    else:
+        if args.selection is None:raise ValueError('A frozen development selection is required')
+        selected_record=json.loads(args.selection.read_text())
+        if selected_record['plan_sha256'] != digest(args.plan):
+            raise ValueError('Selection does not match the frozen plan')
+        selected=selected_record['selected']
+        if selected is None:raise ValueError('No development configuration passed selection')
+        if selected not in plan['trials']:raise ValueError('Selected configuration was not declared before evaluation')
+    suites={}
+    for path in args.capture:
+        name=path.stem
+        metadata=json.loads(path.with_suffix('.meta.json').read_text())
+        expected=plan['corpora_sha256'][name] if plan.get('round') != 2 else (plan['new_evaluation']['sha256'] if name=='context-regression' else digest(ROOT/'Tests/Fixtures'/f'{name}.json'))
+        if metadata['corpus_sha256'] != expected:
+            raise ValueError('Corpus changed after the plan was frozen')
+        rows=[json.loads(line) for line in path.read_text().splitlines()]
+        if len(rows)!=metadata['rows'] or len({r['item']['id'] for r in rows})!=len(rows):
+            raise ValueError('Incomplete or duplicate capture')
+        before=measure(rows);after=measure(rows,selected)
+        suites[name]={'before':before,'after':after,'capture_sha256':digest(path)}
+        print(name,before['top1'],'->',after['top1'],'gains',len(after['gains_top1']),'losses',len(after['losses_top1']),flush=True)
+    passed=all(not r['after']['losses_top1'] and not r['after']['losses_top10'] and r['after']['extra_p95_ms']<=10 for r in suites.values())
+    if plan.get('round') == 2:
+        passed = passed and sum(r['after']['top1'] for r in suites.values()) > sum(r['before']['top1'] for r in suites.values())
+    report={'configuration':selected,'passed':passed,'suites':suites,'plan_sha256':digest(args.plan),'selection_sha256':digest(args.selection) if args.selection else None}
+    if args.output.exists():raise ValueError('Refusing overwrite')
+    args.output.write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
+
+
+def replay(args):
+    import sys
+    config=json.loads(args.configuration.read_text())
+    process=subprocess.Popen([sys.executable,str(Path(__file__).with_name('worker.py')),'--worker',str(args.worker),'--configuration',str(args.configuration)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+    output={'configuration_sha256':digest(args.configuration),'worker_sha256':digest(args.worker),'suites':{},'passed':True}
+    try:
+        for path in args.capture:
+            rows=[json.loads(line) for line in path.read_text().splitlines()]
+            count=0;timings=[]
+            for row in rows:
+                started=time.perf_counter()
+                process.stdin.write(json.dumps({'reading':row['item']['reading'],'limit':100},ensure_ascii=False)+'\n');process.stdin.flush()
+                line=process.stdout.readline()
+                if not line.startswith('OREOREIME:'):raise ValueError('Replay worker disconnected')
+                actual=json.loads(line[10:])['surfaces']
+                expected=rank(row,config['consensus']) if config.get('consensus') else row['candidates']
+                if actual != expected:raise ValueError('Runtime/capture ordering differs: '+row['item']['id'])
+                count+=1;timings.append(1000*(time.perf_counter()-started))
+                if count%200==0:print('Replayed',path.stem,count,'/',len(rows),flush=True)
+            output['suites'][path.stem]={'cases':count,'exact_matches':count,'p95_ms':sorted(timings)[math.ceil(count*.95)-1]}
+            print('Replay verified',path.stem,count,flush=True)
+    finally:
+        process.stdin.close()
+        try:process.wait(timeout=5)
+        except subprocess.TimeoutExpired:process.kill();process.wait()
+    if args.output.exists():raise ValueError('Refusing overwrite')
+    args.output.write_text(json.dumps(output,ensure_ascii=False,indent=2)+'\n')
+
+
+def freeze_plan(args):
+    paths={p.stem:p for p in args.corpus}
+    if 'native-scenarios-development' not in paths:
+        raise ValueError('The declared development corpus is required')
+    corpora={name:json.loads(path.read_text()) for name,path in paths.items()}
+    reserved={item['reading'] for name,items in corpora.items() if name!='native-scenarios-development' for item in items}
+    excluded=[item['id'] for item in corpora['native-scenarios-development'] if item['reading'] in reserved]
+    trials=[dict(name=f'character-{strength}-{temperature}',strength=strength,temperature=temperature,metric='character',support=16,decision=8) for strength in [1,2,4,8] for temperature in [1,3]]
+    trials += [dict(name=f'lemma-{strength}-2',strength=strength,temperature=2,metric='lemma',support=16,decision=8) for strength in [2,4]]
+    plan={'corpora_sha256':{name:digest(path) for name,path in paths.items()},'excluded_development_ids':excluded,'trials':trials,
+          'selection':'Development only, strict top1 gain and zero top1/top10 losses. Then a single evaluation of the selected configuration.',
+          'latency_gate':'Added p95 <=10ms; exact runtime replay and end-to-end latency verification before adoption.'}
+    if args.output.exists():raise ValueError('Refusing overwrite')
+    args.output.parent.mkdir(parents=True,exist_ok=True)
+    args.output.write_text(json.dumps(plan,ensure_ascii=False,indent=2)+'\n')
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__);commands=p.add_subparsers(dest='command',required=True)
+    c=commands.add_parser('capture');c.add_argument('--corpus',type=Path,nargs='+',required=True);c.add_argument('--configuration',type=Path,required=True);c.add_argument('--worker',type=Path,required=True);c.add_argument('--output',type=Path,required=True)
+    c=commands.add_parser('screen');c.add_argument('--capture',type=Path,required=True);c.add_argument('--plan',type=Path,required=True);c.add_argument('--output',type=Path,required=True)
+    c=commands.add_parser('check');c.add_argument('--capture',type=Path,nargs='+',required=True);c.add_argument('--plan',type=Path,required=True);c.add_argument('--selection',type=Path);c.add_argument('--output',type=Path,required=True)
+    c=commands.add_parser('replay');c.add_argument('--capture',type=Path,nargs='+',required=True);c.add_argument('--configuration',type=Path,required=True);c.add_argument('--worker',type=Path,required=True);c.add_argument('--output',type=Path,required=True)
+    c=commands.add_parser('plan');c.add_argument('--corpus',type=Path,nargs='+',required=True);c.add_argument('--output',type=Path,required=True)
+    args=p.parse_args();{'capture':capture,'screen':screen,'check':check,'replay':replay,'plan':freeze_plan}[args.command](args)
+
+
+if __name__=='__main__':main()

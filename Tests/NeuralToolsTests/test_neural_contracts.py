@@ -1,6 +1,9 @@
 import hashlib
 import importlib.util
 import json
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 import tempfile
 import unittest
@@ -27,6 +30,23 @@ class NeuralContractTests(unittest.TestCase):
         mx.set_default_device(mx.cpu)
         cls.definition=load('model.py')
         cls.scoring=load('scorer.py')
+
+    def test_bundled_worker_startup_does_not_modify_signed_resources(self):
+        with tempfile.TemporaryDirectory() as directory:
+            engine = Path(directory) / 'Test.app/Contents/Resources/Engine'
+            engine.mkdir(parents=True)
+            for module in ['worker.py', 'model.py', 'scorer.py', 'orthography.py', 'contracts.py', 'reranking.py']:
+                shutil.copy2(ROOT / 'Packages/CorpusIME/Python' / module, engine / module)
+            before = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in engine.iterdir()}
+            # -E prevents developer PYTHONDONTWRITEBYTECODE or cache-prefix
+            # settings from concealing writes made by the production entrypoint.
+            result = subprocess.run([sys.executable, '-E', str(engine / 'worker.py'), '--help'],
+                                    capture_output=True, text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('--configuration', result.stdout)
+            self.assertEqual(list(engine.rglob('__pycache__')), [])
+            after = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in engine.iterdir() if p.is_file()}
+            self.assertEqual(before, after)
 
     def test_causal_mask_does_not_read_future_characters(self):
         mx.random.seed(1)
@@ -62,6 +82,35 @@ class NeuralContractTests(unittest.TestCase):
             self.assertEqual(scorer.scores([]),[])
             (root/'characters.json').write_text('[]')
             with self.assertRaisesRegex(ValueError,'Model mismatch'):self.scoring.Scorer(root)
+
+    def test_symbol_variants_keep_literal_order_and_existing_words(self):
+        runtime=load('worker.py')
+        original=[f'word-{i}' for i in range(100)]
+        unchanged=runtime.merge_symbols(original,'ほし',[],0)
+        self.assertEqual(unchanged,original)
+        result=runtime.merge_symbols(original,'ほし',['☆','★'],10)
+        self.assertEqual(result[:10],original[:10])
+        self.assertEqual(result[10:12],['☆','★'])
+        self.assertEqual(len(result),100)
+        bracket=runtime.merge_symbols(['「','【','other'],'「',['「','『','【'],0)
+        self.assertEqual(bracket,['「','『','【','other'])
+
+    def test_runtime_consensus_reorders_only_existing_candidates(self):
+        from types import SimpleNamespace
+        runtime=load('worker.py')
+        surfaces=['止まります','泊まります','泊ります']
+        alternatives=[dict(surface=s,features=[0]*9) for s in surfaces]
+        weights=[0]*9+[1]
+        def key(surface):
+            if surface not in surfaces:return (('literal',surface),)
+            return (('動詞','止まる' if surface==surfaces[0] else '泊まる'),('助動詞','ます'))
+        morphology=SimpleNamespace(key=key)
+        before=runtime.ranked(alternatives,[0,.1,.2],weights,'とまります',morphology)
+        after=runtime.ranked(alternatives,[0,.1,.2],weights,'とまります',morphology,1,
+                             dict(strength=4,temperature=2,metric='lemma',same_pos=True))
+        self.assertEqual(before[0],'止まります')
+        self.assertEqual(after[0],'泊まります')
+        self.assertEqual(set(before),set(after))
 
 
 if __name__=='__main__':unittest.main()

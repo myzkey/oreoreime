@@ -146,7 +146,7 @@ import Infrastructure
         h.presenter.onRule?(target.id, .block); await h.session.waitForIdle()
         #expect(await h.store.rules()[target.key]?.kind == .block)
         #expect(!h.presenter.candidates.contains(target) && h.presenter.undoAvailable)
-        #expect(h.client.inserted.isEmpty && h.presenter.message?.contains(target.key.surface) == true)
+        #expect(h.client.inserted.isEmpty && h.presenter.message == nil)
         #expect(await h.store.confirmations.isEmpty)
         h.press(53); h.press(53); h.type("soshiki"); await h.session.waitForIdle()
         #expect(!h.presenter.candidates.contains(target))

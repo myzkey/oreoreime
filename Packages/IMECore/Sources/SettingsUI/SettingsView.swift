@@ -276,7 +276,7 @@ public struct SettingsView: View {
                         .buttonStyle(.borderedProminent).disabled(!updates.isReady || updates.waitingForInput)
                         .accessibilityIdentifier("settings.updates.install")
                 }
-                Text("未確定の入力や処理が終わってから再起動します。準備済みの更新は、IMEを終了するときにも適用されます。")
+                Text("入力を確定し、英字など別の入力ソースへ切り替えると更新できます。使用中の入力欄を保護するため、OreoreIMEを選択中は再起動しません。")
                     .font(.caption).foregroundStyle(.secondary)
             }
             SettingsCard(title: "通信とデータ", symbol: "lock.shield", tint: .teal) {

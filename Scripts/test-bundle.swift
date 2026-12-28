@@ -13,13 +13,34 @@ do {
     check("BUNDLE03", info["LSBackgroundOnly"] as? Bool == true && info["NSPrincipalClass"] as? String == "NSApplication", "Background input method application metadata")
     let modeDict = info["ComponentInputModeDict"] as? [String: Any] ?? [:]
     let modes = modeDict["tsInputModeListKey"] as? [String: [String: Any]] ?? [:]
-    let japanese = modes[sourceID] ?? [:]
-    check("BUNDLE04", modes.count == 1 && modeDict["tsVisibleInputModeOrderedArrayKey"] as? [String] == [sourceID], "Exactly one canonical visible input mode")
+    let japanese = modes["com.apple.inputmethod.Japanese"] ?? [:]
+    check("BUNDLE04", modes.count == 2 && modeDict["tsVisibleInputModeOrderedArrayKey"] as? [String] == ["com.apple.inputmethod.Japanese", "com.apple.inputmethod.Roman"], "Two canonical Japanese/English input modes")
+    check("BUNDLE17", modeDict["TISUnifiedUIForInputMethodEnabling"] as? Bool == true && (japanese["TISIconLabels"] as? [String: String])?["Primary"] == "あ", "Both input modes are enabled together and advertise their mode labels")
+    let brandData = try Data(contentsOf: resources.appendingPathComponent("InputSourceTemplate.tiff"))
+    let hiraganaData = try Data(contentsOf: resources.appendingPathComponent("OreoreIME-Hiragana.tiff"))
+    check("ICON-Brand", !brandData.isEmpty && brandData != hiraganaData, "Original brand mark is retained separately from the mode glyph")
     check("BUNDLE05", japanese["TISInputSourceID"] as? String == sourceID && japanese["TISIntendedLanguage"] as? String == "ja" && japanese["tsInputModeIsVisibleKey"] as? Bool == true && japanese["tsInputModeDefaultStateKey"] as? Bool == true, "Japanese mode identity, language and visibility")
-    let icon = "InputSourceTemplate.tiff"
-    check("BUNDLE06", info["tsInputMethodIconFileKey"] as? String == icon && japanese["tsInputModeMenuIconFileKey"] as? String == icon && info["TISIconIsTemplate"] as? Bool == true, "Input source and mode use the same template icon")
+    let icon = "OreoreIME-Hiragana.tiff"
+    check("BUNDLE06", info["tsInputMethodIconFileKey"] as? String == "InputSourceTemplate.tiff" && japanese["tsInputModeMenuIconFileKey"] as? String == icon && info["TISIconIsTemplate"] as? Bool == true, "Brand mark and input-mode template icons are separate")
     let reps = NSBitmapImageRep.imageReps(with: try Data(contentsOf: resources.appendingPathComponent(icon))).compactMap { $0 as? NSBitmapImageRep }
     check("BUNDLE07", Set(reps.map(\.pixelsWide)) == [16, 32] && reps.allSatisfy { $0.size == NSSize(width: 16, height: 16) && $0.hasAlpha }, "Icon contains 1x/2x transparent 16pt representations")
+    let roman = modes["com.apple.inputmethod.Roman"] ?? [:]
+    check("BUNDLE16", roman["TISInputSourceID"] as? String == bundleID + ".Roman" && roman["tsInputModeMenuIconFileKey"] as? String == "OreoreIME-Roman.tiff" && (roman["TISIconLabels"] as? [String: String])?["Primary"] == "A", "English mode has its own canonical identity and A icon")
+    for (name, file) in [("Hiragana", "OreoreIME-Hiragana.tiff"), ("Roman", "OreoreIME-Roman.tiff")] {
+        let images = NSBitmapImageRep.imageReps(with: try Data(contentsOf: resources.appendingPathComponent(file))).compactMap { $0 as? NSBitmapImageRep }
+        let valid = images.count == 2 && images.allSatisfy { rep in
+            var pixels: [(Int, Int)] = []
+            for y in 0..<rep.pixelsHigh { for x in 0..<rep.pixelsWide {
+                if (rep.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.1 { pixels.append((x, y)) }
+            } }
+            guard let left = pixels.map(\.0).min(), let right = pixels.map(\.0).max(),
+                  let top = pixels.map(\.1).min(), let bottom = pixels.map(\.1).max() else { return false }
+            return abs(Double(left + right + 1) / 2 - Double(rep.pixelsWide) / 2) <= 1.5 &&
+                   abs(Double(top + bottom + 1) / 2 - Double(rep.pixelsHigh) / 2) <= 1.5 &&
+                   left > 0 && top > 0 && right < rep.pixelsWide - 1 && bottom < rep.pixelsHigh - 1
+        }
+        check("ICON-" + name, valid, "Mode glyph has visible, centered ink and transparent margins at both resolutions")
+    }
     let licenses = try FileManager.default.contentsOfDirectory(atPath: resources.appendingPathComponent("Licenses").path)
     check("BUNDLE08", !licenses.isEmpty && FileManager.default.fileExists(atPath: resources.appendingPathComponent("ja.lproj/InfoPlist.strings").path), "License and Japanese display-name resources are bundled")
     let runtime = try JSONSerialization.jsonObject(with: Data(contentsOf: resources.appendingPathComponent("EngineRuntime.json"))) as? [String: Any]

@@ -8,6 +8,10 @@ import subprocess
 import sys
 import unicodedata
 
+# Runtime imports live inside the signed application bundle. Never create
+# bytecode beside them, even when the invoking Python has its default settings.
+sys.dont_write_bytecode = True
+
 from contracts import validate_word_ids
 from scorer import Scorer, mx, sha
 
@@ -17,7 +21,7 @@ def normalized(value):
                    for c in unicodedata.normalize('NFC', value))
 
 
-def ranked(alternatives, costs, weights, reading, orthography=None, temperature=1):
+def ranked(alternatives, costs, weights, reading, orthography=None, temperature=1, consensus_configuration=None):
     values = sorted(zip(alternatives, costs), key=lambda pair: (
         sum(a * b for a, b in zip([*pair[0]['features'], pair[1]], weights)), pair[0]['surface']))
     result, seen, items = [], set(), []
@@ -31,8 +35,8 @@ def ranked(alternatives, costs, weights, reading, orthography=None, temperature=
             break
     if orthography is not None and temperature < 1:
         from orthography import compress
-        result = [surface for surface, _ in compress(
-            items, [orthography.key(surface) for surface, _ in items], temperature)]
+        items = compress(items, [orthography.key(surface) for surface, _ in items], temperature)
+        result = [surface for surface, _ in items]
     katakana = ''.join(chr(ord(c) + 96) if 'ぁ' <= c <= 'ゖ' else c for c in reading)
     for surface, slot in [(reading, 9), (katakana, 99)]:
         if surface in result:
@@ -40,7 +44,23 @@ def ranked(alternatives, costs, weights, reading, orthography=None, temperature=
                 continue
             result.remove(surface)
         result.insert(min(slot, len(result)), surface)
+    if consensus_configuration:
+        from reranking import consensus
+        scores = dict(items)
+        fallback = max(scores.values(), default=0) + 32
+        if orthography is None:
+            raise ValueError('Consensus decoding requires the source morphology dictionary')
+        result = consensus(result, [scores.get(s, fallback) for s in result],
+                           consensus_configuration, [orthography.key(s) for s in result])
     return result[:100]
+
+
+def merge_symbols(ordinary, reading, symbols, word_priority):
+    if not symbols:
+        return ordinary
+    split = min(word_priority, len(ordinary))
+    literal = [reading] if reading in symbols else []
+    return list(dict.fromkeys([*ordinary[:split], *literal, *symbols, *ordinary[split:]]))[:100]
 
 
 def main():
@@ -89,12 +109,15 @@ def main():
                 response = worker.stdout.readline()
                 if not response.startswith('OREOREIME:'):
                     raise RuntimeError('Rust worker disconnected')
-                alternatives = json.loads(response[10:])['alternatives']
+                payload = json.loads(response[10:])
+                alternatives = payload['alternatives']
                 if not alternatives or len(alternatives) > 8192:
                     raise ValueError('Invalid candidate pool')
                 costs = scorer.scores([a['surface'] for a in alternatives])
                 active = long_weights if sum('ぁ' <= c <= 'ヿ' for c in key) > config['short_length'] else weights
-                result = ranked(alternatives, costs, active, key, orthography, config['orthography_temperature'])
+                result = ranked(alternatives, costs, active, key, orthography, config['orthography_temperature'],
+                                None if payload.get('symbolCandidates') else config.get('consensus'))
+                result = merge_symbols(result, key, payload.get('symbolCandidates', []), payload.get('symbolWordPriority', 0))
                 cache[key] = result
                 if len(cache) > 256:
                     cache.popitem(last=False)

@@ -10,7 +10,6 @@ import InputMethodKit
         _ = Runtime.shared
         Runtime.shared.installApplicationMenu()
         Runtime.shared.updates.start()
-        UpdateInputSource.restoreIfNeeded()
         if CommandLine.arguments.contains("--settings") { Runtime.shared.showSettings() }
         if let i=CommandLine.arguments.firstIndex(of:"--request-position-access"),CommandLine.arguments.indices.contains(i+1) {
             AccessibleCaret.requestPermission(for:CommandLine.arguments[i+1])

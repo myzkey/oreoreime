@@ -18,7 +18,9 @@ for task_locale in Resources/*.lproj; do
 done
 mkdir -p "$task_app/Contents/Resources/Engine"
 cp Packages/CorpusIME/target/release/oreoreime-corpus "$task_app/Contents/Resources/Engine/"
-cp Packages/CorpusIME/Python/*.py "$task_app/Contents/Resources/Engine/"
+for task_module in worker.py model.py scorer.py orthography.py contracts.py reranking.py; do
+    cp "Packages/CorpusIME/Python/$task_module" "$task_app/Contents/Resources/Engine/"
+done
 python3 - "$task_app" <<'PYCONFIG'
 import json, pathlib, sys
 app = pathlib.Path(sys.argv[1])

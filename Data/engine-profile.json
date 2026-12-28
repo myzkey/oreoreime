@@ -47,5 +47,14 @@
     "[1,1.5,4,2,2,2,-1,0,0]",
     "--short-length",
     "8"
-  ]
+  ],
+  "consensus": {
+    "name": "lemma-4-2-same-pos",
+    "strength": 4,
+    "temperature": 2,
+    "metric": "lemma",
+    "support": 16,
+    "decision": 8,
+    "same_pos": true
+  }
 }

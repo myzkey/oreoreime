@@ -2,3 +2,6 @@
 "CFBundleName" = "OreoreIME";
 "io.github.myzkey.inputmethod.oreoreime.Japanese" = "OreoreIME";
 "com.apple.inputmethod.Japanese" = "OreoreIME";
+"io.github.myzkey.inputmethod.oreoreime.Roman" = "OreoreIME（英字）";
+
+"com.apple.inputmethod.Roman" = "OreoreIME（英字）";

@@ -43,11 +43,16 @@ public actor EngineAdapter: ConversionEngine {
             var data = try JSONEncoder().encode(WorkerRequest(reading: reading, limit: limit)); data.append(10)
             try input?.write(contentsOf: data)
             let deadline = ProcessInfo.processInfo.systemUptime + responseTimeout
+            var scannedBytes = 0
             while true {
                 let remaining = deadline - ProcessInfo.processInfo.systemUptime
                 guard remaining > 0 else { throw EngineError.timedOut }
-                if let end = buffered.firstIndex(of: 10) {
+                // Earlier bytes have already been checked for a newline.
+                // Rescanning the entire buffer for every pipe fragment makes
+                // long, unterminated responses take quadratic CPU time.
+                if let end = buffered.dropFirst(scannedBytes).firstIndex(of: 10) {
                     let line = buffered[..<end]; buffered.removeSubrange(...end)
+                    scannedBytes = 0
                     let prefix = Data("OREOREIME:".utf8)
                     guard line.starts(with: prefix) else { continue } // Discard upstream debug output locally.
                     guard let response = try? JSONDecoder().decode(WorkerResponse.self, from: line.dropFirst(prefix.count)),
@@ -57,6 +62,7 @@ public actor EngineAdapter: ConversionEngine {
                                          span: TextSpan(count: reading.count), engineRank: rank)
                     }
                 }
+                scannedBytes = buffered.count
                 guard let output else { throw EngineError.disconnected }
                 var descriptor = pollfd(fd: output.fileDescriptor, events: Int16(POLLIN), revents: 0)
                 let ready = poll(&descriptor, 1, Int32(min(remaining * 1000 + 1, Double(Int32.max))))

@@ -70,3 +70,6 @@ venv/
 *~
 .DS_Store
 ._*
+
+# Local development documentation and research notes.
+/local-docs/

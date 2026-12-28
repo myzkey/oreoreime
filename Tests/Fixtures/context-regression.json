@@ -1,0 +1,297 @@
+[
+  {
+    "id": "CTX001",
+    "category": "new-context",
+    "reading": "しんせいしょのこうもくをかくにんする",
+    "accepted": [
+      "申請書の項目を確認する"
+    ]
+  },
+  {
+    "id": "CTX002",
+    "category": "new-context",
+    "reading": "しんせいなばしょをたいせつにする",
+    "accepted": [
+      "神聖な場所を大切にする"
+    ]
+  },
+  {
+    "id": "CTX003",
+    "category": "new-context",
+    "reading": "さいしんのじょうほうをこうしんする",
+    "accepted": [
+      "最新の情報を更新する"
+    ]
+  },
+  {
+    "id": "CTX004",
+    "category": "new-context",
+    "reading": "きかいのこしょうをしらべる",
+    "accepted": [
+      "機械の故障を調べる"
+    ]
+  },
+  {
+    "id": "CTX005",
+    "category": "new-context",
+    "reading": "あいてとじょうけんをこうしょうする",
+    "accepted": [
+      "相手と条件を交渉する"
+    ]
+  },
+  {
+    "id": "CTX006",
+    "category": "new-context",
+    "reading": "けいやくのじょうけんをみなおす",
+    "accepted": [
+      "契約の条件を見直す"
+    ]
+  },
+  {
+    "id": "CTX007",
+    "category": "new-context",
+    "reading": "みじかいじかんではんだんする",
+    "accepted": [
+      "短い時間で判断する"
+    ]
+  },
+  {
+    "id": "CTX008",
+    "category": "new-context",
+    "reading": "きょうしつのまどをあける",
+    "accepted": [
+      "教室の窓を開ける"
+    ]
+  },
+  {
+    "id": "CTX009",
+    "category": "new-context",
+    "reading": "しょうめいしゃしんをとりなおす",
+    "accepted": [
+      "証明写真を撮り直す"
+    ]
+  },
+  {
+    "id": "CTX010",
+    "category": "new-context",
+    "reading": "じょうほうのしょうさいをせつめいする",
+    "accepted": [
+      "情報の詳細を説明する"
+    ]
+  },
+  {
+    "id": "CTX011",
+    "category": "new-context",
+    "reading": "かいぎのぎじろくをほぞんする",
+    "accepted": [
+      "会議の議事録を保存する"
+    ]
+  },
+  {
+    "id": "CTX012",
+    "category": "new-context",
+    "reading": "こどものせいちょうをみまもる",
+    "accepted": [
+      "子供の成長を見守る",
+      "子どもの成長を見守る"
+    ]
+  },
+  {
+    "id": "CTX013",
+    "category": "new-context",
+    "reading": "こんげつのせいせきをほうこくする",
+    "accepted": [
+      "今月の成績を報告する"
+    ]
+  },
+  {
+    "id": "CTX014",
+    "category": "new-context",
+    "reading": "しつもんのいとをくみとる",
+    "accepted": [
+      "質問の意図を汲み取る",
+      "質問の意図をくみ取る"
+    ]
+  },
+  {
+    "id": "CTX015",
+    "category": "new-context",
+    "reading": "かんじのよみかたをしらべる",
+    "accepted": [
+      "漢字の読み方を調べる"
+    ]
+  },
+  {
+    "id": "CTX016",
+    "category": "new-context",
+    "reading": "けんこうのためにうんどうする",
+    "accepted": [
+      "健康のために運動する",
+      "健康の為に運動する"
+    ]
+  },
+  {
+    "id": "CTX017",
+    "category": "new-context",
+    "reading": "りょこうのじゅんびをはじめる",
+    "accepted": [
+      "旅行の準備を始める"
+    ]
+  },
+  {
+    "id": "CTX018",
+    "category": "new-context",
+    "reading": "ていきてきにそうちをてんけんする",
+    "accepted": [
+      "定期的に装置を点検する"
+    ]
+  },
+  {
+    "id": "CTX019",
+    "category": "new-context",
+    "reading": "ふようなろぐをさくじょする",
+    "accepted": [
+      "不要なログを削除する"
+    ]
+  },
+  {
+    "id": "CTX020",
+    "category": "new-context",
+    "reading": "げんいんをぶんせきしてたいさくをきめる",
+    "accepted": [
+      "原因を分析して対策を決める"
+    ]
+  },
+  {
+    "id": "CTX021",
+    "category": "new-context",
+    "reading": "しょりじかんをけいそくする",
+    "accepted": [
+      "処理時間を計測する"
+    ]
+  },
+  {
+    "id": "CTX022",
+    "category": "new-context",
+    "reading": "いくつかのこうほをひかくする",
+    "accepted": [
+      "いくつかの候補を比較する",
+      "幾つかの候補を比較する"
+    ]
+  },
+  {
+    "id": "CTX023",
+    "category": "new-context",
+    "reading": "しりょうをはいふしてからせつめいする",
+    "accepted": [
+      "資料を配布してから説明する"
+    ]
+  },
+  {
+    "id": "CTX024",
+    "category": "new-context",
+    "reading": "てじゅんをせいりしてきょうゆうする",
+    "accepted": [
+      "手順を整理して共有する"
+    ]
+  },
+  {
+    "id": "CTX025",
+    "category": "new-context",
+    "reading": "さいごまでせきにんをもってたいおうする",
+    "accepted": [
+      "最後まで責任を持って対応する"
+    ]
+  },
+  {
+    "id": "CTX026",
+    "category": "new-context",
+    "reading": "きぼうするにっていをつたえる",
+    "accepted": [
+      "希望する日程を伝える"
+    ]
+  },
+  {
+    "id": "CTX027",
+    "category": "new-context",
+    "reading": "しょうひんのざいこをかくにんする",
+    "accepted": [
+      "商品の在庫を確認する"
+    ]
+  },
+  {
+    "id": "CTX028",
+    "category": "new-context",
+    "reading": "れっしゃのとうちゃくをまつ",
+    "accepted": [
+      "列車の到着を待つ"
+    ]
+  },
+  {
+    "id": "CTX029",
+    "category": "new-context",
+    "reading": "あめがやんだのでさんぽにでる",
+    "accepted": [
+      "雨がやんだので散歩に出る",
+      "雨が止んだので散歩に出る"
+    ]
+  },
+  {
+    "id": "CTX030",
+    "category": "new-context",
+    "reading": "みちがこんでいるのででんしゃでいく",
+    "accepted": [
+      "道が混んでいるので電車で行く"
+    ]
+  },
+  {
+    "id": "CTX031",
+    "category": "new-context",
+    "reading": "かわのながれをみながらやすむ",
+    "accepted": [
+      "川の流れを見ながら休む"
+    ]
+  },
+  {
+    "id": "CTX032",
+    "category": "new-context",
+    "reading": "いきさきをかくにんしてからしゅっぱつする",
+    "accepted": [
+      "行き先を確認してから出発する"
+    ]
+  },
+  {
+    "id": "CTX033",
+    "category": "new-context",
+    "reading": "こーひーをのんでひとやすみする",
+    "accepted": [
+      "コーヒーを飲んで一休みする",
+      "コーヒーを飲んでひと休みする",
+      "コーヒーを飲んでひとやすみする"
+    ]
+  },
+  {
+    "id": "CTX034",
+    "category": "new-context",
+    "reading": "かぞくのけんこうをいのる",
+    "accepted": [
+      "家族の健康を祈る"
+    ]
+  },
+  {
+    "id": "CTX035",
+    "category": "new-context",
+    "reading": "へんこうしたぶぶんをてすとする",
+    "accepted": [
+      "変更した部分をテストする"
+    ]
+  },
+  {
+    "id": "CTX036",
+    "category": "new-context",
+    "reading": "せいかくなすうちをほうこくする",
+    "accepted": [
+      "正確な数値を報告する"
+    ]
+  }
+]

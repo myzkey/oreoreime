@@ -13,6 +13,7 @@ use std::{
 };
 use unicode_normalization::UnicodeNormalization;
 mod language_model;
+mod symbols;
 use language_model::LanguageModel;
 
 #[link(name = "sqlite3")]
@@ -786,6 +787,17 @@ impl Engine {
         input: &str,
         limit: usize,
     ) -> Result<(Vec<String>, Vec<Alternative>), String> {
+        let (surfaces, alternatives) = self.candidate_paths(input, limit)?;
+        Ok((
+            symbols::merge(&normalize(input), surfaces, limit),
+            alternatives,
+        ))
+    }
+    fn candidate_paths(
+        &mut self,
+        input: &str,
+        limit: usize,
+    ) -> Result<(Vec<String>, Vec<Alternative>), String> {
         let normalized = normalize(input);
         let size = normalized
             .chars()
@@ -1255,7 +1267,9 @@ fn run() -> Result<(), String> {
                 .map_err(|e| e.to_string())?;
             let (surfaces, alternatives) = engine.candidates(&request.reading, request.limit)?;
             let payload = if args.iter().any(|v| v == "--trace") {
-                serde_json::json!({"surfaces":surfaces,"alternatives":alternatives})
+                serde_json::json!({"surfaces":surfaces,"alternatives":alternatives,
+                    "symbolCandidates":symbols::candidates(&normalize(&request.reading)),
+                    "symbolWordPriority":symbols::word_priority(&normalize(&request.reading))})
             } else {
                 serde_json::json!({"surfaces":surfaces})
             };

@@ -26,7 +26,8 @@ import Infrastructure
             #expect(recovered.allSatisfy { $0.key.reading == "まーじ" && $0.span.count == 3 && $0.engineRank == 0 })
         }
     }
-    @Test(arguments: ["fragmented", "debug-prefix"]) func validResponseCanBeSplitOrFollowDebugOutput(scenario: String) async throws {
+    @Test(arguments: ["fragmented", "debug-prefix", "fragmented-debug", "coalesced-debug", "large-debug-line"])
+    func validResponseCanBeSplitOrFollowDebugOutput(scenario: String) async throws {
         try await fixture(scenario) { engine, _ in
             for reading in ["そしき", "まーじ", "そしき"] {
                 let candidates = try await engine.candidates(reading: reading, limit: 30)

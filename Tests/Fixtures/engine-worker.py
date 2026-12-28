@@ -36,7 +36,19 @@ for line in sys.stdin:
         for _ in range(30):
             os.write(1, b'x'); time.sleep(0.04)
         continue
-    if scenario == 'fragmented':
+    if scenario == 'fragmented-debug':
+        os.write(1, b'fixed upstream debug')
+        time.sleep(0.01)
+        os.write(1, b' line\n' + payload[:4])
+        time.sleep(0.01)
+        os.write(1, payload[4:])
+    elif scenario == 'coalesced-debug':
+        os.write(1, b'first fixed debug line\nsecond fixed debug line\n' + payload)
+    elif scenario == 'large-debug-line':
+        for _ in range(32):
+            os.write(1, b'x' * 65536)
+        os.write(1, b'\n' + payload)
+    elif scenario == 'fragmented':
         for chunk in (payload[:4], payload[4:13], payload[13:-2], payload[-2:]):
             os.write(1, chunk); time.sleep(0.01)
     else:

@@ -1,56 +1,75 @@
 import Foundation
 import Carbon
 
-// Manage only this IME. A successful OSStatus is not proof of enablement.
 let bundleID = "io.github.myzkey.inputmethod.oreoreime"
 let sourceID = bundleID + ".Japanese"
-let modeID = sourceID
-func property(_ source: TISInputSource, _ key: CFString) -> String {
-    guard let pointer = TISGetInputSourceProperty(source, key) else { return "" }
-    return String(describing: Unmanaged<AnyObject>.fromOpaque(pointer).takeUnretainedValue())
+let romanID = bundleID + ".Roman"
+let installed = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Input Methods/OreoreIME.app")
+guard let preferences = UserDefaults(suiteName: bundleID) else { fputs("Preferences unavailable\n", stderr); exit(2) }
+func string(_ source: TISInputSource, _ key: CFString) -> String {
+    guard let p = TISGetInputSourceProperty(source, key) else { return "" }
+    return Unmanaged<CFString>.fromOpaque(p).takeUnretainedValue() as String
 }
-func sources() -> [TISInputSource] {
-    guard let list = TISCreateInputSourceList(nil, true)?.takeRetainedValue() as? [TISInputSource] else { return [] }
-    return list.filter {
-        let id = property($0, kTISPropertyInputSourceID)
-        return id == bundleID || id == sourceID
+func boolean(_ source: TISInputSource, _ key: CFString) -> Bool {
+    guard let p = TISGetInputSourceProperty(source, key) else { return false }
+    return CFBooleanGetValue(Unmanaged<CFBoolean>.fromOpaque(p).takeUnretainedValue())
+}
+func allSources() -> [TISInputSource] { TISCreateInputSourceList(nil, true)?.takeRetainedValue() as? [TISInputSource] ?? [] }
+func sources() -> [TISInputSource] { allSources().filter { string($0, kTISPropertyBundleID) == bundleID } }
+// This is the caller process's TIS snapshot, not proof of another app's source.
+func currentID() -> String { string(TISCopyCurrentKeyboardInputSource().takeRetainedValue(), kTISPropertyInputSourceID) }
+func fail(_ message: String) -> Never { fputs(message + "\n", stderr); exit(2) }
+func info() -> [String: Any] {
+    guard let data = try? Data(contentsOf: installed.appendingPathComponent("Contents/Info.plist")),
+          let value = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+          value["CFBundleIdentifier"] as? String == bundleID else { fail("Installed bundle identity is invalid") }
+    return value
+}
+func expectedModes(_ info: [String: Any]) -> [(String, String)] {
+    let dictionary = info["ComponentInputModeDict"] as? [String: Any]
+    let modes = dictionary?["tsInputModeListKey"] as? [String: [String: Any]] ?? [:]
+    return modes.compactMap { mode, values in
+        guard let id = values["TISInputSourceID"] as? String, id.hasPrefix(bundleID + ".") else { return nil }
+        return (id, mode)
     }
 }
-let command = CommandLine.arguments.dropFirst().first ?? "status"
+func catalogMatches(_ expected: [(String, String)]) -> Bool {
+    let catalog = sources()
+    return !expected.isEmpty && catalog.contains { string($0, kTISPropertyInputSourceID) == bundleID } && expected.allSatisfy { id, mode in
+        catalog.filter { string($0, kTISPropertyInputSourceID) == id && string($0, kTISPropertyInputModeID) == mode && boolean($0, kTISPropertyInputSourceIsSelectCapable) }.count == 1
+    }
+}
+let args = Array(CommandLine.arguments.dropFirst())
+let command = args.first ?? "status"
+let targetID = command == "select-roman" ? romanID : sourceID
 if command == "register" {
-    let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Input Methods/OreoreIME.app")
-    let status = TISRegisterInputSource(url as CFURL)
+    let metadata = info()
+    let expected = expectedModes(metadata)
+    let status = TISRegisterInputSource(installed as CFURL)
     print("Register OSStatus: \(status)")
-    guard status == noErr else { exit(1) }
+    guard status == noErr, catalogMatches(expected) else { fail("Registered catalog does not match the installed bundle") }
+    preferences.set(metadata["CFBundleVersion"] as? String ?? "", forKey: "OreoreIMERegisteredUpdateVersion")
 } else if command == "enable" {
-    for source in sources() { print("Enable OSStatus: \(TISEnableInputSource(source))") }
-} else if command == "select" {
-    let matchingSources = sources().filter {
-        property($0, kTISPropertyInputSourceID) == sourceID &&
-        property($0, kTISPropertyBundleID) == bundleID &&
-        property($0, kTISPropertyInputModeID) == modeID &&
-        property($0, kTISPropertyInputSourceIsSelectCapable) == "1" &&
-        property($0, kTISPropertyInputSourceIsEnabled) == "1"
+    let catalog = sources()
+    let parent = catalog.filter { string($0, kTISPropertyInputSourceID) == bundleID }
+    let children = catalog.filter { string($0, kTISPropertyInputSourceID) != bundleID }
+    for source in parent + children { print("Enable OSStatus: \(TISEnableInputSource(source))") }
+    let expected = expectedModes(info())
+    guard catalogMatches(expected), sources().allSatisfy({ boolean($0, kTISPropertyInputSourceIsEnabled) }) else {
+        fail("Input-mode enablement is not confirmed; check System Settings")
     }
-    guard matchingSources.count == 1 else {
-        print("選択可能な入力ソースは厳密に1件必要です。該当件数: \(matchingSources.count)"); exit(2)
+} else if command == "select" || command == "select-roman" {
+    let mode = command == "select-roman" ? "com.apple.inputmethod.Roman" : "com.apple.inputmethod.Japanese"
+    let matching = sources().filter {
+        string($0, kTISPropertyInputSourceID) == targetID && string($0, kTISPropertyInputModeID) == mode &&
+        boolean($0, kTISPropertyInputSourceIsEnabled) && boolean($0, kTISPropertyInputSourceIsSelectCapable)
     }
-    let source = matchingSources[0]
-    let status = TISSelectInputSource(source)
-    print("Select OSStatus: \(status)")
-    guard status == noErr else { exit(2) }
+    guard matching.count == 1, TISSelectInputSource(matching[0]) == noErr, currentID() == targetID else { fail("Source selection failed") }
 } else if command != "status" {
-    print("Usage: swift Scripts/input-source.swift [register|enable|select|status]"); exit(1)
+    fail("Usage: input-source.swift [status|register|enable|select|select-roman]")
 }
-let current = TISCopyCurrentKeyboardInputSource().takeRetainedValue()
-print("Current: \(property(current, kTISPropertyInputSourceID))")
-let registered = sources()
-for source in registered {
-    print("\(property(source, kTISPropertyInputSourceID)): mode=\(property(source, kTISPropertyInputModeID)), enabled=\(property(source, kTISPropertyInputSourceIsEnabled)), selectable=\(property(source, kTISPropertyInputSourceIsSelectCapable))")
+print("Current: \(currentID())")
+for source in sources() {
+    print("\(string(source, kTISPropertyInputSourceID)): mode=\(string(source, kTISPropertyInputModeID)), enabled=\(boolean(source, kTISPropertyInputSourceIsEnabled) ? 1 : 0), selectable=\(boolean(source, kTISPropertyInputSourceIsSelectCapable) ? 1 : 0)")
 }
-if registered.isEmpty { print("未登録です。初回インストール後はログインし直す必要がある場合があります。"); exit(2) }
-if command == "enable", registered.contains(where: { property($0, kTISPropertyInputSourceIsEnabled) != "1" }) {
-    print("APIは成功を返しましたが、有効化されていません。ログインし直して状態を再確認してください。")
-    exit(2)
-}
-if command == "select", property(current, kTISPropertyInputSourceID) != sourceID { exit(2) }
+if sources().isEmpty { fail("Input source is not registered") }

@@ -147,10 +147,10 @@ import Infrastructure
         h.type("a"); await h.store.resumeSnapshot(); await h.session.waitForIdle()
         #expect(h.client.inserted.isEmpty && h.session.reading == "そしきあ")
     }
-    @Test func shiftedAlphabetCommitsPreviewBeforePassingThrough() async throws {
+    @Test func shiftedAlphabetCommitsPreviewAndStartsLatinComposition() async throws {
         let h = try fixture(); h.type("soshiki"); await h.session.waitForIdle()
-        #expect(!h.press(0, text: "A", modifiers: .shift))
-        #expect(h.client.inserted == ["候補1"] && h.session.reading.isEmpty)
+        #expect(h.press(0, text: "A", modifiers: .shift))
+        #expect(h.client.inserted == ["候補1"] && h.session.reading == "A")
     }
     @Test func utf16CursorTracksConvertedSurfaceAndKanaRestoration() async throws {
         let engine = ScriptedEngine([try sessionCandidates(reading: "よしのや", prefix: "𠮷野家")]), h = try fixture(engine)

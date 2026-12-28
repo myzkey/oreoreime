@@ -14,6 +14,7 @@ import ApplicationServices
     private var positionPermissionTarget:String?
     let store: SQLiteStore?
     let engine = EngineAdapter()
+    let inputModes = InputModeSynchronization()
     private var shortcutCache: (raw: String?, value: CandidateShortcuts) = (nil, .defaults)
     private func configuredShortcuts() -> CandidateShortcuts {
         let raw = UserDefaults.standard.string(forKey: CandidateShortcuts.preferenceKey)
@@ -27,7 +28,10 @@ import ApplicationServices
     lazy var updates: UpdateModel = makeUpdates()
     private func makeUpdates() -> UpdateModel {
         return UpdateModel(driver: SparkleUpdateDriver(bundle: Bundle.main), preferences: UserDefaults.standard,
-            isInputBusy: { [weak self] in self?.hasPendingInput == true }, quietPeriod: .milliseconds(750),
+            isInputBusy: { [weak self] in
+                guard let self else { return true }
+                return hasPendingInput || inputModes.hasActiveClient
+            }, quietPeriod: .milliseconds(750),
             prepareInstallation: { [weak self] in try await self?.prepareUpdate() })
     }
     private func prepareUpdate() async throws {
@@ -40,7 +44,16 @@ import ApplicationServices
         sessions.removeAll { $0.value == nil }
         return sessions.contains { $0.value?.hasPendingWork == true }
     }
-    init() { store = try? SQLiteStore() }
+    init() {
+        store = try? SQLiteStore()
+        inputModes.onBaseChange = { mode in
+            let key = "OreoreIMEPersistentInputMode"
+            if UserDefaults.standard.string(forKey: key) != mode.rawValue {
+                UserDefaults.standard.set(mode.rawValue, forKey: key)
+            }
+        }
+        inputModes.onActiveClientChange = { [weak self] in self?.updates.activityChanged() }
+    }
     func makeInputSession(presenter: any CandidatePresenting) -> InputSession {
         let session = InputSession(composer: RomanComposer(), engine: engine, store: store, presenter: presenter, automaticSuggestionsEnabled: { UserDefaults.standard.object(forKey: "AutomaticSuggestionsEnabled") as? Bool ?? true }, liveConversionEnabled: { UserDefaults.standard.object(forKey: "LiveConversionEnabled") as? Bool ?? false }, shortcutSettings: { [weak self] in self?.configuredShortcuts() ?? .defaults })
         sessions.append(WeakSession(session))
@@ -100,7 +113,6 @@ import ApplicationServices
                 do {
                     try await prepareUpdate()
                     guard updates.canTerminate else { updates.installationPostponed(); NSApp.reply(toApplicationShouldTerminate: false); return }
-                    try UpdateInputSource.prepare()
                     NSApp.reply(toApplicationShouldTerminate: true)
                 } catch { updates.installationPostponed(); NSApp.reply(toApplicationShouldTerminate: false) }
             }

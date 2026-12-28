@@ -4,7 +4,11 @@ permissions:
   contents: read
 jobs:
   source-tests:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-26-intel]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,7 +26,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: source-test-reports
+          name: source-test-reports-${{ matrix.os }}
           path: |
             build/qa/core-tests.log
             build/qa/architecture-check.json

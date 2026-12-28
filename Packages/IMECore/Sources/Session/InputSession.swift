@@ -5,6 +5,8 @@ import Application
 
 public typealias KeyModifiers = ShortcutModifiers
 
+public enum InputModeIndicator: String, Sendable { case hiragana, alphabetic }
+
 public struct InputKey: Sendable {
     public let code: UInt16
     public let text: String?
@@ -50,7 +52,7 @@ public extension CandidatePresenting {
 /// to this session. Test clients/presenters exercise exactly this implementation.
 @MainActor public final class InputSession {
     enum Mode { case hiragana, katakana, direct }
-    private var composer: any CompositionEditing
+    private var composer: SessionComposition
     private let gate = RevisionGate()
     private let engine: any ConversionEngine
     private let store: (any SessionPolicyStore)?
@@ -81,6 +83,13 @@ public extension CandidatePresenting {
     public var isSelectingCandidates: Bool { selecting }
     var selecting: Bool { activity == .selecting }
     var active: Bool { activity != .inactive }
+    public var isActive: Bool { active }
+    public var isDirectInputMode: Bool { mode == .direct }
+    public var isTemporaryLatinInput: Bool { composer.isLatin }
+    public var inputBehaviorMode: InputBehaviorMode { mode == .direct ? .direct : .hiragana }
+    public var inputModeIndicator: InputModeIndicator {
+        mode == .direct || composer.isLatin ? .alphabetic : .hiragana
+    }
     var busy: Bool { conversionTask != nil }
     private(set) var mode: Mode = .hiragana
     private(set) var message: String?
@@ -89,7 +98,7 @@ public extension CandidatePresenting {
     var confirmationPending: Bool { confirmationToken != nil }
 
     public init(composer: any CompositionEditing, engine: any ConversionEngine, store: (any SessionPolicyStore)?, presenter: any CandidatePresenting, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { true }, liveConversionEnabled: @escaping @MainActor () -> Bool = { false }, liveDelay: Duration = .milliseconds(100), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }) {
-        self.composer = composer; self.engine = engine; self.store = store; self.panel = presenter
+        self.composer = SessionComposition(kana: composer); self.engine = engine; self.store = store; self.panel = presenter
         self.automaticSuggestionsEnabled = automaticSuggestionsEnabled
         self.liveConversionEnabled = liveConversionEnabled; self.liveDelay = liveDelay
         self.shortcutSettings = shortcutSettings
@@ -119,6 +128,13 @@ public extension CandidatePresenting {
     public func commitComposition() {
         defer { onActivityChanged?() }
         if let client = currentClient, !composer.text.isEmpty { commitLiteral(client) }
+    }
+    public func selectInputMode(_ value: InputBehaviorMode, client: (any SessionClient)? = nil) {
+        defer { onActivityChanged?() }
+        if let client { currentClient = client }
+        if let client = currentClient, !composer.text.isEmpty { commitLiteral(client) }
+        else { reset() }
+        mode = value == .direct ? .direct : .hiragana
     }
     public func hidePalettes() {
         if suggesting { suggestionsSuppressed = true; activity = .editing }
@@ -202,11 +218,16 @@ public extension CandidatePresenting {
             return true
         case 53:
             guard !composer.text.isEmpty else { return false }
+            if composer.isLatin { reset(); client.setMarkedText("", cursorUTF16: 0); return true }
             if selecting || suggesting || (liveConversionEnabled() && !liveSuppressed && (liveCandidate != nil || liveTask != nil || busy)) { leaveSelection(); liveSuppressed = true; suggestionsSuppressed = true; updateMarked(client) }
             else { reset(); client.setMarkedText("", cursorUTF16: 0) }
             return true
         case 49, 48:
             guard !composer.text.isEmpty else { return false }
+            if composer.isLatin {
+                if key == 48 { commitLiteral(client); return false }
+                composer.insert(" "); updateMarked(client); return true
+            }
             if suggesting { promoteSuggestions(); if candidates.isEmpty { requestConversion() }; render() }
             else if selecting {
                 if key == 48 { panel.toggleLayout() }
@@ -232,10 +253,11 @@ public extension CandidatePresenting {
         guard let text = event.text, !text.isEmpty,
               text.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) && !(0xF700...0xF8FF).contains($0.value) }) else { return false }
         if modifiers.contains(.shift), text.utf8.allSatisfy({ (65...90).contains($0) || (97...122).contains($0) }) {
-            // Finish marked kana before letting the client insert the original
-            // shifted letters. Do not buffer them for kana conversion.
-            if !composer.text.isEmpty { commitLiteral(client) }
-            return false
+            if !composer.isLatin {
+                if !composer.text.isEmpty { commitLiteral(client) }
+                composer.beginLatin()
+            }
+            composer.insert(text); updateMarked(client); return true
         }
         if selecting, let number = Int(text), (1...8).contains(number), !candidates.isEmpty {
             if let index = panel.selectLineIndex(number - 1), candidates.indices.contains(index) {
@@ -255,11 +277,11 @@ public extension CandidatePresenting {
         mode == .katakana ? composer.text.applyingTransform(.hiraganaToKatakana, reverse: false) ?? composer.text : composer.text
     }
     private var canSuggest: Bool {
-        automaticSuggestionsEnabled() && !suggestionsSuppressed && mode == .hiragana && currentClient?.secureInput == false
+        automaticSuggestionsEnabled() && !suggestionsSuppressed && !composer.isLatin && mode == .hiragana && currentClient?.secureInput == false
             && composer.cursorUTF16 == composer.text.utf16.count && !composer.text.isEmpty
     }
     private var canPreview: Bool {
-        liveConversionEnabled() && !liveSuppressed && mode == .hiragana && currentClient?.secureInput == false
+        liveConversionEnabled() && !liveSuppressed && !composer.isLatin && mode == .hiragana && currentClient?.secureInput == false
             && composer.cursorUTF16 == composer.text.utf16.count
     }
     private var liveText: String? {
@@ -459,7 +481,7 @@ public extension CandidatePresenting {
                 guard session.current(revision) else { return }
                 session.ruleUndoRevision = snapshot.revision
                 session.candidates = RankingPolicy.rank(session.candidates, snapshot: snapshot); session.selected = 0
-                session.message = kind == .block ? "「\(key.surface)」を除外しました" : "「\(key.surface)」のルールを保存しました"
+                session.message = kind == .block ? nil : "「\(key.surface)」のルールを保存しました"
                 session.render(); session.requestConversion()
             } catch {
                 guard session.current(revision) else { return }

@@ -2,6 +2,7 @@ import Foundation
 import Testing
 import Application
 import Updating
+import Session
 @testable import SettingsFeature
 
 private func updateInfo(feed: String = "https://example.org/appcast.xml") -> [String: Any] {
@@ -82,6 +83,31 @@ private func updateInfo(feed: String = "https://example.org/appcast.xml") -> [St
         #expect(model.isReady && !model.canCheck && driver.installs == 0)
         model.apply(); await model.waitForInstallationAttempt()
         model.apply(); #expect(driver.installs == 1 && model.isInstalling)
+    }
+    @Test(arguments: [InputBehaviorMode.hiragana, .direct])
+    func activeClientDefersEvenWithoutUncommittedTextAndResumesAfterDeactivation(_ base: InputBehaviorMode) async {
+        let sync = InputModeSynchronization()
+        let driver = FakeUpdateDriver()
+        let model = UpdateModel(driver: driver, isInputBusy: { sync.hasActiveClient }, quietPeriod: .zero)
+        sync.onActiveClientChange = { model.activityChanged() }
+        defer { sync.onActiveClientChange = nil }
+        _ = sync.activate(owner: "one", client: "field", reported: base == .direct ? .alphabetic : .hiragana)
+        #expect(!model.canTerminate)
+        driver.onEvent?(.ready("2")); model.apply()
+        await Task.yield()
+        #expect(model.waitingForInput && driver.installs == 0 && !model.canTerminate)
+        sync.deactivate(owner: "one")
+        await model.waitForInstallationAttempt()
+        #expect(driver.installs == 1 && model.canTerminate)
+    }
+    @Test func manualReplacementAlsoRefusesTerminationWithoutADownloadedUpdate() {
+        let busy = BusyFlag(true)
+        let driver = FakeUpdateDriver(), model = UpdateModel(driver: driver, isInputBusy: { busy.value })
+        #expect(!model.hasDownloadedUpdate && !model.canTerminate)
+        driver.onEvent?(.idle)
+        #expect(!model.canTerminate)
+        busy.value = false
+        #expect(model.canTerminate)
     }
     @Test func busyInputDefersApplyAndBlocksTermination() async {
         let busy = BusyFlag(true)

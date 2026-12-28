@@ -1,0 +1,320 @@
+[
+  {
+    "id": "SYM01",
+    "roman": "sumikakko",
+    "reading": "すみかっこ",
+    "surface": "【】"
+  },
+  {
+    "id": "SYM02",
+    "roman": "sumitsukikakko",
+    "reading": "すみつきかっこ",
+    "surface": "【】"
+  },
+  {
+    "id": "SYM03",
+    "roman": "kakko",
+    "reading": "かっこ",
+    "surface": "【】"
+  },
+  {
+    "id": "SYM04",
+    "roman": "kagikakko",
+    "reading": "かぎかっこ",
+    "surface": "「」"
+  },
+  {
+    "id": "SYM05",
+    "roman": "marukakko",
+    "reading": "まるかっこ",
+    "surface": "（）"
+  },
+  {
+    "id": "SYM06",
+    "roman": "kakukakko",
+    "reading": "かくかっこ",
+    "surface": "［］"
+  },
+  {
+    "id": "SYM07",
+    "roman": "namikakko",
+    "reading": "なみかっこ",
+    "surface": "｛｝"
+  },
+  {
+    "id": "SYM08",
+    "roman": "yamakakko",
+    "reading": "やまかっこ",
+    "surface": "〈〉"
+  },
+  {
+    "id": "SYM09",
+    "roman": "kigou",
+    "reading": "きごう",
+    "surface": "※"
+  },
+  {
+    "id": "SYM10",
+    "roman": "yajirushi",
+    "reading": "やじるし",
+    "surface": "→"
+  },
+  {
+    "id": "SYM11",
+    "roman": "hatena",
+    "reading": "はてな",
+    "surface": "？"
+  },
+  {
+    "id": "SYM12",
+    "roman": "bikkuri",
+    "reading": "びっくり",
+    "surface": "！"
+  },
+  {
+    "id": "SYM13",
+    "roman": "santenri-da-",
+    "reading": "さんてんりーだー",
+    "surface": "…"
+  },
+  {
+    "id": "SYM14",
+    "roman": "komejirushi",
+    "reading": "こめじるし",
+    "surface": "※"
+  },
+  {
+    "id": "SYM15",
+    "roman": "hoshijirushi",
+    "reading": "ほしじるし",
+    "surface": "☆"
+  },
+  {
+    "id": "SYM16",
+    "roman": "[",
+    "reading": "「",
+    "surface": "【"
+  },
+  {
+    "id": "SYM17",
+    "roman": "]",
+    "reading": "」",
+    "surface": "】"
+  },
+  {
+    "id": "SYM18",
+    "roman": "[]",
+    "reading": "「」",
+    "surface": "【】"
+  },
+  {
+    "id": "SYM19",
+    "roman": "(",
+    "reading": "(",
+    "surface": "（"
+  },
+  {
+    "id": "SYM20",
+    "roman": ")",
+    "reading": ")",
+    "surface": "）"
+  },
+  {
+    "id": "SYM21",
+    "roman": "{",
+    "reading": "{",
+    "surface": "｛"
+  },
+  {
+    "id": "SYM22",
+    "roman": "}",
+    "reading": "}",
+    "surface": "｝"
+  },
+  {
+    "id": "SYM23",
+    "roman": "<",
+    "reading": "<",
+    "surface": "〈"
+  },
+  {
+    "id": "SYM24",
+    "roman": ">",
+    "reading": ">",
+    "surface": "〉"
+  },
+  {
+    "id": "SYM25",
+    "roman": ",",
+    "reading": "、",
+    "surface": "，"
+  },
+  {
+    "id": "SYM26",
+    "roman": ".",
+    "reading": "。",
+    "surface": "．"
+  },
+  {
+    "id": "SYM27",
+    "roman": "?",
+    "reading": "？",
+    "surface": "?"
+  },
+  {
+    "id": "SYM28",
+    "roman": "!",
+    "reading": "！",
+    "surface": "!"
+  },
+  {
+    "id": "SYM29",
+    "roman": ":",
+    "reading": ":",
+    "surface": "："
+  },
+  {
+    "id": "SYM30",
+    "roman": ";",
+    "reading": ";",
+    "surface": "；"
+  },
+  {
+    "id": "SYM31",
+    "roman": "~",
+    "reading": "~",
+    "surface": "〜"
+  },
+  {
+    "id": "SYM32",
+    "roman": "\"",
+    "reading": "\"",
+    "surface": "“"
+  },
+  {
+    "id": "SYM33",
+    "roman": "'",
+    "reading": "'",
+    "surface": "’"
+  },
+  {
+    "id": "SYM34",
+    "roman": "/",
+    "reading": "/",
+    "surface": "／"
+  },
+  {
+    "id": "SYM35",
+    "roman": "\\",
+    "reading": "\\",
+    "surface": "＼"
+  },
+  {
+    "id": "SYM36",
+    "roman": "-",
+    "reading": "ー",
+    "surface": "−"
+  },
+  {
+    "id": "SYM37",
+    "roman": "+",
+    "reading": "+",
+    "surface": "±"
+  },
+  {
+    "id": "SYM38",
+    "roman": "*",
+    "reading": "*",
+    "surface": "×"
+  },
+  {
+    "id": "SYM39",
+    "roman": "=",
+    "reading": "=",
+    "surface": "≠"
+  },
+  {
+    "id": "SYM40",
+    "roman": "%",
+    "reading": "%",
+    "surface": "‰"
+  },
+  {
+    "id": "SYM41",
+    "roman": "$",
+    "reading": "$",
+    "surface": "＄"
+  },
+  {
+    "id": "SYM42",
+    "roman": "@",
+    "reading": "@",
+    "surface": "＠"
+  },
+  {
+    "id": "SYM43",
+    "roman": "&",
+    "reading": "&",
+    "surface": "＆"
+  },
+  {
+    "id": "SYM44",
+    "roman": "#",
+    "reading": "#",
+    "surface": "♯"
+  },
+  {
+    "id": "SYM45",
+    "roman": "^",
+    "reading": "^",
+    "surface": "∧"
+  },
+  {
+    "id": "SYM46",
+    "roman": "|",
+    "reading": "|",
+    "surface": "‖"
+  },
+  {
+    "id": "SYM47",
+    "roman": "_",
+    "reading": "_",
+    "surface": "＿"
+  },
+  {
+    "id": "SYM48",
+    "roman": "...",
+    "reading": "。。。",
+    "surface": "…"
+  },
+  {
+    "id": "SYM49",
+    "roman": "->",
+    "reading": "ー>",
+    "surface": "→"
+  },
+  {
+    "id": "SYM50",
+    "roman": "<-",
+    "reading": "<ー",
+    "surface": "←"
+  },
+  {
+    "id": "SYM51",
+    "roman": "<->",
+    "reading": "<ー>",
+    "surface": "↔"
+  },
+  {
+    "id": "SYM52",
+    "roman": "<=",
+    "reading": "<=",
+    "surface": "≤"
+  },
+  {
+    "id": "SYM53",
+    "roman": ">=",
+    "reading": ">=",
+    "surface": "≥"
+  }
+]

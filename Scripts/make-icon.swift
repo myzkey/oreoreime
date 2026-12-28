@@ -1,4 +1,5 @@
 import AppKit
+import CoreText
 
 // Original OreoreIME mark: an open O paired with an insertion caret.
 // Work in a 16-point grid, without a font dependency or opaque background.
@@ -26,6 +27,25 @@ func drawMark(in bounds: NSRect, color: NSColor) {
     NSGraphicsContext.restoreGraphicsState()
 }
 
+// Template images use the same 16-point canvas and centered ink bounds.
+// The system supplies the menu bar's foreground color in light/dark modes.
+func drawGlyph(_ glyph: String, in bounds: NSRect, color: NSColor) {
+    guard let context = NSGraphicsContext.current?.cgContext else { return }
+    context.saveGState()
+    context.translateBy(x: bounds.minX, y: bounds.minY)
+    context.scaleBy(x: bounds.width / 16, y: bounds.height / 16)
+    let text = NSAttributedString(string: glyph, attributes: [
+        .font: NSFont.systemFont(ofSize: 14, weight: .medium), .foregroundColor: color
+    ])
+    let line = CTLineCreateWithAttributedString(text)
+    let ink = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+    context.textMatrix = .identity
+    context.textPosition = CGPoint(x: (16 - ink.width) / 2 - ink.minX,
+                                   y: (16 - ink.height) / 2 - ink.minY)
+    CTLineDraw(line, context)
+    context.restoreGState()
+}
+
 func bitmap(width: Int, height: Int, draw: () -> Void) -> NSBitmapImageRep {
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height,
         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
@@ -43,32 +63,42 @@ guard CommandLine.arguments.count >= 2 else {
     exit(2)
 }
 let output = URL(fileURLWithPath: CommandLine.arguments[1])
-var reps: [NSBitmapImageRep] = []
-for scale in [1, 2] {
-    let size = 16 * scale
-    let rep = bitmap(width: size, height: size) {
-        drawMark(in: NSRect(x: 0, y: 0, width: size, height: size), color: .black)
+let modes = [("あ", "Hiragana"), ("A", "Roman")]
+for (glyph, name) in [("", "Brand")] + modes {
+    var reps: [NSBitmapImageRep] = []
+    for scale in [1, 2] {
+        let size = 16 * scale
+        let rep = bitmap(width: size, height: size) {
+            let bounds = NSRect(x: 0, y: 0, width: size, height: size)
+            if name == "Brand" { drawMark(in: bounds, color: .black) }
+            else { drawGlyph(glyph, in: bounds, color: .black) }
+        }
+        rep.size = NSSize(width: 16, height: 16)
+        let basename = name == "Brand" ? output.deletingPathExtension().lastPathComponent : "OreoreIME-" + name
+        let png = output.deletingLastPathComponent().appendingPathComponent(basename + (scale == 2 ? "@2x" : "") + ".png")
+        try rep.representation(using: .png, properties: [:])!.write(to: png)
+        reps.append(rep)
     }
-    rep.size = NSSize(width: 16, height: 16)
-    let destination = scale == 1 ? output : output.deletingLastPathComponent()
-        .appendingPathComponent(output.deletingPathExtension().lastPathComponent + "@2x.png")
-    try rep.representation(using: .png, properties: [:])!.write(to: destination)
-    reps.append(rep)
+    let image = NSImage(size: NSSize(width: 16, height: 16))
+    reps.forEach { image.addRepresentation($0) }
+    let filename = name == "Brand" ? "InputSourceTemplate.tiff" : "OreoreIME-\(name).tiff"
+    try image.tiffRepresentation!.write(to: output.deletingLastPathComponent().appendingPathComponent(filename))
 }
-let tiff = output.deletingLastPathComponent().appendingPathComponent("InputSourceTemplate.tiff")
-let image = NSImage(size: NSSize(width: 16, height: 16))
-reps.forEach { image.addRepresentation($0) }
-try image.tiffRepresentation!.write(to: tiff)
 
 if let index = CommandLine.arguments.firstIndex(of: "--preview"), CommandLine.arguments.indices.contains(index + 1) {
-    let preview = bitmap(width: 560, height: 220) {
-        NSColor(calibratedWhite: 0.96, alpha: 1).setFill(); NSRect(x: 0, y: 110, width: 560, height: 110).fill()
-        NSColor(calibratedWhite: 0.12, alpha: 1).setFill(); NSRect(x: 0, y: 0, width: 560, height: 110).fill()
-        for (y, color) in [(CGFloat(110), NSColor.black), (CGFloat(0), NSColor.white)] {
-            drawMark(in: NSRect(x: 28, y: y + 48, width: 16, height: 16), color: color)
-            ("OreoreIME" as NSString).draw(at: NSPoint(x: 58, y: y + 46), withAttributes: [.font: NSFont.systemFont(ofSize: 14, weight: .medium), .foregroundColor: color])
-            drawMark(in: NSRect(x: 235, y: y + 38, width: 32, height: 32), color: color)
-            drawMark(in: NSRect(x: 392, y: y + 13, width: 80, height: 80), color: color)
+    let preview = bitmap(width: 620, height: 180) {
+        NSColor(calibratedWhite: 0.96, alpha: 1).setFill(); NSRect(x: 0, y: 90, width: 620, height: 90).fill()
+        NSColor(calibratedWhite: 0.12, alpha: 1).setFill(); NSRect(x: 0, y: 0, width: 620, height: 90).fill()
+        for (y, color) in [(CGFloat(90), NSColor.black), (CGFloat(0), NSColor.white)] {
+            for (i, mode) in ([("", "Brand")] + modes).enumerated() {
+                let draw: (String, NSRect, NSColor) -> Void = { glyph, bounds, color in
+                    if mode.1 == "Brand" { drawMark(in: bounds, color: color) }
+                    else { drawGlyph(glyph, in: bounds, color: color) }
+                }
+                draw(mode.0, NSRect(x: 25 + i * 200, y: Int(y) + 35, width: 16, height: 16), color)
+                draw(mode.0, NSRect(x: 70 + i * 200, y: Int(y) + 25, width: 32, height: 32), color)
+                draw(mode.0, NSRect(x: 120 + i * 200, y: Int(y) + 10, width: 64, height: 64), color)
+            }
         }
     }
     try preview.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: CommandLine.arguments[index + 1]))

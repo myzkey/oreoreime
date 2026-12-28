@@ -23,7 +23,7 @@ import Infrastructure
         h.presenter.onRule?(target.id, .block); await h.session.waitForIdle()
         #expect(await h.store.rules()[target.key]?.kind == .block)
         #expect(!h.session.candidates.contains(target) && h.presenter.undoAvailable)
-        #expect(h.presenter.message?.contains(target.key.surface) == true && h.client.inserted.isEmpty)
+        #expect(h.presenter.message == nil && h.client.inserted.isEmpty)
         h.presenter.onUndo?(); await h.session.waitForIdle()
         #expect(await h.store.rules().isEmpty)
         #expect(h.session.candidates.contains(target) && !h.presenter.undoAvailable && h.client.inserted.isEmpty)
@@ -67,29 +67,31 @@ import Infrastructure
         #expect(h.session.reading == "そ" && h.client.inserted.isEmpty)
     }
     @Test(arguments: ["A", "a", "API"])
-    func shiftedLettersPassThroughAndUnshiftedTypingResumesKana(text: String) throws {
+    func shiftedLettersContinueAsLatinUntilConfirmation(text: String) throws {
         let h = try SessionFixture()
-        #expect(!h.press(0, text: text, modifiers: .shift))
-        #expect(h.session.reading.isEmpty && h.client.marked.isEmpty && h.client.inserted.isEmpty)
+        #expect(h.press(0, text: text, modifiers: .shift))
+        #expect(h.session.reading == text && h.client.inserted.isEmpty)
         h.type("ka"); h.press(36)
-        #expect(h.client.inserted == ["か"] && h.session.mode == .hiragana)
+        #expect(h.client.inserted == [text + "ka"] && h.session.mode == .hiragana)
+        h.type("ka"); h.press(36)
+        #expect(h.client.inserted == [text + "ka", "か"])
     }
     @Test(arguments: [("ka", "か"), ("nihon", "にほん")])
-    func shiftedLetterCommitsMarkedKanaBeforeNativeInsertion(roman: String, expected: String) throws {
+    func shiftedLetterCommitsKanaAndStartsLatinComposition(roman: String, expected: String) throws {
         let h = try SessionFixture(); h.type(roman)
-        #expect(!h.press(0, text: "A", modifiers: .shift))
-        #expect(h.client.inserted == [expected] && h.session.reading.isEmpty && !h.presenter.visible)
+        #expect(h.press(0, text: "A", modifiers: .shift))
+        #expect(h.client.inserted == [expected] && h.session.reading == "A" && !h.presenter.visible)
         h.press(36); h.session.deactivate()
-        #expect(h.client.inserted == [expected])
+        #expect(h.client.inserted == [expected, "A"])
     }
     @Test func shiftedLetterInvalidatesPendingConversionWithoutReopeningCandidates() async throws {
         let engine = BarrierEngine(), h = try SessionFixture(engine: engine)
         h.type("soshiki"); h.press(49); await engine.waitForCall(1)
-        #expect(!h.press(0, text: "A", modifiers: .shift))
-        #expect(h.client.inserted == ["そしき"] && h.session.reading.isEmpty && !h.presenter.visible)
+        #expect(h.press(0, text: "A", modifiers: .shift))
+        #expect(h.client.inserted == ["そしき"] && h.session.reading == "A" && !h.presenter.visible)
         h.type("ka")
         try await engine.finish(1, with: sessionCandidates()); await h.session.waitForIdle()
-        #expect(h.session.reading == "か" && !h.presenter.visible && !h.session.selecting)
+        #expect(h.session.reading == "Aka" && !h.presenter.visible && !h.session.selecting)
         #expect(await h.store.confirmations.isEmpty)
     }
     @Test func shiftedQuestionMarkStillUsesFullwidthKanaPunctuation() throws {

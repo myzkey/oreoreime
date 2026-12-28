@@ -28,6 +28,15 @@ import Domain
 }
 @MainActor private final class CandidateButton: NSButton {
     var contextualMenu: (() -> NSMenu?)?
+    var candidateTarget: CandidateSelectionTarget?
+    private var tracking = false
+    private var pressedTarget: CandidateSelectionTarget?
+    var actionTarget: CandidateSelectionTarget? { tracking ? pressedTarget : candidateTarget }
+    override func mouseDown(with event: NSEvent) {
+        tracking = true; pressedTarget = candidateTarget
+        defer { tracking = false; pressedTarget = nil }
+        super.mouseDown(with: event)
+    }
     override func rightMouseDown(with event: NSEvent) {
         menu = contextualMenu?()
         super.rightMouseDown(with: event)
@@ -45,6 +54,19 @@ private struct CandidateBlockTarget {
     let candidate: Candidate.ID
     let index: Int
     let generation: UUID
+}
+
+private struct CandidateSelectionTarget {
+    let candidate: Candidate.ID?
+    let surface: String
+    let index: Int
+    let generation: UUID
+}
+
+private struct CandidatePageSnapshot {
+    let rows: [String]
+    let candidates: [Candidate]
+    static let empty = Self(rows: [], candidates: [])
 }
 
 @MainActor private final class CandidateBlockButton: NSButton {
@@ -149,9 +171,10 @@ private struct CandidateBlockTarget {
         undoButton.toolTip = "直前のルール変更を元に戻す（\(value.undo.display)）"
         refreshCells(); rebuildHorizontal()
     }
-    private var visibleCandidates: [Candidate] = []
+    private var page = CandidatePageSnapshot.empty
+    private var visibleCandidates: [Candidate] { page.candidates }
     private var generation = UUID()
-    private var rows: [String] = []
+    private var rows: [String] { page.rows }
     private var pageStart = 0
     private var selectedIndex = 0
     private var contentWidth: CGFloat = 160
@@ -209,10 +232,15 @@ private struct CandidateBlockTarget {
     }
     private func displayPage(selection: Int) {
         let candidates = allCandidates, reading = lastReading, caret = lastCaret, message = lastMessage
+        let visible = Array(candidates.dropFirst(pageStart).prefix(8))
+        let nextPageData = CandidatePageSnapshot(rows: candidates.isEmpty ? [reading] : visible.map(\.key.surface), candidates: visible)
+        guard !nextPageData.rows.isEmpty, !reading.isEmpty else { hide(); return }
+        table.allowsEmptySelection = suggesting || !nextPageData.rows.indices.contains(selection - pageStart)
         generation = UUID()
-        visibleCandidates = Array(candidates.dropFirst(pageStart).prefix(8))
-        rows = candidates.isEmpty ? [reading] : candidates.dropFirst(pageStart).prefix(8).map(\.key.surface)
-        guard !rows.isEmpty, !reading.isEmpty else { hide(); return }
+        page = nextPageData
+        // Publish one coherent page, then synchronize the table before any
+        // frame/column changes can ask AppKit to draw its previous row range.
+        table.reloadData()
         selectedIndex = selection
         let font = NSFont.systemFont(ofSize: 14)
         contentWidth = min(360, max(message == nil && !canUndo ? 150 : 280, (rows.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 70) + 86))
@@ -222,9 +250,7 @@ private struct CandidateBlockTarget {
         }
         messageVisible = message != nil
         footerHeight = messageVisible ? 90 : canUndo ? 52 : 28
-        guard positionAndLayout(caret) else { return }
-        table.allowsEmptySelection = suggesting || !rows.indices.contains(selection - pageStart)
-        table.reloadData()
+        guard positionAndLayout(caret) else { hide(); return }
         if suggesting || !rows.indices.contains(selection - pageStart) { table.deselectAll(nil) }
         else { table.selectRowIndexes(IndexSet(integer: selection - pageStart), byExtendingSelection: false) }
         if rows.indices.contains(selection - pageStart) { table.scrollRowToVisible(suggesting ? 0 : selection - pageStart) }
@@ -323,7 +349,12 @@ private struct CandidateBlockTarget {
     static func positionedFrame(size: NSSize, caret: NSRect?, screens: [(frame: NSRect, visible: NSRect)], pointer: NSPoint) -> NSRect {
         stablePlacement(size: size, caret: caret, screens: screens, pointer: pointer).frame
     }
-    func hide() { placement = nil; generation = UUID(); panel.orderOut(nil); rows = []; visibleCandidates = []; allCandidates = []; horizontal = false; browsingPage = false }
+    func hide() {
+        placement = nil; generation = UUID(); page = .empty
+        table.reloadData(); table.deselectAll(nil)
+        panel.orderOut(nil)
+        allCandidates = []; horizontal = false; browsingPage = false
+    }
     func selectionMatches(_ index: Int) -> Bool {
         panel.isVisible && selectedIndex == index && (browsingPage || table.selectedRow == index - pageStart)
     }
@@ -349,7 +380,7 @@ private struct CandidateBlockTarget {
             button.setAccessibilityIdentifier("OreoreIME.candidate.horizontal.\(row + 1)")
             button.setAccessibilityLabel(surface)
             button.toolTip = "\(surface)（クリックで選択、Returnで確定）"
-            button.contextualMenu = { [weak self] in self?.menuForRow(row) }
+            configureChoice(button, row: row)
             let selected = !suggesting && pageStart + row == selectedIndex
             button.attributedTitle = NSAttributedString(string: button.title, attributes: [.font: font,
                 .foregroundColor: selected ? NSColor.selectedMenuItemTextColor : NSColor.labelColor])
@@ -387,8 +418,10 @@ private struct CandidateBlockTarget {
         return selectionMatches(index)
     }
     func selectLine(_ line: Int) -> String? {
-        guard selectLineIndex(line) != nil else { return nil }
-        return rows[line]
+        guard rows.indices.contains(line) else { return nil }
+        let surface = rows[line], token = generation
+        guard selectLineIndex(line) != nil, token == generation else { return nil }
+        return surface
     }
     func selectLineIndex(_ line: Int) -> Int? {
         guard rows.indices.contains(line), select(pageStart + line) else { return nil }
@@ -397,27 +430,53 @@ private struct CandidateBlockTarget {
     func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { CandidateRow() }
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+        guard rows.indices.contains(row) else { return nil }
+        let surface = rows[row], token = generation
         let cell = tableView.makeView(withIdentifier: NSUserInterfaceItemIdentifier("candidateCell"), owner: self) as? CandidateCell ?? CandidateCell()
+        guard generation == token else { return nil }
         cell.identifier = NSUserInterfaceItemIdentifier("candidateCell")
-        cell.configure(surface: rows[row], number: row + 1, selected: row == table.selectedRow, suggesting: suggesting)
+        cell.configure(surface: surface, number: row + 1, selected: row == table.selectedRow, suggesting: suggesting)
         cell.button.tag = row; cell.button.target = self; cell.button.action = #selector(choose(_:))
-        cell.button.contextualMenu = { [weak self] in self?.menuForRow(row) }
+        configureChoice(cell.button, row: row)
         configureBlock(cell.blockButton, row: row)
         return cell
     }
     private func refreshCells() {
-        for row in rows.indices {
+        let snapshot = page, token = generation
+        for row in snapshot.rows.indices {
             if let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? CandidateCell {
-                cell.configure(surface: rows[row], number: row + 1, selected: row == table.selectedRow, suggesting: suggesting)
+                guard token == generation else { return }
+                cell.configure(surface: snapshot.rows[row], number: row + 1, selected: row == table.selectedRow, suggesting: suggesting)
+                configureChoice(cell.button, row: row)
                 configureBlock(cell.blockButton, row: row)
             }
         }
     }
     private func configureBlock(_ button: CandidateBlockButton, row: Int) {
+        guard rows.indices.contains(row) else { button.blockTarget = nil; button.isEnabled = false; return }
         let candidate = visibleCandidates.indices.contains(row) ? visibleCandidates[row] : nil
         let target = candidate.map { CandidateBlockTarget(candidate: $0.id, index: pageStart + row, generation: generation) }
         button.configure(surface: rows[row], reading: candidate?.key.reading ?? lastReading, number: row + 1, target: target, shortcuts: shortcuts)
         button.target = self; button.action = #selector(blockCandidate(_:))
+    }
+    private func configureChoice(_ button: CandidateButton, row: Int) {
+        guard rows.indices.contains(row) else { button.candidateTarget = nil; return }
+        let target = CandidateSelectionTarget(candidate: visibleCandidates.indices.contains(row) ? visibleCandidates[row].id : nil,
+            surface: rows[row], index: pageStart + row, generation: generation)
+        button.candidateTarget = target
+        button.contextualMenu = { [weak self] in
+            guard let self, self.validChoice(target) else { return nil }
+            return self.menuForRow(target.index - self.pageStart)
+        }
+    }
+    private func validChoice(_ target: CandidateSelectionTarget) -> Bool {
+        let row = target.index - pageStart
+        guard panel.isVisible, target.generation == generation,
+              rows.indices.contains(row), rows[row] == target.surface else { return false }
+        if let candidate = target.candidate {
+            return allCandidates.indices.contains(target.index) && allCandidates[target.index].id == candidate
+        }
+        return allCandidates.isEmpty && row == 0
     }
     @objc private func blockCandidate(_ sender: CandidateBlockButton) {
         guard let target = sender.actionTarget, target.generation == generation,
@@ -426,9 +485,9 @@ private struct CandidateBlockTarget {
         onRule?(target.candidate, .block)
     }
     @objc private func choose(_ sender: NSButton) {
-        let index = pageStart + sender.tag
-        guard select(index) else { return }
-        onChoose?(index)
+        guard let target = (sender as? CandidateButton)?.actionTarget,
+              validChoice(target), select(target.index), validChoice(target) else { return }
+        onChoose?(target.index)
     }
     @objc private func previousPage() { onPage?(-1) }
     @objc private func nextPage() { onPage?(1) }

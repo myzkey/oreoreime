@@ -25,6 +25,9 @@ public struct RomanInput {
             case ",": mapped = "、"
             case ".": mapped = "。"
             case "?": mapped = "？"
+            case "!": mapped = "！"
+            case "[": mapped = "「"
+            case "]": mapped = "」"
             default: mapped = String(character)
             }
             pending += mapped

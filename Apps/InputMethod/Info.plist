@@ -13,7 +13,7 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleVersion</key>
-	<string>27</string>
+	<string>49</string>
 	<key>CFBundleShortVersionString</key>
 	<string>0.1.0</string>
 	<key>LSMinimumSystemVersion</key>
@@ -49,9 +49,11 @@
 	<string>OIME</string>
 	<key>ComponentInputModeDict</key>
 	<dict>
+		<key>TISUnifiedUIForInputMethodEnabling</key>
+		<true/>
 		<key>tsInputModeListKey</key>
 		<dict>
-			<key>io.github.myzkey.inputmethod.oreoreime.Japanese</key>
+			<key>com.apple.inputmethod.Japanese</key>
 			<dict>
 				<key>TISInputSourceID</key>
 				<string>io.github.myzkey.inputmethod.oreoreime.Japanese</string>
@@ -72,12 +74,48 @@
 				<key>tsInputModeScriptKey</key>
 				<string>smJapanese</string>
 				<key>tsInputModeMenuIconFileKey</key>
-				<string>InputSourceTemplate.tiff</string>
+				<string>OreoreIME-Hiragana.tiff</string>
+				<key>TISIconLabels</key>
+				<dict>
+					<key>Primary</key>
+					<string>あ</string>
+				</dict>
+				<key>tsInputModeJISKeyboardShortcutKey</key>
+				<integer>1</integer>
+			</dict>
+			<key>com.apple.inputmethod.Roman</key>
+			<dict>
+				<key>TISInputSourceID</key>
+				<string>io.github.myzkey.inputmethod.oreoreime.Roman</string>
+				<key>TISIntendedLanguage</key>
+				<string>en</string>
+				<key>tsInputModeCharacterRepertoireKey</key>
+				<array>
+					<string>Latn</string>
+				</array>
+				<key>tsInputModeDefaultStateKey</key>
+				<true/>
+				<key>tsInputModeIsVisibleKey</key>
+				<true/>
+				<key>tsInputModePrimaryInScriptKey</key>
+				<true/>
+				<key>tsInputModeScriptKey</key>
+				<string>smRoman</string>
+				<key>tsInputModeMenuIconFileKey</key>
+				<string>OreoreIME-Roman.tiff</string>
+				<key>TISIconLabels</key>
+				<dict>
+					<key>Primary</key>
+					<string>A</string>
+				</dict>
+				<key>tsInputModeJISKeyboardShortcutKey</key>
+				<integer>3</integer>
 			</dict>
 		</dict>
 		<key>tsVisibleInputModeOrderedArrayKey</key>
 		<array>
-			<string>io.github.myzkey.inputmethod.oreoreime.Japanese</string>
+			<string>com.apple.inputmethod.Japanese</string>
+			<string>com.apple.inputmethod.Roman</string>
 		</array>
 	</dict>
 </dict>

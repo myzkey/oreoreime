@@ -45,8 +45,8 @@ import Application
         switch event { case .downloading, .preparing: true; default: false }
     }
     public var status: String {
-        if applyFailed { return "更新を開始できませんでした。入力を確定してから再試行してください。" }
-        if waitingForInput { return "入力の確定を待っています。あとで更新することもできます。" }
+        if applyFailed { return "更新を開始できませんでした。入力を確定し、別の入力ソースに切り替えてから再試行してください。" }
+        if waitingForInput { return "入力を確定し、別の入力ソースに切り替えるのを待っています。あとで更新することもできます。" }
         switch event {
         case .unavailable: return "現在、自動更新は利用できません。"
         case .idle: return "更新を自動確認して、ダウンロードできます。"
@@ -94,10 +94,10 @@ import Application
             driver?.install()
         }
     }
-    /// Sparkle also installs prepared updates after a normal host termination.
-    /// The delegate must refuse termination while composition/tasks are pending.
+    /// Manual installation also uses normal host termination. Protect live
+    /// text clients and pending writes even without a downloaded Sparkle update.
     public var canTerminate: Bool {
-        !hasDownloadedUpdate || !isInputBusy()
+        !isInputBusy()
     }
     public func installationPostponed() {
         if isInstalling { event = .ready(preparedVersion) }

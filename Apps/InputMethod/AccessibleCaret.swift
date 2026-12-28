@@ -6,19 +6,22 @@ import Darwin
 /// Geometry for the active composing field. Strings are consulted only when
 /// reconciling the owned preedit with a text-marker selection; never persisted.
 @MainActor enum AccessibleCaret {
+    // Spell out the public dictionary key so SDKs predating macOS 27.3 can
+    // compile this file. Its use still requires the runtime availability check.
+    private static let targetBundleIdentifierOption = "AXTrustedCheckOptionTargetBundleIdentifier"
     static var isGranted: Bool { AXIsProcessTrusted() }
     static var lastClientBundleIdentifier: String?
     static func isGranted(for bundleID: String) -> Bool {
         if #available(macOS 27.3, *) {
             return AXIsProcessTrustedWithOptions(
-                [kAXTrustedCheckOptionTargetBundleIdentifier as String: [bundleID]] as CFDictionary)
+                [targetBundleIdentifierOption: [bundleID]] as CFDictionary)
         }
         return isGranted
     }
     static func requestPermission(for bundleID: String?) {
         guard let bundleID else { return }
         var options: [String: Any] = ["AXTrustedCheckOptionPrompt": true]
-        if #available(macOS 27.3, *) { options[kAXTrustedCheckOptionTargetBundleIdentifier as String] = [bundleID] }
+        if #available(macOS 27.3, *) { options[targetBundleIdentifierOption] = [bundleID] }
         _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
     }
     static func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {

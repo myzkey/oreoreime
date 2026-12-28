@@ -101,7 +101,7 @@ struct Check: Codable {
         check("UI12", descendants(content).compactMap { $0 as? NSTextField }.contains { !$0.isHidden && $0.stringValue == "保存できませんでした" },
               "Persistence/conversion status message is visible")
         var undos = 0; panel.onUndo = { undos += 1 }
-        panel.setUndoAvailable(true); show(0, message: "「検証候補」を除外しました")
+        panel.setUndoAvailable(true); show(0)
         let undoButton = descendants(content).compactMap { $0 as? NSButton }.first { $0.accessibilityIdentifier() == "OreoreIME.candidate.undo" }
         undoButton?.performClick(nil)
         let visibleUndo = undoButton?.isHidden == false && undoButton?.isEnabled == true && undos == 1
@@ -340,8 +340,12 @@ struct Check: Codable {
 
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
+if let index = CommandLine.arguments.firstIndex(of: "--stability-case") {
+    do { try runCandidateStabilityCase(CommandLine.arguments[index + 1]); exit(0) }
+    catch { fputs("FAIL stability case: \(error)\n", stderr); exit(1) }
+}
 do {
-    let results = try runPanelTests()
+    let results = CommandLine.arguments.contains("--stability") ? try runCandidateStabilityTests() : try runPanelTests() + runCandidateStabilityTests()
     let data = try JSONEncoder().encode(results)
     if let index = CommandLine.arguments.firstIndex(of: "--output"), CommandLine.arguments.indices.contains(index + 1) {
         try data.write(to: URL(fileURLWithPath: CommandLine.arguments[index + 1]), options: .atomic)

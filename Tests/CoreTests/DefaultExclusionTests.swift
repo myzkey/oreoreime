@@ -95,7 +95,7 @@ import Infrastructure
         struct Item: Decodable { let id: String; let reading: String; let accepted: [String] }
         let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Fixtures")
         let policy = PolicySnapshot()
-        for file in ["quality-corpus.json", "native-scenarios-development.json", "native-scenarios-validation.json", "anthy-corpus-1.json", "suggestion-positive-v1.json", "suggestion-accepted-variants-v1.json"] {
+        for file in ["quality-corpus.json", "context-regression.json", "native-scenarios-development.json", "native-scenarios-validation.json", "anthy-corpus-1.json", "suggestion-positive-v1.json", "suggestion-accepted-variants-v1.json"] {
             let items = try JSONDecoder().decode([Item].self, from: Data(contentsOf: folder.appendingPathComponent(file)))
             for item in items {
                 for surface in item.accepted {
