@@ -5,7 +5,9 @@ import Domain
 // Records only while this control is the key window's first responder.
 // No event monitor, input tap, Accessibility grant, or global hotkey is used.
 @MainActor final class ShortcutRecordButton: NSButton {
-    var shortcut = CandidateShortcuts.defaults.block
+    var shortcut: CandidateShortcut?
+    private var placeholder = ""
+    private var idleTitle: String { shortcut?.display ?? placeholder }
     var onRecord: ((CandidateShortcut) -> Void)?
     var onBegin: (() -> Void)?
     private var recording = false
@@ -20,16 +22,16 @@ import Domain
         setContentHuggingPriority(.required, for: .horizontal)
     }
     required init?(coder: NSCoder) { nil }
-    func configure(_ value: CandidateShortcut) {
-        shortcut = value
-        if !recording { title = value.display }
+    func configure(_ value: CandidateShortcut?, placeholder: String = "") {
+        shortcut = value; self.placeholder = placeholder
+        if !recording { title = idleTitle }
         toolTip = "クリックして新しいキーを押します。Escでキャンセルできます。"
     }
     @objc private func beginRecording() {
         guard let window, window.makeFirstResponder(self) else { return }
         recording = true; title = "キーを入力…"; onBegin?()
     }
-    private func cancel() { recording = false; title = shortcut.display }
+    private func cancel() { recording = false; title = idleTitle }
     override func resignFirstResponder() -> Bool { cancel(); return super.resignFirstResponder() }
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
@@ -59,12 +61,13 @@ import Domain
 struct ShortcutRecorder: NSViewRepresentable {
     let label: String
     let identifier: String
-    let value: CandidateShortcut
+    let value: CandidateShortcut?
+    var placeholder = ""
     let onBegin: () -> Void
     let onRecord: (CandidateShortcut) -> Void
     func makeNSView(context: Context) -> ShortcutRecordButton { ShortcutRecordButton() }
     func updateNSView(_ button: ShortcutRecordButton, context: Context) {
-        button.configure(value); button.onBegin = onBegin; button.onRecord = onRecord
+        button.configure(value, placeholder: placeholder); button.onBegin = onBegin; button.onRecord = onRecord
         button.setAccessibilityLabel(label + "のショートカット")
         button.setAccessibilityIdentifier(identifier)
     }
