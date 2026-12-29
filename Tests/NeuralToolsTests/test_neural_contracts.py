@@ -105,6 +105,35 @@ class NeuralContractTests(unittest.TestCase):
         self.assertEqual(runtime.merge_emoji(['猫'],plan),['猫','🐱','🐈','🐾'])
         self.assertEqual(len(runtime.merge_emoji([f'w{i}' for i in range(100)],plan)),100)
 
+    def test_giving_up_is_noted_at_once_and_passed_on(self):
+        import io
+        import os
+        import time
+        import types
+        runtime=load('worker.py')
+        source,writer=os.pipe()
+        search=types.SimpleNamespace(stdin=io.StringIO())
+        requests=runtime.Requests(source,search)
+        os.write(writer,'{"id":1,"reading":"あ"}\n{"id":2,"read'.encode());os.write(writer,'ing":"い"}\n{"cancel":1}\n'.encode())
+        until=time.monotonic()+5
+        while requests.given_up<1 and time.monotonic()<until:time.sleep(0.001)
+        with self.assertRaises(runtime.Cancelled):requests.check(1)
+        requests.check(2);requests.check(0)
+        self.assertEqual(search.stdin.getvalue(),'{"cancel": 1}\n')
+        os.close(writer)
+        self.assertEqual([r['reading'] for r in requests],['あ','い'])
+        os.close(source)
+
+    def test_scoring_stops_between_batches(self):
+        runtime=load('worker.py')
+        class Scorer:
+            def scores(self,texts,check):
+                check();return [0.0]*len(texts)
+        def check():raise runtime.Cancelled
+        pool=[{'surface':str(i),'features':[0]*9} for i in range(3)]
+        for limit in (None,2):
+            with self.assertRaises(runtime.Cancelled):runtime.neural_costs(Scorer(),pool,[1]*10,limit,check)
+
     def test_name_spellings_swap_only_the_places_they_hold(self):
         runtime=load('worker.py')
         words=['ギットハブ','Gitハブ','GitHub','ギット']
@@ -122,7 +151,7 @@ class NeuralContractTests(unittest.TestCase):
         runtime=load('worker.py')
         class Recorder:
             def __init__(self):self.requests=[]
-            def scores(self,texts):
+            def scores(self,texts,check=None):
                 self.requests.append(texts);return [10.0+len(self.requests[-1][i]) for i in range(len(texts))]
         # Lexical cost sets the provisional order; feature 3 is character cost.
         alternatives=[dict(surface=s,features=[lexical,0,0,character,0,0,0,0,0])

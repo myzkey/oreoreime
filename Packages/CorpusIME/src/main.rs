@@ -5,10 +5,13 @@ use std::{
     collections::{HashMap, HashSet},
     ffi::{c_char, c_int, c_void, CStr, CString},
     fs,
-    io::{self, BufRead, Write},
+    io::{self, Write},
     os::fd::AsRawFd,
     path::Path,
-    sync::Arc,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        mpsc, Arc,
+    },
     time::Instant,
 };
 use unicode_normalization::UnicodeNormalization;
@@ -726,7 +729,13 @@ struct Engine {
     diverse_beam: bool,
     /// Words considered for one reading, commonest first.
     homophones: usize,
+    /// The request being answered, 0 for none, and the latest one given up.
+    /// Requests are numbered upwards, so giving one up includes earlier ones.
+    request: u64,
+    given_up: Arc<AtomicU64>,
 }
+/// What a search answers when its request was given up. Not a failure.
+const CANCELLED: &str = "Cancelled";
 impl Engine {
     fn open(path: &Path, weights: Features, beam: usize, pool: usize) -> Result<Self, String> {
         if !(32..=8192).contains(&beam)
@@ -828,7 +837,12 @@ impl Engine {
             numeric_aliases: false,
             diverse_beam: false,
             homophones: usize::MAX,
+            request: 0,
+            given_up: Arc::new(AtomicU64::new(0)),
         })
+    }
+    fn cancelled(&self) -> bool {
+        self.request != 0 && self.given_up.load(Ordering::Relaxed) >= self.request
     }
     fn phrases(&self, arena: &[Node], mut id: usize, end: usize) -> Vec<(usize, String)> {
         let (mut pieces, mut end) = (Vec::new(), end);
@@ -1010,6 +1024,11 @@ impl Engine {
         let mut limits = vec![f64::INFINITY; chars.len() + 1];
         let mut next_collection = 200000;
         for pos in 0..chars.len() {
+            // One position is the most that is done after giving up.
+            if self.cancelled() {
+                self.arena = arena;
+                return Err(CANCELLED.into());
+            }
             let previous = self.prune(std::mem::take(&mut at[pos]), &arena, false);
             let mut key = String::new();
             let mut edges = Vec::new();
@@ -1360,6 +1379,8 @@ impl Engine {
 struct Request {
     reading: String,
     limit: usize,
+    #[serde(default)]
+    id: u64,
     /// Asks for the readings of written text instead.
     #[serde(default)]
     written: bool,
@@ -1367,11 +1388,75 @@ struct Request {
     #[serde(default)]
     among: Vec<String>,
 }
+/// Giving up a request arrives while it is being answered.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Message {
+    Cancel { cancel: u64 },
+    Request(Request),
+}
+/// Requests in order. Those given up are noted at once, on the reading thread.
+fn requests(
+    input: impl io::BufRead + Send + 'static,
+    given_up: Arc<AtomicU64>,
+) -> mpsc::Receiver<Result<Request, String>> {
+    let (sender, receiver) = mpsc::channel();
+    std::thread::spawn(move || {
+        for line in input.lines() {
+            let message = line
+                .map_err(|e| e.to_string())
+                .and_then(|l| serde_json::from_str(&l).map_err(|e| e.to_string()));
+            let request = match message {
+                Ok(Message::Cancel { cancel }) => {
+                    given_up.fetch_max(cancel, Ordering::Relaxed);
+                    continue;
+                }
+                Ok(Message::Request(request)) => Ok(request),
+                Err(error) => Err(error),
+            };
+            if sender.send(request).is_err() {
+                break;
+            }
+        }
+    });
+    receiver
+}
 fn argument(args: &[String], flag: &str) -> Option<String> {
     args.iter()
         .position(|a| a == flag)
         .and_then(|i| args.get(i + 1))
         .cloned()
+}
+fn answer(engine: &mut Engine, request: Request, trace: bool) -> Result<serde_json::Value, String> {
+    if engine.cancelled() {
+        return Err(CANCELLED.into());
+    }
+    if request.written {
+        let readings = engine.readings(&request.reading, request.limit)?;
+        return Ok(serde_json::json!({ "surfaces": readings }));
+    }
+    if !request.among.is_empty() {
+        let mut readings = request.among;
+        readings.insert(0, request.reading);
+        let (surfaces, costs): (Vec<_>, Vec<_>) = engine.compare(&readings)?.into_iter().unzip();
+        return Ok(serde_json::json!({ "surfaces": surfaces, "costs": costs }));
+    }
+    let start = Instant::now();
+    let (surfaces, alternatives) = engine.candidates(&request.reading, request.limit)?;
+    let elapsed = start.elapsed().as_secs_f64() * 1000.0;
+    if !trace {
+        return Ok(serde_json::json!({ "surfaces": surfaces }));
+    }
+    let reading = normalize(&request.reading);
+    Ok(serde_json::json!({
+        "surfaces": surfaces,
+        "alternatives": alternatives,
+        "searchMilliseconds": elapsed,
+        "nameSpellings": names::spellings(&reading),
+        "emojiCandidates": emoji::placed(&reading),
+        "symbolCandidates": symbols::candidates(&reading),
+        "symbolWordPriority": symbols::word_priority(&reading)
+    }))
 }
 fn run() -> Result<(), String> {
     let args: Vec<String> = std::env::args().collect();
@@ -1475,41 +1560,22 @@ fn run() -> Result<(), String> {
         fs::write(output,serde_json::to_vec(&serde_json::json!({"results":rows,"counts":counts,"weights":weights,"beam":beam,"pool":pool,"engine":"corpus-ime-v5","external_engine_assets_used":false})).unwrap()).map_err(|e|e.to_string())?;
         eprintln!("{} cases: {:?}", rows.len(), counts);
     } else {
-        for line in io::stdin().lock().lines() {
-            let request: Request = serde_json::from_str(&line.map_err(|e| e.to_string())?)
-                .map_err(|e| e.to_string())?;
-            if request.written {
-                let readings = engine.readings(&request.reading, request.limit)?;
-                println!("OREOREIME:{}", serde_json::json!({ "surfaces": readings }));
-                io::stdout().flush().map_err(|e| e.to_string())?;
-                continue;
-            }
-            if !request.among.is_empty() {
-                let mut readings = request.among;
-                readings.insert(0, request.reading);
-                let (surfaces, costs): (Vec<_>, Vec<_>) =
-                    engine.compare(&readings)?.into_iter().unzip();
-                println!(
-                    "OREOREIME:{}",
-                    serde_json::json!({ "surfaces": surfaces, "costs": costs })
-                );
-                io::stdout().flush().map_err(|e| e.to_string())?;
-                continue;
-            }
-            let start = Instant::now();
-            let (surfaces, alternatives) = engine.candidates(&request.reading, request.limit)?;
-            let elapsed = start.elapsed().as_secs_f64() * 1000.0;
-            let payload = if args.iter().any(|v| v == "--trace") {
-                serde_json::json!({"surfaces":surfaces,"alternatives":alternatives,
-                    "searchMilliseconds":elapsed,
-                    "nameSpellings":names::spellings(&normalize(&request.reading)),
-                    "emojiCandidates":emoji::placed(&normalize(&request.reading)),
-                    "symbolCandidates":symbols::candidates(&normalize(&request.reading)),
-                    "symbolWordPriority":symbols::word_priority(&normalize(&request.reading))})
-            } else {
-                serde_json::json!({"surfaces":surfaces})
+        let trace = args.iter().any(|v| v == "--trace");
+        let input = io::BufReader::new(io::stdin());
+        for request in requests(input, engine.given_up.clone()) {
+            let request = request?;
+            let id = request.id;
+            engine.request = id;
+            let mut payload = match answer(&mut engine, request, trace) {
+                Err(e) if e == CANCELLED => {
+                    serde_json::json!({ "surfaces": [], "cancelled": true })
+                }
+                other => other?,
             };
-            println!("OREOREIME:{}", payload);
+            if id != 0 {
+                payload["id"] = id.into();
+            }
+            println!("OREOREIME:{payload}");
             io::stdout().flush().map_err(|e| e.to_string())?;
         }
     }
@@ -1813,6 +1879,36 @@ mod tests {
         assert!(e.compare(&vec!["あ".into(); 161]).is_err());
         assert!(e.compare(&["あ".into(), "".into()]).is_err());
         assert_eq!(e.candidates("かんじん", 100).unwrap().0, before);
+    }
+    #[test]
+    fn a_request_given_up_stops_and_the_next_one_is_unchanged() {
+        let f =
+            fixture("INSERT INTO lexicon VALUES ('かん','漢',1,1,1,0,1),('じん','人',1,1,1,0,2);");
+        let mut e = Engine::open(&f.path, weights(), 32, 100).unwrap();
+        let before = e.candidates("かんじん", 100).unwrap().0;
+        e.request = 5;
+        e.given_up.store(5, Ordering::Relaxed);
+        assert_eq!(e.candidates("かんじん", 100).err().unwrap(), CANCELLED);
+        let readings = ["かん".to_string(), "じん".to_string()];
+        assert_eq!(e.compare(&readings).unwrap_err(), CANCELLED);
+        // Earlier requests are given up too, later ones are not.
+        e.request = 4;
+        assert!(e.cancelled());
+        e.request = 6;
+        assert_eq!(e.candidates("かんじん", 100).unwrap().0, before);
+    }
+    #[test]
+    fn giving_up_overtakes_the_requests_before_it() {
+        let lines = "{\"reading\":\"あ\",\"limit\":1,\"id\":1}\n{\"cancel\":1}\n{\"cancel\":0}\n{\"reading\":\"い\",\"limit\":1}\nnonsense\n";
+        let given_up = Arc::new(AtomicU64::new(0));
+        let found: Vec<_> = requests(io::Cursor::new(lines), given_up.clone())
+            .iter()
+            .collect();
+        assert_eq!(given_up.load(Ordering::Relaxed), 1);
+        assert_eq!(found.len(), 3);
+        assert_eq!(found[0].as_ref().unwrap().id, 1);
+        assert_eq!(found[1].as_ref().unwrap().id, 0);
+        assert!(found[2].is_err());
     }
     #[test]
     fn protocol_rejects_invalid_input_without_search() {
