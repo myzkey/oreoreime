@@ -1,6 +1,7 @@
 import AppKit
 import InputMethodKit
 import Infrastructure
+import ProcessEngine
 import Updating
 import Darwin
 

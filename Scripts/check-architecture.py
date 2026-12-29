@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Check declared target dependencies and imports, without executing the IME."""
+"""Check declared target dependencies and imports, without executing the IME.
+
+Packages/IMECore/Package.swift holds what every system shares. Nothing that only
+macOS has may be imported there."""
 from pathlib import Path
 import json
 import re
@@ -14,38 +17,47 @@ expected = {
     'SettingsFeature': {'Domain', 'Application'},
     'SettingsUI': {'Domain', 'SettingsFeature'},
     'Infrastructure': {'Domain', 'Application', 'CSQLite'},
+    'ProcessEngine': {'Domain', 'Application', 'Infrastructure'},
+    'EmbeddedEngine': {'Domain', 'Application', 'Infrastructure', 'COreoreIMECore'},
+    'PortableHost': {'Domain', 'Application', 'Infrastructure', 'Session', 'SettingsFeature', 'EmbeddedEngine'},
 }
+shared = {'Domain', 'Application', 'Infrastructure', 'Session', 'SettingsFeature', 'EmbeddedEngine', 'PortableHost'}
+only_shared = {'EmbeddedEngine', 'PortableHost'}
 system = {
     'Updating': {'Foundation'},
-    'Domain': {'Foundation'}, 'Application': {'Foundation'}, 'Session': {'Foundation', 'CoreGraphics'},
+    'Domain': {'Foundation'}, 'Application': {'Foundation'}, 'Session': {'Foundation'},
     'SettingsFeature': {'Foundation', 'Combine'}, 'SettingsUI': {'Foundation', 'SwiftUI', 'AppKit', 'UniformTypeIdentifiers'},
-    'Infrastructure': {'Foundation', 'Darwin'},
+    'Infrastructure': {'Foundation'}, 'ProcessEngine': {'Foundation', 'Darwin'},
+    'EmbeddedEngine': {'Foundation'}, 'PortableHost': {'Foundation'},
 }
-manifest = json.loads(subprocess.check_output(['swift', 'package', 'dump-package'], cwd=root))
-targets = {target['name']: target for target in manifest['targets']}
+def declared(directory):
+    manifest = json.loads(subprocess.check_output(['swift', 'package', 'dump-package'], cwd=directory))
+    return {target['name']: (directory / (target.get('path') or 'Sources/' + target['name']), target['dependencies']) for target in manifest['targets']}
+
+
+app, core = declared(root), declared(root / 'Packages/IMECore')
 issues = []
 records = []
 pattern = re.compile(r'^\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:public|internal|private)\s+)?import\s+(?:(?:typealias|struct|class|enum|protocol|let|var|func)\s+)?([A-Za-z_]\w*)', re.M)
+if set(core) != shared | {'CSQLite', 'COreoreIMECore'}:
+    issues.append(f'Packages/IMECore: unexpected targets {sorted(core)}')
 for name, allowed in expected.items():
-    target = targets.get(name)
-    if target is None:
-        issues.append(f'Missing target {name}')
+    found = [targets[name] for targets in ([core] if name in only_shared else [app, core] if name in shared else [app]) if name in targets]
+    if not found or name in shared - only_shared and (len(found) != 2 or found[0][0] != found[1][0]):
+        issues.append(f'Missing target {name}, or one that is not the same in both packages')
         continue
-    dependencies = set()
-    for item in target['dependencies']:
-        for kind in ('byName', 'target', 'product'):
-            if kind in item:
-                dependencies.add(item[kind][0])
-                break
-    if dependencies != allowed:
-        issues.append(f'{name}: expected dependencies {sorted(allowed)}, got {sorted(dependencies)}')
+    path = found[0][0]
+    for _, items in found:
+        dependencies = {item[kind][0] for item in items for kind in ('byName', 'target', 'product') if kind in item}
+        if dependencies != allowed:
+            issues.append(f'{name}: expected dependencies {sorted(allowed)}, got {sorted(dependencies)}')
     imports = set()
-    for path in (root / target['path']).rglob('*.swift'):
-        for module in pattern.findall(path.read_text()):
+    for source in path.rglob('*.swift'):
+        for module in pattern.findall(source.read_text()):
             imports.add(module)
             if module not in allowed | system[name]:
-                issues.append(f'{path.relative_to(root)}: forbidden import {module}')
-    records.append(dict(target=name, dependencies=sorted(dependencies), imports=sorted(imports)))
+                issues.append(f'{source.relative_to(root)}: forbidden import {module}')
+    records.append(dict(target=name, dependencies=sorted(allowed), imports=sorted(imports)))
 report = {'passed': not issues, 'layers': records, 'issues': issues}
 output = root / 'build/qa/architecture-check.json'
 output.parent.mkdir(parents=True, exist_ok=True)

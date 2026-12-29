@@ -2,62 +2,8 @@ import Foundation
 import Darwin
 import Domain
 import Application
+import Infrastructure
 
-public struct RomanComposer: CompositionEditing {
-    private var value = RomanInput()
-    private let table: () -> CompiledRomanTable
-    public init(table: @escaping () -> CompiledRomanTable = { .standard }) { self.table = table }
-    public var text: String { value.text }
-    public var committedText: String { value.committedText }
-    public var typedText: String { value.typedText }
-    public func typedText(in range: Range<Int>) -> String? { value.typedText(in: range) }
-    public func spelled(_ keys: String) -> String? { value.spelled(keys) }
-    public var cursorUTF16: Int { value.cursorUTF16 }
-    public mutating func insert(_ text: String) { value.use(table()); value.insert(text) }
-    public mutating func load(_ text: String) { value.clear(); value.use(table()); value.load(text) }
-    public mutating func deleteBackward() { value.deleteBackward() }
-    public mutating func removeFirst(_ count: Int) { value.removeFirst(count) }
-    public mutating func move(_ delta: Int) { value.move(delta) }
-    public mutating func clear() { value.clear() }
-}
-
-struct WorkerRequest: Codable { var id: UInt64 = 0; let reading: String; let limit: Int; var written: Bool? = nil; var among: [String]? = nil; var timed: Bool? = nil }
-struct WorkerResponse: Codable {
-    /// How many characters of the reading a phrase covers, and its spelling.
-    struct Phrase: Codable {
-        let count: Int, surface: String
-        init(from decoder: any Decoder) throws {
-            var values = try decoder.unkeyedContainer()
-            count = try values.decode(Int.self); surface = try values.decode(String.self)
-        }
-        func encode(to encoder: any Encoder) throws {
-            var values = encoder.unkeyedContainer()
-            try values.encode(count); try values.encode(surface)
-        }
-    }
-    let surfaces: [String]
-    var id: UInt64? = nil
-    var cancelled: Bool? = nil
-    var costs: [Double]? = nil
-    /// Milliseconds spent on each stage, when the request asked for them.
-    var timings: [String: Double]? = nil
-    var phrases: [[Phrase]?]? = nil
-    /// Phrases that do not add up to the candidate are ignored: they only help editing.
-    func phrases(at index: Int, reading: String) -> [CandidateKey] {
-        guard let phrases, phrases.indices.contains(index), let found = phrases[index], found.count > 1,
-              found.allSatisfy({ $0.count > 0 && $0.count <= 256 && !$0.surface.isEmpty }) else { return [] }
-        let scalars = Array(reading.unicodeScalars)
-        guard found.reduce(0, { $0 + $1.count }) == scalars.count, found.map(\.surface).joined() == surfaces[index] else { return [] }
-        var start = 0, result: [CandidateKey] = []
-        for phrase in found {
-            var text = String.UnicodeScalarView(); text.append(contentsOf: scalars[start..<(start + phrase.count)])
-            guard let key = try? CandidateKey(reading: String(text), surface: phrase.surface) else { return [] }
-            result.append(key); start += phrase.count
-        }
-        return result
-    }
-    var workerPeakResidentBytes: Int? = nil
-}
 /// The worker's input. Requests come from the adapter; giving one up may come
 /// from anywhere while the adapter waits for the answer.
 private final class WorkerInput: @unchecked Sendable {
@@ -72,8 +18,6 @@ private final class WorkerInput: @unchecked Sendable {
     }
     func giveUp(_ request: UInt64) { try? write(Data("{\"cancel\":\(request)}\n".utf8)) }
 }
-public enum EngineError: Error, Equatable { case disconnected, invalidResponse, inputTooLong, invalidRequest, timedOut }
-
 /// Own Rust/optional neural worker runs outside the input method main thread.
 public actor EngineAdapter: ConversionEngine {
     private var worker: Process?
@@ -98,37 +42,20 @@ public actor EngineAdapter: ConversionEngine {
         catch { preparationFailed = true }
     }
     public func candidates(reading: String, limit: Int) async throws -> [Domain.Candidate] {
-        guard reading.count <= 256 else { throw EngineError.inputTooLong }
-        guard !reading.isEmpty, (1...100).contains(limit) else { throw EngineError.invalidRequest }
-        return try await exchange(WorkerRequest(reading: reading, limit: limit)) { try Self.candidates($0, reading: reading) }
+        try await exchange(.candidates(reading: reading, limit: limit)) { try $0.candidates(reading: reading) }
     }
     /// The same, with the time that each stage of the engine took.
     public func timedCandidates(reading: String, limit: Int) async throws -> (candidates: [Domain.Candidate], stages: [String: Double]) {
-        guard reading.count <= 256 else { throw EngineError.inputTooLong }
-        guard !reading.isEmpty, (1...100).contains(limit) else { throw EngineError.invalidRequest }
-        return try await exchange(WorkerRequest(reading: reading, limit: limit, timed: true)) { (try Self.candidates($0, reading: reading), $0.timings ?? [:]) }
+        var request = try WorkerRequest.candidates(reading: reading, limit: limit); request.timed = true
+        return try await exchange(request) { (try $0.candidates(reading: reading), $0.timings ?? [:]) }
     }
     /// For measuring what the engine uses.
     public var processIdentifier: Int32? { worker?.isRunning == true ? worker?.processIdentifier : nil }
-    private static func candidates(_ response: WorkerResponse, reading: String) throws -> [Domain.Candidate] {
-        try response.surfaces.enumerated().map { rank, surface in
-                Domain.Candidate(key: try CandidateKey(reading: reading, surface: surface),
-                                 span: TextSpan(count: reading.count), engineRank: rank,
-                                 phrases: response.phrases(at: rank, reading: reading))
-            }
-    }
     public func readings(of text: String, limit: Int) async throws -> [String] {
-        // The worker counts code points.
-        guard text.unicodeScalars.count <= 100 else { throw EngineError.inputTooLong }
-        guard !text.isEmpty, !text.contains("\0"), (1...100).contains(limit) else { throw EngineError.invalidRequest }
-        return try await exchange(WorkerRequest(reading: text, limit: limit, written: true)) { $0.surfaces }
+        try await exchange(.readings(of: text, limit: limit)) { $0.surfaces }
     }
     public func compare(_ readings: [String]) async throws -> [ReadingCost] {
-        guard (2...160).contains(readings.count), readings.allSatisfy({ !$0.isEmpty && !$0.contains("\0") && $0.unicodeScalars.count <= 24 }) else { throw EngineError.invalidRequest }
-        return try await exchange(WorkerRequest(reading: readings[0], limit: readings.count, among: Array(readings.dropFirst()))) { response in
-            guard let costs = response.costs, costs.count == readings.count, response.surfaces.count == readings.count, costs.allSatisfy(\.isFinite) else { throw EngineError.invalidResponse }
-            return zip(response.surfaces, costs).map { ReadingCost(surface: $0, cost: $1) }
-        }
+        try await exchange(.compare(readings)) { try $0.comparison(of: readings) }
     }
     /// Cancelling the calling task gives up its request: before it is sent, that
     /// costs nothing. Later the worker is told, and its short answer is still
@@ -158,8 +85,7 @@ public actor EngineAdapter: ConversionEngine {
                     scannedBytes = 0
                     let prefix = Data("OREOREIME:".utf8)
                     guard line.starts(with: prefix) else { continue } // Discard upstream debug output locally.
-                    guard let response = try? JSONDecoder().decode(WorkerResponse.self, from: line.dropFirst(prefix.count)),
-                          response.surfaces.count <= request.limit, response.surfaces.allSatisfy({ !$0.isEmpty }) else { throw EngineError.invalidResponse }
+                    let response = try WorkerResponse.decoded(line.dropFirst(prefix.count), for: request)
                     if let id = response.id, id != request.id { continue }
                     preparationFailed = false
                     // Also when the answer was already on its way.

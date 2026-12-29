@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import Infrastructure
+import ProcessEngine
 
 // These deliberately block pipe reads; serialize fault injection so the test
 // executor is not exhausted by many simultaneous poll() calls.

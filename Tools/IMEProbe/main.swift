@@ -2,6 +2,7 @@ import Foundation
 import Domain
 import Application
 import Infrastructure
+import ProcessEngine
 
 if CommandLine.arguments.contains("--engine-worker") {
     try EngineAdapter.runWorker()

@@ -4,6 +4,7 @@ import Testing
 import Domain
 import Application
 import Infrastructure
+import ProcessEngine
 @testable import Session
 
 @Suite("本番入力セッション", .timeLimit(.minutes(1))) @MainActor struct InputSessionTests {

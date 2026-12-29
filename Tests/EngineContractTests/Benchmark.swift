@@ -4,6 +4,7 @@ import CSQLite
 import Domain
 import Application
 import Infrastructure
+import ProcessEngine
 import Session
 
 /// Times of one scenario. Lower is better for every number in the report.

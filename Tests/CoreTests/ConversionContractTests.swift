@@ -3,6 +3,7 @@ import Testing
 import Domain
 import Application
 import Infrastructure
+import ProcessEngine
 
 @Suite("変換サービス・エンジン境界") struct ConversionContractTests {
     @Test(arguments: [(0, [30, 60]), (1, [30, 60]), (8, [30, 60]), (9, [30]), (10, [30])])

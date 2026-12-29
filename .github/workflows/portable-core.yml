@@ -1,0 +1,48 @@
+name: Shared core
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  ios-simulator:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: '1.91.0'
+          targets: aarch64-apple-ios, aarch64-apple-ios-sim
+      - name: Convert in this process on macOS
+        run: Scripts/test-portable-core.py macos
+      - name: Convert in the iOS simulator
+        run: Scripts/test-portable-core.py ios-simulator
+      - name: Build the library for iOS devices
+        run: Scripts/build-core-library.py xcframework
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - name: Keep the fixtures as they are
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: '1.91.0'
+          components: clippy
+      - uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257
+        with:
+          swift-version: swift-6.4.4-release
+          swift-build: 6.4.4-RELEASE
+      - name: Test the engine
+        run: |
+          cargo clippy --locked --manifest-path Packages/CorpusIME/Cargo.toml --all-targets -- -D warnings
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo test --locked --manifest-path Packages/CorpusIME/Cargo.toml
+      - name: Convert in this process on Windows
+        run: python Scripts/test-portable-core.py windows
