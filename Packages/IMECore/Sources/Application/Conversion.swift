@@ -12,7 +12,10 @@ public struct ConversionResult: Sendable {
 public struct ConversionService: Sendable {
     public let engine: any ConversionEngine
     public let store: any PolicySnapshotReading
-    public init(engine: any ConversionEngine, store: any PolicySnapshotReading) { self.engine = engine; self.store = store }
+    private let clock: LocalClock
+    public init(engine: any ConversionEngine, store: any PolicySnapshotReading, clock: LocalClock = .system) {
+        self.engine = engine; self.store = store; self.clock = clock
+    }
     public func convert(_ reading: String) async throws -> ConversionResult {
         let normalized = try CandidateKey(reading: reading, surface: reading).reading
         let snapshot = try await store.snapshot()
@@ -24,9 +27,12 @@ public struct ConversionService: Sendable {
         }.map {
             Candidate(key: $0.key, span: TextSpan(count: normalized.count), engineRank: 100)
         } : []
-        let calculated = try Calculation.result(of: normalized).map {
-            [Candidate(key: try CandidateKey(reading: normalized, surface: $0), span: TextSpan(count: normalized.count), engineRank: 100)]
-        } ?? []
+        // Neither moves what the reading ordinarily converts to.
+        let result = Calculation.result(of: normalized).map { [$0] } ?? []
+        let made = result.isEmpty ? DateConversion.candidates(for: normalized, clock: clock) : result
+        let momentary = try made.enumerated().map {
+            Candidate(key: try CandidateKey(reading: normalized, surface: $1), span: TextSpan(count: normalized.count), engineRank: 100 + $0)
+        }
         var pool: [Candidate] = []
         for limit in [30, 60, 100] {
             pool = try await engine.candidates(reading: normalized, limit: limit)
@@ -34,18 +40,23 @@ public struct ConversionService: Sendable {
                 Candidate(key: $0.key, span: TextSpan(count: normalized.count), engineRank: 100, isDictionary: true)
             }
             pool += remembered
-            let ranked = Self.offeringCalculation(in: RankingPolicy.rank(pool + calculated, snapshot: snapshot))
-            if ranked.count >= 9 || limit == 100 { return ConversionResult(candidates: ranked, policyRevision: snapshot.revision) }
+            let ranked = RankingPolicy.rank(pool, snapshot: snapshot)
+            if ranked.count >= 9 || limit == 100 {
+                let shown = Self.offering(momentary, at: result.isEmpty ? 3 : 1, in: ranked, snapshot: snapshot)
+                return ConversionResult(candidates: shown, policyRevision: snapshot.revision)
+            }
         }
         return ConversionResult(candidates: [], policyRevision: snapshot.revision)
     }
-    /// Right below the expression, which stays the default. A pinned result is
-    /// already first.
-    private static func offeringCalculation(in ranked: [Candidate]) -> [Candidate] {
-        guard let index = ranked.firstIndex(where: \.key.isCalculation), index > 1 else { return ranked }
+    /// Below the ordinary candidates, so that they are only ever chosen on purpose.
+    private static func offering(_ momentary: [Candidate], at index: Int, in ranked: [Candidate], snapshot: PolicySnapshot) -> [Candidate] {
+        guard !momentary.isEmpty else { return ranked }
+        let known = Set(ranked.map(\.key))
+        let new = momentary.filter { !known.contains($0.key) && !snapshot.isBlocked($0.key) }
+        func pinned(_ candidate: Candidate) -> Bool { snapshot.rules[candidate.key].map { $0.enabled && $0.kind == .pin } ?? false }
         var result = ranked
-        result.insert(result.remove(at: index), at: 1)
-        return result
+        result.insert(contentsOf: new.filter { !pinned($0) }, at: min(index, ranked.count))
+        return new.filter(pinned) + result
     }
 }
 
