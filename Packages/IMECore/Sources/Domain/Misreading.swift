@@ -62,7 +62,11 @@ public enum Misreading {
     private static let marks = related(voices), vowels = related(rows)
 
     private static func kana(_ text: [Character], _ add: (String, Double) -> Void) {
-        func replacing(_ range: Range<Int>, _ new: [Character]) -> String { String(text[..<range.lowerBound] + new + text[range.upperBound...]) }
+        func replacing(_ range: Range<Int>, _ new: [Character]) -> String {
+            var changed = text
+            changed.replaceSubrange(range, with: new)
+            return String(changed)
+        }
         for (index, character) in text.enumerated() {
             let here = index..<(index + 1)
             for other in sounds[character] ?? "" { add(replacing(here, [other]), 0.5) }
