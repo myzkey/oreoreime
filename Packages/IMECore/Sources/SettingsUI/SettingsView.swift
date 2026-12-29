@@ -5,7 +5,7 @@ import Domain
 import SettingsFeature
 
 public enum SettingsSection: String, CaseIterable, Identifiable {
-    case privacy, appearance, dictionary, rules, learning, history, updates
+    case privacy, typing, appearance, dictionary, rules, learning, history, updates
     public var id: Self { self }
     var title: String {
         switch self {
@@ -14,6 +14,7 @@ public enum SettingsSection: String, CaseIterable, Identifiable {
         case .learning: "学習"
         case .history: "学習履歴"
         case .privacy: "入力とショートカット"
+        case .typing: "ローマ字と記号"
         case .appearance: "見た目"
         case .updates: "アップデート"
         }
@@ -25,6 +26,7 @@ public enum SettingsSection: String, CaseIterable, Identifiable {
         case .learning: "brain"
         case .history: "clock.arrow.circlepath"
         case .privacy: "keyboard"
+        case .typing: "character.cursor.ibeam"
         case .appearance: "circle.lefthalf.filled"
         case .updates: "arrow.triangle.2.circlepath"
         }
@@ -36,6 +38,7 @@ public enum SettingsSection: String, CaseIterable, Identifiable {
         case .learning: .orange
         case .history: .mint
         case .privacy: .teal
+        case .typing: .cyan
         case .appearance: .pink
         case .updates: .indigo
         }
@@ -47,6 +50,7 @@ public enum SettingsSection: String, CaseIterable, Identifiable {
         case .learning: "このMacに保存する学習を管理します。"
         case .history: "確定した読み・表記と、その確定回数を確認します。"
         case .privacy: "入力操作と、データの保存について。"
+        case .typing: "キーを打ったときに出るかなと記号を選びます。"
         case .appearance: "候補パネルの透け具合と動きを選びます。"
         case .updates: "更新をダウンロードし、都合のよいときに適用します。"
         }
@@ -149,6 +153,7 @@ public struct SettingsView: View {
                     case .learning: learningView
                     case .history: historyView
                     case .privacy: help
+                    case .typing: RomanTableView()
                     case .appearance: appearanceView
                     case .updates: updateView
                     }
@@ -694,7 +699,7 @@ public struct SettingsView: View {
             }
             SettingsCard(title: "このアプリについて") {
                 LabeledContent("バージョン", value: resources.versionLabel)
-                Text("試作版です。文節ごとの変換と、設定・辞書のバックアップには未対応です。変換エンジンの構成によっては、候補の並べ替えにこのMac上で動くニューラルモデルを使います。")
+                Text("試作版です。設定・辞書のバックアップには未対応です。変換エンジンの構成によっては、候補の並べ替えにこのMac上で動くニューラルモデルを使います。")
                     .font(.callout).foregroundStyle(.secondary)
             }
         }

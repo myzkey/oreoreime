@@ -61,8 +61,9 @@ enum InputPreference: String {
         }
         inputModes.onActiveClientChange = { [weak self] in self?.updates.activityChanged() }
     }
+    private let romanTable = RomanTablePreference()
     func makeInputSession(presenter: any CandidatePresenting) -> InputSession {
-        let session = InputSession(composer: RomanComposer(), engine: engine, store: store, presenter: presenter, automaticSuggestionsEnabled: { InputPreference.automaticSuggestions.isOn }, liveConversion: { LiveConversionMode(preferences: .standard) }, shortcutSettings: { [weak self] in self?.configuredShortcuts() ?? .defaults })
+        let session = InputSession(composer: RomanComposer(table: romanTable.current), engine: engine, store: store, presenter: presenter, automaticSuggestionsEnabled: { InputPreference.automaticSuggestions.isOn }, liveConversion: { LiveConversionMode(preferences: .standard) }, shortcutSettings: { [weak self] in self?.configuredShortcuts() ?? .defaults })
         sessions.append(WeakSession(session))
         session.onActivityChanged = { [weak self] in self?.updates.activityChanged() }
         return session

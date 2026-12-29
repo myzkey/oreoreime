@@ -5,12 +5,13 @@ import Application
 
 public struct RomanComposer: CompositionEditing {
     private var value = RomanInput()
-    public init() {}
+    private let table: () -> CompiledRomanTable
+    public init(table: @escaping () -> CompiledRomanTable = { .standard }) { self.table = table }
     public var text: String { value.text }
     public var committedText: String { value.committedText }
     public var typedText: String { value.typedText }
     public var cursorUTF16: Int { value.cursorUTF16 }
-    public mutating func insert(_ text: String) { value.insert(text) }
+    public mutating func insert(_ text: String) { value.use(table()); value.insert(text) }
     public mutating func deleteBackward() { value.deleteBackward() }
     public mutating func removeFirst(_ count: Int) { value.removeFirst(count) }
     public mutating func move(_ delta: Int) { value.move(delta) }
