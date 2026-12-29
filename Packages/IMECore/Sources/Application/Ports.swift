@@ -41,6 +41,8 @@ public extension PolicyStore {
 public protocol SessionPolicyStore: PolicyStore {
     /// `passedOver` are the candidates offered above the confirmed one.
     func recordConfirmation(_ key: CandidateKey, passedOver: [CandidateKey], application: String?, secure: Bool) async throws
+    /// Forget what the latest confirmations of these keys taught.
+    func withdrawConfirmations(_ keys: [CandidateKey]) async throws
 }
 public extension SessionPolicyStore {
     func recordConfirmation(_ key: CandidateKey, application: String?, secure: Bool) async throws {

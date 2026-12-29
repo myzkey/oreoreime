@@ -661,6 +661,7 @@ public struct SettingsView: View {
                 SettingsKeyRow(title: "表示中の候補を確定", keys: ["1 – 8"])
                 SettingsKeyRow(title: "表示中の候補を選択", keys: ["クリック"])
                 SettingsKeyRow(title: "確定", keys: ["Return"])
+                SettingsKeyRow(title: "直前の確定を取り消す", keys: ["⌃⌫"])
                 SettingsKeyRow(title: "候補を閉じる・入力を取り消す", keys: ["Esc"])
                 SettingsKeyRow(title: "ひらがな・カタカナ", keys: ["F6", "F7"])
                 SettingsKeyRow(title: "半角カタカナ・全角英字・半角英字", keys: ["F8", "F9", "F10"])

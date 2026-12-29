@@ -27,6 +27,14 @@ private final class ModeObservation: @unchecked Sendable {
         IMKDiagnostics.clientAction("client.marked", count: text.utf16.count)
         value.setMarkedText(text, selectionRange: NSRange(location: cursorUTF16, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
     }
+    var selectedRange: NSRange? { known(value.selectedRange()) }
+    var markedRange: NSRange? { known(value.markedRange()) }
+    private func known(_ range: NSRange) -> NSRange? { range.location == NSNotFound || range.location < 0 ? nil : range }
+    func text(in range: NSRange) -> String? { value.attributedSubstring(from: range)?.string }
+    func replace(_ range: NSRange, withMarkedText text: String, cursorUTF16: Int) {
+        IMKDiagnostics.clientAction("client.marked", count: text.utf16.count)
+        value.setMarkedText(text, selectionRange: NSRange(location: cursorUTF16, length: 0), replacementRange: range)
+    }
     func setMarkedText(_ text: String, phrases: [NSRange], focus: Int) {
         IMKDiagnostics.clientAction("client.marked", count: text.utf16.count)
         let marked = NSMutableAttributedString(string: text)
