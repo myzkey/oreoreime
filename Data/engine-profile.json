@@ -24,6 +24,7 @@
     1
   ],
   "short_length": 8,
+  "neural_limit": 128,
   "orthography_temperature": 0.93,
   "orthography_mode": "lemma",
   "metal_cache_bytes": 134217728,

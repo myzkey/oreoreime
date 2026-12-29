@@ -21,6 +21,18 @@ def normalized(value):
                    for c in unicodedata.normalize('NFC', value))
 
 
+def neural_costs(scorer, alternatives, weights, limit=None):
+    """Score the best LIMIT candidates; estimate the rest from character cost."""
+    if limit is None or len(alternatives) <= limit:
+        return scorer.scores([a['surface'] for a in alternatives])
+    order = sorted(range(len(alternatives)), key=lambda i: (
+        sum(a * b for a, b in zip(alternatives[i]['features'], weights)), alternatives[i]['surface']))[:limit]
+    scored = dict(zip(order, scorer.scores([alternatives[i]['surface'] for i in order])))
+    offsets = sorted(cost - alternatives[i]['features'][3] for i, cost in scored.items())
+    offset = offsets[len(offsets) // 2]
+    return [scored[i] if i in scored else a['features'][3] + offset for i, a in enumerate(alternatives)]
+
+
 def ranked(alternatives, costs, weights, reading, orthography=None, temperature=1, consensus_configuration=None):
     values = sorted(zip(alternatives, costs), key=lambda pair: (
         sum(a * b for a, b in zip([*pair[0]['features'], pair[1]], weights)), pair[0]['surface']))
@@ -75,6 +87,9 @@ def main():
     for array in [weights, long_weights]:
         if len(array) != 10 or not all(type(w) in (int, float) and abs(w) <= 100 for w in array):
             raise ValueError('Invalid ranker weights')
+    neural_limit = config.get('neural_limit')
+    if neural_limit is not None and (type(neural_limit) is not int or not 32 <= neural_limit <= 8192):
+        raise ValueError('Invalid neural scoring limit')
     model = Path(config['model'])
     manifest = json.loads((model / 'manifest.json').read_text())
     if manifest['model_source_sha256'] != sha(Path(__file__).with_name('model.py')):
@@ -113,8 +128,8 @@ def main():
                 alternatives = payload['alternatives']
                 if not alternatives or len(alternatives) > 8192:
                     raise ValueError('Invalid candidate pool')
-                costs = scorer.scores([a['surface'] for a in alternatives])
                 active = long_weights if sum('ぁ' <= c <= 'ヿ' for c in key) > config['short_length'] else weights
+                costs = neural_costs(scorer, alternatives, active, neural_limit)
                 result = ranked(alternatives, costs, active, key, orthography, config['orthography_temperature'],
                                 None if payload.get('symbolCandidates') else config.get('consensus'))
                 result = merge_symbols(result, key, payload.get('symbolCandidates', []), payload.get('symbolWordPriority', 0))

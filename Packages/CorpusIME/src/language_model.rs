@@ -1,10 +1,11 @@
 //! Reader/scorer for this project's attributed ORELM3 character-count model.
-use std::{collections::HashMap, fs, path::Path};
+use crate::fast_hash::FastMap;
+use std::{fs, path::Path};
 #[cfg(test)]
 use unicode_normalization::UnicodeNormalization;
 
 pub struct LanguageModel {
-    tables: Vec<HashMap<u64, f32>>,
+    tables: Vec<FastMap<u64, f32>>,
     unknown: f64,
 }
 impl LanguageModel {
@@ -52,7 +53,7 @@ impl LanguageModel {
         let mut offset = 28;
         let mut tables = Vec::new();
         for size in sizes {
-            let mut table = HashMap::with_capacity(size);
+            let mut table = FastMap::with_capacity_and_hasher(size, Default::default());
             let mut previous = None;
             for _ in 0..size {
                 let key = u64::from_le_bytes(bytes[offset..offset + 8].try_into().unwrap());
@@ -107,9 +108,9 @@ mod tests {
     fn backoff_and_bos_eos_are_counted() {
         let model = LanguageModel {
             tables: vec![
-                HashMap::from([(0, 1.0), ('あ' as u64, 2.0)]),
-                HashMap::new(),
-                HashMap::new(),
+                FastMap::from_iter([(0, 1.0), ('あ' as u64, 2.0)]),
+                FastMap::default(),
+                FastMap::default(),
             ],
             unknown: 10.0,
         };

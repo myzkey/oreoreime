@@ -85,7 +85,30 @@ private struct HistoryPerformanceEngine: ConversionEngine {
             guard result.candidates.contains(where: { $0.key.surface == "組織" }) else { throw CocoaError(.coderInvalidValue) }
             samples.append(time)
         }
-        records.append(Measurement(id: "PERF04", milliseconds: p95(samples), budget: 50, passed: p95(samples) <= 50, scope: "Warm conversion service, 100 requests; excludes UI candidate drawing"))
+        records.append(Measurement(id: "PERF04", milliseconds: p95(samples), budget: 50, passed: p95(samples) <= 50, scope: "Repeated reading answered from the worker cache, 100 requests; does not measure search or UI drawing"))
+        // Distinct readings miss the worker cache. Informational: timings depend on the machine and engine configuration.
+        struct Sentence: Decodable { let reading: String }
+        let sentences = try JSONDecoder().decode([Sentence].self,
+            from: Data(contentsOf: URL(fileURLWithPath: "Tests/Fixtures/context-regression.json"))).map(\.reading)
+        func uncached(_ readings: [String]) async throws -> [Double] {
+            var times: [Double] = []
+            for reading in readings {
+                let start = ContinuousClock.now
+                let result = try await service.convert(reading)
+                times.append(milliseconds(start))
+                guard !result.candidates.isEmpty else { throw CocoaError(.coderInvalidValue) }
+            }
+            return times
+        }
+        samples = try await uncached(sentences)
+        records.append(Measurement(id: "PERF06", milliseconds: p95(samples), budget: nil, passed: true,
+            scope: "Uncached whole sentences, \(samples.count) distinct requests, p95, informational"))
+        var seen = Set(sentences)
+        let prefixes = sentences.prefix(12).flatMap { sentence in (1..<sentence.count).map { String(sentence.prefix($0)) } }
+            .filter { seen.insert($0).inserted }
+        samples = try await uncached(prefixes)
+        records.append(Measurement(id: "PERF07", milliseconds: p95(samples), budget: nil, passed: true,
+            scope: "Uncached typing prefixes, \(samples.count) distinct requests, p95, informational"))
         var statistics: [CandidateKey: CandidateStatistics] = [:]
         for i in 0..<10_000 {
             let key = try CandidateKey(reading: "よみ\(i)", surface: "学習語\(i)")

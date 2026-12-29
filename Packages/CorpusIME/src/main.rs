@@ -12,8 +12,10 @@ use std::{
     time::Instant,
 };
 use unicode_normalization::UnicodeNormalization;
+mod fast_hash;
 mod language_model;
 mod symbols;
+use fast_hash::FastMap;
 use language_model::LanguageModel;
 
 #[link(name = "sqlite3")]
@@ -263,7 +265,8 @@ impl Database {
 // Wikipedia character NLL, Wikipedia word association cost, token count,
 // kanji count, unknown kana count. All are independent of evaluation labels.
 type Features = [f64; 9];
-type CharacterCache = HashMap<([u32; 2], Arc<str>), ([u32; 2], f64)>;
+// Next character history, surface cost, end-of-text cost.
+type CharacterCost = ([u32; 2], f64, f64);
 #[derive(Clone)]
 struct Node {
     prev: usize,
@@ -307,6 +310,44 @@ fn rendered(arena: &[Node], mut id: usize) -> String {
         out.push_str(p);
     }
     out
+}
+/// Whether two paths spell the same text, without building either string.
+fn same_text(arena: &[Node], mut a: usize, mut b: usize) -> bool {
+    let (mut left, mut right): (&[u8], &[u8]) = (&[], &[]);
+    loop {
+        while left.is_empty() && a != 0 {
+            left = arena[a].word.as_bytes();
+            a = arena[a].prev;
+        }
+        while right.is_empty() && b != 0 {
+            right = arena[b].word.as_bytes();
+            b = arena[b].prev;
+        }
+        if left.is_empty() || right.is_empty() {
+            return left.is_empty() && right.is_empty();
+        }
+        let size = left.len().min(right.len());
+        let (left_rest, left_tail) = left.split_at(left.len() - size);
+        let (right_rest, right_tail) = right.split_at(right.len() - size);
+        if left_tail != right_tail {
+            return false;
+        }
+        (left, right) = (left_rest, right_rest);
+        if left.is_empty() && right.is_empty() && a == b {
+            return true;
+        }
+    }
+}
+/// Slot of `value` in `values`, appending it on first use.
+fn slot<T: Copy + Eq + std::hash::Hash>(
+    slots: &mut FastMap<T, usize>,
+    values: &mut Vec<T>,
+    value: T,
+) -> usize {
+    *slots.entry(value).or_insert_with(|| {
+        values.push(value);
+        values.len() - 1
+    })
 }
 fn text_hash(mut h: u64, s: &str) -> u64 {
     for b in s.as_bytes() {
@@ -456,7 +497,7 @@ fn collect_arena(arena: &mut Vec<Node>, positions: &mut [Vec<usize>]) {
 }
 struct WordModel {
     counts: Vec<u32>,
-    pairs: HashMap<u64, u32>,
+    pairs: FastMap<u64, u32>,
     total: f64,
 }
 // Retain the best three quarters globally, then representatives of alternative
@@ -562,7 +603,7 @@ impl WordModel {
             .chunks_exact(4)
             .map(|b| u32::from_le_bytes(b.try_into().unwrap()))
             .collect();
-        let mut pairs = HashMap::with_capacity(k);
+        let mut pairs = FastMap::with_capacity_and_hasher(k, Default::default());
         for b in bytes[16 + 4 * n..].chunks_exact(12) {
             let key = u64::from_le_bytes(b[..8].try_into().unwrap());
             let count = u32::from_le_bytes(b[8..].try_into().unwrap());
@@ -730,13 +771,14 @@ impl Engine {
     fn score(&self, features: &Features) -> f64 {
         features.iter().zip(self.weights).map(|(a, b)| a * b).sum()
     }
-    fn prune(&self, mut ids: Vec<usize>, arena: &[Node], finals: bool) -> Vec<usize> {
-        ids.sort_unstable_by(|a, b| arena[*a].score.total_cmp(&arena[*b].score).then(a.cmp(b)));
+    fn prune(&self, ids: Vec<usize>, arena: &[Node], finals: bool) -> Vec<usize> {
+        let mut ordered: Vec<(f64, usize)> = ids.iter().map(|id| (arena[*id].score, *id)).collect();
+        ordered.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         // A hash only selects a collision bucket. Exact rendered surfaces decide
         // identity; right/word/history retain all future-score dependencies.
-        let mut groups: HashMap<(u64, u16, u32, u32, u64), Vec<usize>> = HashMap::new();
+        let mut groups: FastMap<(u64, u16, u32, u32, u64), Vec<usize>> = FastMap::default();
         let mut output = Vec::new();
-        for id in ids {
+        for (_, id) in ordered {
             let n = &arena[id];
             let key = (
                 n.hash,
@@ -762,8 +804,7 @@ impl Engine {
             let bucket = groups.entry(key).or_default();
             let same = |other: &usize| {
                 let p = &arena[*other];
-                (p.prev == n.prev && p.word == n.word)
-                    || rendered(arena, *other) == rendered(arena, id)
+                (p.prev == n.prev && p.word == n.word) || same_text(arena, *other, id)
             };
             if bucket.iter().any(same) {
                 continue;
@@ -868,6 +909,7 @@ impl Engine {
         });
         let mut at = vec![Vec::new(); chars.len() + 1];
         at[0].push(0);
+        let mut limits = vec![f64::INFINITY; chars.len() + 1];
         let mut next_collection = 200000;
         for pos in 0..chars.len() {
             let previous = self.prune(std::mem::take(&mut at[pos]), &arena, false);
@@ -975,19 +1017,86 @@ impl Engine {
                     edges.push((end, word));
                 }
             }
-            let mut lm_cache = CharacterCache::new();
-            for (dest, w) in edges {
-                let mut local: Vec<Node> = Vec::new();
-                for id in &previous {
+            // Costs depend on a predecessor only through these few distinct states.
+            let mut histories = Vec::new();
+            let mut lasts = Vec::new();
+            let mut content_lasts = Vec::new();
+            let mut history_slots = FastMap::default();
+            let mut last_slots = FastMap::default();
+            let mut content_slots = FastMap::default();
+            let states: Vec<[usize; 3]> = previous
+                .iter()
+                .map(|id| {
                     let n = &arena[*id];
-                    let (history, char_cost) = *lm_cache
-                        .entry((n.history, w.surface.clone()))
-                        .or_insert_with(|| {
-                            self.language
-                                .as_ref()
-                                .map(|m| m.advance(n.history, &w.surface))
-                                .unwrap_or(([0, 0], 0.0))
-                        });
+                    [
+                        slot(&mut history_slots, &mut histories, n.history),
+                        slot(&mut last_slots, &mut lasts, n.last),
+                        slot(&mut content_slots, &mut content_lasts, n.content_last),
+                    ]
+                })
+                .collect();
+            // The end-of-text cost applies only to edges reaching the end, and one
+            // surface can span different reading lengths.
+            let mut characters: FastMap<(Arc<str>, bool), Vec<CharacterCost>> = FastMap::default();
+            let mut word_costs: Vec<f64> = Vec::new();
+            let mut content_costs: Vec<f64> = Vec::new();
+            let mut local: Vec<(f64, usize, usize, Features)> = Vec::new();
+            for (dest, w) in edges {
+                let finals = dest == chars.len();
+                let text = (w.surface.clone(), finals);
+                if !characters.contains_key(&text) {
+                    let costs = histories
+                        .iter()
+                        .map(|history| match &self.language {
+                            Some(m) => {
+                                let (next, cost) = m.advance(*history, &w.surface);
+                                (next, cost, if finals { m.next(next, 0) } else { 0.0 })
+                            }
+                            None => ([0, 0], 0.0, 0.0),
+                        })
+                        .collect();
+                    characters.insert(text.clone(), costs);
+                }
+                let character_costs = &characters[&text];
+                word_costs.clear();
+                word_costs.extend(lasts.iter().map(|last| {
+                    self.words
+                        .as_ref()
+                        .map(|m| m.cost(*last, w.word_id))
+                        .unwrap_or(0.0)
+                }));
+                let kanji = w
+                    .surface
+                    .chars()
+                    .filter(|c| ('\u{3400}'..='\u{9fff}').contains(c))
+                    .count() as f64;
+                let is_content = w.word_id != 0 && self.content_lefts.contains(&w.left);
+                let label = match &self.semantic {
+                    Some(m) => m.label(w.word_id) as u32,
+                    None => w.word_id,
+                };
+                let scores_content = is_content && (self.semantic.is_none() || label != 0);
+                content_costs.clear();
+                if scores_content {
+                    content_costs.extend(content_lasts.iter().map(|last| {
+                        match (&self.semantic, &self.content) {
+                            (Some(m), _) => m.cost(*last, w.word_id),
+                            (None, Some(m)) => m.cost(*last, w.word_id),
+                            (None, None) => 0.0,
+                        }
+                    }));
+                }
+                let numeral = self.number_grammar.numbers.contains(&w.left)
+                    && w.surface
+                        .chars()
+                        .all(|c| numeral_digit(c).is_some() || "十拾百千万億兆".contains(c));
+                let counter = self.number_grammar.counters.contains(&w.left);
+                let limit = limits[dest];
+                local.clear();
+                for (index, (id, state)) in previous.iter().zip(&states).enumerate() {
+                    let n = &arena[*id];
+                    let (_, char_cost, end_cost) = character_costs[state[0]];
+                    // Keep this order of additions: it fixes rounding and ties.
                     let mut f = n.features;
                     f[0] += w.lexical;
                     f[1] += if w.structural == 1 || w.structural == 2 {
@@ -997,80 +1106,68 @@ impl Engine {
                     };
                     f[2] += w.prior;
                     f[3] += char_cost;
-                    f[4] += self
-                        .words
-                        .as_ref()
-                        .map(|m| m.cost(n.last, w.word_id))
-                        .unwrap_or(0.0);
+                    f[4] += word_costs[state[1]];
                     f[5] += if w.structural == 2 { 0.0 } else { 1.0 };
-                    f[6] += w
-                        .surface
-                        .chars()
-                        .filter(|c| ('\u{3400}'..='\u{9fff}').contains(c))
-                        .count() as f64;
+                    f[6] += kanji;
                     f[7] += if w.structural == 1 { 1.0 } else { 0.0 };
-                    let is_content = self.content_lefts.contains(&w.left) && w.word_id != 0;
-                    let mut content_last = n.content_last;
-                    let mut meaning = n.meaning;
-                    if is_content {
-                        let label = self
-                            .semantic
-                            .as_ref()
-                            .map(|m| m.label(w.word_id) as u32)
-                            .unwrap_or(w.word_id);
-                        if label != 0 {
-                            meaning = meaning.wrapping_mul(1099511628211) ^ label as u64;
-                        }
-                        if let Some(model) = &self.semantic {
-                            if model.label(w.word_id) != 0 {
-                                f[8] += model.cost(n.content_last, w.word_id);
-                                content_last = w.word_id;
-                            }
-                        } else {
-                            f[8] += self
-                                .content
-                                .as_ref()
-                                .map(|m| m.cost(n.content_last, w.word_id))
-                                .unwrap_or(0.0);
-                            content_last = w.word_id;
-                        }
+                    if scores_content {
+                        f[8] += content_costs[state[2]];
                     }
-                    let right = if w.structural == 2 { n.right } else { w.right };
-                    if dest == chars.len() {
+                    if finals {
+                        let right = if w.structural == 2 { n.right } else { w.right };
                         f[1] += self.connection(right, 0);
-                        if let Some(m) = &self.language {
-                            f[3] += m.next(history, 0);
+                        if self.language.is_some() {
+                            f[3] += end_cost;
                         }
                     }
-                    local.push(Node {
-                        prev: *id,
-                        word: w.surface.clone(),
-                        features: f,
-                        score: self.score(&f),
-                        right,
-                        last: if w.word_id == 0 { n.last } else { w.word_id },
-                        content_last,
-                        meaning,
-                        history,
-                        hash: text_hash(n.hash, &w.surface),
-                        numeral: self.number_grammar.numbers.contains(&w.left)
-                            && w.surface.chars().all(|c| {
-                                numeral_digit(c).is_some() || "十拾百千万億兆".contains(c)
-                            }),
-                        counter: self.number_grammar.counters.contains(&w.left),
-                    });
+                    let score = self.score(&f);
+                    if score < limit {
+                        local.push((score, *id, index, f));
+                    }
                 }
-                local
-                    .sort_unstable_by(|a, b| a.score.total_cmp(&b.score).then(a.prev.cmp(&b.prev)));
+                local.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
                 // At most pool distinct prefixes can contribute to the requested
                 // N-best final surfaces for this fixed edge.
-                for n in local.into_iter().take(self.pool) {
-                    arena.push(n);
+                for (score, id, index, features) in local.iter().take(self.pool) {
+                    let n = &arena[*id];
+                    let node = Node {
+                        prev: *id,
+                        word: w.surface.clone(),
+                        features: *features,
+                        score: *score,
+                        right: if w.structural == 2 { n.right } else { w.right },
+                        last: if w.word_id == 0 { n.last } else { w.word_id },
+                        content_last: if scores_content {
+                            w.word_id
+                        } else {
+                            n.content_last
+                        },
+                        meaning: if is_content && label != 0 {
+                            n.meaning.wrapping_mul(1099511628211) ^ label as u64
+                        } else {
+                            n.meaning
+                        },
+                        history: character_costs[states[*index][0]].0,
+                        hash: text_hash(n.hash, &w.surface),
+                        numeral,
+                        counter,
+                    };
+                    arena.push(node);
                     at[dest].push(arena.len() - 1);
                 }
-                if at[dest].len() > self.beam.max(self.pool) * 6 {
-                    at[dest] =
-                        self.prune(std::mem::take(&mut at[dest]), &arena, dest == chars.len());
+                let capacity = if finals { self.pool } else { self.beam };
+                let threshold = if self.diverse_beam {
+                    self.beam.max(self.pool) * 6
+                } else {
+                    capacity * 2
+                };
+                if at[dest].len() > threshold {
+                    at[dest] = self.prune(std::mem::take(&mut at[dest]), &arena, finals);
+                    // A full set of distinct, better paths already exists, so a
+                    // later path at or beyond its worst score can never survive.
+                    if !self.diverse_beam && at[dest].len() == capacity {
+                        limits[dest] = arena[at[dest][capacity - 1]].score;
+                    }
                 }
             }
             if arena.len() > 8_000_000 {
@@ -1265,9 +1362,12 @@ fn run() -> Result<(), String> {
         for line in io::stdin().lock().lines() {
             let request: Request = serde_json::from_str(&line.map_err(|e| e.to_string())?)
                 .map_err(|e| e.to_string())?;
+            let start = Instant::now();
             let (surfaces, alternatives) = engine.candidates(&request.reading, request.limit)?;
+            let elapsed = start.elapsed().as_secs_f64() * 1000.0;
             let payload = if args.iter().any(|v| v == "--trace") {
                 serde_json::json!({"surfaces":surfaces,"alternatives":alternatives,
+                    "searchMilliseconds":elapsed,
                     "symbolCandidates":symbols::candidates(&normalize(&request.reading)),
                     "symbolWordPriority":symbols::word_priority(&normalize(&request.reading))})
             } else {
@@ -1353,6 +1453,44 @@ mod tests {
     }
     fn weights() -> Features {
         [1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    }
+    #[test]
+    fn path_text_comparison_ignores_word_boundaries() {
+        let mut arena = Vec::new();
+        for (prev, word) in [
+            (0, ""),
+            (0, "東"),
+            (1, "京都"),
+            (0, "東京"),
+            (3, "都"),
+            (3, "部"),
+            (1, "都"),
+        ] {
+            arena.push(Node {
+                prev,
+                word: Arc::from(word),
+                features: [0.0; 9],
+                score: 0.0,
+                right: 0,
+                last: 0,
+                content_last: 0,
+                meaning: 0,
+                history: [0, 0],
+                hash: 0,
+                numeral: false,
+                counter: false,
+            });
+        }
+        for a in 0..arena.len() {
+            for b in 0..arena.len() {
+                assert_eq!(
+                    same_text(&arena, a, b),
+                    rendered(&arena, a) == rendered(&arena, b),
+                    "{a} {b}"
+                );
+            }
+        }
+        assert!(same_text(&arena, 2, 4));
     }
     #[test]
     fn nfc_and_katakana_keep_ascii_and_symbols() {
@@ -1454,6 +1592,31 @@ mod tests {
         }
     }
     #[test]
+    fn end_cost_applies_when_one_surface_spans_two_reading_lengths() {
+        let f = fixture(
+            "INSERT INTO lexicon VALUES ('あ','亜',0,0,1,0,1),('ああ','亜',0,0,1,0,2),('ああ','阿',0,0,1,0,3);",
+        );
+        let mut model = b"ORELM3\0\0".to_vec();
+        for size in [2u32, 0, 0] {
+            model.extend(size.to_le_bytes());
+        }
+        model.extend(10f64.to_le_bytes());
+        for (key, cost) in [(0u64, 3f32), ('亜' as u64, 2.0)] {
+            model.extend(key.to_le_bytes());
+            model.extend(cost.to_le_bytes());
+        }
+        let path = f.path.join("context.bin");
+        fs::write(&path, model).unwrap();
+        let mut e = Engine::open(&f.path, weights(), 32, 100).unwrap();
+        e.language = Some(LanguageModel::open(&path).unwrap());
+        let alternatives = e.candidates("ああ", 100).unwrap().1;
+        assert!(alternatives.iter().any(|a| a.surface == "亜"));
+        for a in alternatives {
+            let expected = e.language.as_ref().unwrap().costs(&a.surface)[1];
+            assert!((a.features[3] - expected).abs() < 1e-8, "{}", a.surface);
+        }
+    }
+    #[test]
     fn sqlite_error_path_resets_binding() {
         let f =
             fixture("INSERT INTO lexicon VALUES ('あ','亜',0,0,1,0,1),('い','伊',65536,0,1,0,2);");
@@ -1494,7 +1657,7 @@ mod tests {
     fn word_association_uses_independent_counts() {
         let m = WordModel {
             counts: vec![0, 100, 50, 1000],
-            pairs: HashMap::from([(1u64 << 32 | 2, 40)]),
+            pairs: FastMap::from_iter([(1u64 << 32 | 2, 40)]),
             total: 1150.0,
         };
         assert!(m.cost(1, 2) < m.cost(1, 3));

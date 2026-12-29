@@ -23,6 +23,7 @@ if $task_engine; then
   : "${OREOREIME_ENGINE_CONFIG:?Run Scripts/configure-engine.py and set OREOREIME_ENGINE_CONFIG}"
   swift run -c release EngineContractTests --corpus Tests/Fixtures/conversion-corpus.json --output build/qa/engine-contract-tests.json
   swift run -c release EngineContractTests --corpus Tests/Fixtures/symbol-corpus.json --output build/qa/symbol-contract-tests.json
+  swift run -c release EngineContractTests --performance --output build/qa/performance-tests.json
   task_report="build/qa/quality-$(date +%Y%m%d-%H%M%S).json"
   swift run -c release EngineContractTests --quality --corpus Tests/Fixtures/quality-corpus.json --record-baseline --output "$task_report"
   print "Measured quality: $task_report. Use --baseline on subsequent runs to detect regressions."

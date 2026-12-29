@@ -19,7 +19,7 @@ def capture(args):
     from contracts import validate_word_ids
     from orthography import Orthography, compress
     from scorer import Scorer, mx
-    from worker import ranked, merge_symbols
+    from worker import neural_costs, ranked, merge_symbols
     config=json.loads(args.configuration.read_text())
     validate_word_ids(config['base_arguments'])
     mx.set_cache_limit(config['metal_cache_bytes'])
@@ -40,8 +40,8 @@ def capture(args):
                     line=process.stdout.readline()
                     if not line.startswith('OREOREIME:'):raise ValueError('Rust capture disconnected')
                     response=json.loads(line[10:]);alternatives=response['alternatives']
-                    neural=scorer.scores([a['surface'] for a in alternatives])
                     weights=config['long_weights'] if sum('ぁ'<=c<='ヿ' for c in reading)>config['short_length'] else config['short_weights']
+                    neural=neural_costs(scorer,alternatives,weights,config.get('neural_limit'))
                     candidates=ranked(alternatives,neural,weights,reading,orthography,config['orthography_temperature'],None if response.get('symbolCandidates') else config.get('consensus'))
                     candidates=merge_symbols(candidates,reading,response.get('symbolCandidates',[]),response.get('symbolWordPriority',0))
                     entries=sorted(((a['surface'],sum(x*y for x,y in zip([*a['features'],n],weights))) for a,n in zip(alternatives,neural)),key=lambda r:(r[1],r[0]))
@@ -188,6 +188,179 @@ def freeze_plan(args):
     args.output.write_text(json.dumps(plan,ensure_ascii=False,indent=2)+'\n')
 
 
+def percentile(values,fraction):
+    return sorted(values)[max(0,math.ceil(len(values)*fraction)-1)] if values else 0.0
+
+
+def resident_megabytes(pid):
+    output=subprocess.run(['ps','-o','rss=','-p',str(pid)],capture_output=True,text=True,check=True).stdout
+    return int(output)/1024
+
+
+def keystroke_prefixes(readings,sentences):
+    """Every prefix, in typing order, of evenly spaced sentences."""
+    if sentences<1 or not readings:return []
+    step=max(1,len(readings)//sentences)
+    return [(reading,length) for reading in readings[::step][:sentences] for length in range(1,len(reading)+1)]
+
+
+def shard(items,specification):
+    """Evenly spaced part INDEX of COUNT, so output checks can run in parallel."""
+    index,count=(int(v) for v in specification.split('/'))
+    if not 0<=index<count:raise ValueError('Shard must be INDEX/COUNT')
+    return items[index::count]
+
+
+def time_summary(rows):
+    return {stage:{'p50':percentile([r['ms'][stage] for r in rows],.5),'p95':percentile([r['ms'][stage] for r in rows],.95),
+                   'max':max(r['ms'][stage] for r in rows)} for stage in rows[0]['ms']} if rows else {}
+
+
+def startup_times(args,runs=3):
+    """Launch the production worker and time its first response."""
+    import sys
+    times=[]
+    for _ in range(runs):
+        started=time.perf_counter()
+        process=subprocess.Popen([sys.executable,str(Path(__file__).with_name('worker.py')),'--worker',str(args.worker),'--configuration',str(args.configuration)],
+                                 stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+        try:
+            process.stdin.write(json.dumps({'reading':'にほんご','limit':100},ensure_ascii=False)+'\n');process.stdin.flush()
+            if not process.stdout.readline().startswith('OREOREIME:'):raise ValueError('Worker failed to start')
+            times.append(1000*(time.perf_counter()-started))
+        finally:
+            process.stdin.close()
+            try:process.wait(timeout=5)
+            except subprocess.TimeoutExpired:process.kill();process.wait()
+    return times
+
+
+def profile(args):
+    """Record uncached per-stage latency and the complete output of every request."""
+    import os
+    from contracts import validate_word_ids
+    from orthography import Orthography
+    from scorer import Scorer, mx
+    from worker import neural_costs, ranked, merge_symbols, normalized
+    if args.output.exists():raise ValueError('Refusing overwrite')
+    config=json.loads(args.configuration.read_text())
+    validate_word_ids(config['base_arguments'])
+    report={'configuration':config,'configuration_sha256':digest(args.configuration),'worker_sha256':digest(args.worker),
+            'corpora_sha256':{path.stem:digest(path) for path in args.corpus},'startup_ms':startup_times(args),'suites':{}}
+    mx.set_cache_limit(config['metal_cache_bytes'])
+    scorer=Scorer(Path(config['model']))
+    orthography=Orthography(Path(config['orthography_model']),config['orthography_mode'])
+    process=subprocess.Popen([str(args.worker),*config['base_arguments'],'--trace'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+
+    def convert(reading):
+        key=normalized(reading)
+        t0=time.perf_counter()
+        process.stdin.write(json.dumps({'reading':reading,'limit':100},ensure_ascii=False)+'\n');process.stdin.flush()
+        line=process.stdout.readline()
+        if not line.startswith('OREOREIME:'):raise ValueError('Rust profile disconnected')
+        response=json.loads(line[10:]);alternatives=response['alternatives']
+        t1=time.perf_counter()
+        weights=config['long_weights'] if sum('ぁ'<=c<='ヿ' for c in key)>config['short_length'] else config['short_weights']
+        neural=neural_costs(scorer,alternatives,weights,config.get('neural_limit'))
+        t2=time.perf_counter()
+        symbols=response.get('symbolCandidates',[])
+        candidates=ranked(alternatives,neural,weights,key,orthography,config['orthography_temperature'],None if symbols else config.get('consensus'))
+        candidates=merge_symbols(candidates,key,symbols,response.get('symbolWordPriority',0))
+        t3=time.perf_counter()
+        search=hashlib.sha256(json.dumps(alternatives,ensure_ascii=False,sort_keys=True).encode()).hexdigest()
+        return {'candidates':candidates,'search_sha256':search,'pool':len(alternatives),
+                'ms':{'search':response['searchMilliseconds'],'rust':1000*(t1-t0),'neural':1000*(t2-t1),'rank':1000*(t3-t2),'total':1000*(t3-t0)}}
+
+    try:
+        convert('にほんご')
+        report['resident_mb_start']={'rust':resident_megabytes(process.pid),'python':resident_megabytes(os.getpid())}
+        suites={path.stem:[dict(id=i['id'],reading=i['reading'],accepted=i['accepted']) for i in json.loads(path.read_text())] for path in args.corpus}
+        if args.keystrokes:
+            longest=max(suites.values(),key=lambda items:percentile([len(i['reading']) for i in items],.5))
+            suites['keystrokes']=[dict(id=f'{reading}:{length}',reading=reading[:length],accepted=[]) for reading,length in
+                                  keystroke_prefixes([i['reading'] for i in longest],args.keystrokes)]
+        for name,items in suites.items():
+            items=shard(items,args.shard)
+            if not items:continue
+            rows=[{**item,**convert(item['reading'])} for item in items]
+            report['suites'][name]={'cases':len(rows),'latency':time_summary(rows),'rows':rows}
+            total=report['suites'][name]['latency']['total']
+            print(f"{name}: {len(rows)} cases, total p50 {total['p50']:.1f} ms, p95 {total['p95']:.1f} ms",flush=True)
+        report['resident_mb_end']={'rust':resident_megabytes(process.pid),'python':resident_megabytes(os.getpid())}
+    finally:
+        process.stdin.close()
+        try:process.wait(timeout=5)
+        except subprocess.TimeoutExpired:process.kill();process.wait()
+    args.output.parent.mkdir(parents=True,exist_ok=True)
+    args.output.write_text(json.dumps(report,ensure_ascii=False)+'\n')
+
+
+def compare_rows(before,after):
+    """Compare two profiles of the same requests, case by case."""
+    if [(r['id'],r['reading'],r['accepted']) for r in before]!=[(r['id'],r['reading'],r['accepted']) for r in after]:
+        raise ValueError('Profiles contain different requests')
+    def position(row):return next((i+1 for i,s in enumerate(row['candidates']) if s in row['accepted']),101)
+    pairs=list(zip(before,after));labelled=[(position(a),position(b),a['id']) for a,b in pairs if a['accepted']]
+    result={'cases':len(pairs),'same_search':sum(a['search_sha256']==b['search_sha256'] for a,b in pairs),
+            'same_candidates':sum(a['candidates']==b['candidates'] for a,b in pairs),
+            'same_top10':sum(a['candidates'][:10]==b['candidates'][:10] for a,b in pairs),
+            'same_top1':sum(a['candidates'][:1]==b['candidates'][:1] for a,b in pairs),
+            'changed_top1':[{'id':a['id'],'before':a['candidates'][0],'after':b['candidates'][0]} for a,b in pairs if a['candidates'][:1]!=b['candidates'][:1]]}
+    for limit in [1,10,100]:
+        result[f'top{limit}']=[sum(a<=limit for a,_,_ in labelled),sum(b<=limit for _,b,_ in labelled)]
+        result[f'losses_top{limit}']=[i for a,b,i in labelled if a<=limit<b]
+        result[f'gains_top{limit}']=[i for a,b,i in labelled if b<=limit<a]
+    return result
+
+
+def parity_failures(suites,exact,top1_agreement=.999,top1_drop=1,top100_drop=0):
+    """Return gate violations. Exact mode is for refactoring; otherwise the declared tolerances apply."""
+    if exact:
+        return [f"{name}: {r['cases']-min(r['same_search'],r['same_candidates'])} outputs differ" for name,r in suites.items()
+                if min(r['same_search'],r['same_candidates'])!=r['cases']]
+    failures=[]
+    labelled={name:r for name,r in suites.items() if name!='keystrokes'}
+    cases=sum(r['cases'] for r in labelled.values());same=sum(r['same_top1'] for r in labelled.values())
+    if cases and same/cases<top1_agreement:failures.append(f'top1 agreement {same}/{cases}')
+    for limit,allowed in [(1,top1_drop),(10,0),(100,top100_drop)]:
+        drop=sum(r[f'top{limit}'][0]-r[f'top{limit}'][1] for r in labelled.values())
+        if drop>allowed:failures.append(f'top{limit} accepted count fell by {drop}, allowed {allowed}')
+    return failures
+
+
+def load_profiles(paths):
+    """Combine shards made with one worker, configuration and corpus set."""
+    parts=[json.loads(p.read_text()) for p in paths];merged=parts[0]
+    for part in parts[1:]:
+        if any(part[k]!=merged[k] for k in ['worker_sha256','configuration_sha256','corpora_sha256']):raise ValueError('Shards come from different runs')
+        for name,suite in part['suites'].items():
+            merged['suites'].setdefault(name,{'rows':[]})['rows']+=suite['rows']
+    for suite in merged['suites'].values():
+        suite['rows'].sort(key=lambda r:r['id'])  # Shard counts may differ between runs.
+        if len({r['id'] for r in suite['rows']})!=len(suite['rows']):raise ValueError('Duplicate requests in shards')
+        suite['cases']=len(suite['rows']);suite['latency']=time_summary(suite['rows'])
+    return merged
+
+
+def parity(args):
+    if args.output.exists():raise ValueError('Refusing overwrite')
+    before,after=load_profiles(args.before),load_profiles(args.after)
+    if before['corpora_sha256']!=after['corpora_sha256'] or before['suites'].keys()!=after['suites'].keys():
+        raise ValueError('Profiles use different corpora')
+    suites={name:compare_rows(before['suites'][name]['rows'],after['suites'][name]['rows']) for name in before['suites']}
+    failures=parity_failures(suites,args.exact,args.top1_agreement,args.top1_drop,args.top100_drop)
+    for name,r in suites.items():
+        r['latency']={'before':before['suites'][name]['latency'],'after':after['suites'][name]['latency']}
+        a,b=(r['latency'][k]['total'] for k in ['before','after'])
+        print(f"{name}: same top1 {r['same_top1']}/{r['cases']}, top10 {r['same_top10']}, all {r['same_candidates']}, search {r['same_search']}; "
+              f"accepted top1 {r['top1']}, top10 {r['top10']}, top100 {r['top100']}; "
+              f"p50 {a['p50']:.1f}->{b['p50']:.1f} ms, p95 {a['p95']:.1f}->{b['p95']:.1f} ms")
+    report={'passed':not failures,'failures':failures,'exact':args.exact,'before_sha256':[digest(p) for p in args.before],'after_sha256':[digest(p) for p in args.after],'suites':suites}
+    args.output.write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
+    if failures:raise SystemExit('FAIL '+'; '.join(failures))
+    print('PASS')
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__);commands=p.add_subparsers(dest='command',required=True)
     c=commands.add_parser('capture');c.add_argument('--corpus',type=Path,nargs='+',required=True);c.add_argument('--configuration',type=Path,required=True);c.add_argument('--worker',type=Path,required=True);c.add_argument('--output',type=Path,required=True)
@@ -195,7 +368,9 @@ def main():
     c=commands.add_parser('check');c.add_argument('--capture',type=Path,nargs='+',required=True);c.add_argument('--plan',type=Path,required=True);c.add_argument('--selection',type=Path);c.add_argument('--output',type=Path,required=True)
     c=commands.add_parser('replay');c.add_argument('--capture',type=Path,nargs='+',required=True);c.add_argument('--configuration',type=Path,required=True);c.add_argument('--worker',type=Path,required=True);c.add_argument('--output',type=Path,required=True)
     c=commands.add_parser('plan');c.add_argument('--corpus',type=Path,nargs='+',required=True);c.add_argument('--output',type=Path,required=True)
-    args=p.parse_args();{'capture':capture,'screen':screen,'check':check,'replay':replay,'plan':freeze_plan}[args.command](args)
+    c=commands.add_parser('profile');c.add_argument('--corpus',type=Path,nargs='+',required=True);c.add_argument('--configuration',type=Path,required=True);c.add_argument('--worker',type=Path,required=True);c.add_argument('--output',type=Path,required=True);c.add_argument('--keystrokes',type=int,default=0,help='Also convert every prefix of this many sentences');c.add_argument('--shard',default='0/1',help='INDEX/COUNT; parallel shards are for output checks, not latency')
+    c=commands.add_parser('parity');c.add_argument('--before',type=Path,nargs='+',required=True);c.add_argument('--after',type=Path,nargs='+',required=True);c.add_argument('--output',type=Path,required=True);c.add_argument('--exact',action='store_true');c.add_argument('--top1-agreement',type=float,default=.999);c.add_argument('--top1-drop',type=int,default=1);c.add_argument('--top100-drop',type=int,default=0)
+    args=p.parse_args();{'profile':profile,'parity':parity,'capture':capture,'screen':screen,'check':check,'replay':replay,'plan':freeze_plan}[args.command](args)
 
 
 if __name__=='__main__':main()

@@ -95,6 +95,26 @@ class NeuralContractTests(unittest.TestCase):
         bracket=runtime.merge_symbols(['「','【','other'],'「',['「','『','【'],0)
         self.assertEqual(bracket,['「','『','【','other'])
 
+    def test_neural_limit_scores_only_the_best_and_estimates_the_rest(self):
+        runtime=load('worker.py')
+        class Recorder:
+            def __init__(self):self.requests=[]
+            def scores(self,texts):
+                self.requests.append(texts);return [10.0+len(self.requests[-1][i]) for i in range(len(texts))]
+        # Lexical cost sets the provisional order; feature 3 is character cost.
+        alternatives=[dict(surface=s,features=[lexical,0,0,character,0,0,0,0,0])
+                      for s,lexical,character in [('遅い',9,5.0),('良',1,8.0),('可',2,7.0)]]
+        weights=[1]+[0]*8+[1]
+        recorder=Recorder()
+        costs=runtime.neural_costs(recorder,alternatives,weights,2)
+        self.assertEqual(recorder.requests,[['良','可']])
+        # Offsets are 3 and 4; the upper median places the unscored path at 5+4.
+        self.assertEqual(costs,[9.0,11.0,11.0])
+        for limit in [None,3,128]:
+            recorder=Recorder()
+            self.assertEqual(runtime.neural_costs(recorder,alternatives,weights,limit),[12.0,11.0,11.0])
+            self.assertEqual(recorder.requests,[['遅い','良','可']])
+
     def test_runtime_consensus_reorders_only_existing_candidates(self):
         from types import SimpleNamespace
         runtime=load('worker.py')
