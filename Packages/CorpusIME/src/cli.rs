@@ -1,0 +1,56 @@
+//! What the program does: answer requests line by line, or measure a corpus.
+use crate::{
+    options::{argument, open},
+    protocol::{requests, respond},
+};
+use std::{
+    fs,
+    io::{self, Write},
+    path::Path,
+    time::Instant,
+};
+
+pub fn run(args: &[String]) -> Result<(), String> {
+    let mut engine = open(args)?;
+    if let Some(corpus) = argument(args, "--corpus") {
+        let items: Vec<serde_json::Value> =
+            serde_json::from_slice(&fs::read(corpus).map_err(|e| e.to_string())?)
+                .map_err(|e| e.to_string())?;
+        if items.is_empty() {
+            return Err("Empty corpus".into());
+        }
+        let output = argument(args, "--output").ok_or("--output required")?;
+        if Path::new(&output).exists() {
+            return Err("Refusing overwrite".into());
+        }
+        let mut rows = Vec::new();
+        let mut counts = [0; 3];
+        for item in items {
+            let reading = item["reading"].as_str().ok_or("Missing reading")?;
+            let start = Instant::now();
+            let (candidates, alternatives) = engine.candidates(reading, 100)?;
+            let elapsed = start.elapsed().as_secs_f64() * 1000.0;
+            let accepted = item["accepted"].as_array().ok_or("Missing labels")?;
+            for (i, k) in [1, 10, 100].iter().enumerate() {
+                counts[i] += usize::from(
+                    candidates
+                        .iter()
+                        .take(*k)
+                        .any(|s| accepted.iter().any(|v| v.as_str() == Some(s.as_str()))),
+                );
+            }
+            rows.push(serde_json::json!({"item":item,"candidates":candidates,"milliseconds":elapsed,"alternatives":if args.iter().any(|s|s=="--trace"){alternatives}else{Vec::new()}}));
+        }
+        fs::write(output,serde_json::to_vec(&serde_json::json!({"results":rows,"counts":counts,"weights":engine.weights,"beam":engine.beam,"pool":engine.pool,"engine":"corpus-ime-v5","external_engine_assets_used":false})).unwrap()).map_err(|e|e.to_string())?;
+        eprintln!("{} cases: {:?}", rows.len(), counts);
+    } else {
+        let trace = args.iter().any(|v| v == "--trace");
+        let input = io::BufReader::new(io::stdin());
+        for request in requests(input, engine.given_up.clone()) {
+            let payload = respond(&mut engine, request?, trace)?;
+            println!("OREOREIME:{payload}");
+            io::stdout().flush().map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}

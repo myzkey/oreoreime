@@ -11,15 +11,16 @@ let package = Package(
         .target(name: "Domain", path: "Packages/IMECore/Sources/Domain"),
         .target(name: "Application", dependencies: ["Domain"], path: "Packages/IMECore/Sources/Application"),
         .systemLibrary(name: "CSQLite", path: "Packages/IMECore/Sources/CSQLite"),
-        .target(name: "Infrastructure", dependencies: ["Domain", "Application", "CSQLite"], path: "Packages/IMECore/Sources/Infrastructure"),
+        .target(name: "Infrastructure", dependencies: ["Domain", "Application", "CSQLite"], path: "Packages/IMECore/Sources/Infrastructure", linkerSettings: [.linkedLibrary("sqlite3")]),
+        .target(name: "ProcessEngine", dependencies: ["Domain", "Application", "Infrastructure"], path: "Packages/IMECore/Sources/ProcessEngine"),
         .target(name: "Session", dependencies: ["Domain", "Application"], path: "Packages/IMECore/Sources/Session"),
         .target(name: "SettingsFeature", dependencies: ["Domain", "Application"], path: "Packages/IMECore/Sources/SettingsFeature"),
         .target(name: "SettingsUI", dependencies: ["Domain", "SettingsFeature"], path: "Packages/IMECore/Sources/SettingsUI"),
         .target(name: "Updating", dependencies: ["Application", .product(name: "Sparkle", package: "Sparkle")], path: "Packages/IMECore/Sources/Updating"),
-        .executableTarget(name: "InputMethod", dependencies: ["Domain", "Application", "Infrastructure", "Session", "SettingsFeature", "SettingsUI", "Updating"], path: "Apps/InputMethod", exclude: ["Info.plist"], linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]),
-        .executableTarget(name: "IMEProbe", dependencies: ["Domain", "Application", "Infrastructure"], path: "Tools/IMEProbe"),
-        .executableTarget(name: "EngineContractTests", dependencies: ["Domain", "Application", "Infrastructure", "Session", "CSQLite"], path: "Tests/EngineContractTests"),
+        .executableTarget(name: "InputMethod", dependencies: ["Domain", "Application", "Infrastructure", "ProcessEngine", "Session", "SettingsFeature", "SettingsUI", "Updating"], path: "Apps/InputMethod", exclude: ["Info.plist"], linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]),
+        .executableTarget(name: "IMEProbe", dependencies: ["Domain", "Application", "Infrastructure", "ProcessEngine"], path: "Tools/IMEProbe"),
+        .executableTarget(name: "EngineContractTests", dependencies: ["Domain", "Application", "Infrastructure", "ProcessEngine", "Session", "CSQLite"], path: "Tests/EngineContractTests"),
         .executableTarget(name: "SettingsUIContractTests", dependencies: ["Domain", "Application", "Infrastructure", "SettingsFeature", "SettingsUI"], path: "Tests/SettingsUIContractTests"),
-        .testTarget(name: "CoreTests", dependencies: ["Domain", "Application", "Infrastructure", "Session", "SettingsFeature", "Updating", "CSQLite"], path: "Tests/CoreTests")
+        .testTarget(name: "CoreTests", dependencies: ["Domain", "Application", "Infrastructure", "ProcessEngine", "Session", "SettingsFeature", "Updating", "CSQLite"], path: "Tests/CoreTests")
     ]
 )

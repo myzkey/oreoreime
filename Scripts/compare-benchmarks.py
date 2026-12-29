@@ -63,7 +63,9 @@ def regressions(before, after):
     for state in after['memory']:
         for process in state['processes']:
             previous = states.get((state['id'], process['name']))
-            for key in ['footprintBytes', 'peakFootprintBytes'] if previous else []:
+            # What the measuring program holds at the moment comes and goes.
+            keys = ['peakFootprintBytes'] if process['name'] == 'client' else ['footprintBytes', 'peakFootprintBytes']
+            for key in keys if previous else []:
                 was, now = previous[key], process[key]
                 if now > was * MEMORY[0] and now > was + MEMORY[1]:
                     problems.append(f"{state['id']}/{process['name']}: {key} {was >> 20} -> {now >> 20} MB")

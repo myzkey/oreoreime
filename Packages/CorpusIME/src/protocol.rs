@@ -1,0 +1,120 @@
+//! Requests and answers in JSON, the same for the command line and for `ffi`.
+use crate::{emoji, finish, names, normalize, symbols, Engine, CANCELLED};
+use serde::Deserialize;
+use std::{
+    io,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        mpsc, Arc,
+    },
+    time::Instant,
+};
+
+#[derive(Deserialize)]
+pub struct Request {
+    reading: String,
+    limit: usize,
+    #[serde(default)]
+    pub id: u64,
+    /// Asks for candidates in their last order, with phrases. Without it they
+    /// are still to be ranked.
+    #[serde(default, rename = "final")]
+    is_final: bool,
+    /// Asks for the readings of written text instead.
+    #[serde(default)]
+    written: bool,
+    /// Asks how natural these are next to the reading instead.
+    #[serde(default)]
+    among: Vec<String>,
+}
+/// Giving up a request arrives while it is being answered.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Message {
+    Cancel { cancel: u64 },
+    Request(Request),
+}
+/// Requests in order. Those given up are noted at once, on the reading thread.
+pub fn requests(
+    input: impl io::BufRead + Send + 'static,
+    given_up: Arc<AtomicU64>,
+) -> mpsc::Receiver<Result<Request, String>> {
+    let (sender, receiver) = mpsc::channel();
+    std::thread::spawn(move || {
+        for line in input.lines() {
+            let message = line
+                .map_err(|e| e.to_string())
+                .and_then(|l| serde_json::from_str(&l).map_err(|e| e.to_string()));
+            let request = match message {
+                Ok(Message::Cancel { cancel }) => {
+                    given_up.fetch_max(cancel, Ordering::Relaxed);
+                    continue;
+                }
+                Ok(Message::Request(request)) => Ok(request),
+                Err(error) => Err(error),
+            };
+            if sender.send(request).is_err() {
+                break;
+            }
+        }
+    });
+    receiver
+}
+fn answer(engine: &mut Engine, request: Request, trace: bool) -> Result<serde_json::Value, String> {
+    if engine.cancelled() {
+        return Err(CANCELLED.into());
+    }
+    if request.written {
+        let readings = engine.readings(&request.reading, request.limit)?;
+        return Ok(serde_json::json!({ "surfaces": readings }));
+    }
+    if !request.among.is_empty() {
+        let mut readings = request.among;
+        readings.insert(0, request.reading);
+        let (surfaces, costs): (Vec<_>, Vec<_>) = engine.compare(&readings)?.into_iter().unzip();
+        return Ok(serde_json::json!({ "surfaces": surfaces, "costs": costs }));
+    }
+    if request.is_final {
+        if !(1..=100).contains(&request.limit) {
+            return Err("Invalid candidate limit".into());
+        }
+        let (surfaces, alternatives) = engine.candidates(&request.reading, 100)?;
+        let mut surfaces = finish::ordered(surfaces, &normalize(&request.reading));
+        surfaces.truncate(request.limit);
+        let phrases = finish::phrases(&surfaces, &alternatives);
+        return Ok(serde_json::json!({ "surfaces": surfaces, "phrases": phrases }));
+    }
+    let start = Instant::now();
+    let (surfaces, alternatives) = engine.candidates(&request.reading, request.limit)?;
+    let elapsed = start.elapsed().as_secs_f64() * 1000.0;
+    if !trace {
+        return Ok(serde_json::json!({ "surfaces": surfaces }));
+    }
+    let reading = normalize(&request.reading);
+    Ok(serde_json::json!({
+        "surfaces": surfaces,
+        "alternatives": alternatives,
+        "searchMilliseconds": elapsed,
+        "nameSpellings": names::spellings(&reading),
+        "emojiCandidates": emoji::placed(&reading),
+        "symbolCandidates": symbols::candidates(&reading),
+        "symbolWordPriority": symbols::word_priority(&reading)
+    }))
+}
+/// The whole answer to a request. One that was given up is an answer too.
+pub fn respond(
+    engine: &mut Engine,
+    request: Request,
+    trace: bool,
+) -> Result<serde_json::Value, String> {
+    let id = request.id;
+    engine.request = id;
+    let mut payload = match answer(engine, request, trace) {
+        Err(e) if e == CANCELLED => serde_json::json!({ "surfaces": [], "cancelled": true }),
+        other => other?,
+    };
+    if id != 0 {
+        payload["id"] = id.into();
+    }
+    Ok(payload)
+}

@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 import Domain
 import Application
@@ -7,6 +6,9 @@ public typealias KeyModifiers = ShortcutModifiers
 
 public enum InputModeIndicator: String, Sendable { case hiragana, alphabetic }
 
+/// A key of a physical keyboard. The codes are those of macOS, which the shortcut
+/// settings store too; a host on another system translates its own to them, or
+/// uses `SessionCommand` and never deals with codes.
 public struct InputKey: Sendable {
     public let code: UInt16
     public let text: String?
@@ -17,9 +19,21 @@ public struct InputKey: Sendable {
     }
 }
 
+/// What the user wants, without saying which key or touch it came from.
+public enum SessionCommand: Sendable {
+    case type(String), deleteBackward, moveLeft, moveRight
+    case action(InputAction)
+}
+
+/// The place that text goes to. Everything optional is what a system may not
+/// tell; the session then leaves out what needs it and never guesses.
 @MainActor public protocol SessionClient: AnyObject {
+    /// Nothing is learned from an application that is not known.
     var applicationIdentifier: String? { get }
+    /// In a protected field nothing is shown unasked, and nothing is learned. A
+    /// system that cannot tell for this field has to answer true.
     var secureInput: Bool { get }
+    /// In the coordinates of the presenter, which finds a place itself without it.
     var caret: CGRect? { get }
     func setMarkedText(_ text: String, cursorUTF16: Int)
     /// Marked text divided into phrases, one of which may be being corrected.
@@ -198,6 +212,21 @@ public extension CandidatePresenting {
     public func hidePalettes() {
         if suggesting { suggestionsSuppressed = true; activity = .editing }
         panel.hide()
+    }
+    /// The same as the key that stands for it, whatever keys the user has chosen.
+    @discardableResult public func perform(_ command: SessionCommand, client: any SessionClient) -> Bool {
+        defer { onActivityChanged?() }
+        currentClient = client; if !active { activity = .editing }
+        let key = switch command {
+        // Text is not looked at by its key, so this is one that no keyboard has.
+        case .type(let text): InputKey(.max, text: text)
+        case .deleteBackward: InputKey(51)
+        case .moveLeft: InputKey(123)
+        case .moveRight: InputKey(124)
+        case .action(let action): action.standardKeys.first.map { InputKey($0.code, modifiers: $0.modifiers) } ?? InputKey(.max)
+        }
+        if restoring != nil { restoring?.keys.append(key); return true }
+        return handle(key, typed: key, client: client)
     }
     public func handle(_ event: InputKey?, client: (any SessionClient)?) -> Bool {
         defer { onActivityChanged?() }

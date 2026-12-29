@@ -1,0 +1,4 @@
+module COreoreIMECore {
+    header "../../../CorpusIME/include/oreoreime_core.h"
+    export *
+}

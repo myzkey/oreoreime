@@ -2,6 +2,7 @@ import Foundation
 import Domain
 import Application
 import Infrastructure
+import ProcessEngine
 
 struct CorpusItem: Decodable { let id: String; let roman: String; let reading: String; let surface: String }
 struct EngineCheck: Codable { let id: String; let passed: Bool; let detail: String; let milliseconds: Double }

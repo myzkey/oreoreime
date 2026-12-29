@@ -25,7 +25,7 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
                                                attributes: [.posixPermissions: 0o700])
         var handle: OpaquePointer?
-        guard sqlite3_open_v2(url.path, &handle, SQLITE_OPEN_CREATE | SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK,
+        guard url.withUnsafeFileSystemRepresentation({ sqlite3_open_v2($0, &handle, SQLITE_OPEN_CREATE | SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX, nil) }) == SQLITE_OK,
               let handle else {
             if let handle { sqlite3_close(handle) }; throw StorageError.unavailable
         }

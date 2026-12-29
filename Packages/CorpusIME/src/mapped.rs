@@ -1,24 +1,79 @@
 //! Read-only model files. They are mapped, not read: the system can drop their
 //! pages at any time and share them, so they do not count as memory in use.
 use crate::fast_hash::FastHasher;
-use std::{
-    ffi::{c_int, c_void},
-    fs,
-    hash::Hasher,
-    os::fd::AsRawFd,
-    path::Path,
-};
+use std::{ffi::c_void, fs, hash::Hasher, path::Path};
 
-extern "C" {
-    fn mmap(
-        address: *mut c_void,
-        length: usize,
-        protection: c_int,
-        flags: c_int,
-        file: c_int,
-        offset: i64,
-    ) -> *mut c_void;
-    fn munmap(address: *mut c_void, length: usize) -> c_int;
+/// Whole files, read-only. `map` never sees an empty file, and `unmap` gets
+/// exactly what `map` returned.
+#[cfg(unix)]
+mod system {
+    use std::{
+        ffi::{c_int, c_void},
+        fs::File,
+        os::fd::AsRawFd,
+    };
+    extern "C" {
+        fn mmap(
+            address: *mut c_void,
+            length: usize,
+            protection: c_int,
+            flags: c_int,
+            file: c_int,
+            offset: i64,
+        ) -> *mut c_void;
+        fn munmap(address: *mut c_void, length: usize) -> c_int;
+    }
+    pub fn map(file: &File, length: usize) -> Option<*mut c_void> {
+        // SAFETY: a new private, read-only mapping of an open file.
+        let address = unsafe { mmap(std::ptr::null_mut(), length, 1, 2, file.as_raw_fd(), 0) };
+        (address as isize != -1).then_some(address)
+    }
+    pub unsafe fn unmap(address: *mut c_void, length: usize) {
+        munmap(address, length);
+    }
+}
+#[cfg(windows)]
+mod system {
+    use std::{ffi::c_void, fs::File, os::windows::io::AsRawHandle, ptr::null};
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn CreateFileMappingW(
+            file: *mut c_void,
+            attributes: *const c_void,
+            protection: u32,
+            size_high: u32,
+            size_low: u32,
+            name: *const u16,
+        ) -> *mut c_void;
+        fn MapViewOfFile(
+            mapping: *mut c_void,
+            access: u32,
+            offset_high: u32,
+            offset_low: u32,
+            length: usize,
+        ) -> *mut c_void;
+        fn UnmapViewOfFile(address: *const c_void) -> i32;
+        fn CloseHandle(handle: *mut c_void) -> i32;
+    }
+    const PAGE_READONLY: u32 = 2;
+    const FILE_MAP_READ: u32 = 4;
+    pub fn map(file: &File, length: usize) -> Option<*mut c_void> {
+        // SAFETY: the file is open; the view keeps the mapping alive after its
+        // handle is closed.
+        unsafe {
+            let handle = file.as_raw_handle();
+            let mapping = CreateFileMappingW(handle, null(), PAGE_READONLY, 0, 0, null());
+            if mapping.is_null() {
+                return None;
+            }
+            let address = MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, length);
+            CloseHandle(mapping);
+            (!address.is_null()).then_some(address)
+        }
+    }
+    pub unsafe fn unmap(address: *mut c_void, _length: usize) {
+        UnmapViewOfFile(address);
+    }
 }
 
 pub struct MappedFile {
@@ -31,16 +86,13 @@ unsafe impl Sync for MappedFile {}
 impl MappedFile {
     pub fn open(path: &Path) -> Result<Self, String> {
         let file = fs::File::open(path).map_err(|e| e.to_string())?;
-        let length = file.metadata().map_err(|e| e.to_string())?.len() as usize;
+        let length = file.metadata().map_err(|e| e.to_string())?.len();
+        let length = usize::try_from(length).map_err(|_| "Model file too large")?;
         if length == 0 {
             return Err("Empty model file".into());
         }
-        // SAFETY: read-only private mapping of the whole open file. Engine files
-        // are only ever replaced, never changed in place.
-        let address = unsafe { mmap(std::ptr::null_mut(), length, 1, 2, file.as_raw_fd(), 0) };
-        if address as isize == -1 {
-            return Err("Mapping a model file failed".into());
-        }
+        // Engine files are only ever replaced, never changed in place.
+        let address = system::map(&file, length).ok_or("Mapping a model file failed")?;
         Ok(Self { address, length })
     }
     pub fn bytes(&self) -> &[u8] {
@@ -51,9 +103,7 @@ impl MappedFile {
 impl Drop for MappedFile {
     fn drop(&mut self) {
         // SAFETY: mapped in `open` with this length, and unmapped once.
-        unsafe {
-            munmap(self.address, self.length);
-        }
+        unsafe { system::unmap(self.address, self.length) }
     }
 }
 

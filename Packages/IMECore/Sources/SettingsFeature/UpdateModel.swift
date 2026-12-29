@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(Combine)
 import Combine
+#endif
 import Application
 
 @MainActor public final class UpdateModel: ObservableObject {
