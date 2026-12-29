@@ -24,6 +24,9 @@ public struct ConversionService: Sendable {
         }.map {
             Candidate(key: $0.key, span: TextSpan(count: normalized.count), engineRank: 100)
         } : []
+        let calculated = try Calculation.result(of: normalized).map {
+            [Candidate(key: try CandidateKey(reading: normalized, surface: $0), span: TextSpan(count: normalized.count), engineRank: 100)]
+        } ?? []
         var pool: [Candidate] = []
         for limit in [30, 60, 100] {
             pool = try await engine.candidates(reading: normalized, limit: limit)
@@ -31,10 +34,18 @@ public struct ConversionService: Sendable {
                 Candidate(key: $0.key, span: TextSpan(count: normalized.count), engineRank: 100, isDictionary: true)
             }
             pool += remembered
-            let ranked = RankingPolicy.rank(pool, snapshot: snapshot)
+            let ranked = Self.offeringCalculation(in: RankingPolicy.rank(pool + calculated, snapshot: snapshot))
             if ranked.count >= 9 || limit == 100 { return ConversionResult(candidates: ranked, policyRevision: snapshot.revision) }
         }
         return ConversionResult(candidates: [], policyRevision: snapshot.revision)
+    }
+    /// Right below the expression, which stays the default. A pinned result is
+    /// already first.
+    private static func offeringCalculation(in ranked: [Candidate]) -> [Candidate] {
+        guard let index = ranked.firstIndex(where: \.key.isCalculation), index > 1 else { return ranked }
+        var result = ranked
+        result.insert(result.remove(at: index), at: 1)
+        return result
     }
 }
 

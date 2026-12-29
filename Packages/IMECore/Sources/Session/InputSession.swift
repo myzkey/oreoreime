@@ -365,7 +365,7 @@ public extension CandidatePresenting {
         guard canPreview || canSuggest, !composer.text.isEmpty else { return }
         // Incomplete roman syllables stay editable; convert only the settled prefix.
         let prefix = composer.text.hasSuffix("n") ? composer.committedText : String(composer.text.reversed().drop(while: { $0.isASCII && $0.isLetter }).reversed())
-        guard !prefix.isEmpty, prefix.count <= 256, !prefix.allSatisfy(\.isASCII),
+        guard !prefix.isEmpty, prefix.count <= 256, !prefix.allSatisfy(\.isASCII) || Calculation.result(of: prefix) != nil,
             canPreview && liveConversion() == .always || prefix == composer.committedText else { return }
         let revision = gate.revision
         liveTask = Task { @MainActor [weak self] in
@@ -401,7 +401,7 @@ public extension CandidatePresenting {
         let app = client.applicationIdentifier, secure = client.secureInput
         commitLiteral(client)
         guard refused, let store, let kana = try? CandidateKey(reading: reading, surface: reading) else { return }
-        perform { _ in try? await store.recordConfirmation(kana, application: app, secure: secure) }
+        perform { session in await session.learn(kana, application: app, secure: secure) }
     }
     private func leaveSelection(keepPreview: Bool = false, keepPanel: Bool = false) {
         liveTask?.cancel(); liveTask = nil
@@ -587,7 +587,7 @@ public extension CandidatePresenting {
                     session.leaveSelection(); session.updateMarked(client); session.scheduleLive(); return
                 }
                 session.reset(); client.insertText(text)
-                if source == candidate.key.reading { try? await store.recordConfirmation(candidate.key, application: app, secure: secure) }
+                if source == candidate.key.reading { await session.learn(candidate.key, application: app, secure: secure) }
             } catch {
                 guard session.gate.accepts(revision) else { return }
                 session.leaveSelection(); session.updateMarked(client)
@@ -635,7 +635,7 @@ public extension CandidatePresenting {
                     client.insertText(confirmed.map(\.key.surface).joined())
                     session.showPhrase()
                     for event in queued { _ = session.handle(event, client: client) }
-                    for (key, passedOver) in learned { try? await store.recordConfirmation(key, passedOver: passedOver, application: app, secure: secure) }
+                    for (key, passedOver) in learned { await session.learn(key, passedOver: passedOver, application: app, secure: secure) }
                     return
                 }
                 let queued = session.continuationInput ?? []
@@ -646,7 +646,7 @@ public extension CandidatePresenting {
                 for event in queued { _ = session.handle(event, client: client) }
                 // insertText has no acknowledgement in IMK; this is its API boundary.
                 if !deletingLastCharacter {
-                    for (key, passedOver) in learned { try? await store.recordConfirmation(key, passedOver: passedOver, application: app, secure: secure) }
+                    for (key, passedOver) in learned { await session.learn(key, passedOver: passedOver, application: app, secure: secure) }
                 }
             } catch {
                 guard session.current(revision) else { return }
@@ -657,6 +657,10 @@ public extension CandidatePresenting {
                 session.message = "ルールを読み込めません。Enterで読みを確定"; session.render()
             }
         }
+    }
+    private func learn(_ key: CandidateKey, passedOver: [CandidateKey] = [], application: String?, secure: Bool) async {
+        guard !key.isCalculation else { return }
+        try? await store?.recordConfirmation(key, passedOver: passedOver, application: application, secure: secure)
     }
     /// Only what was offered above the choice counts as passed over: words below
     /// it may never have been seen. An emoji is an extra, not a correction.
