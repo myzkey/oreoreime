@@ -36,7 +36,7 @@ import Infrastructure
         let h = try SessionFixture(); await h.convert()
         h.press(48); h.press(48); #expect(h.session.selected == 2 && h.client.inserted.isEmpty)
         h.press(48, modifiers: .shift); #expect(h.session.selected == 1 && h.client.marked.last?.text == "候補2")
-        h.press(48, modifiers: .shift); h.press(48, modifiers: .shift); #expect(h.session.selected == 19)
+        h.press(48, modifiers: .shift); h.press(48, modifiers: .shift); #expect(h.session.selected == 20)
     }
     @Test func tabEntersSuggestionsAndThenMovesOn() async throws {
         let h = try SessionFixture(automaticSuggestionsEnabled: { true }); h.type("soshiki"); await h.session.waitForIdle()

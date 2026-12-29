@@ -17,7 +17,8 @@ public struct ConversionService: Sendable {
     public init(engine: any ConversionEngine, store: any PolicySnapshotReading, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil) {
         self.engine = engine; self.store = store; self.clock = clock; self.addresses = addresses
     }
-    public func convert(_ reading: String) async throws -> ConversionResult {
+    /// `typed` are the keys behind the reading, offered as they are.
+    public func convert(_ reading: String, typed: String? = nil) async throws -> ConversionResult {
         let normalized = try CandidateKey(reading: reading, surface: reading).reading
         let snapshot = try await store.snapshot()
         // Personal confirmations remain useful when a replacement engine no
@@ -38,6 +39,7 @@ public struct ConversionService: Sendable {
                 Candidate(key: try CandidateKey(reading: normalized, surface: $1), span: TextSpan(count: normalized.count), engineRank: 100 + $0)
             }
         }
+        let latin = try offered(typed.map { [$0] } ?? [])
         let momentary = try offered(made), faces = try offered(Kaomoji.candidates(for: normalized))
         var pool: [Candidate] = []
         for limit in [30, 60, 100] {
@@ -50,6 +52,14 @@ public struct ConversionService: Sendable {
             if ranked.count >= 9 || limit == 100 {
                 var shown = Self.offering(faces, at: Kaomoji.place(for: normalized), in: ranked, snapshot: snapshot)
                 shown = Self.offering(momentary, at: direct.isEmpty ? 3 : 1, in: shown, snapshot: snapshot)
+                if let typed = latin.first, !ranked.isEmpty {
+                    // Letters left over mean that this was not Japanese. Otherwise the
+                    // last place of the first page, so that it always has the same number.
+                    let place = normalized.contains { $0.isASCII && $0.isLetter } ? 1 : typed.key.surface.count <= 16 ? 7 : shown.count
+                    // The engine may know the word too, further down.
+                    if let known = shown.firstIndex(where: { $0.key == typed.key }), known > place { shown.remove(at: known) }
+                    shown = Self.offering(latin, at: place, in: shown, snapshot: snapshot)
+                }
                 return ConversionResult(candidates: shown, policyRevision: snapshot.revision)
             }
         }
@@ -62,7 +72,7 @@ public struct ConversionService: Sendable {
         let new = extra.filter { !known.contains($0.key) && !snapshot.isBlocked($0.key) }
         func pinned(_ candidate: Candidate) -> Bool { snapshot.rules[candidate.key].map { $0.enabled && $0.kind == .pin } ?? false }
         var result = ranked
-        result.insert(contentsOf: new.filter { !pinned($0) }, at: min(index, ranked.count))
+        result.insert(contentsOf: new.filter { !pinned($0) }, at: min(index, result.count))
         return new.filter(pinned) + result
     }
 }

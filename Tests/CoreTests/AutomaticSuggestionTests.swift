@@ -18,7 +18,7 @@ import Infrastructure
         _ = session.handle(InputKey(0, text: "soshiki"), client: client)
         await session.waitForIdle()
         #expect(session.suggesting && !session.selecting && panel.visible && panel.suggestionMode)
-        #expect(panel.candidates.count == 20 && client.marked.last?.text == "そしき")
+        #expect(panel.candidates.count == 21 && client.marked.last?.text == "そしき")
         #expect(client.inserted.isEmpty)
         #expect(await store.confirmations.isEmpty)
     }

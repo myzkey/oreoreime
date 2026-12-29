@@ -10,6 +10,7 @@ public struct RomanComposer: CompositionEditing {
     public var text: String { value.text }
     public var committedText: String { value.committedText }
     public var typedText: String { value.typedText }
+    public func typedText(in range: Range<Int>) -> String? { value.typedText(in: range) }
     public var cursorUTF16: Int { value.cursorUTF16 }
     public mutating func insert(_ text: String) { value.use(table()); value.insert(text) }
     public mutating func deleteBackward() { value.deleteBackward() }

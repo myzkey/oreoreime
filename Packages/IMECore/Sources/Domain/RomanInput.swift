@@ -7,7 +7,8 @@ public struct RomanInput {
     private var characters: [Character] = []
     /// Keys behind each character. A kana spelled by several characters keeps
     /// its keys on the first one; nil marks the characters that continue it.
-    private var sources: [String?] = []
+    private struct Source { var keys: String?; var guessed = false }
+    private var sources: [Source] = []
     private var cursor = 0
     private var nasalCarry: Int?
     private var table: CompiledRomanTable
@@ -16,7 +17,17 @@ public struct RomanInput {
     public mutating func use(_ table: CompiledRomanTable) { if characters.isEmpty { self.table = table } }
     public var text: String { String(characters) }
     public var committedText: String { text.hasSuffix("n") ? String(text.dropLast()) + "ん" : text }
-    public var typedText: String { sources.compactMap { $0 }.joined() }
+    public var typedText: String { sources.compactMap(\.keys).joined() }
+    /// The keys that were really typed for some of the characters. Nil when an
+    /// edit left only a guess, or when the keys no longer spell the characters.
+    public func typedText(in range: Range<Int>) -> String? {
+        guard range.lowerBound >= 0, range.upperBound <= characters.count, !range.isEmpty,
+              !sources[range].contains(where: \.guessed) else { return nil }
+        let keys = sources[range].compactMap(\.keys).joined()
+        var again = RomanInput(table: table); again.insert(keys)
+        let text = String(characters[range])
+        return again.text == text || again.committedText == (range.upperBound == characters.count && text.hasSuffix("n") ? String(text.dropLast()) + "ん" : text) ? keys : nil
+    }
     public var cursorUTF16: Int { String(characters.prefix(cursor)).utf16.count }
 
     public mutating func insert(_ value: String) {
@@ -24,15 +35,15 @@ public struct RomanInput {
             var start = cursor
             while start > 0, Self.isRoman(characters[start - 1]) { start -= 1 }
             var pending = String(characters[start..<cursor])
-            var keys = sources[start..<cursor].map { $0 ?? "" }
+            var keys = sources[start..<cursor].map { $0.keys ?? "" }
             // The second "n" already belongs to the preceding ん.
             if nasalCarry == cursor, "aiueoy".contains(character) { pending += "n"; keys.append("") }
             nasalCarry = nil
             pending.append(character); keys.append(String(character))
             let converted = table.convert(Array(pending))
             characters.replaceSubrange(start..<cursor, with: converted.output)
-            sources.replaceSubrange(start..<cursor, with: converted.spans.flatMap { span -> [String?] in
-                [keys[span.input].joined()] + Array(repeating: nil, count: span.output - 1)
+            sources.replaceSubrange(start..<cursor, with: converted.spans.flatMap { span -> [Source] in
+                [Source(keys: keys[span.input].joined())] + Array(repeating: Source(), count: span.output - 1)
             })
             cursor = start + converted.output.count
             if converted.carry { nasalCarry = cursor }
@@ -43,10 +54,10 @@ public struct RomanInput {
         guard cursor > 0 else { return }
         cursor -= 1
         var first = cursor, end = cursor + 1
-        while sources[first] == nil { first -= 1 }
-        while end < sources.count, sources[end] == nil { end += 1 }
+        while sources[first].keys == nil { first -= 1 }
+        while end < sources.count, sources[end].keys == nil { end += 1 }
         // Part of a multi-character kana is going; respell what remains.
-        if end - first > 1 { for i in first..<end { sources[i] = table.spelling(characters[i]) } }
+        if end - first > 1 { for i in first..<end { sources[i] = Source(keys: table.spelling(characters[i]), guessed: true) } }
         characters.remove(at: cursor); sources.remove(at: cursor)
     }
     public mutating func removeFirst(_ count: Int) {
@@ -54,7 +65,7 @@ public struct RomanInput {
         let count = min(max(0, count), characters.count)
         // Respell a kana whose keys go away with its first character.
         var next = count
-        while next < sources.count, sources[next] == nil { sources[next] = table.spelling(characters[next]); next += 1 }
+        while next < sources.count, sources[next].keys == nil { sources[next] = Source(keys: table.spelling(characters[next]), guessed: true); next += 1 }
         characters.removeFirst(count); sources.removeFirst(count); cursor = max(0, cursor - count)
     }
     public mutating func move(_ delta: Int) {
