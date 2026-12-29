@@ -27,6 +27,7 @@ public struct CandidateShortcut: Codable, Equatable, Sendable {
         guard !modifiers.intersection([.control,.option,.command]).isEmpty || modifiers == .shift && [UInt16(51),117].contains(code) else { return .modifierRequired }
         if modifiers == .control, [UInt16(45),35,4,38,40,15,9].contains(code) { return .reserved }
         if modifiers == [.control,.option], code == 35 { return .reserved }
+        if modifiers == [.control,.shift], code == 15 { return .reserved }
         if modifiers.contains(.command), [UInt16(12),13,4,46].contains(code) { return .reserved }
         return nil
     }

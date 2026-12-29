@@ -18,6 +18,7 @@ mod kana;
 mod language_model;
 mod names;
 mod phrases;
+mod readings;
 mod symbols;
 use fast_hash::FastMap;
 use language_model::LanguageModel;
@@ -1350,6 +1351,9 @@ impl Engine {
 struct Request {
     reading: String,
     limit: usize,
+    /// Asks for the readings of written text instead.
+    #[serde(default)]
+    written: bool,
 }
 fn argument(args: &[String], flag: &str) -> Option<String> {
     args.iter()
@@ -1462,6 +1466,12 @@ fn run() -> Result<(), String> {
         for line in io::stdin().lock().lines() {
             let request: Request = serde_json::from_str(&line.map_err(|e| e.to_string())?)
                 .map_err(|e| e.to_string())?;
+            if request.written {
+                let readings = engine.readings(&request.reading, request.limit)?;
+                println!("OREOREIME:{}", serde_json::json!({ "surfaces": readings }));
+                io::stdout().flush().map_err(|e| e.to_string())?;
+                continue;
+            }
             let start = Instant::now();
             let (surfaces, alternatives) = engine.candidates(&request.reading, request.limit)?;
             let elapsed = start.elapsed().as_secs_f64() * 1000.0;
@@ -1747,6 +1757,21 @@ mod tests {
         .unwrap();
         fs::write(f.path.join("matrix.bin"), [0, 0]).unwrap();
         assert!(Engine::open(&f.path, weights(), 32, 100).is_err());
+    }
+    #[test]
+    fn readings_are_found_from_the_spelling() {
+        let f = fixture("INSERT INTO lexicon VALUES('かんじ','漢字',1,1,1,0,1),('かんじ','感じ',1,1,1,0,2),('おとこじ','漢字',1,1,9,0,1),('を','を',1,1,1,0,3),('かく','書く',1,1,1,0,4);");
+        let e = Engine::open(&f.path, weights(), 32, 100).unwrap();
+        let read = |text: &str| e.readings(text, 5).unwrap();
+        assert_eq!(read("漢字を書く"), ["かんじをかく", "おとこじをかく"]);
+        assert_eq!(e.readings("漢字", 1).unwrap(), ["かんじ"]);
+        // Characters outside the dictionary stay as they are, except for kanji.
+        assert_eq!(read("ABCを書く、カナ!")[0], "ABCをかく、かな!");
+        assert!(read("鬱を書く").is_empty());
+        for text in ["".to_owned(), "a\0".into(), "漢".repeat(101)] {
+            assert!(e.readings(&text, 5).is_err());
+        }
+        assert!(e.readings("漢字", 0).is_err());
     }
     #[test]
     fn protocol_rejects_invalid_input_without_search() {

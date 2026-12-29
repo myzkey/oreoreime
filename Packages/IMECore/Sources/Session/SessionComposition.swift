@@ -16,6 +16,7 @@ struct SessionComposition: CompositionEditing {
     mutating func insert(_ text: String) {
         if latin != nil { latin?.insert(text) } else { kana.insert(text) }
     }
+    mutating func load(_ text: String) { latin = nil; kana.load(text) }
     mutating func deleteBackward() {
         if latin != nil {
             latin?.deleteBackward()

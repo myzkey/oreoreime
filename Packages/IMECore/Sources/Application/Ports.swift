@@ -12,6 +12,8 @@ public protocol CompositionEditing {
     func typedText(in range: Range<Int>) -> String?
     var cursorUTF16: Int { get }
     mutating func insert(_ text: String)
+    /// Start over with text that is already in its final form.
+    mutating func load(_ text: String)
     mutating func deleteBackward()
     /// Drop the beginning, which has been confirmed on its own.
     mutating func removeFirst(_ count: Int)
@@ -21,6 +23,7 @@ public protocol CompositionEditing {
 
 public extension CompositionEditing {
     var typedText: String { text }
+    mutating func load(_ text: String) { clear(); insert(text) }
     func typedText(in range: Range<Int>) -> String? { nil }
 }
 

@@ -13,13 +13,14 @@ public struct RomanComposer: CompositionEditing {
     public func typedText(in range: Range<Int>) -> String? { value.typedText(in: range) }
     public var cursorUTF16: Int { value.cursorUTF16 }
     public mutating func insert(_ text: String) { value.use(table()); value.insert(text) }
+    public mutating func load(_ text: String) { value.clear(); value.use(table()); value.load(text) }
     public mutating func deleteBackward() { value.deleteBackward() }
     public mutating func removeFirst(_ count: Int) { value.removeFirst(count) }
     public mutating func move(_ delta: Int) { value.move(delta) }
     public mutating func clear() { value.clear() }
 }
 
-struct WorkerRequest: Codable { let reading: String; let limit: Int }
+struct WorkerRequest: Codable { let reading: String; let limit: Int; var written: Bool? = nil }
 struct WorkerResponse: Codable {
     /// How many characters of the reading a phrase covers, and its spelling.
     struct Phrase: Codable {
@@ -76,9 +77,24 @@ public actor EngineAdapter: ConversionEngine {
     public func candidates(reading: String, limit: Int) async throws -> [Domain.Candidate] {
         guard reading.count <= 256 else { throw EngineError.inputTooLong }
         guard !reading.isEmpty, (1...100).contains(limit) else { throw EngineError.invalidRequest }
+        return try exchange(WorkerRequest(reading: reading, limit: limit)) { response in
+            try response.surfaces.enumerated().map { rank, surface in
+                Domain.Candidate(key: try CandidateKey(reading: reading, surface: surface),
+                                 span: TextSpan(count: reading.count), engineRank: rank,
+                                 phrases: response.phrases(at: rank, reading: reading))
+            }
+        }
+    }
+    public func readings(of text: String, limit: Int) async throws -> [String] {
+        // The worker counts code points.
+        guard text.unicodeScalars.count <= 100 else { throw EngineError.inputTooLong }
+        guard !text.isEmpty, !text.contains("\0"), (1...100).contains(limit) else { throw EngineError.invalidRequest }
+        return try exchange(WorkerRequest(reading: text, limit: limit, written: true)) { $0.surfaces }
+    }
+    private func exchange<Value>(_ request: WorkerRequest, _ value: (WorkerResponse) throws -> Value) throws -> Value {
         do {
             if worker?.isRunning != true { try start() }
-            var data = try JSONEncoder().encode(WorkerRequest(reading: reading, limit: limit)); data.append(10)
+            var data = try JSONEncoder().encode(request); data.append(10)
             try input?.write(contentsOf: data)
             let deadline = ProcessInfo.processInfo.systemUptime + responseTimeout
             var scannedBytes = 0
@@ -94,13 +110,9 @@ public actor EngineAdapter: ConversionEngine {
                     let prefix = Data("OREOREIME:".utf8)
                     guard line.starts(with: prefix) else { continue } // Discard upstream debug output locally.
                     guard let response = try? JSONDecoder().decode(WorkerResponse.self, from: line.dropFirst(prefix.count)),
-                          response.surfaces.count <= limit, response.surfaces.allSatisfy({ !$0.isEmpty }) else { throw EngineError.invalidResponse }
+                          response.surfaces.count <= request.limit, response.surfaces.allSatisfy({ !$0.isEmpty }) else { throw EngineError.invalidResponse }
                     preparationFailed = false
-                    return try response.surfaces.enumerated().map { rank, surface in
-                        Domain.Candidate(key: try CandidateKey(reading: reading, surface: surface),
-                                         span: TextSpan(count: reading.count), engineRank: rank,
-                                         phrases: response.phrases(at: rank, reading: reading))
-                    }
+                    return try value(response)
                 }
                 scannedBytes = buffered.count
                 guard let output else { throw EngineError.disconnected }

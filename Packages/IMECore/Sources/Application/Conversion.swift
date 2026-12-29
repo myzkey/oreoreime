@@ -3,6 +3,11 @@ import Domain
 
 public protocol ConversionEngine: Sendable {
     func candidates(reading: String, limit: Int) async throws -> [Candidate]
+    /// How written text may be read, likeliest first; none when that is not known.
+    func readings(of text: String, limit: Int) async throws -> [String]
+}
+public extension ConversionEngine {
+    func readings(of text: String, limit: Int) async throws -> [String] { [] }
 }
 public struct ConversionResult: Sendable {
     public let candidates: [Candidate]
@@ -17,6 +22,18 @@ public struct ConversionService: Sendable {
     private let loanwords: (any LoanwordLookup)?
     public init(engine: any ConversionEngine, store: any PolicySnapshotReading, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil) {
         self.engine = engine; self.store = store; self.clock = clock; self.addresses = addresses; self.loanwords = loanwords
+    }
+    /// Readings of written text, for converting it again. How the user has written
+    /// or registered it before says more than the dictionary.
+    public func readings(of text: String) async throws -> [String] {
+        let written = text.precomposedStringWithCanonicalMapping
+        let snapshot = try await store.snapshot()
+        let chosen = snapshot.useLearning ? snapshot.statistics.values.filter { $0.key.surface == written && $0.positiveCount > 0 } : []
+        let own = snapshot.dictionary.map(\.key).filter { $0.surface == written }.map(\.reading)
+            + chosen.sorted { ($1.positiveCount, $0.key.reading) < ($0.positiveCount, $1.key.reading) }.map(\.key.reading)
+        let known = try await engine.readings(of: written, limit: 5)
+        var seen = Set<String>()
+        return (own + known).filter { seen.insert($0).inserted }
     }
     /// `typed` are the keys behind the reading, offered as they are.
     public func convert(_ reading: String, typed: String? = nil) async throws -> ConversionResult {

@@ -16,7 +16,7 @@ public struct RomanInput {
     /// A composition keeps the table it was started with.
     public mutating func use(_ table: CompiledRomanTable) { if characters.isEmpty { self.table = table } }
     public var text: String { String(characters) }
-    public var committedText: String { text.hasSuffix("n") ? String(text.dropLast()) + "ん" : text }
+    public var committedText: String { text.hasSuffix("n") && sources.last?.guessed == false ? String(text.dropLast()) + "ん" : text }
     public var typedText: String { sources.compactMap(\.keys).joined() }
     /// The keys that were really typed for some of the characters. Nil when an
     /// edit left only a guess, or when the keys no longer spell the characters.
@@ -48,6 +48,11 @@ public struct RomanInput {
             cursor = start + converted.output.count
             if converted.carry { nasalCarry = cursor }
         }
+    }
+    /// Text that nobody typed here, so its letters are not romaji.
+    public mutating func load(_ value: String) {
+        characters = Array(value); cursor = characters.count; nasalCarry = nil
+        sources = characters.map { Source(keys: table.spelling($0), guessed: true) }
     }
     public mutating func deleteBackward() {
         nasalCarry = nil

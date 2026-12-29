@@ -6,44 +6,6 @@ import Application
 import Infrastructure
 @testable import Session
 
-/// A document that behaves like an application's text field.
-@MainActor private final class DocumentClient: SessionClient {
-    var applicationIdentifier: String? = "test.document"
-    var secureInput = false
-    var caret: CGRect? = CGRect(x: 100, y: 200, width: 1, height: 18)
-    var document = NSMutableString(string: "前文後文")
-    var selection = NSRange(location: 2, length: 0)
-    var marked: NSRange?
-    var replaces = true, tellsMarked = true, tellsSelection = true
-    /// How many questions are answered before an edit becomes visible.
-    var lag = 0
-    private var stale: (NSRange, String, Int)?
-    var plain: String { document as String }
-    var selectedRange: NSRange? {
-        guard tellsSelection else { return nil }
-        if let (old, _, left) = stale, left > 0 { stale?.2 = left - 1; return old }
-        return selection
-    }
-    var markedRange: NSRange? { tellsMarked ? marked : nil }
-    func text(in range: NSRange) -> String? { NSMaxRange(range) <= document.length ? document.substring(with: range) : nil }
-    private func put(_ text: String, _ target: NSRange) -> NSRange {
-        stale = (selection, plain, lag)
-        document.replaceCharacters(in: target, with: text)
-        return NSRange(location: target.location, length: text.utf16.count)
-    }
-    func setMarkedText(_ text: String, cursorUTF16: Int) {
-        let range = put(text, marked ?? selection)
-        marked = text.isEmpty ? nil : range; selection = NSRange(location: range.location + cursorUTF16, length: 0)
-    }
-    func insertText(_ text: String) {
-        let range = put(text, marked ?? selection); marked = nil; selection = NSRange(location: NSMaxRange(range), length: 0)
-    }
-    func replace(_ range: NSRange, withMarkedText text: String, cursorUTF16: Int) {
-        if replaces { selection = range }
-        setMarkedText(text, cursorUTF16: cursorUTF16)
-    }
-}
-
 @MainActor @Suite("直前の確定の取り消し") struct UndoConfirmationTests {
     @MainActor private final class Fixture {
         let client = DocumentClient(), presenter = TestPresenter(), store = SessionStore(), session: InputSession

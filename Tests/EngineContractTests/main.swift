@@ -56,6 +56,11 @@ if CommandLine.arguments.contains("--engine-worker") {
         let restarted = try await engine.candidates(reading: first.reading, limit: 30)
         checks.append(EngineCheck(id: "ENG10", passed: restarted.contains { $0.key.surface == first.surface },
             detail: "Explicit worker shutdown is followed by a successful fresh worker launch", milliseconds: milliseconds(start)))
+        start = ContinuousClock.now
+        let sentence = try await engine.readings(of: "この件は日本語で書いた", limit: 5), several = try await engine.readings(of: "方", limit: 5)
+        let after = try await engine.candidates(reading: first.reading, limit: 30)
+        checks.append(EngineCheck(id: "ENG11", passed: sentence.first == "このけんはにほんごでかいた" && several.prefix(2) == ["かた", "ほう"] && after == restarted,
+            detail: "Written text gives its readings, and conversion goes on as before", milliseconds: milliseconds(start)))
         await engine.shutdown()
         let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try encoder.encode(checks).write(to: URL(fileURLWithPath: args[outputIndex + 1]), options: .atomic)
