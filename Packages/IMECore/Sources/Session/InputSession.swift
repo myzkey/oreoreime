@@ -113,9 +113,14 @@ public extension CandidatePresenting {
         var range: NSRange? { start.map { NSRange(location: $0, length: text.utf16.count) } }
     }
     private var confirmed: Confirmed?
+    /// Text of the client that is being converted again. It comes back unless
+    /// something else is confirmed.
+    private struct Reconversion { let text: String, readings: [String]; var index = 0 }
+    private var reconversion: Reconversion?
     /// Keys typed while the client is replacing the confirmed text.
     private var restoring: (id: UUID, keys: [InputKey])?
     private static let undoConfirmation = CandidateShortcut(code: 51, modifiers: .control)
+    private static let reconvert = CandidateShortcut(code: 15, modifiers: [.control, .shift])
     private(set) var candidates: [Candidate] = []
     private(set) var selected = 0
     /// Set while the phrases of the selected candidate are corrected one by one;
@@ -162,22 +167,22 @@ public extension CandidatePresenting {
         defer { onActivityChanged?() }
         // Activation is an explicit session boundary. Remote proxy replacement
         // during handle() is not: IMK may create a fresh proxy for each event.
-        if active, let previous = currentClient, !composer.text.isEmpty { commitLiteral(previous) }
+        if active, let previous = currentClient, !composer.text.isEmpty { settle(previous) }
         reset(); confirmed = nil; restoring = nil; currentClient = client; activity = .editing
     }
     public func deactivate() {
         defer { onActivityChanged?() }
-        if let client = currentClient, !composer.text.isEmpty { commitLiteral(client) }
+        if let client = currentClient, !composer.text.isEmpty { settle(client) }
         reset(); confirmed = nil; restoring = nil; activity = .inactive; currentClient = nil
     }
     public func commitComposition() {
         defer { onActivityChanged?() }
-        if let client = currentClient, !composer.text.isEmpty { commitLiteral(client) }
+        if let client = currentClient, !composer.text.isEmpty { settle(client) }
     }
     public func selectInputMode(_ value: InputBehaviorMode, client: (any SessionClient)? = nil) {
         defer { onActivityChanged?() }
         if let client { currentClient = client }
-        if let client = currentClient, !composer.text.isEmpty { commitLiteral(client) }
+        if let client = currentClient, !composer.text.isEmpty { settle(client) }
         else { reset() }
         confirmed = nil
         mode = value == .direct ? .direct : .hiragana
@@ -255,6 +260,10 @@ public extension CandidatePresenting {
                 panel.scrollPage(key == 121 ? 1 : -1); return true
             }
         }
+        if event.code == Self.reconvert.code, event.modifiers == Self.reconvert.modifiers, mode == .hiragana {
+            if reconversion != nil { readDifferently(client); return true }
+            if composer.text.isEmpty { return reconvertSelection(client) }
+        }
         if modifiers == .control, key == 36 || key == 76, let phrases, selecting {
             // Keys typed before this finishes belong to what remains.
             continuationInput = []
@@ -287,6 +296,7 @@ public extension CandidatePresenting {
                 gate.invalidate(); pending = nil; confirmationToken = nil; phrases = nil
                 candidates = origin.candidates; selected = origin.selected; message = nil; render(); return true
             }
+            if reconversion != nil { settle(client); return true }
             if selecting || suggesting || (liveConversion() == .always && !liveSuppressed && (liveCandidate != nil || liveTask != nil || busy)) || (liveConversion() == .learned && liveText != nil) {
                 let shown = liveConversion() == .learned && !selecting && liveText != nil ? liveCandidate?.key : nil
                 leaveSelection(); declined = shown; liveSuppressed = true; suggestionsSuppressed = true; updateMarked(client) }
@@ -316,7 +326,7 @@ public extension CandidatePresenting {
             if selecting {
                 confirmCandidate(client, deletingLastCharacter: true); return true
             }
-            leaveSelection(keepPanel: automaticSuggestionsEnabled()); composer.deleteBackward(); suggestionsSuppressed = false; if composer.text.isEmpty { liveSuppressed = false }; updateMarked(client); scheduleLive(); return true
+            leaveSelection(keepPanel: automaticSuggestionsEnabled()); composer.deleteBackward(); suggestionsSuppressed = false; if composer.text.isEmpty { liveSuppressed = false; reconversion = nil }; updateMarked(client); scheduleLive(); return true
         default: break
         }
         guard let text = event.text, !text.isEmpty,
@@ -503,8 +513,20 @@ public extension CandidatePresenting {
         reset()
         composer = last.composer; candidates = last.candidates; selected = last.selected; phrases = last.phrases
         activity = .selecting
-        let shown = markedText, id = UUID(), earlier = Array(actions.values)
-        restoring = (id, [])
+        let earlier = Array(actions.values)
+        restoring = (UUID(), [])
+        take(range, of: last.text, client: client) { session in
+            session.render()
+            if session.candidates.isEmpty { session.requestConversion() }
+            for action in earlier { await action.value }
+            try? await session.store?.withdrawConfirmations(last.learned)
+        }
+    }
+    /// Turn part of the client's text into the composition set up here. Keys wait
+    /// until it is there; when the client does not do it, its text stays.
+    private func take(_ range: NSRange, of text: String, client: any SessionClient, then: @escaping @MainActor (InputSession) async -> Void) {
+        guard let id = restoring?.id else { return }
+        let shown = markedText
         client.replace(range, withMarkedText: shown, cursorUTF16: markedCursorUTF16)
         perform { session in
             var replaced: Bool?
@@ -517,17 +539,58 @@ public extension CandidatePresenting {
             }
             guard let keys = session.restoring?.keys, session.restoring?.id == id else { return }
             session.restoring = nil
-            if replaced ?? (shown == last.text || client.text(in: range) != last.text) {
-                session.render()
-                if session.candidates.isEmpty { session.requestConversion() }
-                for action in earlier { await action.value }
-                try? await session.store?.withdrawConfirmations(last.learned)
+            if replaced ?? (shown == text || client.text(in: range) != text) {
+                await then(session)
             } else {
                 // The client put the reading beside the text instead: take it out.
                 session.reset(); client.setMarkedText("", cursorUTF16: 0)
             }
             for key in keys { _ = session.handle(key, client: client) }
         }
+    }
+    /// Convert the client's selected text again. Without a usable selection the
+    /// key is left to the client.
+    private func reconvertSelection(_ client: any SessionClient) -> Bool {
+        guard let store, !client.secureInput, let range = client.selectedRange, range.length > 0, range.length <= 200,
+              let text = client.text(in: range), text.utf16.count == range.length, text.unicodeScalars.count <= 100,
+              !text.unicodeScalars.contains(where: { CharacterSet.controlCharacters.union(.newlines).contains($0) }) else { return false }
+        let id = UUID(), application = client.applicationIdentifier
+        restoring = (id, [])
+        perform { session in
+            let service = ConversionService(engine: session.engine, store: store)
+            let readings = (try? await service.readings(of: text)) ?? []
+            guard session.restoring?.id == id else { return }
+            guard let first = readings.first, let original = Self.original(text, reading: first),
+                  !client.secureInput, client.applicationIdentifier == application, client.selectedRange == range, client.text(in: range) == text else {
+                let keys = session.restoring?.keys ?? []
+                session.restoring = nil
+                for key in keys { _ = session.handle(key, client: client) }
+                return
+            }
+            session.reconversion = Reconversion(text: text, readings: readings)
+            session.composer.load(first); session.candidates = [original]; session.activity = .selecting
+            session.take(range, of: text, client: client) { $0.render(); $0.requestConversion() }
+        }
+        return true
+    }
+    private static func original(_ text: String, reading: String) -> Candidate? {
+        (try? CandidateKey(reading: reading, surface: text)).map { Candidate(key: $0, span: TextSpan(count: $0.reading.count), engineRank: 0) }
+    }
+    /// 「方」 may be 「かた」 or 「ほう」: go on to the next reading.
+    private func readDifferently(_ client: any SessionClient) {
+        guard var again = reconversion else { return }
+        again.index = (again.index + 1) % again.readings.count
+        let reading = again.readings[again.index]
+        guard let original = Self.original(again.text, reading: reading) else { return }
+        leaveSelection(); reconversion = again
+        composer.load(reading); candidates = [original]; activity = .selecting
+        render(); requestConversion()
+    }
+    /// What was not confirmed by the user is committed as it stands, except that
+    /// text being converted again goes back to what it was.
+    private func settle(_ client: any SessionClient) {
+        guard let original = reconversion?.text else { commitLiteral(client); return }
+        reset(); client.insertText(original)
     }
     private func leaveSelection(keepPreview: Bool = false, keepPanel: Bool = false) {
         liveTask?.cancel(); liveTask = nil
@@ -537,7 +600,7 @@ public extension CandidatePresenting {
         if active { activity = .editing }; candidates = []; selected = 0; phrases = nil; message = nil; if !keepPanel { panel.hide() }
     }
     private func reset() {
-        leaveSelection(); liveSuppressed = false; suggestionsSuppressed = false; composer.clear()
+        leaveSelection(); liveSuppressed = false; suggestionsSuppressed = false; composer.clear(); reconversion = nil
         if mode != .direct { mode = .hiragana }
     }
     private func commitLiteral(_ client: any SessionClient, learning keys: [CandidateKey] = []) {
@@ -672,6 +735,11 @@ public extension CandidatePresenting {
                 }
                 let previous = candidates.indices.contains(selected) ? candidates[selected].id : nil
                 candidates = result.candidates
+                // The text as it was stays first, whatever its usual place is.
+                if let original = reconversion.flatMap({ Self.original($0.text, reading: request.reading) }), !policy.isBlocked(original.key) {
+                    let known = candidates.first { $0.key == original.key }
+                    candidates.removeAll { $0.key == original.key }; candidates.insert(known ?? original, at: 0)
+                }
                 selected = previous.flatMap { id in candidates.firstIndex { $0.id == id } } ?? 0
                 render()
             } catch {
@@ -763,7 +831,7 @@ public extension CandidatePresenting {
                 if onlyThroughFocus, let confirmed = session.phrases?.removeConfirmed() {
                     let learned = session.confirmations(confirmed, whole: nil)
                     let queued = session.continuationInput ?? []
-                    session.confirmationToken = nil; session.continuationInput = nil
+                    session.confirmationToken = nil; session.continuationInput = nil; session.reconversion = nil
                     session.composer.removeFirst(confirmed.map(\.key.reading.count).reduce(0, +))
                     client.insertText(confirmed.map(\.key.surface).joined())
                     session.showPhrase()
@@ -773,7 +841,9 @@ public extension CandidatePresenting {
                 }
                 let queued = session.continuationInput ?? []
                 let text = session.chosenText ?? candidate.key.surface
-                let learned = session.phrases.map { session.confirmations($0.phrases, whole: $0) } ?? [(candidate.key, session.passedOver())]
+                // Leaving the text as it was says nothing about it.
+                let unchanged = session.reconversion?.text == text
+                let learned = unchanged ? [] : session.phrases.map { session.confirmations($0.phrases, whole: $0) } ?? [(candidate.key, session.passedOver())]
                 if !deletingLastCharacter { session.panel.finish() }
                 let state = deletingLastCharacter ? nil : session.confirmable(client)
                 session.reset()

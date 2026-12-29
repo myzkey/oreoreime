@@ -144,6 +144,15 @@ def main():
                 raise ValueError('Invalid reading')
             if type(limit) is not int or not 1 <= limit <= 100:
                 raise ValueError('Invalid candidate limit')
+            if request.get('written') is True:
+                # Readings of written text need no ranking: pass the answer on.
+                worker.stdin.write(json.dumps({'reading': reading, 'limit': limit, 'written': True}, ensure_ascii=False) + '\n')
+                worker.stdin.flush()
+                response = worker.stdout.readline()
+                if not response.startswith('OREOREIME:'):
+                    raise RuntimeError('Rust worker disconnected')
+                print(response, end='', flush=True)
+                continue
             key = normalized(reading)
             if key in cache:
                 result = cache.pop(key)
