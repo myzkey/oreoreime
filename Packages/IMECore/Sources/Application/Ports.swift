@@ -75,7 +75,32 @@ public struct DictionaryImportResult: Sendable {
     public let skipped: Int
     public init(added: Int, updated: Int = 0, skipped: Int) { self.added = added; self.updated = updated; self.skipped = skipped }
 }
+public struct LearningPreferences: Equatable, Sendable {
+    public let enabled: Bool
+    public let applications: Set<String>
+    public let everywhere: Bool
+    public let useSaved: Bool
+    public init(enabled: Bool, applications: Set<String>, everywhere: Bool, useSaved: Bool) {
+        self.enabled = enabled; self.applications = applications; self.everywhere = everywhere; self.useSaved = useSaved
+    }
+}
+/// Everything to bring back at once. What is nil stays as it is.
+public struct RestoreRequest: Sendable {
+    public let entries: [DictionaryEntry]
+    public let rules: [CandidateRule]
+    public let statistics: [CandidateStatistics]?
+    public let learning: LearningPreferences?
+    public let replacing: Bool
+    /// On a conflict, the incoming record wins instead of the stored one.
+    public let preferringIncoming: Bool
+    public init(entries: [DictionaryEntry], rules: [CandidateRule], statistics: [CandidateStatistics]?, learning: LearningPreferences?, replacing: Bool, preferringIncoming: Bool) {
+        self.entries = entries; self.rules = rules; self.statistics = statistics; self.learning = learning
+        self.replacing = replacing; self.preferringIncoming = preferringIncoming
+    }
+}
 public protocol SettingsStore: PolicyStore {
+    /// All or nothing: after a failure everything is as it was.
+    func restore(_ request: RestoreRequest) async throws
     func settingsSnapshot() async throws -> SettingsSnapshot
     func saveEntry(_ entry: DictionaryEntry) async throws
     /// Atomic append. Existing entries keep their ID, and their annotation too

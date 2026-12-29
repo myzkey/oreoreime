@@ -67,13 +67,44 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
     }
     public func learningPreferences() -> (enabled: Bool, applications: Set<String>) { (learningEnabled, allowedApplications) }
     public func setLearning(enabled: Bool, applications: Set<String>, everywhere: Bool, useSaved: Bool) throws {
-        try transaction {
-            try Self.execute(db, "INSERT OR REPLACE INTO preferences VALUES('learningEnabled',?)", [enabled ? "1" : "0"])
-            try Self.execute(db, "INSERT OR REPLACE INTO preferences VALUES('allowedApplications',?)", [applications.sorted().joined(separator: "\n")])
-            try Self.execute(db, "INSERT OR REPLACE INTO preferences VALUES('learnsEverywhere',?)", [everywhere ? "1" : "0"])
-            try Self.execute(db, "INSERT OR REPLACE INTO preferences VALUES('useLearning',?)", [useSaved ? "1" : "0"])
+        let learning = LearningPreferences(enabled: enabled, applications: applications, everywhere: everywhere, useSaved: useSaved)
+        try transaction { try writeLearning(learning) }
+        adopt(learning)
+    }
+    private func writeLearning(_ learning: LearningPreferences) throws {
+        for (key, value) in [("learningEnabled", learning.enabled ? "1" : "0"), ("allowedApplications", learning.applications.sorted().joined(separator: "\n")),
+                             ("learnsEverywhere", learning.everywhere ? "1" : "0"), ("useLearning", learning.useSaved ? "1" : "0")] {
+            try Self.execute(db, "INSERT OR REPLACE INTO preferences VALUES(?,?)", [key, value])
         }
-        learningEnabled = enabled; allowedApplications = applications; learnsEverywhere = everywhere
+    }
+    private func adopt(_ learning: LearningPreferences) {
+        learningEnabled = learning.enabled; allowedApplications = learning.applications; learnsEverywhere = learning.everywhere
+    }
+    public func restore(_ request: RestoreRequest) throws {
+        let stored = request.replacing ? PolicySnapshot() : cache
+        try transaction {
+            if request.replacing {
+                for table in ["user_dictionary", "candidate_rules"] { try Self.execute(db, "DELETE FROM \(table)") }
+                if request.statistics != nil { for table in ["candidate_statistics", "candidate_passed_over"] { try Self.execute(db, "DELETE FROM \(table)") } }
+            }
+            for entry in request.entries {
+                try Self.execute(db, "INSERT INTO user_dictionary VALUES(?,?,?,?) ON CONFLICT(reading,surface) DO \(request.preferringIncoming ? "UPDATE SET annotation=excluded.annotation" : "NOTHING")",
+                    [entry.id.uuidString, entry.key.reading, entry.key.surface, entry.annotation])
+            }
+            for rule in request.rules where request.preferringIncoming || stored.rules[rule.key] == nil { try writeRule(rule) }
+            for incoming in request.statistics ?? [] {
+                // The larger count, so that restoring twice changes nothing.
+                let known = stored.statistics[incoming.key], identity = [incoming.key.reading, incoming.key.surface]
+                let chosen = max(known?.positiveCount ?? 0, incoming.positiveCount)
+                if chosen > 0 { try Self.execute(db, "INSERT OR REPLACE INTO candidate_statistics VALUES(?,?,?)", identity + [String(chosen)]) }
+                if known == nil, incoming.negativeCount > 0 {
+                    try Self.execute(db, "INSERT OR REPLACE INTO candidate_passed_over VALUES(?,?,?)", identity + [String(min(Self.passedOverLimit, incoming.negativeCount))])
+                }
+            }
+            if let learning = request.learning { try writeLearning(learning) }
+        }
+        if let learning = request.learning { adopt(learning) }
+        undo = nil; journal = []
     }
     public func setRule(_ rule: CandidateRule) throws {
         let previous = Array(cache.rules.values)
