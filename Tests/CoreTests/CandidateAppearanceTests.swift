@@ -11,6 +11,9 @@ import Domain
         preferences.set(0.4, forKey: CandidateAppearance.transparencyKey)
         preferences.set(false, forKey: CandidateAppearance.animationKey)
         #expect(CandidateAppearance(preferences: preferences) == CandidateAppearance(transparency: 0.4, animates: false))
+        #expect(!CandidateAppearance(preferences: preferences).horizontal)
+        preferences.set(true, forKey: CandidateAppearance.horizontalKey)
+        #expect(CandidateAppearance(preferences: preferences).horizontal)
         preferences.set("invalid", forKey: CandidateAppearance.transparencyKey)
         #expect(CandidateAppearance(preferences: preferences).transparency == 1)
     }

@@ -59,7 +59,6 @@ public extension SessionClient {
     func selectionMatches(_ index: Int) -> Bool
     func selectLineIndex(_ line: Int) -> Int?
     func scrollPage(_ delta: Int)
-    func toggleLayout()
     func setShortcuts(_ value: CandidateShortcuts)
 }
 
@@ -67,7 +66,6 @@ public extension CandidatePresenting {
     func setSuggestionMode(_ suggesting: Bool) {}
     func setPhrases(_ phrases: [String], focus: Int?) {}
     func scrollPage(_ delta: Int) {}
-    func toggleLayout() {}
     func finish() { hide() }
     func setShortcuts(_ value: CandidateShortcuts) {}
 }
@@ -299,10 +297,7 @@ public extension CandidatePresenting {
                 composer.insert(" "); updateMarked(client); return true
             }
             if suggesting { promoteSuggestions(); if candidates.isEmpty { requestConversion() }; render() }
-            else if selecting {
-                if key == 48 { panel.toggleLayout() }
-                else { moveSelection(modifiers.contains(.shift) ? -1 : 1) }
-            }
+            else if selecting { moveSelection(modifiers.contains(.shift) ? -1 : 1) }
             else { leaveSelection(); activity = .selecting; requestConversion(); render() }
             return true
         case 125, 126:

@@ -39,7 +39,6 @@ import Infrastructure
     var candidates: [Candidate] = []
     var selected = 0
     var pageStart = 0
-    var layoutChanges = 0
     var pageMoves: [Int] = []
     var visible = false
     var mismatch = false
@@ -66,7 +65,6 @@ import Infrastructure
         guard !candidates.isEmpty else { return }
         pageStart = min(max(0, pageStart / 8 + delta), (candidates.count - 1) / 8) * 8
     }
-    func toggleLayout() { layoutChanges += 1 }
     func click(_ index: Int) { selected = index; onChoose?(index) }
 }
 

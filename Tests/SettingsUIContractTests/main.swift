@@ -261,7 +261,7 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         check("SETUI44", node("settings.history.configure") != nil && node("settings.learning.reset-all")?.isAccessibilityEnabled() == false,
               "Empty history offers learning settings and disables clear all")
         dismiss(learning)
-        let looks = [CandidateAppearance.transparencyKey, CandidateAppearance.animationKey]
+        let looks = [CandidateAppearance.transparencyKey, CandidateAppearance.animationKey, CandidateAppearance.horizontalKey]
         let oldLooks = looks.map { UserDefaults.standard.object(forKey: $0) }
         looks.forEach { UserDefaults.standard.removeObject(forKey: $0) }
         let looksWindow = present(.appearance, model: model); await settle()
@@ -272,7 +272,7 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
                 .appendingPathComponent("settings-ui-tests/appearance-\(appearance.rawValue).png")
             try bitmap.representation(using: .png, properties: [:])?.write(to: imageURL)
         }
-        let sampleVisible = node("settings.panel.preview") != nil
+        let sampleVisible = node("settings.panel.preview") != nil && node("settings.panel.horizontal") != nil
         let slider = node("settings.panel.transparency"), lowered = slider?.accessibilityPerformDecrement() != nil; await settle()
         let animationToggled = press("settings.panel.animation"); await settle()
         let look = CandidateAppearance(preferences: .standard)

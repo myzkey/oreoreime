@@ -51,7 +51,7 @@ public enum SettingsSection: String, CaseIterable, Identifiable {
         case .history: "確定した読み・表記と、その確定回数を確認します。"
         case .privacy: "入力操作と、データの保存について。"
         case .typing: "キーを打ったときに出るかなと記号を選びます。"
-        case .appearance: "候補パネルの透け具合と動きを選びます。"
+        case .appearance: "候補パネルの透け具合・並べ方・動きを選びます。"
         case .updates: "更新をダウンロードし、都合のよいときに適用します。"
         }
     }
@@ -87,6 +87,7 @@ public struct SettingsView: View {
     @AppStorage(LiveConversionMode.key) private var liveConversion = LiveConversionMode(preferences: .standard)
     @AppStorage(CandidateAppearance.transparencyKey) private var panelTransparency = CandidateAppearance.defaultTransparency
     @AppStorage(CandidateAppearance.animationKey) private var panelAnimation = true
+    @AppStorage(CandidateAppearance.horizontalKey) private var panelHorizontal = false
     @AppStorage(CandidateShortcuts.preferenceKey) private var shortcutPreferences = ""
     @State private var shortcutError = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -583,7 +584,7 @@ public struct SettingsView: View {
     }
     private var appearanceView: some View {
         SettingsPage {
-            PanelPreview(transparency: panelTransparency, animates: panelAnimation)
+            PanelPreview(transparency: panelTransparency, animates: panelAnimation, horizontal: panelHorizontal)
             SettingsCard(title: "候補パネル") {
                 HStack(spacing: 14) {
                     Text("透明度").fontWeight(.medium)
@@ -592,6 +593,15 @@ public struct SettingsView: View {
                         .labelsHidden().accessibilityIdentifier("settings.panel.transparency")
                     Text(panelTransparency, format: .percent.precision(.fractionLength(0)))
                         .monospacedDigit().foregroundStyle(.secondary).frame(width: 46, alignment: .trailing)
+                }
+                Divider()
+                HStack {
+                    Text("候補の並べ方").fontWeight(.medium)
+                    Spacer()
+                    Picker("候補の並べ方", selection: $panelHorizontal) {
+                        Text("縦").tag(false)
+                        Text("横").tag(true)
+                    }.labelsHidden().pickerStyle(.segmented).fixedSize().accessibilityIdentifier("settings.panel.horizontal")
                 }
                 Divider()
                 SettingsToggleRow(title: "アニメーション", detail: "候補の表示・選択・ページ送り・確定などをなめらかに動かします。macOSの「視差効果を減らす」がオンのときは動きません。",
@@ -656,13 +666,13 @@ public struct SettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             SettingsCard(title: "基本のキー操作") {
-                SettingsKeyRow(title: "変換・次の候補", keys: ["Space"])
+                SettingsKeyRow(title: "変換・次の候補", keys: ["Space", "Tab"])
+                SettingsKeyRow(title: "前の候補", keys: ["⇧Space", "⇧Tab"])
                 SettingsKeyRow(title: "候補を移動", keys: ["↑", "↓", "⌃P", "⌃N"])
                 SettingsKeyRow(title: "直す文節を選ぶ", keys: ["←", "→"])
                 SettingsKeyRow(title: "文節の長さを変える", keys: ["⇧←", "⇧→"])
                 SettingsKeyRow(title: "選んだ文節までを確定", keys: ["⌃Return"])
                 SettingsKeyRow(title: "一覧のページ送り", keys: ["⇧↑", "⇧↓", "Page Up", "Page Down"])
-                SettingsKeyRow(title: "候補の縦・横表示", keys: ["Tab"])
                 SettingsKeyRow(title: "表示中の候補を確定", keys: ["1 – 8"])
                 SettingsKeyRow(title: "表示中の候補を選択", keys: ["クリック"])
                 SettingsKeyRow(title: "確定", keys: ["Return"])

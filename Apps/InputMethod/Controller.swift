@@ -125,7 +125,6 @@ private final class ModeObservation: @unchecked Sendable {
     func selectionMatches(_ index: Int) -> Bool { panel.selectionMatches(index) }
     func selectLineIndex(_ line: Int) -> Int? { panel.selectLineIndex(line) }
     func scrollPage(_ delta: Int) { panel.scrollPage(delta) }
-    func toggleLayout() { panel.toggleLayout() }
 }
 
 @MainActor @objc(OreoreInputController) final class OreoreInputController: IMKInputController, @unchecked Sendable {
