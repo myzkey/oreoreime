@@ -17,6 +17,7 @@ for task_locale in Resources/*.lproj; do
     ditto "$task_locale" "$task_app/Contents/Resources/${task_locale:t}"
 done
 cp Data/postal-codes.tsv "$task_app/Contents/Resources/postal-codes.tsv"
+cp Data/loanwords.tsv "$task_app/Contents/Resources/loanwords.tsv"
 mkdir -p "$task_app/Contents/Resources/Engine"
 cp Packages/CorpusIME/target/release/oreoreime-corpus "$task_app/Contents/Resources/Engine/"
 for task_module in worker.py model.py scorer.py orthography.py contracts.py reranking.py; do

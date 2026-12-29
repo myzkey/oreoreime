@@ -7,7 +7,7 @@
 | Sparkle 2.11.1 | MITおよび同梱素材の通知。[完全な通知](Sparkle.txt)。固定版は`Package.resolved`。 |
 | Rustの依存クレート | `Packages/CorpusIME/Cargo.lock`で固定。[各クレートの宣言と完全な通知](rust/manifest.json)。 |
 | NWJC公開surface 1-gram | CC BY 4.0。National Institute for Japanese Language and Linguistics (2020), NWJC-n-gram (2014-4Q data)。[配布元の通知](https://raw.githubusercontent.com/masayu-a/NWJC/dec7481bf3d038b28885f7837776d767cf2aa39c/NWJC-n-gram/00README.md)、[ライセンス](https://creativecommons.org/licenses/by/4.0/)。頻度を読み・表記ごとに集計して利用。 |
-| 公式UniDic 2025.12 | 配布元が認めるBSDの選択肢を使用。[選択条件と著作権](unidic-cwj-202512/COPYING)、[BSD本文](unidic-cwj-202512/BSD)。元の通知一式を保持。辞書を独自のSQLite形式と接続コスト行列に変換。 |
+| 公式UniDic 2025.12 | 配布元が認めるBSDの選択肢を使用。[選択条件と著作権](unidic-cwj-202512/COPYING)、[BSD本文](unidic-cwj-202512/BSD)。元の通知一式を保持。辞書を独自のSQLite形式と接続コスト行列に変換。外来語の語源表記のうち英語のものを、`Data/loanwords.tsv`として同梱。 |
 | 日本語Wikipedia `20231101.ja` shard 0 | 日本語Wikipediaの執筆者に帰属。[配布データカード](https://huggingface.co/datasets/wikimedia/wikipedia)はCC BY-SA 3.0 / GFDLを記載。[Wikimediaの案内](https://dumps.wikimedia.org/legal.html)はCC BY-SA 4.0 / GFDLを記載。出典・帰属と継承条件を保持し、無条件のデータとは扱わない。[CC BY-SA 3.0本文](CC-BY-SA-3.0.txt)。文章から独自の文字・語言語モデルを学習。 |
 | Unicode CLDR 48 日本語アノテーション / Emoji 16.0 | Unicode License V3。[著作権と本文](Unicode-3.0.txt)。絵文字の名前・キーワードをUniDicでひらがなの読みに直し、`Data/emoji.tsv`として同梱。 |
 | 日本郵便 郵便番号データ | 日本郵便は著作権を主張せず、自由な配布を認めています（[説明](https://www.post.japanpost.jp/zipcode/dl/utf-readme.html)）。町域名の注記を除き、`Data/postal-codes.tsv`として同梱。 |
