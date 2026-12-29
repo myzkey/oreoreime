@@ -34,6 +34,7 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
     func accessibilityIdentifier() -> String? { object("accessibilityIdentifier") as? String }
     func accessibilityLabel() -> String? { object("accessibilityLabel") as? String }
     func accessibilityPerformPress() -> Bool { bool("accessibilityPerformPress") }
+    func accessibilityPerformDecrement() -> Bool { bool("accessibilityPerformDecrement") }
     func isAccessibilityEnabled() -> Bool { bool("isAccessibilityEnabled") }
     func setAccessibilityValue(_ text: String) -> Bool {
         let control = (value as? NSTextField) ?? (value as? NSCell)?.controlView as? NSTextField
@@ -198,19 +199,20 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         for entry in model.snapshot.dictionary { try await store.removeEntry(entry.id) }
         await model.reload()
         let learning = present(.learning, model: model); await settle()
-        check("SETUI12", node("settings.learning.enabled") != nil && node("settings.learning.save") != nil && !model.learning, "Learning opens OFF with native controls")
+        check("SETUI12", node("settings.learning.enabled") != nil && node("settings.learning.save") != nil && model.learning && model.learnsEverywhere && node("settings.learning.add") == nil, "Learning opens ON for every application")
         check("SETUI18", node("settings.learning.save")?.isAccessibilityEnabled() == false && !model.learningDirty, "Unchanged preferences cannot be saved again")
+        let narrowed = press("settings.learning.everywhere"); _ = await wait { node("settings.learning.add") != nil }
         let picked = press("settings.learning.add")
         let pickedState = await wait { model.applicationIDs == ["test.selected-app"] && model.learningDirty }
-        check("SETUI19", picked && pickedState && node("settings.learning.unsaved") != nil, "Application picker updates only the draft and exposes unsaved state")
+        check("SETUI19", narrowed && picked && pickedState && node("settings.learning.unsaved") != nil, "Application picker updates only the draft and exposes unsaved state")
         let discarded = press("settings.learning.discard"); await settle()
-        check("SETUI20", discarded && model.applicationIDs.isEmpty && !model.learningDirty && node("settings.learning.save")?.isAccessibilityEnabled() == false, "Discard restores persisted preferences and disables save")
-        let toggled = press("settings.learning.enabled")
+        check("SETUI20", discarded && model.learnsEverywhere && model.applicationIDs.isEmpty && !model.learningDirty && node("settings.learning.save")?.isAccessibilityEnabled() == false, "Discard restores persisted preferences and disables save")
+        let toggled = press("settings.learning.everywhere"); _ = await wait { node("settings.learning.advanced") != nil }
         _ = press("settings.learning.advanced")
         _ = await wait { node("settings.learning.applications") != nil }
         let appsFilled = fill("settings.learning.applications", "test.settings-ui")
         await settle(); let learningRevision = model.snapshot.revision; let learningSaved = press("settings.learning.save")
-        let learnedState = await wait { model.snapshot.revision > learningRevision && !model.busy && model.learning && model.applications == "test.settings-ui" }
+        let learnedState = await wait { model.snapshot.revision > learningRevision && !model.busy && model.learning && !model.learnsEverywhere && model.applications == "test.settings-ui" }
         if !(toggled && appsFilled && learningSaved && learnedState) {
             print("Learning details: toggled=\(toggled) filled=\(appsFilled) saved=\(learningSaved) state=\(learnedState) enabled=\(model.learning) apps=\(model.applications.debugDescription)")
         }
@@ -259,6 +261,26 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         check("SETUI44", node("settings.history.configure") != nil && node("settings.learning.reset-all")?.isAccessibilityEnabled() == false,
               "Empty history offers learning settings and disables clear all")
         dismiss(learning)
+        let looks = [CandidateAppearance.transparencyKey, CandidateAppearance.animationKey]
+        let oldLooks = looks.map { UserDefaults.standard.object(forKey: $0) }
+        looks.forEach { UserDefaults.standard.removeObject(forKey: $0) }
+        let looksWindow = present(.appearance, model: model); await settle()
+        if let view = looksWindow.contentView, let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            let outputIndex = CommandLine.arguments.firstIndex(of: "--output")!
+            let imageURL = URL(fileURLWithPath: CommandLine.arguments[outputIndex + 1]).deletingLastPathComponent()
+                .appendingPathComponent("settings-ui-tests/appearance-\(appearance.rawValue).png")
+            try bitmap.representation(using: .png, properties: [:])?.write(to: imageURL)
+        }
+        let sampleVisible = node("settings.panel.preview") != nil
+        let slider = node("settings.panel.transparency"), lowered = slider?.accessibilityPerformDecrement() != nil; await settle()
+        let animationToggled = press("settings.panel.animation"); await settle()
+        let look = CandidateAppearance(preferences: .standard)
+        check("SETUI54", sampleVisible && lowered && look.transparency < 1 && look.transparency > 0.5 && animationToggled && !look.animates, "Panel transparency and animation persist through native controls")
+        for (key, value) in zip(looks, oldLooks) {
+            if let value { UserDefaults.standard.set(value, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) }
+        }
+        dismiss(looksWindow)
         let privacy = present(.privacy, model: model); await settle()
         let labels = elements().compactMap { $0.accessibilityLabel() }
         check("SETUI16", labels.contains { $0.contains("保存フォルダを開く") } && labels.contains { $0.contains("第三者ライセンスを開く") }, "Privacy/help links are accessible; tests do not open external apps")

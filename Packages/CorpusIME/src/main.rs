@@ -12,6 +12,7 @@ use std::{
     time::Instant,
 };
 use unicode_normalization::UnicodeNormalization;
+mod emoji;
 mod fast_hash;
 mod language_model;
 mod symbols;
@@ -830,7 +831,11 @@ impl Engine {
     ) -> Result<(Vec<String>, Vec<Alternative>), String> {
         let (surfaces, alternatives) = self.candidate_paths(input, limit)?;
         Ok((
-            symbols::merge(&normalize(input), surfaces, limit),
+            emoji::merge(
+                &normalize(input),
+                symbols::merge(&normalize(input), surfaces, limit),
+                limit,
+            ),
             alternatives,
         ))
     }
@@ -1368,6 +1373,7 @@ fn run() -> Result<(), String> {
             let payload = if args.iter().any(|v| v == "--trace") {
                 serde_json::json!({"surfaces":surfaces,"alternatives":alternatives,
                     "searchMilliseconds":elapsed,
+                    "emojiCandidates":emoji::placed(&normalize(&request.reading)),
                     "symbolCandidates":symbols::candidates(&normalize(&request.reading)),
                     "symbolWordPriority":symbols::word_priority(&normalize(&request.reading))})
             } else {

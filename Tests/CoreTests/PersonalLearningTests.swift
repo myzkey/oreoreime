@@ -3,6 +3,7 @@ import Testing
 import Domain
 import Application
 import Infrastructure
+import CSQLite
 
 @Suite("確定履歴からの個人学習") struct PersonalLearningTests {
     @Test @MainActor func confirmedSpellingSurvivesRestartAndMissingEngineCandidate() async throws {
@@ -23,6 +24,54 @@ import Infrastructure
             #expect(result.candidates.first?.isDictionary == false)
             #expect(await reopened.snapshot().statistics[remembered]?.positiveCount == 4)
             await reopened.close()
+        }
+    }
+
+    @Test func learningStartsOnEverywhereButKeepsAnEarlierChoice() async throws {
+        try await withTestStore { store, url in
+            let key = try testKey("組織")
+            let fresh = await store.settingsSnapshot()
+            #expect(fresh.learningEnabled && fresh.learnsEverywhere && fresh.policy.useLearning)
+            try await store.recordConfirmation(key, application: "any.app", secure: true)
+            try await store.recordConfirmation(key, application: nil, secure: false)
+            #expect(await store.snapshot().statistics.isEmpty)
+            try await store.recordConfirmation(key, application: "any.app", secure: false)
+            #expect(await store.snapshot().statistics[key]?.positiveCount == 1)
+            // A file saved before the setting existed has no such row.
+            try await store.setLearning(enabled: true, applications: ["test.allowed"], useSaved: true)
+            await store.close()
+            var handle: OpaquePointer?
+            #expect(sqlite3_open(url.path, &handle) == SQLITE_OK)
+            #expect(sqlite3_exec(handle, "DELETE FROM preferences WHERE key='learnsEverywhere'", nil, nil, nil) == SQLITE_OK)
+            sqlite3_close(handle)
+            let earlier = try SQLiteStore(url: url)
+            let kept = await earlier.settingsSnapshot()
+            #expect(kept.learningEnabled && !kept.learnsEverywhere && kept.allowedApplications == ["test.allowed"])
+            await earlier.close()
+        }
+    }
+
+    @Test func passedOverWordsGiveWayAtOnceAndRecoverWhenChosen() async throws {
+        try await withTestStore { store, url in
+            let pool = try ["記者", "貴社", "汽車", "帰社"].enumerated().map { try testCandidate($0.element, rank: $0.offset) }
+            func order() async -> [String] { RankingPolicy.rank(pool, snapshot: await store.snapshot()).map(\.key.surface) }
+            try await store.recordConfirmation(pool[2].key, passedOver: [pool[0].key, pool[1].key], application: "app", secure: false)
+            #expect(await order() == ["汽車", "記者", "貴社", "帰社"])
+            try await store.recordConfirmation(pool[0].key, passedOver: [pool[2].key], application: "app", secure: false)
+            #expect(await order().first == "記者")
+            #expect(await store.snapshot().statistics[pool[0].key]?.negativeCount == 0)
+            for _ in 0..<20 { try await store.recordConfirmation(pool[2].key, passedOver: [pool[0].key, pool[2].key], application: "app", secure: false) }
+            let live = await store.snapshot()
+            #expect(live.statistics[pool[0].key]?.negativeCount == 3 && live.statistics[pool[2].key]?.negativeCount == 0)
+            #expect(await order().prefix(2) == ["汽車", "記者"])
+            // The running copy and the saved file must agree.
+            let reopened = try SQLiteStore(url: url)
+            #expect(await reopened.snapshot().statistics == live.statistics)
+            await reopened.close()
+            try await store.resetStatistics(key: pool[1].key)
+            #expect(await store.snapshot().statistics[pool[1].key] == nil)
+            try await store.resetStatistics()
+            #expect(await store.snapshot().statistics.isEmpty)
         }
     }
 

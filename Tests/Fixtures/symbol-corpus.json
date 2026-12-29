@@ -316,5 +316,53 @@
     "roman": ">=",
     "reading": ">=",
     "surface": "≥"
+  },
+  {
+    "id": "SYM54",
+    "roman": "emoji",
+    "reading": "えもじ",
+    "surface": "😀"
+  },
+  {
+    "id": "SYM55",
+    "roman": "neko",
+    "reading": "ねこ",
+    "surface": "🐱"
+  },
+  {
+    "id": "SYM56",
+    "roman": "warai",
+    "reading": "わらい",
+    "surface": "😂"
+  },
+  {
+    "id": "SYM57",
+    "roman": "arigatou",
+    "reading": "ありがとう",
+    "surface": "🙏"
+  },
+  {
+    "id": "SYM58",
+    "roman": "ha-to",
+    "reading": "はーと",
+    "surface": "❤️"
+  },
+  {
+    "id": "SYM59",
+    "roman": "tanjoubi",
+    "reading": "たんじょうび",
+    "surface": "🎂"
+  },
+  {
+    "id": "SYM60",
+    "roman": "nihon",
+    "reading": "にほん",
+    "surface": "🇯🇵"
+  },
+  {
+    "id": "SYM61",
+    "roman": "kuroneko",
+    "reading": "くろねこ",
+    "surface": "🐈‍⬛"
   }
 ]

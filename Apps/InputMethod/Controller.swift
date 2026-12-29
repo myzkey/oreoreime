@@ -89,8 +89,10 @@ private final class ModeObservation: @unchecked Sendable {
             }
         }
     }
-    func hide() {
-        positionTask?.cancel(); positionTask = nil; anchor = nil; anchorReading = ""; anchorBundle = nil; panel.hide()
+    func hide() { forgetPosition(); panel.hide() }
+    func finish() { forgetPosition(); panel.finish() }
+    private func forgetPosition() {
+        positionTask?.cancel(); positionTask = nil; anchor = nil; anchorReading = ""; anchorBundle = nil
     }
     func selectionMatches(_ index: Int) -> Bool { panel.selectionMatches(index) }
     func selectLineIndex(_ line: Int) -> Int? { panel.selectLineIndex(line) }

@@ -5,7 +5,7 @@ import Domain
 import SettingsFeature
 
 public enum SettingsSection: String, CaseIterable, Identifiable {
-    case privacy, dictionary, rules, learning, history, updates
+    case privacy, appearance, dictionary, rules, learning, history, updates
     public var id: Self { self }
     var title: String {
         switch self {
@@ -14,6 +14,7 @@ public enum SettingsSection: String, CaseIterable, Identifiable {
         case .learning: "学習"
         case .history: "学習履歴"
         case .privacy: "入力とショートカット"
+        case .appearance: "見た目"
         case .updates: "アップデート"
         }
     }
@@ -24,6 +25,7 @@ public enum SettingsSection: String, CaseIterable, Identifiable {
         case .learning: "brain"
         case .history: "clock.arrow.circlepath"
         case .privacy: "keyboard"
+        case .appearance: "circle.lefthalf.filled"
         case .updates: "arrow.triangle.2.circlepath"
         }
     }
@@ -34,6 +36,7 @@ public enum SettingsSection: String, CaseIterable, Identifiable {
         case .learning: .orange
         case .history: .mint
         case .privacy: .teal
+        case .appearance: .pink
         case .updates: .indigo
         }
     }
@@ -44,6 +47,7 @@ public enum SettingsSection: String, CaseIterable, Identifiable {
         case .learning: "このMacに保存する学習を管理します。"
         case .history: "確定した読み・表記と、その確定回数を確認します。"
         case .privacy: "入力操作と、データの保存について。"
+        case .appearance: "候補パネルの透け具合と動きを選びます。"
         case .updates: "更新をダウンロードし、都合のよいときに適用します。"
         }
     }
@@ -77,8 +81,11 @@ public struct SettingsView: View {
     @StateObject private var updates: UpdateModel
     @AppStorage("AutomaticSuggestionsEnabled") private var automaticSuggestionsEnabled = true
     @AppStorage("LiveConversionEnabled") private var liveConversionEnabled = false
+    @AppStorage(CandidateAppearance.transparencyKey) private var panelTransparency = CandidateAppearance.defaultTransparency
+    @AppStorage(CandidateAppearance.animationKey) private var panelAnimation = true
     @AppStorage(CandidateShortcuts.preferenceKey) private var shortcutPreferences = ""
     @State private var shortcutError = ""
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var shortcuts: CandidateShortcuts { CandidateShortcuts.decode(shortcutPreferences) }
     @State private var positionGranted = false
     @State private var resetConfirmation = false
@@ -128,19 +135,13 @@ public struct SettingsView: View {
             .navigationTitle("OreoreIME")
         } detail: {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 14) {
-                    SettingsSymbol(name: current.symbol, tint: current.tint, size: 42)
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(current.title).font(.system(size: 23, weight: .semibold))
-                            .accessibilityAddTraits(.isHeader)
-                        Text(current.detail).font(.callout).foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 0)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(current.title).font(.system(size: 26, weight: .bold)).accessibilityAddTraits(.isHeader)
+                    Text(current.detail).font(.callout).foregroundStyle(.secondary)
                 }
-                .padding(.horizontal, 26).padding(.vertical, 22)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(current.tint.opacity(0.035))
-                Divider().opacity(0.5)
+                .padding(.leading, 4).frame(maxWidth: 680, alignment: .leading)
+                .padding(.horizontal, 32).padding(.top, 14).padding(.bottom, 20)
+                .frame(maxWidth: .infinity)
                 Group {
                     switch current {
                     case .rules: rules
@@ -148,9 +149,13 @@ public struct SettingsView: View {
                     case .learning: learningView
                     case .history: historyView
                     case .privacy: help
+                    case .appearance: appearanceView
                     case .updates: updateView
                     }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .id(current)
+                    .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 8)), removal: .identity))
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: current)
                 if !model.status.isEmpty {
                     Label(model.status, systemImage: model.statusIsError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
                         .font(.callout).foregroundStyle(model.statusIsError ? .orange : .secondary)
@@ -216,14 +221,12 @@ public struct SettingsView: View {
                             }.buttonStyle(.borderless)
                         }.width(55)
                     }
-                    .alternatingRowBackgrounds(.disabled)
+                    .alternatingRowBackgrounds(.disabled).scrollContentBackground(.hidden)
                     .frame(height: min(280, max(130, CGFloat(filteredRules.count) * 32 + 32)))
                 }
             }
-            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 14))
-            .clipShape(RoundedRectangle(cornerRadius: 14))
-            .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(.primary.opacity(0.07), lineWidth: 1) }
-            SettingsCard(title: model.editingRule == nil ? "ルールを追加" : "ルールを編集", symbol: model.editingRule == nil ? "plus.circle" : "pencil.circle", tint: .blue) {
+            .settingsSurface()
+            SettingsCard(title: model.editingRule == nil ? "ルールを追加" : "ルールを編集") {
                 VStack(spacing: 12) {
                     Form {
                         TextField("読み", text: $model.reading, prompt: Text("例：そしき")).accessibilityIdentifier("settings.rule.reading").focused($focusedField, equals: .ruleReading)
@@ -251,14 +254,14 @@ public struct SettingsView: View {
     }
     private var updateView: some View {
         SettingsPage {
-            SettingsCard(title: "現在のバージョン", symbol: "app.badge", tint: .indigo) {
+            SettingsCard(title: "現在のバージョン") {
                 HStack(alignment: .firstTextBaseline) {
                     Text("OreoreIME").font(.system(size: 21, weight: .semibold))
                     Spacer()
                     Text(resources.versionLabel).font(.system(size: 15, weight: .medium, design: .rounded)).foregroundStyle(.secondary)
                 }
             }
-            SettingsCard(title: "アップデート", symbol: "arrow.down.circle", tint: .indigo) {
+            SettingsCard(title: "アップデート") {
                 SettingsToggleRow(title: "更新を自動確認してダウンロードする", detail: "適用するタイミングは、あとから選べます。",
                     identifier: "settings.updates.automatic", value: Binding(get: { updates.available && updates.automatic }, set: { updates.setAutomatic($0) }))
                     .disabled(!updates.available)
@@ -279,7 +282,7 @@ public struct SettingsView: View {
                 Text("入力を確定し、英字など別の入力ソースへ切り替えると更新できます。使用中の入力欄を保護するため、OreoreIMEを選択中は再起動しません。")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            SettingsCard(title: "通信とデータ", symbol: "lock.shield", tint: .teal) {
+            SettingsCard(title: "通信とデータ") {
                 Text("更新の確認とダウンロードだけ通信します。入力内容・変換ルール・ユーザ辞書・学習データは送信しません。")
                     .font(.callout).foregroundStyle(.secondary)
                 Text("変換処理はオフラインのままです。更新後も保存済みの設定を引き継ぎます。")
@@ -289,7 +292,7 @@ public struct SettingsView: View {
     }
     private var dictionary: some View {
         SettingsPage {
-            SettingsCard(title: "Appleのユーザ辞書を取り込む", symbol: "square.and.arrow.down", tint: .purple) {
+            SettingsCard(title: "Appleのユーザ辞書を取り込む") {
                 Text("Macの「システム設定 → キーボード → ユーザ辞書」で単語を選び、デスクトップへドラッグして書き出した.plistを選択します。iPhoneの単語は、先にiCloudでMacへ同期してください。")
                     .font(.callout).foregroundStyle(.secondary)
                 Button("Appleの辞書ファイルを選択…", systemImage: "doc.badge.plus") {
@@ -338,14 +341,12 @@ public struct SettingsView: View {
                             }.buttonStyle(.borderless)
                         }.width(85)
                     }
-                    .alternatingRowBackgrounds(.disabled)
+                    .alternatingRowBackgrounds(.disabled).scrollContentBackground(.hidden)
                     .frame(height: min(280, max(140, CGFloat(filteredEntries.count) * 32 + 32)))
                 }
             }
-            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 14))
-            .clipShape(RoundedRectangle(cornerRadius: 14))
-            .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(.primary.opacity(0.07), lineWidth: 1) }
-            SettingsCard(title: model.editingEntry == nil ? "単語を追加" : "単語を編集", symbol: model.editingEntry == nil ? "plus.circle" : "pencil.circle", tint: .purple) {
+            .settingsSurface()
+            SettingsCard(title: model.editingEntry == nil ? "単語を追加" : "単語を編集") {
                 VStack(spacing: 12) {
                     Form {
                         TextField("読み", text: $model.dictionaryReading, prompt: Text("かなで入力")).accessibilityIdentifier("settings.dictionary.reading").focused($focusedField, equals: .dictionaryReading)
@@ -420,49 +421,54 @@ public struct SettingsView: View {
     }
     private var learningView: some View {
         SettingsPage {
-            SettingsCard(title: "学習", symbol: "brain", tint: .orange) {
-                SettingsToggleRow(title: "確定した候補を学習する", detail: "許可したアプリだけで読み・表記・確定回数を保存します。初期状態はオフです。",
+            SettingsCard(title: "学習") {
+                SettingsToggleRow(title: "確定した候補を学習する", detail: "読み・表記と、選んだ回数・見送った回数を保存します。データはこのMacの中だけに置き、外部には送りません。",
                     identifier: "settings.learning.enabled", value: $model.learning)
                 Divider()
-                SettingsToggleRow(title: "保存済みの学習を候補の順位に使う", detail: "保存された読み・表記の確定回数を、候補の順位に反映します。",
+                SettingsToggleRow(title: "保存済みの学習を候補の順位に使う", detail: "よく選ぶ候補を上に、見送った候補を下に並べます。",
                     identifier: "settings.learning.use", value: $model.useLearning)
             }
-            SettingsCard(title: "学習を許可するアプリ", symbol: "app.badge.checkmark", tint: .orange) {
-                ForEach(model.applicationIDs, id: \.self) { identifier in
-                    HStack {
-                        let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: identifier)
-                        if let url {
-                            Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().frame(width: 24, height: 24)
-                        } else { Image(systemName: "app").frame(width: 24, height: 24) }
-                        Text(applicationName(identifier, url: url))
-                        Spacer()
-                        Button { model.removeApplication(identifier) } label: { Image(systemName: "minus.circle") }
-                            .buttonStyle(.borderless).accessibilityLabel("\(applicationName(identifier, url: url))を学習対象から外す")
-                            .accessibilityIdentifier("settings.learning.remove.\(identifier)")
+            SettingsCard(title: "学習するアプリ") {
+                SettingsToggleRow(title: "すべてのアプリで学習する", detail: "オフにすると、選んだアプリだけで学習します。パスワード欄などの保護された入力では、どちらでも学習しません。",
+                    identifier: "settings.learning.everywhere", value: $model.learnsEverywhere)
+                if !model.learnsEverywhere {
+                    Divider()
+                    ForEach(model.applicationIDs, id: \.self) { identifier in
+                        HStack {
+                            let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: identifier)
+                            if let url {
+                                Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().frame(width: 24, height: 24)
+                            } else { Image(systemName: "app").frame(width: 24, height: 24) }
+                            Text(applicationName(identifier, url: url))
+                            Spacer()
+                            Button { model.removeApplication(identifier) } label: { Image(systemName: "minus.circle") }
+                                .buttonStyle(.borderless).accessibilityLabel("\(applicationName(identifier, url: url))を学習対象から外す")
+                                .accessibilityIdentifier("settings.learning.remove.\(identifier)")
+                        }
                     }
-                }
-                if model.applicationIDs.isEmpty {
-                    Label("学習対象のアプリが選ばれていません", systemImage: "info.circle")
-                        .foregroundStyle(model.learning ? .orange : .secondary)
-                    Text("「アプリを追加」から選択してください。未選択の状態では学習しません。")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                Button("アプリを追加…", systemImage: "plus") {
-                    Task { @MainActor in
-                        let identifiers: [String]?
-                        if let picker = resources.selectApplications { identifiers = await picker() }
-                        else { identifiers = await chooseApplications() }
-                        for identifier in identifiers ?? [] { model.addApplication(identifier) }
+                    if model.applicationIDs.isEmpty {
+                        Label("学習対象のアプリが選ばれていません", systemImage: "info.circle")
+                            .foregroundStyle(model.learning ? .orange : .secondary)
+                        Text("「アプリを追加」から選択してください。未選択の状態では学習しません。")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
-                }.accessibilityIdentifier("settings.learning.add")
-                DisclosureGroup("詳細：Bundle IDを編集", isExpanded: $showAdvancedApplications) {
-                    TextEditor(text: $model.applications)
-                        .font(.system(.body, design: .monospaced)).frame(minHeight: 75)
-                        .accessibilityLabel("学習を許可するアプリのBundle ID").accessibilityIdentifier("settings.learning.applications")
-                    Text("Bundle IDを1行に1件入力します。")
-                        .font(.caption).foregroundStyle(.secondary)
-                }.accessibilityIdentifier("settings.learning.advanced")
-                    .accessibilityAction { showAdvancedApplications.toggle() }
+                    Button("アプリを追加…", systemImage: "plus") {
+                        Task { @MainActor in
+                            let identifiers: [String]?
+                            if let picker = resources.selectApplications { identifiers = await picker() }
+                            else { identifiers = await chooseApplications() }
+                            for identifier in identifiers ?? [] { model.addApplication(identifier) }
+                        }
+                    }.accessibilityIdentifier("settings.learning.add")
+                    DisclosureGroup("詳細：Bundle IDを編集", isExpanded: $showAdvancedApplications) {
+                        TextEditor(text: $model.applications)
+                            .font(.system(.body, design: .monospaced)).frame(minHeight: 75)
+                            .accessibilityLabel("学習を許可するアプリのBundle ID").accessibilityIdentifier("settings.learning.applications")
+                        Text("Bundle IDを1行に1件入力します。")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }.accessibilityIdentifier("settings.learning.advanced")
+                        .accessibilityAction { showAdvancedApplications.toggle() }
+                }
                 HStack {
                     if model.learningDirty {
                         Label("未保存の変更があります", systemImage: "pencil.circle")
@@ -477,7 +483,7 @@ public struct SettingsView: View {
                 Text("学習データはこのMacに平文で保存します。機密入力の完全な検出は保証できません。")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            SettingsCard(title: "学習履歴", symbol: "clock.arrow.circlepath", tint: .orange) {
+            SettingsCard(title: "学習履歴") {
                 LabeledContent("保存済みの語句", value: "\(model.snapshot.statistics.count)件")
                 Button("学習履歴を見る", systemImage: "clock.arrow.circlepath") { navigation.section = .history }
                     .accessibilityIdentifier("settings.learning.history")
@@ -508,7 +514,8 @@ public struct SettingsView: View {
             Table(entries) {
                 TableColumn("表記") { Text($0.key.surface).textSelection(.enabled) }.width(min: 110, ideal: 180)
                 TableColumn("読み") { Text($0.key.reading).foregroundStyle(.secondary).textSelection(.enabled) }.width(min: 100, ideal: 160)
-                TableColumn("確定回数") { Text("\($0.positiveCount)回").monospacedDigit() }.width(80)
+                TableColumn("確定回数") { Text("\($0.positiveCount)回").monospacedDigit() }.width(70)
+                TableColumn("見送り") { Text($0.negativeCount == 0 ? "–" : "\($0.negativeCount)回").monospacedDigit().foregroundStyle(.secondary) }.width(55)
                 TableColumn("") { entry in
                     Button(role: .destructive) { perform { await model.resetStatistics(key: entry.key) } } label: { Image(systemName: "trash") }
                         .buttonStyle(.borderless).help("この語句の学習を削除")
@@ -516,12 +523,12 @@ public struct SettingsView: View {
                         .accessibilityIdentifier("settings.history.delete.\(entry.key.reading).\(entry.key.surface)")
                         .disabled(!model.available)
                 }.width(30)
-            }.alternatingRowBackgrounds(.disabled).overlay {
+            }.alternatingRowBackgrounds(.disabled).scrollContentBackground(.hidden).overlay {
                 if entries.isEmpty {
                     ContentUnavailableView {
                         Label(model.snapshot.statistics.isEmpty ? "学習履歴がありません" : "一致する履歴がありません", systemImage: "clock.arrow.circlepath")
                     } description: {
-                        Text(model.snapshot.statistics.isEmpty ? "学習を有効にして、許可したアプリで候補を確定すると表示されます。" : "別の読みや表記で検索してください。")
+                        Text(model.snapshot.statistics.isEmpty ? "学習がオンのときに候補を確定すると表示されます。" : "別の読みや表記で検索してください。")
                     } actions: {
                         if model.snapshot.statistics.isEmpty {
                             Button("学習の設定を開く") { navigation.section = .learning }
@@ -534,10 +541,8 @@ public struct SettingsView: View {
                 }
             }
             .frame(height: min(340, max(220, CGFloat(entries.count) * 32 + 32)))
-            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 14))
-            .clipShape(RoundedRectangle(cornerRadius: 14))
-            .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(.primary.opacity(0.07), lineWidth: 1) }
-            Text("同じ読み・表記ごとに確定回数をまとめています。入力日時や文章全体は保存していません。")
+            .settingsSurface()
+            Text("「見送り」は、下にある別の候補を選んだ回数です（最大3回）。その語を選ぶと0に戻ります。入力日時や文章全体は保存していません。")
                 .font(.caption).foregroundStyle(.secondary)
             HStack {
                 Spacer()
@@ -571,33 +576,53 @@ public struct SettingsView: View {
         guard response == .OK else { return nil }
         return picker.urls.compactMap { Bundle(url: $0)?.bundleIdentifier }
     }
+    private var appearanceView: some View {
+        SettingsPage {
+            PanelPreview(transparency: panelTransparency, animates: panelAnimation)
+            SettingsCard(title: "候補パネル") {
+                HStack(spacing: 14) {
+                    Text("透明度").fontWeight(.medium)
+                    // Rounded here instead of with `step`, which draws tick marks.
+                    Slider(value: Binding(get: { panelTransparency }, set: { panelTransparency = ($0 * 20).rounded() / 20 }), in: 0...1) { Text("候補パネルの透明度") }
+                        .labelsHidden().accessibilityIdentifier("settings.panel.transparency")
+                    Text(panelTransparency, format: .percent.precision(.fractionLength(0)))
+                        .monospacedDigit().foregroundStyle(.secondary).frame(width: 46, alignment: .trailing)
+                }
+                Divider()
+                SettingsToggleRow(title: "アニメーション", detail: "候補の表示・選択・ページ送り・確定などをなめらかに動かします。macOSの「視差効果を減らす」がオンのときは動きません。",
+                    identifier: "settings.panel.animation", value: $panelAnimation)
+            }
+            Text("次に候補を表示したときから反映されます。")
+                .font(.caption).foregroundStyle(.secondary).padding(.leading, 4)
+        }
+    }
     private var help: some View {
         SettingsPage {
-            SettingsCard(title: "変換方法", symbol: "text.cursor", tint: .teal) {
+            SettingsCard(title: "変換方法") {
                 SettingsToggleRow(title: "入力中に候補を表示", detail: "かなを保ったまま候補を表示します。Space・↓で選び、Returnで確定します。選択前のReturnは読みを確定します。",
                     identifier: "settings.automatic-suggestions", value: $automaticSuggestionsEnabled)
                 Divider()
                 SettingsToggleRow(title: "ライブ変換", detail: "入力中に漢字かな交じりへ変換します。Spaceで候補を選び、Escで読みへ戻せます。",
                     identifier: "settings.live-conversion", value: $liveConversionEnabled)
             }
-            SettingsCard(title: "候補の調整", symbol: "slider.horizontal.3", tint: .teal) {
+            SettingsCard(title: "候補の調整") {
                 HStack {
                     Text("選択した候補を除外")
                     Spacer()
                     ShortcutRecorder(label: "選択した候補を除外", identifier: "settings.shortcuts.block", value: shortcuts.block,
                         onBegin: { shortcutError = "" }, onRecord: { saveShortcut($0, isBlock: true) })
-                        .frame(width: 108, height: 28)
+                        .fixedSize().frame(height: 28)
                 }.accessibilityElement(children: .contain)
                 HStack {
                     Text("直前の変更を取り消す")
                     Spacer()
                     ShortcutRecorder(label: "直前の変更を取り消す", identifier: "settings.shortcuts.undo", value: shortcuts.undo,
                         onBegin: { shortcutError = "" }, onRecord: { saveShortcut($0, isBlock: false) })
-                        .frame(width: 108, height: 28)
+                        .fixedSize().frame(height: 28)
                 }.accessibilityElement(children: .contain)
                 Divider()
-                SettingsKeyRow(title: "ピン留め", keys: "⌃⌥P")
-                SettingsKeyRow(title: "優先度を上げる・下げる", keys: "⌃⌥↑・⌃⌥↓")
+                SettingsKeyRow(title: "ピン留め", keys: ["⌃⌥P"])
+                SettingsKeyRow(title: "優先度を上げる・下げる", keys: ["⌃⌥↑", "⌃⌥↓"])
                 Text("ボタンをクリックしてキーを押すと変更できます。Escでキャンセルします。")
                     .font(.caption).foregroundStyle(.secondary)
                 if !shortcutError.isEmpty {
@@ -610,21 +635,21 @@ public struct SettingsView: View {
                 Text("Space・上下キーで対象を選び、\(shortcuts.block.display)で除外します。Returnで確定する必要はありません。\(shortcuts.undo.display)で直前の変更を取り消せます。")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            SettingsCard(title: "基本のキー操作", symbol: "keyboard", tint: .teal) {
-                SettingsKeyRow(title: "変換・次の候補", keys: "Space")
-                SettingsKeyRow(title: "候補を移動", keys: "↑ ↓ · ⌃P ⌃N")
-                SettingsKeyRow(title: "一覧のページ送り", keys: "⇧↑ ⇧↓ · Page Up / Down")
-                SettingsKeyRow(title: "候補の縦・横表示", keys: "Tab")
-                SettingsKeyRow(title: "表示中の候補を確定", keys: "1–8")
-                SettingsKeyRow(title: "表示中の候補を選択", keys: "クリック")
-                SettingsKeyRow(title: "確定", keys: "Return")
-                SettingsKeyRow(title: "候補を閉じる・入力を取り消す", keys: "Esc")
-                SettingsKeyRow(title: "ひらがな・カタカナ", keys: "F6 · F7")
-                SettingsKeyRow(title: "半角カタカナ・全角英字・半角英字", keys: "F8 · F9 · F10")
-                SettingsKeyRow(title: "直接入力・ひらがな入力", keys: "英数キー · かなキー")
+            SettingsCard(title: "基本のキー操作") {
+                SettingsKeyRow(title: "変換・次の候補", keys: ["Space"])
+                SettingsKeyRow(title: "候補を移動", keys: ["↑", "↓", "⌃P", "⌃N"])
+                SettingsKeyRow(title: "一覧のページ送り", keys: ["⇧↑", "⇧↓", "Page Up", "Page Down"])
+                SettingsKeyRow(title: "候補の縦・横表示", keys: ["Tab"])
+                SettingsKeyRow(title: "表示中の候補を確定", keys: ["1 – 8"])
+                SettingsKeyRow(title: "表示中の候補を選択", keys: ["クリック"])
+                SettingsKeyRow(title: "確定", keys: ["Return"])
+                SettingsKeyRow(title: "候補を閉じる・入力を取り消す", keys: ["Esc"])
+                SettingsKeyRow(title: "ひらがな・カタカナ", keys: ["F6", "F7"])
+                SettingsKeyRow(title: "半角カタカナ・全角英字・半角英字", keys: ["F8", "F9", "F10"])
+                SettingsKeyRow(title: "直接入力・ひらがな入力", keys: ["英数", "かな"])
             }
             if let openPositionPermission=resources.openPositionPermission {
-                SettingsCard(title: "候補の位置追従", symbol: "cursorarrow.motionlines", tint: .teal) {
+                SettingsCard(title: "候補の位置追従") {
                     Text("スクロールや画面移動に追従するには、OreoreIMEへのアクセシビリティ許可が必要です。")
                     Text("入力中の欄の選択位置と現在行の一部を参照します。この参照内容を保存・送信することはありません。")
                         .font(.callout).foregroundStyle(.secondary)
@@ -640,7 +665,7 @@ public struct SettingsView: View {
                     positionGranted=resources.positionPermissionGranted?() ?? false
                 }
             }
-            SettingsCard(title: "保存とプライバシー", symbol: "lock.shield", tint: .teal) {
+            SettingsCard(title: "保存とプライバシー") {
                 Text("変換はオフラインで動作します。入力全体・周辺文章・キー操作列は保存しません。更新の確認・ダウンロードだけ通信し、入力内容や辞書・学習データは送りません。")
                 Text("除外は読みと表記の完全一致です。候補がない場合もReturnで読みを確定できます。")
                 Button("保存フォルダを開く") { NSWorkspace.shared.activateFileViewerSelecting([resources.storageURL]) }
@@ -648,7 +673,7 @@ public struct SettingsView: View {
                     if let url = resources.licensesURL { NSWorkspace.shared.open(url) }
                 }
             }
-            SettingsCard(title: "このアプリについて", symbol: "info.circle", tint: .teal) {
+            SettingsCard(title: "このアプリについて") {
                 LabeledContent("バージョン", value: resources.versionLabel)
                 Text("試作版です。文節ごとの変換と、設定・辞書のバックアップには未対応です。変換エンジンの構成によっては、候補の並べ替えにこのMac上で動くニューラルモデルを使います。")
                     .font(.callout).foregroundStyle(.secondary)

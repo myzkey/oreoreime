@@ -20,7 +20,9 @@ struct Check: Codable {
     }
     for appearance in [NSAppearance.Name.aqua, .darkAqua] {
         NSApp.appearance = NSAppearance(named: appearance)
-        let panel = CandidatePanel()
+        var transparency = 1.0
+        // Geometry checks read the settled frame; motion has its own checks below.
+        let panel = CandidatePanel(reduceMotion: { true }, appearance: { CandidateAppearance(transparency: transparency) })
         var choices: [Int] = [], pages: [Int] = []
         panel.onChoose = { choices.append($0) }; panel.onPage = { pages.append($0) }
         func check(_ id: String, _ condition: Bool, _ detail: String) {
@@ -334,6 +336,151 @@ struct Check: Codable {
         show(0, reading: "")
         check("UI15", !window.isVisible, "Empty composition never opens a candidate window")
         panel.hide()
+        let tint = descendants(content).compactMap { $0 as? CandidateTint }.first
+        show(0); let clear = tint?.opacity
+        transparency = 0.25; show(0); let partial = tint?.opacity
+        transparency = 0; show(0); let solid = tint?.opacity
+        transparency = 1; show(0)
+        check("LOOK01", clear == 0 && partial == 0.75 && solid == 1 && tint?.opacity == 0 && tint?.frame == content.bounds, "Transparency applies on the next display and covers the panel")
+        let still = CandidatePanel(reduceMotion: { false }, appearance: { CandidateAppearance(animates: false) })
+        still.show(candidates: [candidates[0]], selected: 0, reading: "そ", caret: nil, message: nil)
+        let stillWindow = NSApp.windows.first { $0.isVisible && $0 !== window && $0.identifier == window.identifier }
+        let opaque = stillWindow?.alphaValue == 1, small = stillWindow?.frame.height ?? 0
+        still.show(candidates: candidates, selected: 0, reading: "そ", caret: nil, message: nil)
+        check("LOOK02", opaque && stillWindow?.frame.height == small + 182, "Turning animation off applies every change at once")
+        still.hide()
+        // Excluding a candidate and undoing it, with the widest row removed.
+        let wide = Candidate(key: try CandidateKey(reading: "そしき", surface: "とても長い検証用の候補"), span: TextSpan(count: 3), engineRank: 0)
+        for horizontal in [false, true] {
+            let pool = [wide] + candidates, visible = NSScreen.screens[0].visibleFrame
+            let caret = NSRect(x: visible.minX + 40, y: visible.maxY - 60, width: 1, height: 18)
+            panel.setUndoAvailable(false); show(0, pool, caret: caret)
+            if horizontal { panel.toggleLayout() }
+            let before = window.frame
+            panel.setUndoAvailable(true); show(0, Array(pool.dropFirst()), caret: caret); let excluded = window.frame
+            let status = descendants(content).compactMap { $0 as? NSTextField }.first { $0.stringValue == "1–8 / 20" }
+            let undo = descendants(content).compactMap { $0 as? NSButton }.first { $0.accessibilityIdentifier() == "OreoreIME.candidate.undo" }
+            let actions = descendants(content).compactMap { $0 as? NSButton }.first { $0.accessibilityIdentifier() == "OreoreIME.candidate.actions" }
+            let fits = status.map { !$0.isHidden && $0.intrinsicContentSize.width <= $0.frame.width + 0.5 && $0.frame.maxX <= (undo?.frame.minX ?? 0) } == true
+            panel.setUndoAvailable(false); show(0, pool, caret: caret)
+            check(horizontal ? "SIZE02" : "SIZE01", excluded == before && window.frame == before, "Excluding and undoing keep the panel's exact frame")
+            check(horizontal ? "SIZE04" : "SIZE03", fits && undo != nil && actions != nil && !undo!.frame.intersects(actions!.frame), "Undo shares the footer without covering the count or the menu")
+            panel.hide()
+        }
+        let short = [Candidate(key: try CandidateKey(reading: "あ", surface: "亜"), span: TextSpan(count: 1), engineRank: 0)]
+        show(0, short, reading: "あ")
+        check("SIZE05", window.frame.width == 176, "A new reading starts from the compact width")
+        panel.hide()
+        for reduced in [false, true] {
+            let id = reduced ? "REDUCED" : "MOTION", panel = CandidatePanel(reduceMotion: { reduced }, appearance: { CandidateAppearance() })
+            func present(_ selected: Int, _ pool: [Candidate]) {
+                panel.show(candidates: pool, selected: selected, reading: "そしき", caret: nil, message: nil)
+            }
+            present(0, candidates)
+            guard let window = NSApp.windows.first(where: { $0.identifier?.rawValue == "OreoreIME.Candidates" && $0.isVisible && $0 !== content.window }),
+                  let root = window.contentView, let highlight = descendants(root).compactMap({ $0 as? CandidateHighlight }).first,
+                  let table = descendants(root).compactMap({ $0 as? NSTableView }).first else {
+                check("\(id)01", false, "Animated panel was not created"); panel.hide(); continue
+            }
+            func aligned(_ row: Int) -> Bool {
+                !highlight.isHidden && highlight.frame == root.convert(table.rect(ofRow: row), from: table).insetBy(dx: 3, dy: 1)
+            }
+            func moving() -> Bool { highlight.layer?.animationKeys()?.contains("slide") == true }
+            // Wait for the state, not a fixed time: a busy machine renders late.
+            func settle(until done: () -> Bool) {
+                let deadline = Date().addingTimeInterval(3)
+                repeat { RunLoop.current.run(until: Date().addingTimeInterval(0.02)) } while !done() && Date() < deadline
+            }
+            check("\(id)01", panel.selectionMatches(0) && aligned(0) && !moving() && (reduced ? window.alphaValue == 1 : true),
+                  "A new panel accepts keys at once and its highlight does not slide in")
+            settle { window.alphaValue == 1 }
+            check("\(id)02", window.alphaValue == 1, "The panel ends fully opaque")
+            present(1, candidates)
+            check("\(id)03", panel.selectionMatches(1) && aligned(1) && moving() == !reduced,
+                  "Selection is final immediately; only the drawing slides, unless motion is reduced")
+            present(2, candidates); present(3, candidates)
+            check("\(id)04", panel.selectionMatches(3) && aligned(3), "Repeated keys retarget the highlight")
+            settle { !moving() }
+            check("\(id)05", !moving() && aligned(3), "The motion finishes on the selected row")
+            // Typing on: the list empties, then a list of another size arrives.
+            let visible = NSScreen.screens[0].visibleFrame, full = window.frame.height
+            func type(_ pool: [Candidate], _ reading: String, above: Bool = false) {
+                panel.show(candidates: pool, selected: 0, reading: reading, caret: NSRect(x: visible.minX + 40, y: above ? visible.minY + 30 : visible.maxY - 60, width: 1, height: 18), message: nil)
+            }
+            for above in [false, true] {
+                panel.hide(); panel.setSuggestionMode(true)
+                type([], "そ", above: above); let single = window.frame
+                type(candidates, "そ", above: above)
+                var heights = [window.frame.height], edges = [above ? window.frame.minY : window.frame.maxY]
+                settle { heights.append(window.frame.height); edges.append(above ? window.frame.minY : window.frame.maxY); return window.frame.height == full }
+                let grew = reduced ? heights.allSatisfy { $0 == full } : heights.first! < full && heights.contains { $0 > single.height && $0 < full }
+                check("\(id)10\(above ? "A" : "B")", grew && heights == heights.sorted() && heights.last == full && Set(edges) == [above ? single.minY : single.maxY],
+                      "The list grows smoothly and the edge beside the caret never moves")
+                let settled = window.frame
+                type([], "そし", above: above); let waiting = window.frame
+                check("\(id)11\(above ? "A" : "B")", waiting.size == settled.size && table.numberOfRows == 1, "Waiting for the next candidates keeps the size and drops the old ones")
+                type(candidates, "そしき", above: above); settle { window.frame.height == full }
+                check("\(id)12\(above ? "A" : "B")", window.frame.height == full && table.rect(ofRow: 7).intersection(table.visibleRect).height >= table.rowHeight - 0.5, "The settled list shows every row")
+                type([], "そしきか", above: above); settle { window.frame.height == single.height }
+                check("\(id)13\(above ? "A" : "B")", window.frame.height == single.height, "Without candidates the panel lets go of the held size")
+                type(candidates, "そしき", above: above); panel.hide(); type(Array(candidates.prefix(3)), "そ", above: above)
+                check("\(id)14\(above ? "A" : "B")", window.frame.height == single.height + 52, "Closing mid-motion leaves no stale size")
+            }
+            panel.setSuggestionMode(false); panel.hide(); present(3, candidates)
+            present(8, candidates)
+            check("\(id)06", aligned(0) && !moving(), "Turning a page does not slide across unrelated candidates")
+            panel.toggleLayout(); let hiddenHorizontally = highlight.isHidden
+            panel.toggleLayout(); panel.setSuggestionMode(true); present(0, candidates)
+            check("\(id)07", hiddenHorizontally && highlight.isHidden, "Horizontal and passive lists show no row highlight")
+            panel.setSuggestionMode(false); panel.hide()
+            check("\(id)08", !window.isVisible && highlight.isHidden, "Hiding is immediate")
+            present(0, candidates); panel.hide(); present(0, candidates); settle { window.alphaValue == 1 }
+            check("\(id)09", window.isVisible && window.alphaValue == 1, "Reopening during the fade still ends opaque")
+            func farewell() -> NSWindow? { NSApp.windows.first { $0.identifier?.rawValue == "OreoreIME.Farewell" && $0.isVisible } }
+            func turning() -> Bool { descendants(root).contains { $0.layer?.animation(forKey: kCATransition) != nil } }
+            present(7, candidates); present(8, candidates)
+            check("\(id)15", turning() == !reduced && panel.selectionMatches(8), "Turning a page slides the list; selection is final at once")
+            settle { !turning() }
+            present(8, Array(candidates.dropLast())); present(0, Array(candidates.reversed()))
+            check("\(id)16", !turning(), "Another list replaces the page without sliding")
+            present(2, candidates); let frame = window.frame; panel.finish()
+            let ghost = farewell()
+            check("\(id)17", !window.isVisible && !panel.selectionMatches(2) && (ghost != nil) == !reduced
+                  && (reduced || ghost!.ignoresMouseEvents && !ghost!.canBecomeKey && ghost!.frame == frame),
+                  "Confirming closes the panel at once; only an untouchable afterglow stays")
+            present(0, candidates)
+            check("\(id)18", window.isVisible && farewell() == nil, "The next list ends the afterglow")
+            panel.finish(); settle { farewell() == nil }
+            check("\(id)19", farewell() == nil && (ghost.map { descendants($0.contentView!).allSatisfy { !($0 is NSImageView) } } ?? true),
+                  "The afterglow leaves by itself and keeps no confirmed text")
+            present(0, candidates); panel.hide()
+            check("\(id)20", farewell() == nil, "Cancelling shows no afterglow")
+            let faces = try ["絵文字", "😀", "❤️", "1"].enumerated().map {
+                Candidate(key: try CandidateKey(reading: "えもじ", surface: $0.element), span: TextSpan(count: 3), engineRank: $0.offset) }
+            func size(_ row: Int) -> CGFloat {
+                let cell = table.view(atColumn: 0, row: row, makeIfNecessary: true)!
+                let button = descendants(cell).compactMap { $0 as? NSButton }.first { $0.title == faces[row].key.surface }!
+                return (button.attributedTitle.attribute(.font, at: 0, effectiveRange: nil) as! NSFont).pointSize
+            }
+            func popping() -> Bool { descendants(table).contains { $0.layer?.animation(forKey: "pop") != nil } }
+            present(0, faces); let plain = (0...3).map(size)
+            present(1, faces); let popped = popping(), larger = [size(1), size(2)]
+            present(2, faces); let moved = [size(1), size(2)]
+            present(3, faces)
+            check("\(id)21", Set(plain) == [14] && larger[0] > 14 && larger[1] == 14 && moved[0] == 14 && moved[1] > 14 && size(3) == 14 && popped == !reduced,
+                  "Only the selected emoji is enlarged, and it pops unless motion is reduced")
+            settle { !popping() }
+            // A key waits for this, so preparing the afterglow must be brief.
+            var costs: [Double] = []
+            for _ in 0..<20 {
+                present(1, candidates); RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+                let start = ProcessInfo.processInfo.systemUptime; panel.finish()
+                costs.append((ProcessInfo.processInfo.systemUptime - start) * 1000)
+            }
+            print("\(id) finish ms: median \(costs.sorted()[10]), max \(costs.max()!)")
+            check("\(id)22", costs.sorted()[10] < 8, "Closing with the afterglow stays within half a frame")
+            panel.hide()
+        }
     }
     return checks
 }

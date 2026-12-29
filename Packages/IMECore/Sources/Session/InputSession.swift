@@ -34,6 +34,8 @@ public struct InputKey: Sendable {
     func setUndoAvailable(_ available: Bool)
     func show(candidates: [Candidate], selected: Int, reading: String, caret: CGRect?, message: String?)
     func hide()
+    /// Hide because the selected candidate was confirmed.
+    func finish()
     func selectionMatches(_ index: Int) -> Bool
     func selectLineIndex(_ line: Int) -> Int?
     func scrollPage(_ delta: Int)
@@ -45,6 +47,7 @@ public extension CandidatePresenting {
     func setSuggestionMode(_ suggesting: Bool) {}
     func scrollPage(_ delta: Int) {}
     func toggleLayout() {}
+    func finish() { hide() }
     func setShortcuts(_ value: CandidateShortcuts) {}
 }
 
@@ -472,10 +475,12 @@ public extension CandidatePresenting {
                     return
                 }
                 let queued = session.continuationInput ?? []
+                let passedOver = session.passedOver()
+                if !deletingLastCharacter { session.panel.finish() }
                 session.reset(); client.insertText(deletingLastCharacter ? String(candidate.key.surface.dropLast()) : candidate.key.surface)
                 for event in queued { _ = session.handle(event, client: client) }
                 // insertText has no acknowledgement in IMK; this is its API boundary.
-                if !deletingLastCharacter { try? await store.recordConfirmation(candidate.key, application: app, secure: secure) }
+                if !deletingLastCharacter { try? await store.recordConfirmation(candidate.key, passedOver: passedOver, application: app, secure: secure) }
             } catch {
                 guard session.current(revision) else { return }
                 if let queued = session.continuationInput, !queued.isEmpty {
@@ -485,6 +490,12 @@ public extension CandidatePresenting {
                 session.message = "ルールを読み込めません。Enterで読みを確定"; session.render()
             }
         }
+    }
+    /// Only what was offered above the choice counts as passed over: words below
+    /// it may never have been seen. An emoji is an extra, not a correction.
+    private func passedOver() -> [CandidateKey] {
+        guard candidates.indices.contains(selected), !candidates[selected].key.surface.isEmoji else { return [] }
+        return candidates.prefix(min(selected, 8)).map(\.key).filter { !$0.surface.isEmoji }
     }
     private func changeRule(_ kind: RuleKind) {
         guard active, selecting, !ruleChangePending, candidates.indices.contains(selected), panel.selectionMatches(selected), let store else { return }
@@ -517,7 +528,7 @@ public extension CandidatePresenting {
                 else { try await store.undoRule() }
                 guard session.current(revision, live: wasSuggesting) else { return }
                 session.ruleUndoRevision = nil
-                session.message = "ルール変更を取り消しました"; session.requestConversion(live: wasSuggesting)
+                session.message = nil; session.requestConversion(live: wasSuggesting)
             } catch {
                 guard session.current(revision, live: wasSuggesting) else { return }
                 session.ruleUndoRevision = nil

@@ -60,6 +60,13 @@ public struct DictionaryEntry: Identifiable, Codable, Equatable, Sendable {
         self.id = id; self.key = key; self.annotation = annotation
     }
 }
+public extension String {
+    var isEmoji: Bool {
+        !isEmpty && allSatisfy { $0.unicodeScalars.contains { $0.properties.isEmojiPresentation || $0 == "\u{FE0F}" } }
+    }
+}
+/// `positiveCount`: times confirmed. `negativeCount`: times passed over for a
+/// candidate further down since it was last confirmed.
 public struct CandidateStatistics: Codable, Equatable, Sendable {
     public let key: CandidateKey
     public var positiveCount: Int
@@ -113,7 +120,9 @@ public enum RankingPolicy {
         func score(_ c: Candidate) -> (Bool, Double) {
             let rule = snapshot.rules[c.key].flatMap { $0.enabled ? $0 : nil }
             let stat = snapshot.useLearning ? snapshot.statistics[c.key] : nil
-            let learned = min(0.35, max(-0.35, 0.08 * log1p(Double(stat?.positiveCount ?? 0)) - 0.15 * log1p(Double(stat?.negativeCount ?? 0))))
+            // A word chosen before stays above words that never were.
+            let floor = (stat?.positiveCount ?? 0) > 0 ? -0.05 : -0.35
+            let learned = min(0.35, max(floor, 0.08 * log1p(Double(stat?.positiveCount ?? 0)) - 0.15 * log1p(Double(stat?.negativeCount ?? 0))))
             let manual = rule.map { ($0.kind == .boost ? 1.0 : $0.kind == .demote ? -1.0 : 0) * Double($0.weight) * 0.2 } ?? 0
             let engineBase = c.isDictionary ? 0.95 : 1 / (1 + 0.1 * Double(c.engineRank))
             // A repeatedly confirmed spelling can outrank the engine even if

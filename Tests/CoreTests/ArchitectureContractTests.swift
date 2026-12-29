@@ -74,7 +74,7 @@ private actor ControlledSettingsRepository: SettingsStore {
     func saveEntry(_ entry: DictionaryEntry) throws { throw TestFailure.store }
     func importEntries(_ entries: [DictionaryEntry]) throws -> DictionaryImportResult { throw TestFailure.store }
     func removeEntry(_ id: UUID) throws { throw TestFailure.store }
-    func setLearning(enabled: Bool, applications: Set<String>, useSaved: Bool) { changePreferences(enabled: enabled, applications: applications, useSaved: useSaved) }
+    func setLearning(enabled: Bool, applications: Set<String>, everywhere: Bool, useSaved: Bool) { changePreferences(enabled: enabled, applications: applications, useSaved: useSaved) }
     func resetStatistics(key: CandidateKey?) throws { throw TestFailure.store }
 }
 
