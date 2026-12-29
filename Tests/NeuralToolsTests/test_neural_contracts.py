@@ -105,6 +105,13 @@ class NeuralContractTests(unittest.TestCase):
         self.assertEqual(runtime.merge_emoji(['猫'],plan),['猫','🐱','🐈','🐾'])
         self.assertEqual(len(runtime.merge_emoji([f'w{i}' for i in range(100)],plan)),100)
 
+    def test_name_spellings_swap_only_the_places_they_hold(self):
+        runtime=load('worker.py')
+        words=['ギットハブ','Gitハブ','GitHub','ギット']
+        self.assertEqual(runtime.order_names(words,['GitHub','ギットハブ']),['GitHub','Gitハブ','ギットハブ','ギット'])
+        self.assertEqual(runtime.order_names(words,['GitLab','ギットハブ']),words)
+        self.assertEqual(runtime.order_names(words,[]),words)
+
     def test_neural_limit_scores_only_the_best_and_estimates_the_rest(self):
         runtime=load('worker.py')
         class Recorder:

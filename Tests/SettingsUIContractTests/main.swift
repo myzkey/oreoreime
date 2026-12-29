@@ -292,14 +292,26 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         check("SETUI26", suggestionsToggled && suggestionsChanged && suggestionsRestored && UserDefaults.standard.bool(forKey: "AutomaticSuggestionsEnabled") == initialSuggestions, "Automatic suggestions default ON and persist independently of live conversion")
         if let oldSuggestions { UserDefaults.standard.set(oldSuggestions, forKey: "AutomaticSuggestionsEnabled") }
         else { UserDefaults.standard.removeObject(forKey: "AutomaticSuggestionsEnabled") }
-        let oldLive = UserDefaults.standard.object(forKey: "LiveConversionEnabled")
-        let initialLive = oldLive as? Bool ?? false
-        let liveToggled = press("settings.live-conversion"); await settle()
-        let liveChanged = (UserDefaults.standard.object(forKey: "LiveConversionEnabled") as? Bool) == !initialLive
-        let liveRestored = press("settings.live-conversion"); await settle()
-        check("SETUI25", liveToggled && liveChanged && liveRestored && UserDefaults.standard.bool(forKey: "LiveConversionEnabled") == initialLive, "Live conversion toggles and persists through the native settings control")
-        if let oldLive { UserDefaults.standard.set(oldLive, forKey: "LiveConversionEnabled") }
-        else { UserDefaults.standard.removeObject(forKey: "LiveConversionEnabled") }
+        let liveKeys = [LiveConversionMode.key, LiveConversionMode.earlierKey]
+        let oldLive = liveKeys.map { UserDefaults.standard.object(forKey: $0) }
+        liveKeys.forEach { UserDefaults.standard.removeObject(forKey: $0) }
+        dismiss(privacy)
+        let live = present(.privacy, model: model); await settle()
+        func segments(in view: NSView) -> NSSegmentedControl? {
+            view as? NSSegmentedControl ?? view.subviews.lazy.compactMap { segments(in: $0) }.first
+        }
+        let control = live.contentView.flatMap { segments(in: $0) }
+        let startsLearned = control?.segmentCount == 3 && control?.selectedSegment == 1
+        var stored: [String?] = []
+        for index in [0, 2, 1] {
+            control?.selectedSegment = index
+            if let control { _ = control.sendAction(control.action, to: control.target) }
+            await settle(); stored.append(UserDefaults.standard.string(forKey: LiveConversionMode.key))
+        }
+        check("SETUI25", startsLearned && stored == ["off", "always", "learned"], "Live conversion starts with learned words only and each choice persists")
+        for (key, value) in zip(liveKeys, oldLive) {
+            if let value { UserDefaults.standard.set(value, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) }
+        }
         let oldShortcuts = UserDefaults.standard.object(forKey: CandidateShortcuts.preferenceKey)
         UserDefaults.standard.set(CandidateShortcuts.defaults.encoded(), forKey: CandidateShortcuts.preferenceKey); await settle()
         func shortcutValue() -> CandidateShortcuts { CandidateShortcuts.decode(UserDefaults.standard.string(forKey: CandidateShortcuts.preferenceKey)) }
@@ -341,7 +353,7 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         check("SETUI32", shortcutValue() == savedShortcuts && recorder("settings.shortcuts.block")?.title == "⇧⌫", "Escape cancels recording and retains the prior shortcut")
         if let button = recorder("settings.shortcuts.block") { button.performClick(nil); _ = button.window?.makeFirstResponder(nil) }
         check("SETUI33", recorder("settings.shortcuts.block")?.title == "⇧⌫" && shortcutValue() == savedShortcuts, "Leaving the recorder cancels capture")
-        dismiss(privacy)
+        dismiss(live)
         let reloadedShortcuts = present(.privacy, model: model); await settle()
         check("SETUI34", recorder("settings.shortcuts.block")?.title == "⇧⌫" && recorder("settings.shortcuts.undo")?.title == "⌃⇧Z", "A newly opened settings window reloads persisted bindings")
         let resetShortcuts = press("settings.shortcuts.reset"); await settle()

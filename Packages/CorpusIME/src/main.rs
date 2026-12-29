@@ -15,6 +15,7 @@ use unicode_normalization::UnicodeNormalization;
 mod emoji;
 mod fast_hash;
 mod language_model;
+mod names;
 mod symbols;
 use fast_hash::FastMap;
 use language_model::LanguageModel;
@@ -131,6 +132,8 @@ struct Database {
     db: *mut c_void,
     stmt: *mut c_void,
     cache: HashMap<String, Arc<Lookup>>,
+    /// Grammar for added names; none are added without it.
+    name: Option<Word>,
 }
 impl Drop for Database {
     fn drop(&mut self) {
@@ -165,7 +168,19 @@ impl Database {
             db,
             stmt,
             cache: HashMap::new(),
+            name: None,
         })
+    }
+    fn enable_names(&mut self) -> Result<(), String> {
+        let (reading, surface) = names::TEMPLATE;
+        self.name = self
+            .words(reading)?
+            .words
+            .iter()
+            .find(|word| word.surface.as_ref() == surface)
+            .cloned();
+        self.cache.clear();
+        Ok(())
     }
     fn words(&mut self, key: &str) -> Result<Arc<Lookup>, String> {
         if let Some(v) = self.cache.get(key) {
@@ -245,6 +260,10 @@ impl Database {
         }
         if self.cache.len() >= 8192 {
             self.cache.clear()
+        }
+        if let Some(template) = &self.name {
+            names::add(key, &mut values, template);
+            more |= names::continues(key);
         }
         values.sort_by(|a, b| {
             a.lexical
@@ -696,6 +715,7 @@ impl Engine {
             return Err("Invalid matrix".into());
         }
         let mut db = Database::open(&path.join("lexicon.sqlite3"))?;
+        db.enable_names()?;
         // Obtain a number's grammar state from the selected UniDic data. No
         // external conversion-engine context IDs or evaluation-specific words are used.
         let mut number = db
@@ -1373,6 +1393,7 @@ fn run() -> Result<(), String> {
             let payload = if args.iter().any(|v| v == "--trace") {
                 serde_json::json!({"surfaces":surfaces,"alternatives":alternatives,
                     "searchMilliseconds":elapsed,
+                    "nameSpellings":names::spellings(&normalize(&request.reading)),
                     "emojiCandidates":emoji::placed(&normalize(&request.reading)),
                     "symbolCandidates":symbols::candidates(&normalize(&request.reading)),
                     "symbolWordPriority":symbols::word_priority(&normalize(&request.reading))})

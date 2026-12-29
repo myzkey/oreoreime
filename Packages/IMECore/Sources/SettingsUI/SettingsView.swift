@@ -80,7 +80,7 @@ public struct SettingsView: View {
     @StateObject private var model: SettingsModel
     @StateObject private var updates: UpdateModel
     @AppStorage("AutomaticSuggestionsEnabled") private var automaticSuggestionsEnabled = true
-    @AppStorage("LiveConversionEnabled") private var liveConversionEnabled = false
+    @AppStorage(LiveConversionMode.key) private var liveConversion = LiveConversionMode(preferences: .standard)
     @AppStorage(CandidateAppearance.transparencyKey) private var panelTransparency = CandidateAppearance.defaultTransparency
     @AppStorage(CandidateAppearance.animationKey) private var panelAnimation = true
     @AppStorage(CandidateShortcuts.preferenceKey) private var shortcutPreferences = ""
@@ -596,14 +596,29 @@ public struct SettingsView: View {
                 .font(.caption).foregroundStyle(.secondary).padding(.leading, 4)
         }
     }
+    private var liveConversionDetail: String {
+        switch liveConversion {
+        case .off: "Spaceを押すまで変換しません。"
+        case .learned: "いつも同じ表記を選んでいる読み（3文字以上、2回以上）だけ、入力が止まったときに変換します。Escで読みへ戻せます。戻して確定すると、その読みは次から自動で変換しません。"
+        case .always: "入力中に漢字かな交じりへ変換します。Spaceで候補を選び、Escで読みへ戻せます。"
+        }
+    }
     private var help: some View {
         SettingsPage {
             SettingsCard(title: "変換方法") {
                 SettingsToggleRow(title: "入力中に候補を表示", detail: "かなを保ったまま候補を表示します。Space・↓で選び、Returnで確定します。選択前のReturnは読みを確定します。",
                     identifier: "settings.automatic-suggestions", value: $automaticSuggestionsEnabled)
                 Divider()
-                SettingsToggleRow(title: "ライブ変換", detail: "入力中に漢字かな交じりへ変換します。Spaceで候補を選び、Escで読みへ戻せます。",
-                    identifier: "settings.live-conversion", value: $liveConversionEnabled)
+                HStack {
+                    Text("ライブ変換").fontWeight(.medium)
+                    Spacer()
+                    Picker("ライブ変換", selection: $liveConversion) {
+                        Text("オフ").tag(LiveConversionMode.off)
+                        Text("学習した語だけ").tag(LiveConversionMode.learned)
+                        Text("常に").tag(LiveConversionMode.always)
+                    }.labelsHidden().pickerStyle(.segmented).fixedSize().accessibilityIdentifier("settings.live-conversion")
+                }
+                Text(liveConversionDetail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             SettingsCard(title: "候補の調整") {
                 HStack {

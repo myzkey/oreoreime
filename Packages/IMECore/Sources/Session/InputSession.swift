@@ -63,12 +63,14 @@ public extension CandidatePresenting {
     private var pending: (reading: String, revision: UInt64, live: Bool)?
     private let automaticSuggestionsEnabled: @MainActor () -> Bool
     private var suggestionsSuppressed = false
-    private let liveConversionEnabled: @MainActor () -> Bool
+    private let liveConversion: @MainActor () -> LiveConversionMode
     private let liveDelay: Duration
     private let shortcutSettings: @MainActor () -> CandidateShortcuts
     private var liveTask: Task<Void, Never>?
     private var liveCandidate: Candidate?
     private var liveSuppressed = false
+    /// A learned word the user turned back into kana with Escape.
+    private var declined: CandidateKey?
     private var currentClient: (any SessionClient)?
     private var confirmationToken: UUID?
     private var continuationInput: [InputKey]?
@@ -100,10 +102,10 @@ public extension CandidatePresenting {
     public var cursorUTF16: Int { composer.cursorUTF16 }
     var confirmationPending: Bool { confirmationToken != nil }
 
-    public init(composer: any CompositionEditing, engine: any ConversionEngine, store: (any SessionPolicyStore)?, presenter: any CandidatePresenting, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { true }, liveConversionEnabled: @escaping @MainActor () -> Bool = { false }, liveDelay: Duration = .milliseconds(100), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }) {
+    public init(composer: any CompositionEditing, engine: any ConversionEngine, store: (any SessionPolicyStore)?, presenter: any CandidatePresenting, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { true }, liveConversion: @escaping @MainActor () -> LiveConversionMode = { .off }, liveDelay: Duration = .milliseconds(100), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }) {
         self.composer = SessionComposition(kana: composer); self.engine = engine; self.store = store; self.panel = presenter
         self.automaticSuggestionsEnabled = automaticSuggestionsEnabled
-        self.liveConversionEnabled = liveConversionEnabled; self.liveDelay = liveDelay
+        self.liveConversion = liveConversion; self.liveDelay = liveDelay
         self.shortcutSettings = shortcutSettings
         panel.onChoose = { [weak self] index in self?.choose(index) }
         panel.onPage = { [weak self] delta in self?.page(delta) }
@@ -219,12 +221,14 @@ public extension CandidatePresenting {
             guard !composer.text.isEmpty else { return false }
             if selecting, candidates.indices.contains(selected) { confirmCandidate(client) }
             else if liveText != nil { confirmLive(client) }
-            else { commitLiteral(client) }
+            else { commitDeclining(client) }
             return true
         case 53:
             guard !composer.text.isEmpty else { return false }
             if composer.isLatin { reset(); client.setMarkedText("", cursorUTF16: 0); return true }
-            if selecting || suggesting || (liveConversionEnabled() && !liveSuppressed && (liveCandidate != nil || liveTask != nil || busy)) { leaveSelection(); liveSuppressed = true; suggestionsSuppressed = true; updateMarked(client) }
+            if selecting || suggesting || (liveConversion() == .always && !liveSuppressed && (liveCandidate != nil || liveTask != nil || busy)) || (liveConversion() == .learned && liveText != nil) {
+                let shown = liveConversion() == .learned && !selecting && liveText != nil ? liveCandidate?.key : nil
+                leaveSelection(); declined = shown; liveSuppressed = true; suggestionsSuppressed = true; updateMarked(client) }
             else { reset(); client.setMarkedText("", cursorUTF16: 0) }
             return true
         case 49, 48:
@@ -282,7 +286,7 @@ public extension CandidatePresenting {
             if confirmationToken != nil { return true }
             continuationInput = nil
         }
-        leaveSelection(keepPreview: true, keepPanel: automaticSuggestionsEnabled()); composer.insert(text); suggestionsSuppressed = false; updateMarked(client); scheduleLive(); return true
+        leaveSelection(keepPreview: liveConversion() == .always, keepPanel: automaticSuggestionsEnabled()); composer.insert(text); suggestionsSuppressed = false; updateMarked(client); scheduleLive(); return true
     }
     private static let shapes: [UInt16: Mode] = [97: .hiragana, 98: .katakana, 100: .halfKatakana, 101: .fullLatin, 109: .halfLatin]
     private var resized: Bool { [.halfKatakana, .fullLatin, .halfLatin].contains(mode) }
@@ -302,7 +306,7 @@ public extension CandidatePresenting {
             && composer.cursorUTF16 == composer.text.utf16.count && !composer.text.isEmpty
     }
     private var canPreview: Bool {
-        liveConversionEnabled() && !liveSuppressed && !composer.isLatin && mode == .hiragana && currentClient?.secureInput == false
+        liveConversion() != .off && !liveSuppressed && !composer.isLatin && mode == .hiragana && currentClient?.secureInput == false
             && composer.cursorUTF16 == composer.text.utf16.count
     }
     private var liveText: String? {
@@ -322,7 +326,7 @@ public extension CandidatePresenting {
         // Incomplete roman syllables stay editable; convert only the settled prefix.
         let prefix = composer.text.hasSuffix("n") ? composer.committedText : String(composer.text.reversed().drop(while: { $0.isASCII && $0.isLetter }).reversed())
         guard !prefix.isEmpty, prefix.count <= 256, !prefix.allSatisfy(\.isASCII),
-            canPreview || prefix == composer.committedText else { return }
+            canPreview && liveConversion() == .always || prefix == composer.committedText else { return }
         let revision = gate.revision
         liveTask = Task { @MainActor [weak self] in
             guard let self else { return }
@@ -335,9 +339,34 @@ public extension CandidatePresenting {
             self.onActivityChanged?()
         }
     }
+    /// The text stays kana while typing goes on; a settled word replaces it only
+    /// once the user has stopped.
+    private func previewAfterPause(_ candidate: Candidate, revision: UInt64) {
+        liveTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            do { try await Task.sleep(for: self.liveDelay * 3) } catch { return }
+            guard self.current(revision, live: true) else { return }
+            self.liveTask = nil
+            if self.canPreview, self.composer.committedText == candidate.key.reading, let client = self.currentClient {
+                self.liveCandidate = candidate; self.updateMarked(client)
+            }
+            self.onActivityChanged?()
+        }
+    }
+    /// Confirming the kana after declining a learned word is a choice as well: the
+    /// reading then has two spellings and is no longer converted by itself.
+    private func commitDeclining(_ client: any SessionClient) {
+        let reading = composer.committedText
+        let refused = declined?.reading == reading && mode == .hiragana
+        let app = client.applicationIdentifier, secure = client.secureInput
+        commitLiteral(client)
+        guard refused, let store, let kana = try? CandidateKey(reading: reading, surface: reading) else { return }
+        perform { _ in try? await store.recordConfirmation(kana, application: app, secure: secure) }
+    }
     private func leaveSelection(keepPreview: Bool = false, keepPanel: Bool = false) {
         liveTask?.cancel(); liveTask = nil
         if !keepPreview { liveCandidate = nil }
+        declined = nil
         gate.invalidate(); pending = nil; confirmationToken = nil; continuationInput = nil
         if active { activity = .editing }; candidates = []; selected = 0; message = nil; if !keepPanel { panel.hide() }
     }
@@ -385,6 +414,9 @@ public extension CandidatePresenting {
                 return
             }
             do {
+                // Without suggestions there is nothing to show for other readings.
+                if request.live, !canSuggest, liveConversion() == .learned,
+                   try await store.snapshot().settledChoice(for: request.reading) == nil { return }
                 let result = try await ConversionService(engine: engine, store: store).convert(request.reading)
                 guard current(request.revision, live: request.live) else { return }
                 let policy = try await store.snapshot()
@@ -392,8 +424,12 @@ public extension CandidatePresenting {
                 guard current(request.revision, live: request.live) else { return }
                 guard policy.revision == result.policyRevision else { requestConversion(live: request.live, reading: request.reading); return }
                 if request.live {
-                    liveCandidate = canPreview ? result.candidates.first : nil
-                    if let client = currentClient { updateMarked(client) }
+                    if liveConversion() == .always {
+                        liveCandidate = canPreview ? result.candidates.first : nil
+                        if let client = currentClient { updateMarked(client) }
+                    } else if let first = result.candidates.first, policy.settledChoice(for: request.reading) == first.key {
+                        previewAfterPause(first, revision: request.revision)
+                    }
                     if canSuggest, request.reading == composer.committedText {
                         candidates = result.candidates; selected = 0; activity = .suggesting; render()
                     }
