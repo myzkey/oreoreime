@@ -220,6 +220,8 @@ struct Check: Codable {
             (CFRange(location:7,length:3),3,3,1,CFRange(location:7,length:1)),
             (CFRange(location:8,length:0),3,1,1,CFRange(location:7,length:1)),
             (CFRange(location:10,length:0),3,3,2,CFRange(location:7,length:2)),
+            (CFRange(location:10,length:3),10,3,1,CFRange(location:7,length:1)),
+            (CFRange(location:7,length:3),10,0,1,CFRange(location:7,length:1)),
             (CFRange(location:1,length:0),3,3,1,nil),
             (CFRange(location:7,length:4),3,3,1,nil),
             (CFRange(location:7,length:0),3,4,1,nil),

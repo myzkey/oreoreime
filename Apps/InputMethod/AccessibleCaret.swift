@@ -163,13 +163,15 @@ import Darwin
             let selectedStart = markerEndpoint(selection, start: true),
             let selectedEnd = markerEndpoint(selection, start: false)
         {
-            var start: CFTypeRef? = selectedStart
-            if CFEqual(selectedStart, selectedEnd) { start = advance(selectedStart, units: -cursorUTF16, field: field) }
-            if let start, let end = advance(start, units: count, field: field), let own = span(field, start, end),
-                parameter(field, "AXStringForTextMarkerRange", own) as? String == reading,
-                let next = advance(start, units: firstLength, field: field), let glyph = span(field, start, next)
-            {
-                return Anchor(field: field, bundleID: bundleIdentifier, markerRange: glyph)
+            // The selection is the caret, the phrase being corrected, or all of it.
+            let atCursor = advance(selectedStart, units: -cursorUTF16, field: field)
+            for start in CFEqual(selectedStart, selectedEnd) ? [atCursor] : [selectedStart, atCursor] {
+                if let start, let end = advance(start, units: count, field: field), let own = span(field, start, end),
+                    parameter(field, "AXStringForTextMarkerRange", own) as? String == reading,
+                    let next = advance(start, units: firstLength, field: field), let glyph = span(field, start, next)
+                {
+                    return Anchor(field: field, bundleID: bundleIdentifier, markerRange: glyph)
+                }
             }
             // Chromium can expose visual-order AX text with logical-order
             // selection indices in bidi fields. Reconcile only this line,

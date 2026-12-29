@@ -38,13 +38,19 @@ private final class ModeObservation: @unchecked Sendable {
     func setMarkedText(_ text: String, phrases: [NSRange], focus: Int) {
         IMKDiagnostics.clientAction("client.marked", count: text.utf16.count)
         let marked = NSMutableAttributedString(string: text)
+        // The attributes travel to another process, so no colour may depend on this one.
+        let accent = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? NSColor(srgbRed: 0, green: 0.48, blue: 1, alpha: 1)
         for (index, range) in phrases.enumerated() {
+            // Without a colour the underline is black, even on a dark background.
             marked.addAttributes([
                 .underlineStyle: (index == focus ? NSUnderlineStyle.thick : .single).rawValue,
+                .underlineColor: index == focus ? accent : NSColor(srgbRed: 0.5, green: 0.5, blue: 0.5, alpha: 1),
                 .markedClauseSegment: index
             ], range: range)
         }
-        value.setMarkedText(marked, selectionRange: NSRange(location: phrases[focus].location, length: 0),
+        marked.addAttribute(.backgroundColor, value: accent.withAlphaComponent(0.35), range: phrases[focus])
+        // Clients that ignore the colour still draw the phrase as selected.
+        value.setMarkedText(marked, selectionRange: phrases[focus],
             replacementRange: NSRange(location: NSNotFound, length: 0))
     }
     func insertText(_ text: String) {
