@@ -47,6 +47,8 @@ do {
     check("BUNDLE09", runtime?["executable"] as? String != nil && FileManager.default.isExecutableFile(atPath: resources.appendingPathComponent("Engine/oreoreime-corpus").path), "Own engine runtime configuration and Rust worker are bundled")
     let postal = try String(contentsOf: resources.appendingPathComponent("postal-codes.tsv"), encoding: .utf8)
     check("BUNDLE18", postal.contains("\n1000001\t東京都千代田区千代田\n"), "Postal codes are bundled for offline use")
+    let loanwords = try String(contentsOf: resources.appendingPathComponent("loanwords.tsv"), encoding: .utf8)
+    check("BUNDLE19", loanwords.contains("\nよっと\tyacht\n"), "English spellings of loanwords are bundled for offline use")
     let framework = app.appendingPathComponent("Contents/Frameworks/Sparkle.framework")
     check("BUNDLE12", FileManager.default.fileExists(atPath: framework.path) && licenses.contains("Sparkle.txt"), "Pinned updater framework and its full license are bundled")
     let updatesEnabled = info["OreoreIMEUpdatesEnabled"] as? Bool == true

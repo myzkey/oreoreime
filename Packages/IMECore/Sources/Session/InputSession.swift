@@ -86,6 +86,7 @@ public extension CandidatePresenting {
     private let liveDelay: Duration
     private let clock: LocalClock
     private let addresses: (any AddressLookup)?
+    private let loanwords: (any LoanwordLookup)?
     private let shortcutSettings: @MainActor () -> CandidateShortcuts
     private var liveTask: Task<Void, Never>?
     private var liveCandidate: Candidate?
@@ -140,8 +141,8 @@ public extension CandidatePresenting {
     public var cursorUTF16: Int { composer.cursorUTF16 }
     var confirmationPending: Bool { confirmationToken != nil }
 
-    public init(composer: any CompositionEditing, engine: any ConversionEngine, store: (any SessionPolicyStore)?, presenter: any CandidatePresenting, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { true }, liveConversion: @escaping @MainActor () -> LiveConversionMode = { .off }, liveDelay: Duration = .milliseconds(100), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil) {
-        self.clock = clock; self.addresses = addresses
+    public init(composer: any CompositionEditing, engine: any ConversionEngine, store: (any SessionPolicyStore)?, presenter: any CandidatePresenting, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { true }, liveConversion: @escaping @MainActor () -> LiveConversionMode = { .off }, liveDelay: Duration = .milliseconds(100), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil) {
+        self.clock = clock; self.addresses = addresses; self.loanwords = loanwords
         self.composer = SessionComposition(kana: composer); self.engine = engine; self.store = store; self.panel = presenter
         self.automaticSuggestionsEnabled = automaticSuggestionsEnabled
         self.liveConversion = liveConversion; self.liveDelay = liveDelay
@@ -639,7 +640,7 @@ public extension CandidatePresenting {
                 // Without suggestions there is nothing to show for other readings.
                 if request.live, !canSuggest, liveConversion() == .learned,
                    try await store.snapshot().settledChoice(for: request.reading) == nil { return }
-                let service = ConversionService(engine: engine, store: store, clock: clock, addresses: addresses)
+                let service = ConversionService(engine: engine, store: store, clock: clock, addresses: addresses, loanwords: loanwords)
                 if !request.live, let rest = phrases?.undivided, phrases?.isLast == true {
                     // The focus moved on before the rest had been divided.
                     let following = try? await service.convert(rest.reading).candidates.first
@@ -797,12 +798,13 @@ public extension CandidatePresenting {
         try? await store?.recordConfirmation(key, passedOver: passedOver, application: application, secure: secure)
     }
     /// Only what was offered above the choice counts as passed over: words below
-    /// it may never have been seen. A picture or the typed letters are an extra,
-    /// not a correction: 「make」 says nothing against 「負け」.
+    /// it may never have been seen. A picture, the typed letters or the English
+    /// spelling are an extra, not a correction: 「make」 says nothing against 「負け」.
     private func passedOver() -> [CandidateKey] {
         guard candidates.indices.contains(selected) else { return [] }
         let chosen = candidates[selected].key, typed = typedLetters(for: chosen.reading)
-        func extra(_ key: CandidateKey) -> Bool { key.surface.isPicture || key.surface == typed }
+        let english = loanwords?.spellings(reading: chosen.reading) ?? []
+        func extra(_ key: CandidateKey) -> Bool { key.surface.isPicture || key.surface == typed || english.contains(key.surface) }
         guard !extra(chosen) else { return [] }
         return candidates.prefix(min(selected, 8)).map(\.key).filter { !extra($0) }
     }

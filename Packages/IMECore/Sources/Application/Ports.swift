@@ -29,6 +29,11 @@ public protocol AddressLookup: Sendable {
     func addresses(postalCode: String) -> [String]
 }
 
+/// English spellings of a loanword written in hiragana; none for other readings.
+public protocol LoanwordLookup: Sendable {
+    func spellings(reading: String) -> [String]
+}
+
 /// Conversion can read policy but cannot mutate rules or learning preferences.
 public protocol PolicySnapshotReading: Sendable {
     func snapshot() async throws -> PolicySnapshot

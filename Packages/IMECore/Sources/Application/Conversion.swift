@@ -14,8 +14,9 @@ public struct ConversionService: Sendable {
     public let store: any PolicySnapshotReading
     private let clock: LocalClock
     private let addresses: (any AddressLookup)?
-    public init(engine: any ConversionEngine, store: any PolicySnapshotReading, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil) {
-        self.engine = engine; self.store = store; self.clock = clock; self.addresses = addresses
+    private let loanwords: (any LoanwordLookup)?
+    public init(engine: any ConversionEngine, store: any PolicySnapshotReading, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil) {
+        self.engine = engine; self.store = store; self.clock = clock; self.addresses = addresses; self.loanwords = loanwords
     }
     /// `typed` are the keys behind the reading, offered as they are.
     public func convert(_ reading: String, typed: String? = nil) async throws -> ConversionResult {
@@ -39,6 +40,7 @@ public struct ConversionService: Sendable {
                 Candidate(key: try CandidateKey(reading: normalized, surface: $1), span: TextSpan(count: normalized.count), engineRank: 100 + $0)
             }
         }
+        let english = try offered(loanwords?.spellings(reading: normalized) ?? [])
         let latin = try offered(typed.map { [$0] } ?? [])
         let momentary = try offered(made), faces = try offered(Kaomoji.candidates(for: normalized))
         var pool: [Candidate] = []
@@ -51,19 +53,31 @@ public struct ConversionService: Sendable {
             let ranked = RankingPolicy.rank(pool, snapshot: snapshot)
             if ranked.count >= 9 || limit == 100 {
                 var shown = Self.offering(faces, at: Kaomoji.place(for: normalized), in: ranked, snapshot: snapshot)
+                if !english.isEmpty {
+                    // Right after the katakana when that comes first. Otherwise the
+                    // reading is an ordinary word, which keeps its whole first page.
+                    let katakana = normalized.applyingTransform(.hiraganaToKatakana, reverse: false)
+                    let first = ranked.first { word in !english.contains { $0.key == word.key } }
+                    shown = Self.raising(english, to: first?.key.surface == katakana ? 2 : 8, in: shown, snapshot: snapshot)
+                }
                 shown = Self.offering(momentary, at: direct.isEmpty ? 3 : 1, in: shown, snapshot: snapshot)
                 if let typed = latin.first, !ranked.isEmpty {
                     // Letters left over mean that this was not Japanese. Otherwise the
                     // last place of the first page, so that it always has the same number.
                     let place = normalized.contains { $0.isASCII && $0.isLetter } ? 1 : typed.key.surface.count <= 16 ? 7 : shown.count
-                    // The engine may know the word too, further down.
-                    if let known = shown.firstIndex(where: { $0.key == typed.key }), known > place { shown.remove(at: known) }
-                    shown = Self.offering(latin, at: place, in: shown, snapshot: snapshot)
+                    shown = Self.raising(latin, to: place, in: shown, snapshot: snapshot)
                 }
                 return ConversionResult(candidates: shown, policyRevision: snapshot.revision)
             }
         }
         return ConversionResult(candidates: [], policyRevision: snapshot.revision)
+    }
+    /// Like `offering`, for words that the engine may know too, further down. One
+    /// with a rule of its own stays where the rule put it.
+    private static func raising(_ extra: [Candidate], to index: Int, in ranked: [Candidate], snapshot: PolicySnapshot) -> [Candidate] {
+        let above = Set(ranked.prefix(index + 1).map(\.key))
+        let raised = Set(extra.map(\.key).filter { !above.contains($0) && snapshot.rules[$0]?.enabled != true })
+        return offering(extra, at: index, in: ranked.filter { !raised.contains($0.key) }, snapshot: snapshot)
     }
     /// Below the ordinary candidates, so that they are only ever chosen on purpose.
     private static func offering(_ extra: [Candidate], at index: Int, in ranked: [Candidate], snapshot: PolicySnapshot) -> [Candidate] {
