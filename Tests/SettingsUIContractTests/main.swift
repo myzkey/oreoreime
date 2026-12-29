@@ -306,13 +306,13 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         UserDefaults.standard.removeObject(forKey: RomanTable.preferenceKey)
         func table() -> RomanTable { RomanTable.decode(UserDefaults.standard.string(forKey: RomanTable.preferenceKey)) }
         let typingWindow = present(.typing, model: model); await settle()
-        let added = fill("settings.roman.input", "zh") && fill("settings.roman.output", "←"); await settle()
+        let added = fill("settings.roman.input", "zs") && fill("settings.roman.output", "☆"); await settle()
         let savedRoman = press("settings.roman.save")
-        let romanState = await wait { table().custom == ["zh": "←"] && node("settings.roman.remove.zh") != nil }
+        let romanState = await wait { table().custom == ["zs": "☆"] && node("settings.roman.remove.zs") != nil }
         check("SETUI55", added && savedRoman && romanState && node("settings.roman.error") == nil, "A new sequence is saved and listed")
         _ = fill("settings.roman.input", "k"); _ = fill("settings.roman.output", "ぬ"); await settle(); _ = press("settings.roman.save")
         let refusal = await wait { node("settings.roman.error") != nil }
-        check("SETUI56", refusal && table().custom == ["zh": "←"], "A sequence that hides others is refused with a reason and nothing is saved")
+        check("SETUI56", refusal && table().custom == ["zs": "☆"], "A sequence that hides others is refused with a reason and nothing is saved")
         if let view = typingWindow.contentView, let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
             view.cacheDisplay(in: view.bounds, to: bitmap)
             let outputIndex = CommandLine.arguments.firstIndex(of: "--output")!
@@ -321,7 +321,7 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
             try bitmap.representation(using: .png, properties: [:])?.write(to: imageURL)
         }
         let symbolPickers = ["punctuation", "marks", "brackets", "parentheses", "dash", "slash"].allSatisfy { node("settings.roman.\($0)") != nil }
-        let resetRoman = press("settings.roman.reset"); let resetTable = await wait { table() == .standard && node("settings.roman.remove.zh") == nil }
+        let resetRoman = press("settings.roman.reset"); let resetTable = await wait { table() == .standard && node("settings.roman.remove.zs") == nil }
         check("SETUI57", symbolPickers && resetRoman && resetTable, "Symbols can be chosen and everything returns to the standard")
         if let oldTable { UserDefaults.standard.set(oldTable, forKey: RomanTable.preferenceKey) } else { UserDefaults.standard.removeObject(forKey: RomanTable.preferenceKey) }
         dismiss(typingWindow)

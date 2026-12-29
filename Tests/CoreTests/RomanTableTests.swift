@@ -12,16 +12,16 @@ private func typed(_ keys: String, _ custom: [String: String]) -> String {
 @Suite("ローマ字表の設定") struct RomanTableTests {
     @Test func theStandardTableIsValidAndRoundTrips() throws {
         #expect(RomanTable.standard.validationError == nil && RomanTable.decode(nil) == .standard)
-        let table = try RomanTable.standard.setting([".": "．", "tso": "", "zh": "←", "la": "ら"])
+        let table = try RomanTable.standard.setting([".": "．", "tso": "", "zq": "☆", "la": "ら"])
         #expect(RomanTable.decode(table.encoded()) == table)
         #expect(try RomanTable.standard.setting(["ka": "か", "qqq": ""]) == .standard)
-        #expect(try table.resetting([".", "tso", "zh", "la"]) == .standard)
+        #expect(try table.resetting([".", "tso", "zq", "la"]) == .standard)
     }
     @Test(arguments: [
         ("konnnitiha.", [".": "．"], "こんにちは．"), ("a,b", [",": "，"], "あ，b"), ("[a]", ["[": "［", "]": "］"], "［あ］"),
-        ("ra-", ["-": "－"], "ら－"), ("1/2", ["/": "・"], "1・2"), ("zhzj", ["zh": "←", "zj": "↓"], "←↓"), ("z.z/", ["z.": "…", "z/": "・"], "…・"),
+        ("ra-", ["-": "－"], "ら－"), ("1/2", ["/": "・"], "1・2"), ("zqzw", ["zq": "☆", "zw": "★"], "☆★"), ("z.z/", ["z.": "⋯", "z/": "／"], "⋯／"),
         ("lala", ["la": "ら"], "らら"), ("tsotso", ["tso": ""], "tそtそ"), ("a;ka", [";": "っ"], "あっか"),
-        ("kakittennna", ["zh": "←"], typed("kakittennna", [:])), ("kya", ["kya": "きゃあ"], "きゃあ"), ("kan.", [".": "。。"], "かん。。")
+        ("kakittennna", ["zq": "☆"], typed("kakittennna", [:])), ("kya", ["kya": "きゃあ"], "きゃあ"), ("kan.", [".": "。。"], "かん。。")
     ]) func changesApplyWhileTyping(keys: String, custom: [String: String], expected: String) {
         #expect(RomanTable(custom: custom).validationError == nil)
         #expect(typed(keys, custom) == expected)
@@ -48,10 +48,10 @@ private func typed(_ keys: String, _ custom: [String: String]) -> String {
         #expect(RomanTable(custom: ["k": "ぬ"]).encoded().isEmpty)
     }
     @Test func typedKeysSurviveCustomSequences() {
-        let table = CompiledRomanTable(RomanTable(custom: [".": "．", "kwo": "くぉ", "zh": "←"]))
+        let table = CompiledRomanTable(RomanTable(custom: [".": "．", "kwo": "くぉ", "zq": "☆"]))
         var composer = RomanComposer(table: { table })
-        for key in "kwozhkitten." { composer.insert(String(key)) }
-        #expect(composer.text == "くぉ←きってん．" && composer.typedText == "kwozhkitten.")
+        for key in "kwozqkitten." { composer.insert(String(key)) }
+        #expect(composer.text == "くぉ☆きってん．" && composer.typedText == "kwozqkitten.")
         var part = RomanComposer(table: { table }); part.insert("kwo"); part.deleteBackward()
         #expect(part.text == "く" && part.typedText == "ku")
     }
@@ -66,7 +66,7 @@ private func typed(_ keys: String, _ custom: [String: String]) -> String {
         preference.raw = nil; composer.clear(); composer.insert("a."); #expect(composer.text == "あ。")
     }
     @Test func editingStaysConsistentWithCustomTables() {
-        let table = CompiledRomanTable(RomanTable(custom: [".": "…。", "zh": "←", "la": "", "kya": "きゃあ"]))
+        let table = CompiledRomanTable(RomanTable(custom: [".": "…。", "zq": "☆", "la": "", "kya": "きゃあ"]))
         var generator = SystemRandomNumberGenerator()
         for _ in 0..<1_000 {
             var composer = RomanComposer(table: { table })
@@ -75,7 +75,7 @@ private func typed(_ keys: String, _ custom: [String: String]) -> String {
                 case 0: composer.deleteBackward()
                 case 1: composer.move(-1)
                 case 2: composer.move(1)
-                default: composer.insert(String("aiuonkzhyl.t".randomElement(using: &generator)!))
+                default: composer.insert(String("aiuonkzqhyl.t".randomElement(using: &generator)!))
                 }
             }
             #expect(composer.typedText.isEmpty == composer.text.isEmpty && composer.cursorUTF16 <= composer.text.utf16.count)
@@ -87,12 +87,12 @@ private func typed(_ keys: String, _ custom: [String: String]) -> String {
         #expect(start.duration(to: .now) < .seconds(1))
     }
     @MainActor @Test func shapesAndConversionUseTheCustomKeys() throws {
-        let table = CompiledRomanTable(RomanTable(custom: ["zh": "←", ".": "．"]))
+        let table = CompiledRomanTable(RomanTable(custom: ["zq": "☆", ".": "．"]))
         let client = TestClient(), session = InputSession(composer: RomanComposer(table: { table }), engine: ScriptedEngine(), store: SessionStore(), presenter: TestPresenter())
         session.activate(client)
-        for key in "kazh." { _ = session.handle(InputKey(0, text: String(key)), client: client) }
-        #expect(client.marked.last?.text == "か←．")
-        _ = session.handle(InputKey(109), client: client); #expect(client.marked.last?.text == "kazh.")
-        _ = session.handle(InputKey(97), client: client); #expect(client.marked.last?.text == "か←．")
+        for key in "kazq." { _ = session.handle(InputKey(0, text: String(key)), client: client) }
+        #expect(client.marked.last?.text == "か☆．")
+        _ = session.handle(InputKey(109), client: client); #expect(client.marked.last?.text == "kazq.")
+        _ = session.handle(InputKey(97), client: client); #expect(client.marked.last?.text == "か☆．")
     }
 }

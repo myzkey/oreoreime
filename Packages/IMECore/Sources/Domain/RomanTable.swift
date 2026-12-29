@@ -12,7 +12,12 @@ public struct RomanTable: Codable, Equatable, Sendable {
         self.custom = custom.filter { Self.standardOutputs[$0.key] != $0.value && !($0.value.isEmpty && Self.standardOutputs[$0.key] == nil) }
         self.version = version
     }
-    public var outputs: [String: String] { Self.standardOutputs.merging(custom) { $1 }.filter { !$0.value.isEmpty } }
+    public var outputs: [String: String] {
+        // A symbol converts at once and would hide a longer sequence such as
+        // 「zhe」 that someone added before there were symbols.
+        let hiding = Self.symbols.keys.filter { symbol in custom[symbol] == nil && custom.contains { $0.key != symbol && $0.key.hasPrefix(symbol) && !$0.value.isEmpty } }
+        return Self.standardOutputs.merging(custom) { $1 }.filter { !$0.value.isEmpty && !hiding.contains($0.key) }
+    }
     /// The text a key gives on its own.
     public func symbol(_ key: String) -> String { outputs[key] ?? key }
 
@@ -49,7 +54,8 @@ public struct RomanTable: Codable, Equatable, Sendable {
             guard typed(input, compiled) == output else { return .unreachable(input) }
         }
         var hidden: [String: [String]] = [:]
-        for input in Self.standardOutputs.keys.sorted() where custom[input] == nil {
+        let available = outputs
+        for input in Self.standardOutputs.keys.sorted() where custom[input] == nil && available[input] != nil {
             guard let first = input.first else { continue }
             var samples = [input]
             if RomanInput.isRoman(first), !"aiueonxl".contains(first) { samples += ["\(first)\(input)", "n\(input)"] }
@@ -70,6 +76,8 @@ public struct RomanTable: Codable, Equatable, Sendable {
         return String(decoding: data, as: UTF8.self)
     }
 
+    /// Symbols that need no conversion.
+    public static let symbols = ["zh": "←", "zj": "↓", "zk": "↑", "zl": "→", "z.": "…", "z,": "‥", "z/": "・", "z-": "〜", "z[": "『", "z]": "』"]
     public static let standardOutputs: [String: String] = {
         var result = [",": "、", ".": "。", "?": "？", "!": "！", "[": "「", "]": "」", "-": "ー"]
         let vowels = Array("aiueo")
@@ -97,7 +105,7 @@ public struct RomanTable: Codable, Equatable, Sendable {
             for (suffix, kana) in ["a":"ぁ", "i":"ぃ", "u":"ぅ", "e":"ぇ", "o":"ぉ", "ya":"ゃ", "yu":"ゅ", "yo":"ょ",
                                     "tu":"っ", "tsu":"っ", "wa":"ゎ", "ka":"ゕ", "ke":"ゖ"] { result[prefix + suffix] = kana }
         }
-        return result
+        return result.merging(symbols) { $1 }
     }()
 }
 
