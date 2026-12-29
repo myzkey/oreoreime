@@ -1,0 +1,570 @@
+[
+ {
+  "id": "DAILY-DEV-001",
+  "category": "daily",
+  "reading": "がっこうをやすむ",
+  "accepted": [
+   "学校を休む"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-002",
+  "category": "daily",
+  "reading": "にもつがとどきました",
+  "accepted": [
+   "荷物が届きました"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-003",
+  "category": "daily",
+  "reading": "そうしましょう",
+  "accepted": [
+   "そうしましょう"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-004",
+  "category": "daily",
+  "reading": "さきにかえります",
+  "accepted": [
+   "先に帰ります"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-005",
+  "category": "daily",
+  "reading": "あとでおくります",
+  "accepted": [
+   "後で送ります",
+   "あとで送ります"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-006",
+  "category": "daily",
+  "reading": "どうしたの",
+  "accepted": [
+   "どうしたの"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-007",
+  "category": "daily",
+  "reading": "ごりようください",
+  "accepted": [
+   "ご利用ください",
+   "ご利用下さい"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-008",
+  "category": "daily",
+  "reading": "うれしいです",
+  "accepted": [
+   "嬉しいです",
+   "うれしいです"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-009",
+  "category": "daily",
+  "reading": "ごようぼうがあればどうぞ",
+  "accepted": [
+   "ご要望があればどうぞ"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-010",
+  "category": "daily",
+  "reading": "おせわになっております",
+  "accepted": [
+   "お世話になっております"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-011",
+  "category": "daily",
+  "reading": "たすかります",
+  "accepted": [
+   "助かります"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-012",
+  "category": "daily",
+  "reading": "おんがくをきく",
+  "accepted": [
+   "音楽を聴く",
+   "音楽を聞く"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-013",
+  "category": "daily",
+  "reading": "ごはんをたべる",
+  "accepted": [
+   "ご飯を食べる",
+   "ごはんを食べる"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-014",
+  "category": "daily",
+  "reading": "しゃしんをとる",
+  "accepted": [
+   "写真を撮る"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-015",
+  "category": "daily",
+  "reading": "めーるをおくりました",
+  "accepted": [
+   "メールを送りました"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-016",
+  "category": "daily",
+  "reading": "わすれものをした",
+  "accepted": [
+   "忘れ物をした"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-017",
+  "category": "daily",
+  "reading": "へやをかたづける",
+  "accepted": [
+   "部屋を片付ける",
+   "部屋を片づける"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-018",
+  "category": "daily",
+  "reading": "ねだんがたかい",
+  "accepted": [
+   "値段が高い"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-019",
+  "category": "daily",
+  "reading": "ごはんができたよ",
+  "accepted": [
+   "ご飯ができたよ",
+   "ごはんができたよ",
+   "ご飯が出来たよ"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-020",
+  "category": "daily",
+  "reading": "ごふんまってください",
+  "accepted": [
+   "五分待ってください",
+   "5分待ってください",
+   "五分待って下さい",
+   "5分待って下さい"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-021",
+  "category": "daily",
+  "reading": "ごれんらくありがとうございます",
+  "accepted": [
+   "ご連絡ありがとうございます",
+   "ご連絡有難うございます"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-022",
+  "category": "daily",
+  "reading": "わすれないでね",
+  "accepted": [
+   "忘れないでね"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-023",
+  "category": "daily",
+  "reading": "どこにいきますか",
+  "accepted": [
+   "どこに行きますか",
+   "何処に行きますか"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-024",
+  "category": "daily",
+  "reading": "べつけんですが",
+  "accepted": [
+   "別件ですが"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-025",
+  "category": "daily",
+  "reading": "ふくをきる",
+  "accepted": [
+   "服を着る"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-026",
+  "category": "daily",
+  "reading": "なまえをかいてください",
+  "accepted": [
+   "名前を書いてください",
+   "名前を書いて下さい"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-027",
+  "category": "daily",
+  "reading": "おせわになります",
+  "accepted": [
+   "お世話になります"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-028",
+  "category": "daily",
+  "reading": "かいしゃをやめる",
+  "accepted": [
+   "会社を辞める"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-029",
+  "category": "daily",
+  "reading": "このけんについて",
+  "accepted": [
+   "この件について"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-030",
+  "category": "daily",
+  "reading": "いえにかえる",
+  "accepted": [
+   "家に帰る"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-031",
+  "category": "daily",
+  "reading": "おなかがすいた",
+  "accepted": [
+   "お腹が空いた",
+   "お腹がすいた",
+   "おなかが空いた",
+   "おなかがすいた"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-032",
+  "category": "daily",
+  "reading": "りょうりをつくる",
+  "accepted": [
+   "料理を作る"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-033",
+  "category": "daily",
+  "reading": "みちにまよった",
+  "accepted": [
+   "道に迷った"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-034",
+  "category": "daily",
+  "reading": "いきます",
+  "accepted": [
+   "行きます"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-035",
+  "category": "daily",
+  "reading": "えいがをみる",
+  "accepted": [
+   "映画を見る",
+   "映画を観る"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-036",
+  "category": "daily",
+  "reading": "ごへんしんおまちしています",
+  "accepted": [
+   "ご返信お待ちしています"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-037",
+  "category": "daily",
+  "reading": "おふろにはいる",
+  "accepted": [
+   "お風呂に入る"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-038",
+  "category": "daily",
+  "reading": "りょうかいしました",
+  "accepted": [
+   "了解しました"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-039",
+  "category": "daily",
+  "reading": "ともだちにあう",
+  "accepted": [
+   "友達に会う",
+   "友だちに会う"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-040",
+  "category": "daily",
+  "reading": "きました",
+  "accepted": [
+   "来ました"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-041",
+  "category": "daily",
+  "reading": "いつかえりますか",
+  "accepted": [
+   "いつ帰りますか"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-042",
+  "category": "daily",
+  "reading": "わたしもいきたい",
+  "accepted": [
+   "私も行きたい"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-043",
+  "category": "daily",
+  "reading": "くるまにのる",
+  "accepted": [
+   "車に乗る"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-044",
+  "category": "daily",
+  "reading": "みずをのむ",
+  "accepted": [
+   "水を飲む"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-045",
+  "category": "daily",
+  "reading": "すこしおくれます",
+  "accepted": [
+   "少し遅れます"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-046",
+  "category": "daily",
+  "reading": "でんわします",
+  "accepted": [
+   "電話します"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-047",
+  "category": "daily",
+  "reading": "よろしくね",
+  "accepted": [
+   "よろしくね"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-048",
+  "category": "daily",
+  "reading": "おだいじに",
+  "accepted": [
+   "お大事に"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-049",
+  "category": "daily",
+  "reading": "かおをあらう",
+  "accepted": [
+   "顔を洗う"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-050",
+  "category": "daily",
+  "reading": "あさごはんをたべた",
+  "accepted": [
+   "朝ご飯を食べた",
+   "朝ごはんを食べた"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-051",
+  "category": "daily",
+  "reading": "おくれてすみません",
+  "accepted": [
+   "遅れてすみません"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-052",
+  "category": "daily",
+  "reading": "はやくねる",
+  "accepted": [
+   "早く寝る"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-053",
+  "category": "daily",
+  "reading": "やってみます",
+  "accepted": [
+   "やってみます"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-054",
+  "category": "daily",
+  "reading": "かいぎがはじまる",
+  "accepted": [
+   "会議が始まる"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-055",
+  "category": "daily",
+  "reading": "またれんらくします",
+  "accepted": [
+   "また連絡します"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-056",
+  "category": "daily",
+  "reading": "らいしゅうあいてますか",
+  "accepted": [
+   "来週空いてますか"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-057",
+  "category": "daily",
+  "reading": "くすりをのむ",
+  "accepted": [
+   "薬を飲む"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-058",
+  "category": "daily",
+  "reading": "あめがふってきた",
+  "accepted": [
+   "雨が降ってきた",
+   "雨が降って来た"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-059",
+  "category": "daily",
+  "reading": "すみません",
+  "accepted": [
+   "すみません"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-060",
+  "category": "daily",
+  "reading": "しゅくだいをする",
+  "accepted": [
+   "宿題をする"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-061",
+  "category": "daily",
+  "reading": "しりょうをおくってください",
+  "accepted": [
+   "資料を送ってください",
+   "資料を送って下さい"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-062",
+  "category": "daily",
+  "reading": "かんたんにいうと",
+  "accepted": [
+   "簡単に言うと",
+   "簡単にいうと"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-063",
+  "category": "daily",
+  "reading": "さっきいったとおり",
+  "accepted": [
+   "さっき言った通り",
+   "さっき言ったとおり"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-064",
+  "category": "daily",
+  "reading": "はをみがく",
+  "accepted": [
+   "歯を磨く"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-065",
+  "category": "daily",
+  "reading": "きょうはやすみです",
+  "accepted": [
+   "今日は休みです"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-066",
+  "category": "daily",
+  "reading": "こちらこそ",
+  "accepted": [
+   "こちらこそ"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-067",
+  "category": "daily",
+  "reading": "びょういんにいきました",
+  "accepted": [
+   "病院に行きました"
+  ]
+ },
+ {
+  "id": "DAILY-DEV-068",
+  "category": "daily",
+  "reading": "かぎをしめる",
+  "accepted": [
+   "鍵を閉める"
+  ]
+ }
+]
