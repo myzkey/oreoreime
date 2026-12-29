@@ -99,4 +99,7 @@ task_started=true
 python3 Scripts/install-transaction.py commit "$task_journal"
 task_success=true
 print "Installed: $task_destination"
-print '登録・有効化と実入力の確認は別です。初回はシステム設定から OreoreIME を追加してください。'
+# The catalog can report "enabled" for a mode name saved by an older version.
+if ! python3 Scripts/check-saved-input-source.py "$task_destination"; then
+    print -u2 'アプリのインストールは完了しています。上の手順のあとに使えます。'
+fi

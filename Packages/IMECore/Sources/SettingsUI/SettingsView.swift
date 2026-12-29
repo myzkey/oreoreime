@@ -5,7 +5,7 @@ import Domain
 import SettingsFeature
 
 public enum SettingsSection: String, CaseIterable, Identifiable {
-    case rules, dictionary, learning, history, privacy, updates
+    case privacy, dictionary, rules, learning, history, updates
     public var id: Self { self }
     var title: String {
         switch self {
@@ -51,7 +51,7 @@ public enum SettingsSection: String, CaseIterable, Identifiable {
 
 @MainActor public final class SettingsNavigation: ObservableObject {
     @Published public var section: SettingsSection?
-    public init(section: SettingsSection = .rules) { self.section = section }
+    public init(section: SettingsSection = .privacy) { self.section = section }
 }
 
 public struct SettingsResources {
@@ -87,13 +87,13 @@ public struct SettingsView: View {
     private enum Field { case ruleReading, dictionaryReading }
     @FocusState private var focusedField: Field?
     private let resources: SettingsResources
-    public init(model: SettingsModel, resources: SettingsResources, initialSection: SettingsSection = .rules, navigation: SettingsNavigation? = nil, updates: UpdateModel? = nil) {
+    public init(model: SettingsModel, resources: SettingsResources, initialSection: SettingsSection = .privacy, navigation: SettingsNavigation? = nil, updates: UpdateModel? = nil) {
         _model = StateObject(wrappedValue: model)
         _updates = StateObject(wrappedValue: updates ?? UpdateModel())
         _navigation = StateObject(wrappedValue: navigation ?? SettingsNavigation(section: initialSection))
         self.resources = resources
     }
-    private var current: SettingsSection { navigation.section ?? .rules }
+    private var current: SettingsSection { navigation.section ?? .privacy }
     private var filteredRules: [CandidateRule] { model.filteredRules }
     private var filteredEntries: [DictionaryEntry] { model.filteredEntries }
     public var body: some View {
@@ -615,10 +615,12 @@ public struct SettingsView: View {
                 SettingsKeyRow(title: "候補を移動", keys: "↑ ↓ · ⌃P ⌃N")
                 SettingsKeyRow(title: "一覧のページ送り", keys: "⇧↑ ⇧↓ · Page Up / Down")
                 SettingsKeyRow(title: "候補の縦・横表示", keys: "Tab")
-                SettingsKeyRow(title: "表示中の候補を選択", keys: "1–8 / クリック")
+                SettingsKeyRow(title: "表示中の候補を確定", keys: "1–8")
+                SettingsKeyRow(title: "表示中の候補を選択", keys: "クリック")
                 SettingsKeyRow(title: "確定", keys: "Return")
                 SettingsKeyRow(title: "候補を閉じる・入力を取り消す", keys: "Esc")
                 SettingsKeyRow(title: "ひらがな・カタカナ", keys: "F6 · F7")
+                SettingsKeyRow(title: "半角カタカナ・全角英字・半角英字", keys: "F8 · F9 · F10")
                 SettingsKeyRow(title: "直接入力・ひらがな入力", keys: "英数キー · かなキー")
             }
             if let openPositionPermission=resources.openPositionPermission {
@@ -648,7 +650,7 @@ public struct SettingsView: View {
             }
             SettingsCard(title: "このアプリについて", symbol: "info.circle", tint: .teal) {
                 LabeledContent("バージョン", value: resources.versionLabel)
-                Text("試作版です。文節操作・バックアップ・ニューラル変換には未対応です。")
+                Text("試作版です。文節ごとの変換と、設定・辞書のバックアップには未対応です。変換エンジンの構成によっては、候補の並べ替えにこのMac上で動くニューラルモデルを使います。")
                     .font(.callout).foregroundStyle(.secondary)
             }
         }

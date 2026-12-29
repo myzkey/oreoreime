@@ -36,7 +36,7 @@ import Infrastructure
         #expect(h.presenter.visible && h.session.selected == 0 && h.client.marked.last?.text == "候補1")
         h.press(49); #expect(h.client.marked.last?.text == "候補2")
         h.press(126); #expect(h.client.marked.last?.text == "候補1")
-        h.press(0, text: "3"); #expect(h.client.inserted.isEmpty); h.press(36); await h.session.waitForIdle()
+        h.press(0, text: "3"); await h.session.waitForIdle()
         #expect(h.client.inserted == ["候補3"])
     }
     @Test func escapeRestoresReadingAndSuppressesUntilNextComposition() async throws {

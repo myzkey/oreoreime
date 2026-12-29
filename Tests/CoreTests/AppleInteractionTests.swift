@@ -37,16 +37,53 @@ import Infrastructure
         h.press(48); h.press(48)
         #expect(h.presenter.layoutChanges == 2 && h.session.selected == 0 && h.client.inserted.isEmpty)
     }
-    @Test func numberAndClickPreviewAndOnlyReturnRecordsConfirmation() async throws {
+    @Test func clickPreviewsAndOnlyReturnRecordsConfirmation() async throws {
         let h = try SessionFixture(); await h.convert()
-        h.type("3")
-        #expect(h.client.inserted.isEmpty && h.client.marked.last?.text == "候補3")
+        h.presenter.click(6); await h.session.waitForIdle()
         #expect(await h.store.confirmations.isEmpty)
-        h.presenter.click(6)
         #expect(h.client.inserted.isEmpty && h.client.marked.last?.text == "候補7")
         h.press(36); await h.session.waitForIdle()
         let records = await h.store.confirmations
         #expect(h.client.inserted == ["候補7"] && records.count == 1)
+    }
+    @Test func numberConfirmsTheVisibleCandidateAndKeepsFollowingKeys() async throws {
+        let h = try SessionFixture(); await h.convert()
+        h.type("3ka"); await h.session.waitForIdle()
+        let records = await h.store.confirmations
+        #expect(h.client.inserted == ["候補3"] && records.map(\.key.surface) == ["候補3"])
+        #expect(h.session.reading == "か" && !h.session.selecting)
+    }
+    @Test func numberOnACandidateBlockedMeanwhileKeepsTheSelectionOpen() async throws {
+        let h = try SessionFixture(); await h.convert(); let target = h.session.candidates[2]
+        try await h.store.setRule(CandidateRule(key: target.key, kind: .block, weight: 0))
+        h.type("3"); await h.session.waitForIdle()
+        #expect(h.client.inserted.isEmpty && h.session.selecting && !h.session.candidates.contains { $0.id == target.id })
+        h.press(36); await h.session.waitForIdle(); #expect(h.client.inserted.count == 1)
+    }
+    @Test func abandonedNumberConfirmationDoesNotSwallowLaterKeys() async throws {
+        let h = try SessionFixture(); await h.convert()
+        let next = await h.store.reads + 1
+        await h.store.pauseSnapshot(next); h.type("3"); await h.store.waitForRead(next)
+        h.presenter.click(5); await h.store.resumeSnapshot(); await h.session.waitForIdle()
+        #expect(h.client.inserted.isEmpty)
+        h.press(36); await h.session.waitForIdle(); #expect(h.client.inserted == ["候補6"])
+    }
+    @Test(arguments: [(100, "ｼｬｼﾝｶﾞ"), (101, "ｓｙａｓｈｉｎｇａ"), (109, "syashinga"), (98, "シャシンガ")] as [(UInt16, String)])
+    func functionKeysReshapeTheReadingAndConfirm(code: UInt16, expected: String) throws {
+        let h = try SessionFixture(); h.type("syashinga"); h.press(code)
+        #expect(h.client.marked.last?.text == expected && h.client.marked.last?.cursor == expected.utf16.count)
+        h.press(97); #expect(h.client.marked.last?.text == "しゃしんが")
+        h.press(code); h.press(36); #expect(h.client.inserted == [expected])
+        #expect(!h.press(code)); h.type("ka"); #expect(h.client.marked.last?.text == "か")
+    }
+    @Test(arguments: [97, 98, 100, 101, 109] as [UInt16]) func functionKeysAcceptTemporaryLatinInput(code: UInt16) throws {
+        let h = try SessionFixture(); h.press(0, text: "H", modifiers: .shift); h.type("i"); h.press(code); h.press(36)
+        #expect(h.client.inserted == [code == 101 ? "Ｈｉ" : "Hi"])
+    }
+    @Test func editingAfterAReshapeUsesTheKanaCursor() throws {
+        let h = try SessionFixture(); h.type("kiki"); h.press(123); h.press(109)
+        #expect(h.client.marked.last?.text == "kiki" && h.client.marked.last?.cursor == 4)
+        h.press(123); #expect(h.client.marked.last?.text == "きき" && h.client.marked.last?.cursor == 1)
     }
     @Test func characterConversionDoesNotChangeTheNextCompositionMode() throws {
         let h = try SessionFixture(); h.type("ka"); h.press(98); h.press(36)

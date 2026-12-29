@@ -35,6 +35,24 @@ import Infrastructure
             }
         }
     }
+    @Test func preparationWarmsOneWorkerAndGivesUpAfterAFailure() async throws {
+        try await fixture("debug-prefix") { engine, _ in
+            await engine.prepare(); await engine.prepare()
+            let candidates = try await engine.candidates(reading: "そしき", limit: 30)
+            #expect(candidates.map(\.key.surface) == ["そしき候補"])
+        }
+        try await fixture("crash") { engine, directory in
+            // Every launch writes this file, and only a launch without it fails.
+            let state = directory.appendingPathComponent("state")
+            await engine.prepare()
+            try FileManager.default.removeItem(at: state)
+            await engine.prepare()
+            #expect(!FileManager.default.fileExists(atPath: state.path))
+            try Data().write(to: state)
+            let recovered = try await engine.candidates(reading: "まーじ", limit: 30)
+            #expect(recovered.count == 1)
+        }
+    }
     @Test(arguments: [0, 101, -1]) func invalidLimitsAreRejectedBeforeWorkerLaunch(limit: Int) async throws {
         let engine = EngineAdapter(executable: URL(fileURLWithPath: "/nonexistent/worker"))
         await #expect(throws: EngineError.invalidRequest) { try await engine.candidates(reading: "そしき", limit: limit) }

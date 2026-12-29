@@ -8,6 +8,7 @@ public struct RomanComposer: CompositionEditing {
     public init() {}
     public var text: String { value.text }
     public var committedText: String { value.committedText }
+    public var typedText: String { value.typedText }
     public var cursorUTF16: Int { value.cursorUTF16 }
     public mutating func insert(_ text: String) { value.insert(text) }
     public mutating func deleteBackward() { value.deleteBackward() }
@@ -31,9 +32,16 @@ public actor EngineAdapter: ConversionEngine {
     private let executable: URL
     private let arguments: [String]
     private let responseTimeout: TimeInterval
+    private var preparationFailed = false
     public init(executable: URL = Bundle.main.executableURL!, arguments: [String] = ["--engine-worker"], responseTimeout: TimeInterval = 5) {
         precondition(responseTimeout.isFinite && responseTimeout > 0)
         self.executable = executable; self.arguments = arguments; self.responseTimeout = responseTimeout
+    }
+    /// Launch and warm the worker before the first conversion needs it. A failure
+    /// is left for a real conversion to report, and is not retried on every focus.
+    public func prepare() async {
+        guard worker?.isRunning != true, !preparationFailed else { return }
+        preparationFailed = (try? await candidates(reading: "あ", limit: 1)) == nil
     }
     public func candidates(reading: String, limit: Int) async throws -> [Domain.Candidate] {
         guard reading.count <= 256 else { throw EngineError.inputTooLong }
@@ -57,6 +65,7 @@ public actor EngineAdapter: ConversionEngine {
                     guard line.starts(with: prefix) else { continue } // Discard upstream debug output locally.
                     guard let response = try? JSONDecoder().decode(WorkerResponse.self, from: line.dropFirst(prefix.count)),
                           response.surfaces.count <= limit, response.surfaces.allSatisfy({ !$0.isEmpty }) else { throw EngineError.invalidResponse }
+                    preparationFailed = false
                     return try response.surfaces.enumerated().map { rank, surface in
                         Domain.Candidate(key: try CandidateKey(reading: reading, surface: surface),
                                          span: TextSpan(count: reading.count), engineRank: rank)
