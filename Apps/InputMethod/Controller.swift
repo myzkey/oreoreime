@@ -73,6 +73,7 @@ private final class ModeObservation: @unchecked Sendable {
     }
     init() { panel.onHelp = { Runtime.shared.showSettings(section: .privacy) } }
     func setSuggestionMode(_ suggesting: Bool) { panel.setSuggestionMode(suggesting) }
+    func setPhrases(_ phrases: [String], focus: Int) { panel.setPhrases(phrases, focus: focus) }
     func setUndoAvailable(_ available: Bool) { panel.setUndoAvailable(available) }
     func setShortcuts(_ value: CandidateShortcuts) { panel.setShortcuts(value) }
     func show(candidates: [Candidate], selected: Int, reading: String, caret: CGRect?, message: String?) {

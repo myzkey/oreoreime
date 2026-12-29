@@ -32,6 +32,8 @@ import Infrastructure
     func setShortcuts(_ value: CandidateShortcuts) { shortcuts = value }
     var suggestionMode = false
     func setSuggestionMode(_ suggesting: Bool) { suggestionMode = suggesting }
+    var phrases: [String] = [], focus = 0
+    func setPhrases(_ phrases: [String], focus: Int) { self.phrases = phrases; self.focus = focus }
     var undoAvailable = false
     func setUndoAvailable(_ available: Bool) { undoAvailable = available }
     var candidates: [Candidate] = []

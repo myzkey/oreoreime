@@ -102,6 +102,18 @@ struct Check: Codable {
         show(0, Array(candidates.prefix(1)), message: "保存できませんでした")
         check("UI12", descendants(content).compactMap { $0 as? NSTextField }.contains { !$0.isHidden && $0.stringValue == "保存できませんでした" },
               "Persistence/conversion status message is visible")
+        panel.hide(); show(0); let plain = window.frame
+        panel.setPhrases(["今日は", "会社に", "行きます"], focus: 1); show(0)
+        let bar = descendants(content).compactMap { $0 as? CandidatePhraseBar }.first
+        let list = table.enclosingScrollView!
+        check("UI60", bar.map { !$0.isHidden && $0.frame.minY >= list.frame.maxY && $0.frame.maxY <= content.bounds.maxY
+                && $0.accessibilityValue() as? String == "会社に（2 / 3）" && $0.frames.allSatisfy($0.bounds.contains) } == true
+                && window.frame.height == plain.height + CandidatePhraseBar.height && panel.selectionMatches(0),
+              "The phrase being corrected is named above an unchanged list")
+        panel.setPhrases((1...30).map { "とても長い文節\($0)" }, focus: 28); show(0)
+        check("UI61", bar.map { $0.bounds.contains($0.frames[28]) } == true && window.frame.width <= 490, "A long text keeps the focused phrase in view")
+        panel.setPhrases([], focus: 0); panel.hide(); show(0)
+        check("UI62", bar?.isHidden == true && window.frame.size == plain.size, "The bar leaves no space behind")
         var undos = 0; panel.onUndo = { undos += 1 }
         panel.setUndoAvailable(true); show(0)
         let undoButton = descendants(content).compactMap { $0 as? NSButton }.first { $0.accessibilityIdentifier() == "OreoreIME.candidate.undo" }

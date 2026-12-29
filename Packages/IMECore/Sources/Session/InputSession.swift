@@ -38,6 +38,8 @@ public extension SessionClient {
     var onRule: ((Candidate.ID, RuleKind) -> Void)? { get set }
     var onUndo: (() -> Void)? { get set }
     func setSuggestionMode(_ suggesting: Bool)
+    /// The phrases of the text being converted and the one its candidates replace.
+    func setPhrases(_ phrases: [String], focus: Int)
     func setUndoAvailable(_ available: Bool)
     func show(candidates: [Candidate], selected: Int, reading: String, caret: CGRect?, message: String?)
     func hide()
@@ -52,6 +54,7 @@ public extension SessionClient {
 
 public extension CandidatePresenting {
     func setSuggestionMode(_ suggesting: Bool) {}
+    func setPhrases(_ phrases: [String], focus: Int) {}
     func scrollPage(_ delta: Int) {}
     func toggleLayout() {}
     func finish() { hide() }
@@ -556,6 +559,7 @@ public extension CandidatePresenting {
         panel.setShortcuts(shortcutSettings())
         if selecting, let client = currentClient { updateMarked(client) }
         panel.setUndoAvailable(ruleUndoRevision != nil && !ruleChangePending)
+        panel.setPhrases(markedPhrases?.phrases.map(\.key.surface) ?? [], focus: markedPhrases?.focus ?? 0)
         panel.show(candidates: candidates, selected: selected, reading: literal, caret: currentClient?.caret, message: message)
     }
     private func perform(_ operation: @escaping @MainActor (InputSession) async -> Void) {

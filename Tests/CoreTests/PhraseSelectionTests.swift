@@ -47,6 +47,7 @@ private actor PhraseEngine: ConversionEngine {
         await press(h, 124); #expect(h.client.phrases == ["今日は", "[会社に]", "行きます"])
         #expect(h.presenter.candidates.map(\.key.surface).prefix(3) == ["会社に", "会社似", "膾炙に"])
         #expect(h.client.marked.last?.cursor == 3)
+        #expect(h.presenter.phrases == ["今日は", "会社に", "行きます"] && h.presenter.focus == 1)
         await press(h, 49); #expect(h.client.phrases == ["今日は", "[会社似]", "行きます"])
         await press(h, 124); await press(h, 125)
         #expect(h.client.phrases == ["今日は", "会社似", "[生きます]"])
@@ -88,7 +89,7 @@ private actor PhraseEngine: ConversionEngine {
     @Test func escapeRestoresTheWholeThenTheReading() async throws {
         let h = try await fixture()
         await press(h, 123); await press(h, 49); await press(h, 53)
-        #expect(h.client.marked.last?.text == "今日は会社に行きます" && h.session.phrases == nil)
+        #expect(h.client.marked.last?.text == "今日は会社に行きます" && h.session.phrases == nil && h.presenter.phrases.isEmpty)
         #expect(h.presenter.candidates.map(\.key.surface).contains("教派会社に行きます"))
         await press(h, 53); #expect(h.client.marked.last?.text == "きょうはかいしゃにいきます")
         await press(h, 53); #expect(h.session.reading.isEmpty && h.client.inserted.isEmpty)
@@ -134,6 +135,6 @@ private actor PhraseEngine: ConversionEngine {
     }
     @Test func secureFieldsShowOnlyTheReading() async throws {
         let h = try await fixture(); h.client.secureInput = true
-        await press(h, 123); #expect(h.client.marked.last?.text == "きょうはかいしゃにいきます")
+        await press(h, 123); #expect(h.client.marked.last?.text == "きょうはかいしゃにいきます" && h.presenter.phrases.isEmpty)
     }
 }
