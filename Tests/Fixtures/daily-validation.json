@@ -1,0 +1,568 @@
+[
+ {
+  "id": "DAILY-VAL-001",
+  "category": "daily",
+  "reading": "えきについた",
+  "accepted": [
+   "駅に着いた"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-002",
+  "category": "daily",
+  "reading": "それはしらなかった",
+  "accepted": [
+   "それは知らなかった"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-003",
+  "category": "daily",
+  "reading": "かなしいはなし",
+  "accepted": [
+   "悲しい話"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-004",
+  "category": "daily",
+  "reading": "にわにはながさく",
+  "accepted": [
+   "庭に花が咲く"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-005",
+  "category": "daily",
+  "reading": "そんなことない",
+  "accepted": [
+   "そんなことない"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-006",
+  "category": "daily",
+  "reading": "でんしゃをおりる",
+  "accepted": [
+   "電車を降りる"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-007",
+  "category": "daily",
+  "reading": "ありがとう",
+  "accepted": [
+   "ありがとう"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-008",
+  "category": "daily",
+  "reading": "しごとがおわった",
+  "accepted": [
+   "仕事が終わった"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-009",
+  "category": "daily",
+  "reading": "あしたいきます",
+  "accepted": [
+   "明日行きます",
+   "あした行きます"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-010",
+  "category": "daily",
+  "reading": "ひるやすみにはなしましょう",
+  "accepted": [
+   "昼休みに話しましょう"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-011",
+  "category": "daily",
+  "reading": "もういちどおねがいします",
+  "accepted": [
+   "もう一度お願いします"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-012",
+  "category": "daily",
+  "reading": "やまにのぼる",
+  "accepted": [
+   "山に登る"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-013",
+  "category": "daily",
+  "reading": "おもしろかった",
+  "accepted": [
+   "面白かった",
+   "おもしろかった"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-014",
+  "category": "daily",
+  "reading": "おかねをはらう",
+  "accepted": [
+   "お金を払う"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-015",
+  "category": "daily",
+  "reading": "きをつけてね",
+  "accepted": [
+   "気をつけてね",
+   "気を付けてね"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-016",
+  "category": "daily",
+  "reading": "いぬをかっています",
+  "accepted": [
+   "犬を飼っています"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-017",
+  "category": "daily",
+  "reading": "ちょっとまってください",
+  "accepted": [
+   "ちょっと待ってください",
+   "ちょっと待って下さい"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-018",
+  "category": "daily",
+  "reading": "ごかくにんのほどよろしくおねがいします",
+  "accepted": [
+   "ご確認のほどよろしくお願いします",
+   "ご確認の程よろしくお願いします",
+   "ご確認の程宜しくお願いします",
+   "ご確認のほど宜しくお願いします"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-019",
+  "category": "daily",
+  "reading": "ここにすわってください",
+  "accepted": [
+   "ここに座ってください",
+   "ここに座って下さい"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-020",
+  "category": "daily",
+  "reading": "おしえてください",
+  "accepted": [
+   "教えてください",
+   "教えて下さい"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-021",
+  "category": "daily",
+  "reading": "さきほどのけんですが",
+  "accepted": [
+   "先ほどの件ですが",
+   "先程の件ですが"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-022",
+  "category": "daily",
+  "reading": "せんえんかしてください",
+  "accepted": [
+   "千円貸してください",
+   "千円貸して下さい"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-023",
+  "category": "daily",
+  "reading": "むずかしいもんだい",
+  "accepted": [
+   "難しい問題"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-024",
+  "category": "daily",
+  "reading": "せんせいにきく",
+  "accepted": [
+   "先生に聞く",
+   "先生に訊く"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-025",
+  "category": "daily",
+  "reading": "あたまがいたい",
+  "accepted": [
+   "頭が痛い"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-026",
+  "category": "daily",
+  "reading": "だれがきますか",
+  "accepted": [
+   "誰が来ますか"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-027",
+  "category": "daily",
+  "reading": "でんきをけす",
+  "accepted": [
+   "電気を消す"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-028",
+  "category": "daily",
+  "reading": "だいじょうぶです",
+  "accepted": [
+   "大丈夫です"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-029",
+  "category": "daily",
+  "reading": "なるほど",
+  "accepted": [
+   "なるほど"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-030",
+  "category": "daily",
+  "reading": "ごにんでいきます",
+  "accepted": [
+   "五人で行きます",
+   "5人で行きます"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-031",
+  "category": "daily",
+  "reading": "じかんがない",
+  "accepted": [
+   "時間がない",
+   "時間が無い"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-032",
+  "category": "daily",
+  "reading": "かぜをひいた",
+  "accepted": [
+   "風邪をひいた",
+   "風邪を引いた"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-033",
+  "category": "daily",
+  "reading": "はなしをきいてほしい",
+  "accepted": [
+   "話を聞いてほしい",
+   "話を聞いて欲しい"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-034",
+  "category": "daily",
+  "reading": "かれはもうかえった",
+  "accepted": [
+   "彼はもう帰った"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-035",
+  "category": "daily",
+  "reading": "しょうちしました",
+  "accepted": [
+   "承知しました"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-036",
+  "category": "daily",
+  "reading": "ごぜんちゅうにおわらせます",
+  "accepted": [
+   "午前中に終わらせます"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-037",
+  "category": "daily",
+  "reading": "ごごからうちあわせです",
+  "accepted": [
+   "午後から打ち合わせです"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-038",
+  "category": "daily",
+  "reading": "まどをあける",
+  "accepted": [
+   "窓を開ける"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-039",
+  "category": "daily",
+  "reading": "ごふめいなてんがあればおしらせください",
+  "accepted": [
+   "ご不明な点があればお知らせください",
+   "ご不明な点があればお知らせ下さい"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-040",
+  "category": "daily",
+  "reading": "ほんをよむ",
+  "accepted": [
+   "本を読む"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-041",
+  "category": "daily",
+  "reading": "なんじにきますか",
+  "accepted": [
+   "何時に来ますか"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-042",
+  "category": "daily",
+  "reading": "きょうはさむいですね",
+  "accepted": [
+   "今日は寒いですね"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-043",
+  "category": "daily",
+  "reading": "かいものにいく",
+  "accepted": [
+   "買い物に行く",
+   "買い物にいく"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-044",
+  "category": "daily",
+  "reading": "いまおきた",
+  "accepted": [
+   "今起きた"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-045",
+  "category": "daily",
+  "reading": "もんだいありません",
+  "accepted": [
+   "問題ありません"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-046",
+  "category": "daily",
+  "reading": "おてすうをおかけします",
+  "accepted": [
+   "お手数をおかけします",
+   "お手数をお掛けします"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-047",
+  "category": "daily",
+  "reading": "みせてください",
+  "accepted": [
+   "見せてください",
+   "見せて下さい"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-048",
+  "category": "daily",
+  "reading": "ひとがおおい",
+  "accepted": [
+   "人が多い"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-049",
+  "category": "daily",
+  "reading": "これでいいですか",
+  "accepted": [
+   "これでいいですか"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-050",
+  "category": "daily",
+  "reading": "てれびをつける",
+  "accepted": [
+   "テレビをつける",
+   "テレビを点ける",
+   "テレビを付ける"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-051",
+  "category": "daily",
+  "reading": "ごかくにんをおねがいします",
+  "accepted": [
+   "ご確認をお願いします"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-052",
+  "category": "daily",
+  "reading": "もうねます",
+  "accepted": [
+   "もう寝ます"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-053",
+  "category": "daily",
+  "reading": "ごりかいいただけますとさいわいです",
+  "accepted": [
+   "ご理解いただけますと幸いです",
+   "ご理解頂けますと幸いです"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-054",
+  "category": "daily",
+  "reading": "くつをぬぐ",
+  "accepted": [
+   "靴を脱ぐ"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-055",
+  "category": "daily",
+  "reading": "ごさんかください",
+  "accepted": [
+   "ご参加ください",
+   "ご参加下さい"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-056",
+  "category": "daily",
+  "reading": "できるとおもう",
+  "accepted": [
+   "できると思う",
+   "出来ると思う"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-057",
+  "category": "daily",
+  "reading": "ごいけんをおきかせください",
+  "accepted": [
+   "ご意見をお聞かせください",
+   "ご意見をお聞かせ下さい"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-058",
+  "category": "daily",
+  "reading": "うみでおよぐ",
+  "accepted": [
+   "海で泳ぐ"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-059",
+  "category": "daily",
+  "reading": "てがみをかく",
+  "accepted": [
+   "手紙を書く"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-060",
+  "category": "daily",
+  "reading": "てつだってください",
+  "accepted": [
+   "手伝ってください",
+   "手伝って下さい"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-061",
+  "category": "daily",
+  "reading": "あしたははやい",
+  "accepted": [
+   "明日は早い",
+   "あしたは早い"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-062",
+  "category": "daily",
+  "reading": "てをあらう",
+  "accepted": [
+   "手を洗う"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-063",
+  "category": "daily",
+  "reading": "たのしみにしています",
+  "accepted": [
+   "楽しみにしています"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-064",
+  "category": "daily",
+  "reading": "こどもとあそぶ",
+  "accepted": [
+   "子供と遊ぶ",
+   "子どもと遊ぶ"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-065",
+  "category": "daily",
+  "reading": "いまむかっています",
+  "accepted": [
+   "今向かっています"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-066",
+  "category": "daily",
+  "reading": "さんじにあつまる",
+  "accepted": [
+   "三時に集まる",
+   "3時に集まる"
+  ]
+ },
+ {
+  "id": "DAILY-VAL-067",
+  "category": "daily",
+  "reading": "なにをたべますか",
+  "accepted": [
+   "何を食べますか"
+  ]
+ }
+]

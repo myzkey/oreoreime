@@ -14,6 +14,7 @@ use std::{
 use unicode_normalization::UnicodeNormalization;
 mod emoji;
 mod fast_hash;
+mod kana;
 mod language_model;
 mod names;
 mod symbols;
@@ -109,6 +110,8 @@ struct Word {
     right: u16,
     lexical: f64,
     prior: f64,
+    /// Extra spelling cost of kana where kanji is usual; see `kana`.
+    kana: f64,
     word_id: u32,
     structural: u8,
 }
@@ -134,6 +137,8 @@ struct Database {
     cache: HashMap<String, Arc<Lookup>>,
     /// Grammar for added names; none are added without it.
     name: Option<Word>,
+    /// Contexts of nouns, verbs, adjectives and adverbs.
+    content: HashSet<u16>,
 }
 impl Drop for Database {
     fn drop(&mut self) {
@@ -169,6 +174,7 @@ impl Database {
             stmt,
             cache: HashMap::new(),
             name: None,
+            content: HashSet::new(),
         })
     }
     fn enable_names(&mut self) -> Result<(), String> {
@@ -250,6 +256,7 @@ impl Database {
                 right: right as u16,
                 lexical,
                 prior,
+                kana: 0.0,
                 word_id: word_id as u32,
                 structural: 0,
             });
@@ -265,6 +272,7 @@ impl Database {
             names::add(key, &mut values, template);
             more |= names::continues(key);
         }
+        kana::weigh(key, &mut values, &self.content);
         values.sort_by(|a, b| {
             a.lexical
                 .total_cmp(&b.lexical)
@@ -733,6 +741,8 @@ impl Engine {
         } else {
             HashSet::new()
         };
+        db.content = content_lefts.clone();
+        db.cache.clear();
         let number_grammar = if path.join("number-grammar.json").exists() {
             serde_json::from_slice(
                 &fs::read(path.join("number-grammar.json")).map_err(|e| e.to_string())?,
@@ -984,6 +994,7 @@ impl Engine {
                                 right: 0,
                                 lexical: 8.0 + 1.5 * (end - pos) as f64,
                                 prior: 0.0,
+                                kana: 0.0,
                                 word_id: 0,
                                 structural: 1,
                             },
@@ -999,6 +1010,7 @@ impl Engine {
                     right: 0,
                     lexical: if kana { 20.0 } else { 0.1 },
                     prior: 0.0,
+                    kana: 0.0,
                     word_id: 0,
                     structural: if kana { 1 } else { 2 },
                 },
@@ -1019,6 +1031,7 @@ impl Engine {
                             right: 0,
                             lexical: 0.1,
                             prior: 0.0,
+                            kana: 0.0,
                             word_id: 0,
                             structural: 2,
                         },
@@ -1130,6 +1143,9 @@ impl Engine {
                         self.connection(n.right, w.left)
                     };
                     f[2] += w.prior;
+                    if w.kana != 0.0 && !kana::is_usual(&n.word, &w.surface) {
+                        f[2] += w.kana;
+                    }
                     f[3] += char_cost;
                     f[4] += word_costs[state[1]];
                     f[5] += if w.structural == 2 { 0.0 } else { 1.0 };

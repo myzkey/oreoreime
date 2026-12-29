@@ -65,6 +65,7 @@ pub fn add(key: &str, words: &mut Vec<Word>, template: &Word) {
             surface: Arc::from(*name),
             lexical: cost + STEP * position as f64,
             prior: 0.0,
+            kana: 0.0,
             ..base.clone()
         });
     }
@@ -80,6 +81,7 @@ mod tests {
             right: left,
             lexical,
             prior: 0.4,
+            kana: 0.0,
             word_id: 7,
             structural: 0,
         }
