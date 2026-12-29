@@ -30,8 +30,10 @@ public struct LearningHistoryEntry: Identifiable {
     @Published public private(set) var snapshot = PolicySnapshot()
     @Published public var ruleSearch = ""
     @Published public var dictionarySearch = ""
-    @Published public private(set) var appleDictionaryImport: AppleDictionaryImportPreview?
+    @Published public private(set) var dictionaryImport: DictionaryImportPreview?
     @Published public private(set) var dictionaryImportError = ""
+    /// Off by default: what is registered already stays as it is.
+    @Published public var importReplacesAnnotations = false
     @Published public var historySearch = ""
     @Published public var historySort: LearningHistorySort = .count
     @Published public var reading = ""
@@ -81,35 +83,67 @@ public struct LearningHistoryEntry: Identifiable {
     public var dictionaryImportExistingKeys: Set<CandidateKey> { Set(snapshot.dictionary.map(\.key)) }
     public var dictionaryImportNewCount: Int {
         let existing = dictionaryImportExistingKeys
-        return appleDictionaryImport?.entries.filter { !existing.contains($0.key) }.count ?? 0
+        return dictionaryImport?.entries.filter { !existing.contains($0.key) }.count ?? 0
     }
-    public func dismissDictionaryImportError() { dictionaryImportError = "" }
-    public func cancelDictionaryImport() { if !busy { appleDictionaryImport = nil } }
-    public func prepareAppleDictionaryImport(from url: URL) async {
+    /// Registered words whose annotation the import would replace.
+    public var dictionaryImportUpdatedKeys: Set<CandidateKey> {
+        guard importReplacesAnnotations, let entries = dictionaryImport?.entries else { return [] }
+        let annotations = Dictionary(uniqueKeysWithValues: snapshot.dictionary.map { ($0.key, $0.annotation) })
+        return Set(entries.filter { entry in !entry.annotation.isEmpty && annotations[entry.key].map { $0 != entry.annotation } == true }.map(\.key))
+    }
+    public var canImportDictionary: Bool { dictionaryImportNewCount > 0 || !dictionaryImportUpdatedKeys.isEmpty }
+    /// Read the same file again with its columns assigned differently.
+    public func assignImportColumns(_ columns: DictionaryTable.Columns, hasHeader: Bool) async {
+        guard !busy, var table = dictionaryImport?.table else { return }
+        busy = true
+        defer { busy = false }
+        table.columns = columns; table.hasHeader = hasHeader
+        let changed = table
+        do { dictionaryImport = try await Task.detached(priority: .userInitiated) { try changed.preview() }.value }
+        catch { status = error.localizedDescription; statusIsError = true }
+    }
+    public var exportedDictionary: Data {
+        DictionaryTable.csv(snapshot.dictionary.sorted { ($0.key.reading, $0.key.surface) < ($1.key.reading, $1.key.surface) })
+    }
+    public func exportDictionary(to url: URL) async {
         guard available, !busy else { return }
         busy = true
         defer { busy = false }
-        dictionaryImportError = ""; appleDictionaryImport = nil
+        let data = exportedDictionary, count = snapshot.dictionary.count
         do {
-            let preview = try await Task.detached(priority: .userInitiated) { try AppleDictionaryImporter.read(url) }.value
+            try await Task.detached(priority: .userInitiated) { try data.write(to: url, options: .atomic) }.value
+            status = "\(count)件を書き出しました"; statusIsError = false
+        } catch { status = "書き出せませんでした。別の保存先を選んでください。"; statusIsError = true }
+    }
+    public func dismissDictionaryImportError() { dictionaryImportError = "" }
+    public func cancelDictionaryImport() { if !busy { dictionaryImport = nil } }
+    public func prepareDictionaryImport(from url: URL) async {
+        guard available, !busy else { return }
+        busy = true
+        defer { busy = false }
+        dictionaryImportError = ""; dictionaryImport = nil
+        do {
+            let preview = try await Task.detached(priority: .userInitiated) { try DictionaryImporter.read(url) }.value
             guard await refresh() == .applied else {
                 dictionaryImportError = "保存済みの辞書を確認できませんでした。もう一度お試しください。"; return
             }
-            status = ""; statusIsError = false
-            appleDictionaryImport = preview
-        } catch let error as AppleDictionaryImportError {
+            status = ""; statusIsError = false; importReplacesAnnotations = false
+            dictionaryImport = preview
+        } catch let error as DictionaryImportError {
             dictionaryImportError = error.localizedDescription
         } catch {
-            dictionaryImportError = "ファイルを読み込めませんでした。アクセスできる.plistファイルを選び直してください。"
+            dictionaryImportError = "ファイルを読み込めませんでした。アクセスできるファイルを選び直してください。"
         }
     }
-    @discardableResult public func importAppleDictionary() async -> Bool {
-        guard let preview = appleDictionaryImport, dictionaryImportNewCount > 0 else { return false }
+    @discardableResult public func importDictionary() async -> Bool {
+        guard let preview = dictionaryImport, canImportDictionary else { return false }
+        let replacing = importReplacesAnnotations
         var imported: DictionaryImportResult?
-        let saved = await perform { imported = try await $0.importEntries(preview.entries) }
+        let saved = await perform { imported = try await $0.importEntries(preview.entries, replacingAnnotations: replacing) }
         if saved, let imported {
-            appleDictionaryImport = nil; dictionarySearch = ""
-            status = "\(imported.added)件を取り込みました（登録済み\(imported.skipped)件をスキップ）"
+            dictionaryImport = nil; dictionarySearch = ""
+            let updated = imported.updated > 0 ? "・注釈を更新\(imported.updated)件" : ""
+            status = "\(imported.added)件を取り込みました（登録済み\(imported.skipped)件をスキップ\(updated)）"
         }
         return saved
     }

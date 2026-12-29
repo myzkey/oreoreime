@@ -111,17 +111,20 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
     public func removeEntry(_ id: UUID) throws {
         try transaction { try Self.execute(db, "DELETE FROM user_dictionary WHERE id=?", [id.uuidString]) }
     }
-    public func importEntries(_ entries: [DictionaryEntry]) throws -> DictionaryImportResult {
+    public func importEntries(_ entries: [DictionaryEntry], replacingAnnotations: Bool) throws -> DictionaryImportResult {
         guard !entries.isEmpty else { return DictionaryImportResult(added: 0, skipped: 0) }
-        var added = 0
+        var added = 0, updated = 0, known = Set(cache.dictionary.map(\.key))
+        let conflict = replacingAnnotations
+            ? "DO UPDATE SET annotation=excluded.annotation WHERE excluded.annotation<>'' AND annotation<>excluded.annotation" : "DO NOTHING"
         try transaction {
             for entry in entries {
-                try Self.execute(db, "INSERT INTO user_dictionary VALUES(?,?,?,?) ON CONFLICT(reading,surface) DO NOTHING",
+                try Self.execute(db, "INSERT INTO user_dictionary VALUES(?,?,?,?) ON CONFLICT(reading,surface) \(conflict)",
                     [entry.id.uuidString, entry.key.reading, entry.key.surface, entry.annotation])
-                added += Int(sqlite3_changes(db))
+                let changed = Int(sqlite3_changes(db))
+                if known.insert(entry.key).inserted { added += changed } else { updated += changed }
             }
         }
-        return DictionaryImportResult(added: added, skipped: entries.count - added)
+        return DictionaryImportResult(added: added, updated: updated, skipped: entries.count - added - updated)
     }
     public func recordConfirmation(_ key: CandidateKey, passedOver: [CandidateKey], application: String?, secure: Bool) throws {
         guard learningEnabled, !secure, let application, learnsEverywhere || allowedApplications.contains(application), !cache.isBlocked(key) else { return }

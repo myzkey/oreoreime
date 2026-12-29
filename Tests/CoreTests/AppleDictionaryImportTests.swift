@@ -45,35 +45,35 @@ private func applePlist(_ rows: Any, format: PropertyListSerialization.PropertyL
     }
     @Test func rejectsInvalidFileRootAndOversizedInput() throws {
         for data in [Data("not a plist".utf8), try applePlist(["phrase": "辞書ではない設定ファイル"])] {
-            #expect(throws: AppleDictionaryImportError.self) { try AppleDictionaryImporter.parse(data, fileName: "invalid.plist") }
+            #expect(throws: DictionaryImportError.self) { try AppleDictionaryImporter.parse(data, fileName: "invalid.plist") }
         }
-        #expect(throws: AppleDictionaryImportError.self) {
-            try AppleDictionaryImporter.parse(Data(repeating: 0, count: AppleDictionaryImporter.maximumBytes + 1), fileName: "large.plist")
+        #expect(throws: DictionaryImportError.self) {
+            try AppleDictionaryImporter.parse(Data(repeating: 0, count: DictionaryImporter.maximumBytes + 1), fileName: "large.plist")
         }
-        let excessive = try applePlist(Array(repeating: ["shortcut": "よみ", "phrase": "語句"], count: AppleDictionaryImporter.maximumEntries + 1), format: .binary)
-        #expect(throws: AppleDictionaryImportError.self) { try AppleDictionaryImporter.parse(excessive, fileName: "many.plist") }
+        let excessive = try applePlist(Array(repeating: ["shortcut": "よみ", "phrase": "語句"], count: DictionaryImporter.maximumEntries + 1), format: .binary)
+        #expect(throws: DictionaryImportError.self) { try AppleDictionaryImporter.parse(excessive, fileName: "many.plist") }
         #expect(try AppleDictionaryImporter.parse(applePlist([]), fileName: "empty.plist").entries.isEmpty)
     }
     @Test func previewCancelFailureAndEmptyImportNeverWrite() async throws {
         try await withTestStore { store, url in
             let model = SettingsModel(store: store)
             model.dictionaryReading = "未保存の読み"; model.dictionarySurface = "未保存の表記"
-            await model.prepareAppleDictionaryImport(from: appleDictionaryFixture)
-            #expect(model.dictionaryImportNewCount == 3 && model.appleDictionaryImport?.duplicateCount == 1)
+            await model.prepareDictionaryImport(from: appleDictionaryFixture)
+            #expect(model.dictionaryImportNewCount == 3 && model.dictionaryImport?.duplicateCount == 1)
             #expect(await store.snapshot().dictionary.isEmpty)
             model.cancelDictionaryImport()
-            #expect(model.appleDictionaryImport == nil); #expect(await model.importAppleDictionary() == false)
+            #expect(model.dictionaryImport == nil); #expect(await model.importDictionary() == false)
             #expect(model.dictionaryReading == "未保存の読み" && model.dictionarySurface == "未保存の表記")
             let invalid = url.deletingLastPathComponent().appendingPathComponent("invalid.plist")
             try Data("broken".utf8).write(to: invalid)
-            await model.prepareAppleDictionaryImport(from: invalid)
-            #expect(!model.dictionaryImportError.isEmpty && model.appleDictionaryImport == nil)
+            await model.prepareDictionaryImport(from: invalid)
+            #expect(!model.dictionaryImportError.isEmpty && model.dictionaryImport == nil)
             model.dismissDictionaryImportError(); #expect(model.dictionaryImportError.isEmpty)
-            await model.prepareAppleDictionaryImport(from: invalid.appendingPathComponent("missing"))
+            await model.prepareDictionaryImport(from: invalid.appendingPathComponent("missing"))
             #expect(!model.dictionaryImportError.isEmpty && !model.busy)
             try applePlist([]).write(to: invalid)
-            await model.prepareAppleDictionaryImport(from: invalid)
-            #expect(model.dictionaryImportNewCount == 0); #expect(await model.importAppleDictionary() == false)
+            await model.prepareDictionaryImport(from: invalid)
+            #expect(model.dictionaryImportNewCount == 0); #expect(await model.importDictionary() == false)
             #expect(await store.snapshot().dictionary.isEmpty)
         }
     }
@@ -87,14 +87,14 @@ private func applePlist(_ rows: Any, format: PropertyListSerialization.PropertyL
             let dataKey = try CandidateKey(reading: "でーた", surface: "データ")
             try await store.recordConfirmation(dataKey, application: "test.apple", secure: false)
             let model = SettingsModel(store: store)
-            await model.prepareAppleDictionaryImport(from: appleDictionaryFixture)
+            await model.prepareDictionaryImport(from: appleDictionaryFixture)
             #expect(model.dictionaryImportNewCount == 2)
             // A confirmation-time concurrent edit must also survive the import.
             let concurrent = DictionaryEntry(key: dataKey, annotation: "プレビュー後に保存")
             try await store.saveEntry(concurrent)
             model.dictionarySearch = "以前の検索"
-            #expect(await model.importAppleDictionary())
-            #expect(model.appleDictionaryImport == nil && model.dictionarySearch.isEmpty)
+            #expect(await model.importDictionary())
+            #expect(model.dictionaryImport == nil && model.dictionarySearch.isEmpty)
             #expect(model.status.contains("1件を取り込みました") && model.status.contains("登録済み2件"))
             #expect(model.snapshot.dictionary.count == 3 && model.snapshot.dictionary.contains(existing) && model.snapshot.dictionary.contains(concurrent))
             #expect(model.snapshot.isBlocked(key) && model.snapshot.statistics[dataKey]?.positiveCount == 1)
@@ -104,8 +104,8 @@ private func applePlist(_ rows: Any, format: PropertyListSerialization.PropertyL
             let reopened = try SQLiteStore(url: url)
             #expect(await reopened.snapshot().dictionary == model.snapshot.dictionary)
             await reopened.close()
-            await model.prepareAppleDictionaryImport(from: appleDictionaryFixture)
-            #expect(model.dictionaryImportNewCount == 0); #expect(await model.importAppleDictionary() == false)
+            await model.prepareDictionaryImport(from: appleDictionaryFixture)
+            #expect(model.dictionaryImportNewCount == 0); #expect(await model.importDictionary() == false)
         }
     }
     @Test func failedBatchRollsBackDiskAndCacheThenCanRetry() async throws {
@@ -115,15 +115,15 @@ private func applePlist(_ rows: Any, format: PropertyListSerialization.PropertyL
             defer { sqlite3_close(connection) }
             #expect(sqlite3_exec(connection, "CREATE TRIGGER fail_import BEFORE INSERT ON user_dictionary WHEN NEW.reading='でーた' BEGIN SELECT RAISE(ABORT,'synthetic failure'); END", nil, nil, nil) == SQLITE_OK)
             let model = SettingsModel(store: store)
-            await model.prepareAppleDictionaryImport(from: appleDictionaryFixture)
+            await model.prepareDictionaryImport(from: appleDictionaryFixture)
             let before = model.snapshot.revision
-            #expect(await model.importAppleDictionary() == false)
-            #expect(model.statusIsError && model.appleDictionaryImport != nil && !model.busy)
+            #expect(await model.importDictionary() == false)
+            #expect(model.statusIsError && model.dictionaryImport != nil && !model.busy)
             #expect(await store.snapshot().dictionary.isEmpty && model.snapshot.revision == before)
             let reopened = try SQLiteStore(url: url)
             #expect(await reopened.snapshot().dictionary.isEmpty); await reopened.close()
             #expect(sqlite3_exec(connection, "DROP TRIGGER fail_import", nil, nil, nil) == SQLITE_OK)
-            #expect(await model.importAppleDictionary())
+            #expect(await model.importDictionary())
             #expect(!model.statusIsError && model.snapshot.dictionary.count == 3)
         }
     }

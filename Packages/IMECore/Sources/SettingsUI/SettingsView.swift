@@ -69,13 +69,13 @@ public struct SettingsResources {
     public let openPositionPermission: (@MainActor () -> Void)?
     public let positionPermissionGranted: (@MainActor () -> Bool)?
     public let selectApplications: (@MainActor () async -> [String]?)?
-    public let selectAppleDictionary: (@MainActor () async -> URL?)?
-    public init(storageURL: URL, licensesURL: URL?, versionLabel: String, selectApplications: (@MainActor () async -> [String]?)? = nil, openPositionPermission: (@MainActor () -> Void)? = nil,positionPermissionGranted: (@MainActor () -> Bool)? = nil, selectAppleDictionary: (@MainActor () async -> URL?)? = nil) {
+    public let selectDictionary: (@MainActor () async -> URL?)?
+    public init(storageURL: URL, licensesURL: URL?, versionLabel: String, selectApplications: (@MainActor () async -> [String]?)? = nil, openPositionPermission: (@MainActor () -> Void)? = nil,positionPermissionGranted: (@MainActor () -> Bool)? = nil, selectDictionary: (@MainActor () async -> URL?)? = nil) {
         self.storageURL = storageURL; self.licensesURL = licensesURL; self.versionLabel = versionLabel
         self.positionPermissionGranted = positionPermissionGranted
         self.openPositionPermission = openPositionPermission
         self.selectApplications = selectApplications
-        self.selectAppleDictionary = selectAppleDictionary
+        self.selectDictionary = selectDictionary
     }
 }
 
@@ -177,10 +177,10 @@ public struct SettingsView: View {
         .frame(minWidth: 780, minHeight: 590)
         .disabled(model.busy)
         .task { await model.reload() }
-        .sheet(item: Binding(get: { model.appleDictionaryImport }, set: { if $0 == nil { model.cancelDictionaryImport() } })) { preview in
+        .sheet(item: Binding(get: { model.dictionaryImport }, set: { if $0 == nil { model.cancelDictionaryImport() } })) { preview in
             dictionaryImportPreview(preview)
         }
-        .onChange(of: model.appleDictionaryImport?.id) { _, _ in showImportIssues = false }
+        .onChange(of: model.dictionaryImport?.id) { _, _ in showImportIssues = false }
         .alert("取り込めませんでした", isPresented: Binding(get: { !model.dictionaryImportError.isEmpty }, set: { if !$0 { model.dismissDictionaryImportError() } })) {
             Button("閉じる") { model.dismissDictionaryImportError() }.accessibilityIdentifier("settings.dictionary.import-error-close")
         } message: { Text(model.dictionaryImportError) }
@@ -298,17 +298,22 @@ public struct SettingsView: View {
     }
     private var dictionary: some View {
         SettingsPage {
-            SettingsCard(title: "Appleのユーザ辞書を取り込む") {
-                Text("Macの「システム設定 → キーボード → ユーザ辞書」で単語を選び、デスクトップへドラッグして書き出した.plistを選択します。iPhoneの単語は、先にiCloudでMacへ同期してください。")
+            SettingsCard(title: "単語をまとめて取り込む・書き出す") {
+                Text("ほかの日本語入力や表計算ソフトのCSV・TSVファイル（UTF-8）と、Appleのユーザ辞書の.plistを読み込めます。Appleの辞書は「システム設定 → キーボード → ユーザ辞書」で単語を選び、デスクトップへドラッグすると書き出せます。")
                     .font(.callout).foregroundStyle(.secondary)
-                Button("Appleの辞書ファイルを選択…", systemImage: "doc.badge.plus") {
-                    Task { @MainActor in
-                        let url: URL?
-                        if let select = resources.selectAppleDictionary { url = await select() }
-                        else { url = await chooseAppleDictionary() }
-                        if let url { await model.prepareAppleDictionaryImport(from: url) }
-                    }
-                }.accessibilityIdentifier("settings.dictionary.import").disabled(!model.available)
+                HStack {
+                    Button("ファイルを選択…", systemImage: "doc.badge.plus") {
+                        Task { @MainActor in
+                            let url: URL?
+                            if let select = resources.selectDictionary { url = await select() }
+                            else { url = await chooseDictionary() }
+                            if let url { await model.prepareDictionaryImport(from: url) }
+                        }
+                    }.accessibilityIdentifier("settings.dictionary.import").disabled(!model.available)
+                    Button("CSVに書き出す…", systemImage: "square.and.arrow.up") {
+                        Task { @MainActor in if let url = await chooseExport() { await model.exportDictionary(to: url) } }
+                    }.accessibilityIdentifier("settings.dictionary.export").disabled(!model.available || model.snapshot.dictionary.isEmpty)
+                }
             }
             SettingsSearch(label: "ユーザ辞書を検索", text: $model.dictionarySearch)
             VStack(alignment: .leading, spacing: 0) {
@@ -372,25 +377,27 @@ public struct SettingsView: View {
                 .font(.caption).foregroundStyle(.secondary)
         }
     }
-    private func dictionaryImportPreview(_ preview: AppleDictionaryImportPreview) -> some View {
+    private func dictionaryImportPreview(_ preview: DictionaryImportPreview) -> some View {
         let existing = model.dictionaryImportExistingKeys
-        let added = model.dictionaryImportNewCount
+        let added = model.dictionaryImportNewCount, updated = model.dictionaryImportUpdatedKeys
         return VStack(alignment: .leading, spacing: 16) {
             Text("取り込む単語を確認").font(.title2.bold())
             Text(preview.fileName).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-            Text("追加\(added)件・登録済み\(preview.entries.count - added)件・ファイル内の重複\(preview.duplicateCount)件・取り込み対象外\(preview.issues.count)件")
+            Text("追加\(added)件・\(updated.isEmpty ? "" : "注釈を更新\(updated.count)件・")登録済み\(preview.entries.count - added - updated.count)件・ファイル内の重複\(preview.duplicateCount)件・取り込み対象外\(preview.issues.count)件")
                 .font(.callout).accessibilityIdentifier("settings.dictionary.import-summary")
+            if let table = preview.table { importColumns(table) }
             Table(preview.entries) {
-                TableColumn("表記") { Text($0.key.surface).lineLimit(2) }.width(min: 140, ideal: 240)
-                TableColumn("読み") { Text($0.key.reading).foregroundStyle(.secondary) }.width(min: 120, ideal: 180)
-                TableColumn("処理") { Text(existing.contains($0.key) ? "登録済み" : "追加") }.width(70)
+                TableColumn("表記") { Text($0.key.surface).lineLimit(2) }.width(min: 120, ideal: 180)
+                TableColumn("読み") { Text($0.key.reading).foregroundStyle(.secondary) }.width(min: 100, ideal: 140)
+                TableColumn("注釈") { Text($0.annotation).foregroundStyle(.secondary).lineLimit(1) }.width(min: 60, ideal: 120)
+                TableColumn("処理") { Text(updated.contains($0.key) ? "注釈を更新" : existing.contains($0.key) ? "登録済み" : "追加") }.width(80)
             }.frame(minHeight: 180, idealHeight: 240, maxHeight: 300)
             if !preview.issues.isEmpty {
                 DisclosureGroup("取り込めない項目の理由（\(preview.issues.count)件）", isExpanded: $showImportIssues) {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 6) {
                             ForEach(preview.issues) { issue in
-                                Text("\(issue.id)番目：\(issue.reason)").frame(maxWidth: .infinity, alignment: .leading)
+                                Text("\(issue.id)\(preview.table == nil ? "番目" : "行目")：\(issue.reason)").frame(maxWidth: .infinity, alignment: .leading)
                                     .accessibilityIdentifier("settings.dictionary.import-issue.\(issue.id)")
                             }
                         }.font(.callout).textSelection(.enabled)
@@ -398,7 +405,7 @@ public struct SettingsView: View {
                 }.accessibilityIdentifier("settings.dictionary.import-issues")
                     .accessibilityAction { showImportIssues.toggle() }
             }
-            Text("登録済みの単語と注釈は保持します。変換の除外ルールも引き続き適用されます。英字ショートカットの自動置換やiCloudとの自動同期は行いません。")
+            Text("登録済みの単語は保持します。変換の除外ルールも引き続き適用されます。英字ショートカットの自動置換やiCloudとの自動同期は行いません。")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if model.statusIsError {
                 Label(model.status, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
@@ -408,17 +415,51 @@ public struct SettingsView: View {
                 Spacer()
                 Button("キャンセル") { model.cancelDictionaryImport() }.keyboardShortcut(.cancelAction)
                     .accessibilityIdentifier("settings.dictionary.import-cancel")
-                Button("\(added)件を取り込む") { perform { await model.importAppleDictionary() } }
+                Button("\(added + updated.count)件を取り込む") { perform { await model.importDictionary() } }
                     .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
-                    .accessibilityIdentifier("settings.dictionary.import-confirm").disabled(added == 0 || !model.available)
+                    .accessibilityIdentifier("settings.dictionary.import-confirm").disabled(!model.canImportDictionary || !model.available)
             }
         }.padding(24).frame(width: 660).background(Color(nsColor: .windowBackgroundColor))
             .disabled(model.busy).interactiveDismissDisabled(model.busy)
     }
-    private func chooseAppleDictionary() async -> URL? {
+    private func importColumns(_ table: DictionaryTable) -> some View {
+        func choose(_ change: (inout DictionaryTable.Columns) -> Void) {
+            var columns = table.columns; change(&columns)
+            perform { await model.assignImportColumns(columns, hasHeader: table.hasHeader) }
+        }
+        func column(_ title: String, _ id: String, _ value: Int, _ change: @escaping (inout DictionaryTable.Columns, Int) -> Void) -> some View {
+            Picker(title, selection: Binding(get: { value }, set: { new in choose { change(&$0, new) } })) {
+                if id == "annotation" { Text("なし").tag(-1) }
+                ForEach(0..<min(table.columnCount, 20), id: \.self) { Text(table.title(ofColumn: $0)).tag($0) }
+            }.accessibilityIdentifier("settings.dictionary.import-column.\(id)")
+        }
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                column("読み", "reading", table.columns.reading) { $0.reading = $1 }
+                column("表記", "surface", table.columns.surface) { $0.surface = $1 }
+                column("注釈", "annotation", table.columns.annotation ?? -1) { $0.annotation = $1 < 0 ? nil : $1 }
+            }
+            HStack(spacing: 20) {
+                Toggle("1行目は見出し", isOn: Binding(get: { table.hasHeader }, set: { new in perform { await model.assignImportColumns(table.columns, hasHeader: new) } }))
+                    .accessibilityIdentifier("settings.dictionary.import-header")
+                Toggle("登録済みの単語は注釈だけ更新する", isOn: $model.importReplacesAnnotations)
+                    .accessibilityIdentifier("settings.dictionary.import-replace")
+            }.toggleStyle(.checkbox)
+        }
+    }
+    private func chooseExport() async -> URL? {
+        let picker = NSSavePanel()
+        picker.title = "ユーザ辞書を書き出す"; picker.prompt = "書き出す"
+        picker.allowedContentTypes = [.commaSeparatedText]; picker.nameFieldStringValue = "OreoreIMEユーザ辞書.csv"
+        let response: NSApplication.ModalResponse = await withCheckedContinuation { continuation in
+            picker.begin { continuation.resume(returning: $0) }
+        }
+        return response == .OK ? picker.url : nil
+    }
+    private func chooseDictionary() async -> URL? {
         let picker = NSOpenPanel()
-        picker.title = "Appleのユーザ辞書を取り込む"; picker.prompt = "内容を確認"
-        picker.allowedContentTypes = [.propertyList]
+        picker.title = "単語を取り込む"; picker.prompt = "内容を確認"
+        picker.allowedContentTypes = [.propertyList, .commaSeparatedText, .tabSeparatedText, .plainText]
         picker.allowsMultipleSelection = false; picker.canChooseDirectories = false
         let response: NSApplication.ModalResponse = await withCheckedContinuation { continuation in
             picker.begin { continuation.resume(returning: $0) }
