@@ -61,6 +61,20 @@ if CommandLine.arguments.contains("--engine-worker") {
         let after = try await engine.candidates(reading: first.reading, limit: 30)
         checks.append(EngineCheck(id: "ENG11", passed: sentence.first == "このけんはにほんごでかいた" && several.prefix(2) == ["かた", "ほう"] && after == restarted,
             detail: "Written text gives its readings, and conversion goes on as before", milliseconds: milliseconds(start)))
+        // What is compared at most, for the longest reading that is looked at.
+        struct NoRules: PolicySnapshotReading { func snapshot() async throws -> PolicySnapshot { PolicySnapshot() } }
+        let service = ConversionService(engine: engine, store: NoRules())
+        func meant(_ reading: String) async throws -> [String] {
+            try await service.corrections(of: reading, among: Misreading.corrections(of: reading)).map(\.key.surface)
+        }
+        let mistaken = try await meant("うるおぼえ"), proper = try await meant("てんき") + meant("よろしくおねがいします")
+        let longest = "ありがとうございましたたいへん"
+        _ = try await meant(longest)
+        start = ContinuousClock.now
+        _ = try await meant(longest)
+        let took = milliseconds(start)
+        checks.append(EngineCheck(id: "ENGFIX", passed: mistaken.first == "うろ覚え" && proper.isEmpty && took < 250,
+            detail: "A mistyped reading gives the word that was meant within the time limit, a proper one gives nothing", milliseconds: took))
         await engine.shutdown()
         let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try encoder.encode(checks).write(to: URL(fileURLWithPath: args[outputIndex + 1]), options: .atomic)

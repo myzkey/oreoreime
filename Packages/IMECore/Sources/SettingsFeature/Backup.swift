@@ -21,6 +21,7 @@ public struct BackupSettings: Codable, Equatable, Sendable {
     public var learningApplications: [String]?
     public var usesLearning: Bool?
     public var automaticSuggestions: Bool?
+    public var correctionCandidates: Bool?
     public var liveConversion: String?
     public var panelTransparency: Double?
     public var panelAnimation: Bool?
@@ -33,6 +34,7 @@ public struct BackupSettings: Codable, Equatable, Sendable {
         learningEnabled = stored.learningEnabled; learnsEverywhere = stored.learnsEverywhere
         learningApplications = stored.allowedApplications.sorted(); usesLearning = stored.policy.useLearning
         automaticSuggestions = preferences.object(forKey: Self.suggestionsKey) as? Bool
+        correctionCandidates = preferences.object(forKey: Misreading.preferenceKey) as? Bool
         liveConversion = LiveConversionMode(preferences: preferences).rawValue
         panelTransparency = preferences.object(forKey: CandidateAppearance.transparencyKey) as? Double
         panelAnimation = preferences.object(forKey: CandidateAppearance.animationKey) as? Bool
@@ -58,7 +60,7 @@ public struct BackupSettings: Codable, Equatable, Sendable {
     /// What was never chosen returns to the standard only when replacing everything.
     func apply(to preferences: UserDefaults, replacing: Bool) {
         let values: [(String, Any?)] = [
-            (Self.suggestionsKey, automaticSuggestions), (LiveConversionMode.key, liveConversion), (CandidateAppearance.transparencyKey, panelTransparency),
+            (Self.suggestionsKey, automaticSuggestions), (Misreading.preferenceKey, correctionCandidates), (LiveConversionMode.key, liveConversion), (CandidateAppearance.transparencyKey, panelTransparency),
             (CandidateAppearance.animationKey, panelAnimation), (CandidateAppearance.horizontalKey, panelHorizontal),
             (CandidateShortcuts.preferenceKey, shortcuts?.encoded()), (RomanTable.preferenceKey, romanTable?.encoded())
         ]

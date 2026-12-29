@@ -358,6 +358,11 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         check("SETUI26", suggestionsToggled && suggestionsChanged && suggestionsRestored && UserDefaults.standard.bool(forKey: "AutomaticSuggestionsEnabled") == initialSuggestions, "Automatic suggestions default ON and persist independently of live conversion")
         if let oldSuggestions { UserDefaults.standard.set(oldSuggestions, forKey: "AutomaticSuggestionsEnabled") }
         else { UserDefaults.standard.removeObject(forKey: "AutomaticSuggestionsEnabled") }
+        let oldCorrections = UserDefaults.standard.object(forKey: Misreading.preferenceKey), initialCorrections = oldCorrections as? Bool ?? true
+        let correctionsToggled = press("settings.correction-candidates"); await settle()
+        check("SETUI26B", correctionsToggled && (UserDefaults.standard.object(forKey: Misreading.preferenceKey) as? Bool) == !initialCorrections, "Correction candidates default ON and can be switched off")
+        if let oldCorrections { UserDefaults.standard.set(oldCorrections, forKey: Misreading.preferenceKey) }
+        else { UserDefaults.standard.removeObject(forKey: Misreading.preferenceKey) }
         let liveKeys = [LiveConversionMode.key, LiveConversionMode.earlierKey]
         let oldLive = liveKeys.map { UserDefaults.standard.object(forKey: $0) }
         liveKeys.forEach { UserDefaults.standard.removeObject(forKey: $0) }

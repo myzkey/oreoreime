@@ -10,6 +10,8 @@ public protocol CompositionEditing {
     var typedText: String { get }
     /// The same for some of the characters; nil unless those keys were really typed.
     func typedText(in range: Range<Int>) -> String?
+    /// What keys would have become if typed on their own.
+    func spelled(_ keys: String) -> String?
     var cursorUTF16: Int { get }
     mutating func insert(_ text: String)
     /// Start over with text that is already in its final form.
@@ -25,6 +27,7 @@ public extension CompositionEditing {
     var typedText: String { text }
     mutating func load(_ text: String) { clear(); insert(text) }
     func typedText(in range: Range<Int>) -> String? { nil }
+    func spelled(_ keys: String) -> String? { nil }
 }
 
 /// Addresses for a postal code of seven digits; none when it is not in use.

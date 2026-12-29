@@ -91,6 +91,7 @@ public struct SettingsView: View {
     @StateObject private var navigation: SettingsNavigation
     @StateObject private var model: SettingsModel
     @StateObject private var updates: UpdateModel
+    @AppStorage(Misreading.preferenceKey) private var correctionCandidatesEnabled = true
     @AppStorage("AutomaticSuggestionsEnabled") private var automaticSuggestionsEnabled = true
     @AppStorage(LiveConversionMode.key) private var liveConversion = LiveConversionMode(preferences: .standard)
     @AppStorage(CandidateAppearance.transparencyKey) private var panelTransparency = CandidateAppearance.defaultTransparency
@@ -673,6 +674,9 @@ public struct SettingsView: View {
             SettingsCard(title: "変換方法") {
                 SettingsToggleRow(title: "入力中に候補を表示", detail: "かなを保ったまま候補を表示します。Space・↓で選び、Returnで確定します。選択前のReturnは読みを確定します。",
                     identifier: "settings.automatic-suggestions", value: $automaticSuggestionsEnabled)
+                Divider()
+                SettingsToggleRow(title: "打ち間違いの候補を表示", detail: "読みが不自然なときだけ、正しいと思われる語を「もしかして」と付けて候補に加えます。自動では置き換えません。",
+                    identifier: "settings.correction-candidates", value: $correctionCandidatesEnabled)
                 Divider()
                 HStack {
                     Text("ライブ変換").fontWeight(.medium)

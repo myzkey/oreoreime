@@ -12,6 +12,7 @@ use std::{
     time::Instant,
 };
 use unicode_normalization::UnicodeNormalization;
+mod corrections;
 mod emoji;
 mod fast_hash;
 mod kana;
@@ -723,6 +724,8 @@ struct Engine {
     phrase_grammar: phrases::Grammar,
     numeric_aliases: bool,
     diverse_beam: bool,
+    /// Words considered for one reading, commonest first.
+    homophones: usize,
 }
 impl Engine {
     fn open(path: &Path, weights: Features, beam: usize, pool: usize) -> Result<Self, String> {
@@ -824,6 +827,7 @@ impl Engine {
             phrase_grammar,
             numeric_aliases: false,
             diverse_beam: false,
+            homophones: usize::MAX,
         })
     }
     fn phrases(&self, arena: &[Node], mut id: usize, end: usize) -> Vec<(usize, String)> {
@@ -920,12 +924,8 @@ impl Engine {
             alternatives,
         ))
     }
-    fn candidate_paths(
-        &mut self,
-        input: &str,
-        limit: usize,
-    ) -> Result<(Vec<String>, Vec<Alternative>), String> {
-        let normalized = normalize(input);
+    /// Use the weights for a reading of this length, which is returned.
+    fn weigh(&mut self, normalized: &str) -> usize {
         let size = normalized
             .chars()
             .filter(|c| ('ぁ'..='ヿ').contains(c))
@@ -935,6 +935,15 @@ impl Engine {
         } else {
             self.base_weights
         };
+        size
+    }
+    fn candidate_paths(
+        &mut self,
+        input: &str,
+        limit: usize,
+    ) -> Result<(Vec<String>, Vec<Alternative>), String> {
+        let normalized = normalize(input);
+        let size = self.weigh(&normalized);
         if let Some(threshold) = self.unknown_threshold {
             let previous = self.unknown_runs;
             self.unknown_runs = false;
@@ -1007,7 +1016,7 @@ impl Engine {
             for (end, c) in chars.iter().enumerate().skip(pos).take(64) {
                 key.push(*c);
                 let found = self.db.words(&key)?;
-                for w in &found.words {
+                for w in found.words.iter().take(self.homophones) {
                     if w.left as usize >= self.height || w.right as usize >= self.width {
                         return Err("Dictionary ID out of matrix bounds".into());
                     }
@@ -1354,6 +1363,9 @@ struct Request {
     /// Asks for the readings of written text instead.
     #[serde(default)]
     written: bool,
+    /// Asks how natural these are next to the reading instead.
+    #[serde(default)]
+    among: Vec<String>,
 }
 fn argument(args: &[String], flag: &str) -> Option<String> {
     args.iter()
@@ -1469,6 +1481,18 @@ fn run() -> Result<(), String> {
             if request.written {
                 let readings = engine.readings(&request.reading, request.limit)?;
                 println!("OREOREIME:{}", serde_json::json!({ "surfaces": readings }));
+                io::stdout().flush().map_err(|e| e.to_string())?;
+                continue;
+            }
+            if !request.among.is_empty() {
+                let mut readings = request.among;
+                readings.insert(0, request.reading);
+                let (surfaces, costs): (Vec<_>, Vec<_>) =
+                    engine.compare(&readings)?.into_iter().unzip();
+                println!(
+                    "OREOREIME:{}",
+                    serde_json::json!({ "surfaces": surfaces, "costs": costs })
+                );
                 io::stdout().flush().map_err(|e| e.to_string())?;
                 continue;
             }
@@ -1772,6 +1796,23 @@ mod tests {
             assert!(e.readings(&text, 5).is_err());
         }
         assert!(e.readings("漢字", 0).is_err());
+    }
+    #[test]
+    fn readings_are_compared_without_changing_conversion() {
+        let f = fixture(
+            "INSERT INTO lexicon VALUES ('かんじ','漢字',1,1,1,0,1),('かんじ','感じ',1,1,2,0,2);",
+        );
+        let mut e = Engine::open(&f.path, weights(), 32, 100).unwrap();
+        let before = e.candidates("かんじん", 100).unwrap().0;
+        let found = e.compare(&["かんじん".into(), "かんじ".into()]).unwrap();
+        assert_eq!((found.len(), found[1].0.as_str()), (2, "漢字"));
+        assert!(found[1].1 < found[0].1);
+        assert_eq!(e.candidates("かんじん", 100).unwrap().0, before);
+        assert!(e.compare(&[]).is_err());
+        assert!(e.compare(&["あ".repeat(25)]).is_err());
+        assert!(e.compare(&vec!["あ".into(); 161]).is_err());
+        assert!(e.compare(&["あ".into(), "".into()]).is_err());
+        assert_eq!(e.candidates("かんじん", 100).unwrap().0, before);
     }
     #[test]
     fn protocol_rejects_invalid_input_without_search() {

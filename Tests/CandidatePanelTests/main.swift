@@ -367,6 +367,18 @@ struct Check: Codable {
         still.hide()
         // Excluding a candidate and undoing it, with the widest row removed.
         let wide = Candidate(key: try CandidateKey(reading: "そしき", surface: "とても長い検証用の候補"), span: TextSpan(count: 3), engineRank: 0)
+        for sideways in [false, true] {
+            if panelIsHorizontal != sideways { panelIsHorizontal = sideways; panel.redisplay() }
+            let meant = try CandidateKey(reading: "うろおぼえ", surface: "うろ覚え")
+            let list = try [Candidate(key: CandidateKey(reading: "うるおぼえ", surface: "うるおぼえ"), span: TextSpan(count: 5), engineRank: 0),
+                            Candidate(key: CandidateKey(reading: "うるおぼえ", surface: "うろ覚え"), span: TextSpan(count: 5), engineRank: 1, corrected: meant)]
+            panel.show(candidates: list, selected: 1, reading: "うるおぼえ", caret: NSRect(x: 300, y: 400, width: 1, height: 18), message: nil)
+            content.layoutSubtreeIfNeeded()
+            let shown = descendants(content).compactMap { $0 as? NSButton }.filter { !$0.isHiddenOrHasHiddenAncestor && $0.title.contains("うろ覚え") }
+            check("NOTE\(sideways ? 2 : 1)", shown.count == 1 && shown[0].title.hasSuffix("うろ覚え  もしかして") && shown[0].accessibilityLabel() == "うろ覚え、もしかして"
+                  && shown[0].attributedTitle.size().width <= shown[0].bounds.width && !descendants(content).contains { ($0 as? NSButton)?.title.hasSuffix("うるおぼえ  もしかして") == true },
+                  "Only a correction is labelled, and the label fits")
+        }
         for horizontal in [false, true] {
             let pool = [wide] + candidates, visible = NSScreen.screens[0].visibleFrame
             let caret = NSRect(x: visible.minX + 40, y: visible.maxY - 60, width: 1, height: 18)

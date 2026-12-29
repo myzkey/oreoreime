@@ -28,6 +28,8 @@ public struct RomanInput {
         let text = String(characters[range])
         return again.text == text || again.committedText == (range.upperBound == characters.count && text.hasSuffix("n") ? String(text.dropLast()) + "ん" : text) ? keys : nil
     }
+    /// What keys would have become with the same table.
+    public func spelled(_ keys: String) -> String { var again = RomanInput(table: table); again.insert(keys); return again.committedText }
     public var cursorUTF16: Int { String(characters.prefix(cursor)).utf16.count }
 
     public mutating func insert(_ value: String) {
