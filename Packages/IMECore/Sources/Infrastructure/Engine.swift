@@ -21,7 +21,7 @@ public struct RomanComposer: CompositionEditing {
     public mutating func clear() { value.clear() }
 }
 
-struct WorkerRequest: Codable { let reading: String; let limit: Int; var written: Bool? = nil; var among: [String]? = nil }
+struct WorkerRequest: Codable { let reading: String; let limit: Int; var written: Bool? = nil; var among: [String]? = nil; var timed: Bool? = nil }
 struct WorkerResponse: Codable {
     /// How many characters of the reading a phrase covers, and its spelling.
     struct Phrase: Codable {
@@ -37,6 +37,8 @@ struct WorkerResponse: Codable {
     }
     let surfaces: [String]
     var costs: [Double]? = nil
+    /// Milliseconds spent on each stage, when the request asked for them.
+    var timings: [String: Double]? = nil
     var phrases: [[Phrase]?]? = nil
     /// Phrases that do not add up to the candidate are ignored: they only help editing.
     func phrases(at index: Int, reading: String) -> [CandidateKey] {
@@ -79,13 +81,22 @@ public actor EngineAdapter: ConversionEngine {
     public func candidates(reading: String, limit: Int) async throws -> [Domain.Candidate] {
         guard reading.count <= 256 else { throw EngineError.inputTooLong }
         guard !reading.isEmpty, (1...100).contains(limit) else { throw EngineError.invalidRequest }
-        return try exchange(WorkerRequest(reading: reading, limit: limit)) { response in
-            try response.surfaces.enumerated().map { rank, surface in
+        return try exchange(WorkerRequest(reading: reading, limit: limit)) { try Self.candidates($0, reading: reading) }
+    }
+    /// The same, with the time that each stage of the engine took.
+    public func timedCandidates(reading: String, limit: Int) async throws -> (candidates: [Domain.Candidate], stages: [String: Double]) {
+        guard reading.count <= 256 else { throw EngineError.inputTooLong }
+        guard !reading.isEmpty, (1...100).contains(limit) else { throw EngineError.invalidRequest }
+        return try exchange(WorkerRequest(reading: reading, limit: limit, timed: true)) { (try Self.candidates($0, reading: reading), $0.timings ?? [:]) }
+    }
+    /// For measuring what the engine uses.
+    public var processIdentifier: Int32? { worker?.isRunning == true ? worker?.processIdentifier : nil }
+    private static func candidates(_ response: WorkerResponse, reading: String) throws -> [Domain.Candidate] {
+        try response.surfaces.enumerated().map { rank, surface in
                 Domain.Candidate(key: try CandidateKey(reading: reading, surface: surface),
                                  span: TextSpan(count: reading.count), engineRank: rank,
                                  phrases: response.phrases(at: rank, reading: reading))
             }
-        }
     }
     public func readings(of text: String, limit: Int) async throws -> [String] {
         // The worker counts code points.

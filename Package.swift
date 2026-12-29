@@ -18,7 +18,7 @@ let package = Package(
         .target(name: "Updating", dependencies: ["Application", .product(name: "Sparkle", package: "Sparkle")], path: "Packages/IMECore/Sources/Updating"),
         .executableTarget(name: "InputMethod", dependencies: ["Domain", "Application", "Infrastructure", "Session", "SettingsFeature", "SettingsUI", "Updating"], path: "Apps/InputMethod", exclude: ["Info.plist"], linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]),
         .executableTarget(name: "IMEProbe", dependencies: ["Domain", "Application", "Infrastructure"], path: "Tools/IMEProbe"),
-        .executableTarget(name: "EngineContractTests", dependencies: ["Domain", "Application", "Infrastructure", "Session"], path: "Tests/EngineContractTests"),
+        .executableTarget(name: "EngineContractTests", dependencies: ["Domain", "Application", "Infrastructure", "Session", "CSQLite"], path: "Tests/EngineContractTests"),
         .executableTarget(name: "SettingsUIContractTests", dependencies: ["Domain", "Application", "Infrastructure", "SettingsFeature", "SettingsUI"], path: "Tests/SettingsUIContractTests"),
         .testTarget(name: "CoreTests", dependencies: ["Domain", "Application", "Infrastructure", "Session", "SettingsFeature", "Updating", "CSQLite"], path: "Tests/CoreTests")
     ]

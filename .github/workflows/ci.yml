@@ -29,4 +29,5 @@ jobs:
           name: source-test-reports-${{ matrix.os }}
           path: |
             build/qa/core-tests.log
+            build/qa/benchmark-without-engine.json
             build/qa/architecture-check.json

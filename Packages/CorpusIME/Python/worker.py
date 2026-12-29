@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import time
 import unicodedata
 
 # Runtime imports live inside the signed application bundle. Never create
@@ -164,17 +165,20 @@ def main():
                 # Readings of written text need no ranking: pass the answer on.
                 print(ask(worker, {'reading': reading, 'limit': limit, 'written': True}), end='', flush=True)
                 continue
+            started, stages = time.perf_counter(), {}
             key = normalized(reading)
             if key in cache:
                 result = cache.pop(key)
                 cache[key] = result
             else:
                 payload = json.loads(ask(worker, {'reading': reading, 'limit': 100})[10:])
+                asked = time.perf_counter()
                 alternatives = payload['alternatives']
                 if not alternatives or len(alternatives) > 8192:
                     raise ValueError('Invalid candidate pool')
                 active = long_weights if sum('ぁ' <= c <= 'ヿ' for c in key) > config['short_length'] else weights
                 costs = neural_costs(scorer, alternatives, active, neural_limit)
+                scored = time.perf_counter()
                 result = ranked(alternatives, costs, active, key, orthography, config['orthography_temperature'],
                                 None if payload.get('symbolCandidates') else config.get('consensus'))
                 result = order_names(result, payload.get('nameSpellings', []))
@@ -185,7 +189,13 @@ def main():
                 cache[key] = result
                 if len(cache) > 256:
                     cache.popitem(last=False)
-            print('OREOREIME:' + json.dumps({'surfaces': result[0][:limit], 'phrases': result[1][:limit]}, ensure_ascii=False), flush=True)
+                search = payload.get('searchMilliseconds', 0)
+                stages = {'search': search, 'searchTransport': max(0, (asked - started) * 1000 - search),
+                          'neural': (scored - asked) * 1000, 'rank': (time.perf_counter() - scored) * 1000}
+            answer = {'surfaces': result[0][:limit], 'phrases': result[1][:limit]}
+            if request.get('timed') is True:
+                answer['timings'] = {**stages, 'worker': (time.perf_counter() - started) * 1000}
+            print('OREOREIME:' + json.dumps(answer, ensure_ascii=False), flush=True)
     finally:
         worker.stdin.close()
         try:
