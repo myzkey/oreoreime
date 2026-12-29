@@ -119,6 +119,8 @@ actor SessionStore: SessionPolicyStore {
         self.passedOver.append(passedOver)
         confirmations.append(Confirmation(key: key, app: application, secure: secure))
     }
+    private(set) var withdrawn: [CandidateKey] = []
+    func withdrawConfirmations(_ keys: [CandidateKey]) { withdrawn += keys }
     func learn(_ statistics: [CandidateStatistics]) {
         value.statistics = Dictionary(uniqueKeysWithValues: statistics.map { ($0.key, $0) }); value.revision += 1
     }

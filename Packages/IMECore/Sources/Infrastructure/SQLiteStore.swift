@@ -131,6 +131,7 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
         confirmed.positiveCount += 1; confirmed.negativeCount = 0
         next.statistics[key] = confirmed
         let skipped = Set(passedOver).subtracting([key])
+        let before = skipped.union([key]).map { ($0, cache.statistics[$0]) }
         for other in skipped {
             var statistics = next.statistics[other] ?? CandidateStatistics(key: other)
             statistics.negativeCount = min(Self.passedOverLimit, statistics.negativeCount + 1)
@@ -143,8 +144,33 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
                 try Self.execute(db, "INSERT INTO candidate_passed_over VALUES(?,?,1) ON CONFLICT(reading,surface) DO UPDATE SET count=min(\(Self.passedOverLimit),count+1)", [other.reading, other.surface])
             }
         }
+        journal.append((key, before)); if journal.count > Self.journalLimit { journal.removeFirst() }
+    }
+    /// The state before each recent confirmation, in memory only.
+    private var journal: [(confirmed: CandidateKey, before: [(CandidateKey, CandidateStatistics?)])] = []
+    private static let journalLimit = 64
+    public func withdrawConfirmations(_ keys: [CandidateKey]) throws {
+        var next = cache, remaining = journal, changed: Set<CandidateKey> = []
+        for key in keys.reversed() {
+            guard let index = remaining.lastIndex(where: { $0.confirmed == key }) else { continue }
+            for (other, statistics) in remaining.remove(at: index).before { next.statistics[other] = statistics; changed.insert(other) }
+        }
+        guard !changed.isEmpty else { return }
+        next.revision &+= 1
+        try transaction(result: next) {
+            for key in changed {
+                let identity = [key.reading, key.surface]
+                try Self.execute(db, "DELETE FROM candidate_statistics WHERE reading=? AND surface=?", identity)
+                try Self.execute(db, "DELETE FROM candidate_passed_over WHERE reading=? AND surface=?", identity)
+                guard let statistics = next.statistics[key] else { continue }
+                if statistics.positiveCount > 0 { try Self.execute(db, "INSERT INTO candidate_statistics VALUES(?,?,?)", identity + [String(statistics.positiveCount)]) }
+                if statistics.negativeCount > 0 { try Self.execute(db, "INSERT INTO candidate_passed_over VALUES(?,?,?)", identity + [String(statistics.negativeCount)]) }
+            }
+        }
+        journal = remaining
     }
     public func resetStatistics(key: CandidateKey? = nil) throws {
+        defer { journal = [] }
         try transaction {
             for table in ["candidate_statistics", "candidate_passed_over"] {
                 if let key { try Self.execute(db, "DELETE FROM \(table) WHERE reading=? AND surface=?", [key.reading, key.surface]) }
