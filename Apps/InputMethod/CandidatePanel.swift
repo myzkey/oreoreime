@@ -428,7 +428,9 @@ private struct CandidatePageSnapshot {
     private var placement: Placement?
     private var footerHeight: CGFloat = 28
     private var naturalWidth: CGFloat = 176
-    private var shownRows = 1
+    /// A vertical list always has room for a whole page, so that typing on
+    /// never makes the panel taller or shorter.
+    private var shownRows: Int { horizontal ? 1 : 8 }
     private var holdRelease: Task<Void, Never>?
     private var contentLayout = ContentLayout()
     private var resize: Resize?
@@ -531,8 +533,7 @@ private struct CandidatePageSnapshot {
             contentWidth = max(contentWidth, previousWidth)
         }
         widthOwner = (reading, horizontal)
-        holdSizeWhileLoading()
-        if holdRelease != nil { contentWidth = max(contentWidth, previousWidth); widthOwner = nil }
+        holdWidthWhileLoading(previousWidth)
         messageVisible = message != nil
         footerHeight = messageVisible ? 62 : 28
         guard positionAndLayout(caret, animated: true) else { hide(); return }
@@ -605,7 +606,7 @@ private struct CandidatePageSnapshot {
     // applied as one frame per step so the edge beside the caret stays put.
     private func positionAndLayout(_ caret: NSRect?, animated: Bool = false) -> Bool {
         let screens = NSScreen.screens.map { ($0.frame, $0.visibleFrame) }
-        let fullListHeight = CGFloat(horizontal ? 1 : shownRows) * rowHeight
+        let fullListHeight = CGFloat(shownRows) * rowHeight
         let wanted = panel.frameRect(forContentRect: NSRect(x: 0, y: 0, width: contentWidth, height: headerHeight + fullListHeight + footerHeight + 10)).size
         let chrome = wanted.height - fullListHeight - footerHeight - 10
         let proposed = Self.stablePlacement(size: wanted, caret: caret, screens: screens,
@@ -618,7 +619,7 @@ private struct CandidatePageSnapshot {
         let resolved = Self.stablePlacement(size: rounded, caret: caret, screens: screens,
             pointer: NSEvent.mouseLocation, previous: proposed, reserveHeight: 334 + chrome, minimumSpace: 126 + chrome)
         placement = resolved
-        let clipped = listHeight < fullListHeight
+        let clipped = !horizontal && listHeight < CGFloat(rows.count) * rowHeight
         if scroll.hasVerticalScroller != clipped { scroll.hasVerticalScroller = clipped }
         contentLayout = ContentLayout(width: panel.contentRect(forFrameRect: resolved.frame).width, listHeight: listHeight, footer: footer, header: headerHeight)
         applyFrame(resolved, animated: animated)
@@ -686,18 +687,17 @@ private struct CandidatePageSnapshot {
             ? NSRect(x: 11, y: 28, width: max(1, width - 22), height: max(0, footer - 30))
             : NSRect(x: 11, y: 8, width: max(1, width - (paged ? 94 : 42) - (canUndo ? 26 : 0)), height: 15)
     }
-    /// Each key empties the list until its candidates arrive. Keep the size over
+    /// Each key empties the list until its candidates arrive. Keep the width over
     /// that gap, and let go only if nothing comes.
-    private func holdSizeWhileLoading() {
+    private func holdWidthWhileLoading(_ previousWidth: CGFloat) {
         holdRelease?.cancel(); holdRelease = nil
         let waiting = allCandidates.isEmpty && lastMessage == nil && panel.isVisible && !horizontal
-        guard waiting else { shownRows = rows.count; return }
-        shownRows = max(shownRows, rows.count)
-        guard shownRows > rows.count else { return }
+        guard waiting, previousWidth > naturalWidth else { return }
+        contentWidth = max(contentWidth, previousWidth); widthOwner = nil
         holdRelease = Task { @MainActor [weak self] in
             do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
             guard let self, self.panel.isVisible, self.allCandidates.isEmpty else { return }
-            self.shownRows = self.rows.count; self.contentWidth = self.naturalWidth
+            self.contentWidth = self.naturalWidth
             _ = self.positionAndLayout(self.lastCaret, animated: true)
         }
     }
@@ -771,7 +771,7 @@ private struct CandidatePageSnapshot {
         return shown.height < rowHeight / 2 ? nil : shown.insetBy(dx: 3, dy: 1)
     }
     func hide() {
-        stopResizing(); holdRelease?.cancel(); holdRelease = nil; widthOwner = nil; shownRows = 1
+        stopResizing(); holdRelease?.cancel(); holdRelease = nil; widthOwner = nil
         placement = nil; generation = UUID(); page = .empty
         table.reloadData(); table.deselectAll(nil)
         highlight.move(to: nil, animated: false); highlightedPage = []; poppedEmoji = nil

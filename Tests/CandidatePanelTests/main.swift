@@ -362,8 +362,8 @@ struct Check: Codable {
         still.show(candidates: [candidates[0]], selected: 0, reading: "そ", caret: nil, message: nil)
         let stillWindow = NSApp.windows.first { $0.isVisible && $0 !== window && $0.identifier == window.identifier }
         let opaque = stillWindow?.alphaValue == 1, small = stillWindow?.frame.height ?? 0
-        still.show(candidates: candidates, selected: 0, reading: "そ", caret: nil, message: nil)
-        check("LOOK02", opaque && stillWindow?.frame.height == small + 182, "Turning animation off applies every change at once")
+        still.show(candidates: candidates, selected: 0, reading: "そ", caret: nil, message: "保存できませんでした")
+        check("LOOK02", opaque && stillWindow?.frame.height == small + 34, "Turning animation off applies every change at once")
         still.hide()
         // Excluding a candidate and undoing it, with the widest row removed.
         let wide = Candidate(key: try CandidateKey(reading: "そしき", surface: "とても長い検証用の候補"), span: TextSpan(count: 3), engineRank: 0)
@@ -441,18 +441,26 @@ struct Check: Codable {
                 type(candidates, "そ", above: above)
                 var heights = [window.frame.height], edges = [above ? window.frame.minY : window.frame.maxY]
                 settle { heights.append(window.frame.height); edges.append(above ? window.frame.minY : window.frame.maxY); return window.frame.height == full }
-                let grew = reduced ? heights.allSatisfy { $0 == full } : heights.first! < full && heights.contains { $0 > single.height && $0 < full }
-                check("\(id)10\(above ? "A" : "B")", grew && heights == heights.sorted() && heights.last == full && Set(edges) == [above ? single.minY : single.maxY],
-                      "The list grows smoothly and the edge beside the caret never moves")
+                check("\(id)10\(above ? "A" : "B")", single.height == full && heights.allSatisfy { $0 == full } && Set(edges) == [above ? single.minY : single.maxY],
+                      "The panel has its full height from the first key and the edge beside the caret never moves")
+                func explain(_ message: String?) {
+                    panel.show(candidates: candidates, selected: 0, reading: "そ", caret: NSRect(x: visible.minX + 40, y: above ? visible.minY + 30 : visible.maxY - 60, width: 1, height: 18), message: message)
+                }
+                explain("保存できませんでした"); heights = [window.frame.height]; edges = [above ? window.frame.minY : window.frame.maxY]
+                settle { heights.append(window.frame.height); edges.append(above ? window.frame.minY : window.frame.maxY); return window.frame.height == full + 34 }
+                let grew = reduced ? heights.allSatisfy { $0 == full + 34 } : heights.first! < full + 34
+                check("\(id)20\(above ? "A" : "B")", grew && heights == heights.sorted() && heights.last == full + 34 && Set(edges) == [above ? single.minY : single.maxY],
+                      "A message makes room for itself smoothly")
+                explain(nil); settle { window.frame.height == full }
                 let settled = window.frame
                 type([], "そし", above: above); let waiting = window.frame
                 check("\(id)11\(above ? "A" : "B")", waiting.size == settled.size && table.numberOfRows == 1, "Waiting for the next candidates keeps the size and drops the old ones")
                 type(candidates, "そしき", above: above); settle { window.frame.height == full }
                 check("\(id)12\(above ? "A" : "B")", window.frame.height == full && table.rect(ofRow: 7).intersection(table.visibleRect).height >= table.rowHeight - 0.5, "The settled list shows every row")
-                type([], "そしきか", above: above); settle { window.frame.height == single.height }
-                check("\(id)13\(above ? "A" : "B")", window.frame.height == single.height, "Without candidates the panel lets go of the held size")
+                type([], "そしきか", above: above); settle { window.frame.width == single.width }
+                check("\(id)13\(above ? "A" : "B")", window.frame.size == single.size, "Without candidates the panel lets go of the held width only")
                 type(candidates, "そしき", above: above); panel.close(); type(Array(candidates.prefix(3)), "そ", above: above)
-                check("\(id)14\(above ? "A" : "B")", window.frame.height == single.height + 52, "Closing mid-motion leaves no stale size")
+                check("\(id)14\(above ? "A" : "B")", window.frame.height == full, "Closing mid-motion leaves no stale size")
             }
             panel.setSuggestionMode(false); panel.close(); present(3, candidates)
             present(8, candidates)
