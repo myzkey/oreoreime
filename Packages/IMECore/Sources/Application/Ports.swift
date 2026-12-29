@@ -65,19 +65,25 @@ public struct SettingsSnapshot: Sendable {
 }
 public struct DictionaryImportResult: Sendable {
     public let added: Int
+    /// Words already there whose annotation was replaced.
+    public let updated: Int
     public let skipped: Int
-    public init(added: Int, skipped: Int) { self.added = added; self.skipped = skipped }
+    public init(added: Int, updated: Int = 0, skipped: Int) { self.added = added; self.updated = updated; self.skipped = skipped }
 }
 public protocol SettingsStore: PolicyStore {
     func settingsSnapshot() async throws -> SettingsSnapshot
     func saveEntry(_ entry: DictionaryEntry) async throws
-    /// Atomic append; existing entries, including their annotation and ID, are preserved.
-    func importEntries(_ entries: [DictionaryEntry]) async throws -> DictionaryImportResult
+    /// Atomic append. Existing entries keep their ID, and their annotation too
+    /// unless a new one is given and `replacingAnnotations` is set.
+    func importEntries(_ entries: [DictionaryEntry], replacingAnnotations: Bool) async throws -> DictionaryImportResult
     func removeEntry(_ id: UUID) async throws
     func setLearning(enabled: Bool, applications: Set<String>, everywhere: Bool, useSaved: Bool) async throws
     func resetStatistics(key: CandidateKey?) async throws
 }
 public extension SettingsStore {
+    func importEntries(_ entries: [DictionaryEntry]) async throws -> DictionaryImportResult {
+        try await importEntries(entries, replacingAnnotations: false)
+    }
     func setLearning(enabled: Bool, applications: Set<String>, useSaved: Bool) async throws {
         try await setLearning(enabled: enabled, applications: applications, everywhere: false, useSaved: useSaved)
     }

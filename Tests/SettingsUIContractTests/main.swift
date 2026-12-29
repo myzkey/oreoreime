@@ -90,7 +90,7 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         func present(_ section: SettingsSection, model: SettingsModel, updates: UpdateModel? = nil) -> NSWindow {
             let window = NSWindow(contentRect: NSRect(x: 150, y: 150, width: 900, height: 760), styleMask: [.titled, .closable], backing: .buffered, defer: false)
             window.title = "OreoreIME settings UI tests"; window.isReleasedWhenClosed = false
-            window.contentView = NSHostingView(rootView: SettingsView(model: model, resources: SettingsResources(storageURL: dir.appendingPathComponent("test.sqlite3"), licensesURL: nil, versionLabel: "Test", selectApplications: { ["test.selected-app"] }, selectAppleDictionary: { dictionarySelections += 1; return selectedDictionaryURL }), initialSection: section, updates: updates))
+            window.contentView = NSHostingView(rootView: SettingsView(model: model, resources: SettingsResources(storageURL: dir.appendingPathComponent("test.sqlite3"), licensesURL: nil, versionLabel: "Test", selectApplications: { ["test.selected-app"] }, selectDictionary: { dictionarySelections += 1; return selectedDictionaryURL }), initialSection: section, updates: updates))
             window.makeKeyAndOrderFront(nil); NSApp.activate(); window.contentView?.layoutSubtreeIfNeeded(); window.displayIfNeeded()
             // Query only this test process. This initializes SwiftUI's lazy AX
             // bridge without requesting permissions or accessing another app.
@@ -159,11 +159,11 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         check("SETUI45", node("settings.dictionary.import")?.isAccessibilityEnabled() == true, "Dictionary page exposes the Apple file import action")
         selectedDictionaryURL = nil
         let cancelledPicker = press("settings.dictionary.import"); await settle()
-        check("SETUI46", cancelledPicker && dictionarySelections == 1 && model.appleDictionaryImport == nil && model.snapshot.dictionary == [existingAppleWord], "Cancelling the injected file picker leaves existing words unchanged")
+        check("SETUI46", cancelledPicker && dictionarySelections == 1 && model.dictionaryImport == nil && model.snapshot.dictionary == [existingAppleWord], "Cancelling the injected file picker leaves existing words unchanged")
         selectedDictionaryURL = appleFixture
         let requestedImport = press("settings.dictionary.import")
-        let previewVisible = await wait { model.appleDictionaryImport != nil && !model.busy && node("settings.dictionary.import-confirm") != nil }
-        check("SETUI47", requestedImport && previewVisible && model.dictionaryImportNewCount == 2 && model.appleDictionaryImport?.duplicateCount == 1 && model.appleDictionaryImport?.issues.count == 1 && model.snapshot.dictionary.count == 1,
+        let previewVisible = await wait { model.dictionaryImport != nil && !model.busy && node("settings.dictionary.import-confirm") != nil }
+        check("SETUI47", requestedImport && previewVisible && model.dictionaryImportNewCount == 2 && model.dictionaryImport?.duplicateCount == 1 && model.dictionaryImport?.issues.count == 1 && model.snapshot.dictionary.count == 1,
               "Actual import action parses a synthetic Apple plist and previews new, existing, duplicate, and invalid records before writing")
         let reasonsExpanded = press("settings.dictionary.import-issues")
         let reasonVisible = await wait { node("settings.dictionary.import-issue.5") != nil }
@@ -177,14 +177,14 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
             try bitmap.representation(using: .png, properties: [:])?.write(to: imageURL)
         }
         let cancelledPreview = press("settings.dictionary.import-cancel"); _ = await wait { node("settings.dictionary.import-confirm") == nil }
-        check("SETUI49", cancelledPreview && model.appleDictionaryImport == nil && model.snapshot.dictionary == [existingAppleWord], "Preview cancel does not import any words")
+        check("SETUI49", cancelledPreview && model.dictionaryImport == nil && model.snapshot.dictionary == [existingAppleWord], "Preview cancel does not import any words")
         _ = press("settings.dictionary.import")
-        _ = await wait { model.appleDictionaryImport != nil && !model.busy && node("settings.dictionary.import-confirm") != nil }
+        _ = await wait { model.dictionaryImport != nil && !model.busy && node("settings.dictionary.import-confirm") != nil }
         let confirmedImport = press("settings.dictionary.import-confirm")
-        let importedState = await wait { model.appleDictionaryImport == nil && !model.busy && model.snapshot.dictionary.count == 3 && node("settings.dictionary.import-confirm") == nil }
+        let importedState = await wait { model.dictionaryImport == nil && !model.busy && model.snapshot.dictionary.count == 3 && node("settings.dictionary.import-confirm") == nil }
         check("SETUI50", confirmedImport && importedState && model.snapshot.dictionary.contains(existingAppleWord) && model.status.contains("2件を取り込みました"), "Confirm appends new words and keeps the original identity and annotation")
         _ = press("settings.dictionary.import")
-        _ = await wait { model.appleDictionaryImport != nil && !model.busy && node("settings.dictionary.import-confirm") != nil }
+        _ = await wait { model.dictionaryImport != nil && !model.busy && node("settings.dictionary.import-confirm") != nil }
         check("SETUI51", model.dictionaryImportNewCount == 0 && node("settings.dictionary.import-confirm")?.isAccessibilityEnabled() == false && model.snapshot.dictionary.count == 3, "Reimporting the same file adds nothing and disables confirmation")
         _ = press("settings.dictionary.import-cancel"); _ = await wait { node("settings.dictionary.import-confirm") == nil }
         let invalidAppleFile = dir.appendingPathComponent("invalid.plist")
@@ -192,9 +192,30 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         selectedDictionaryURL = invalidAppleFile
         _ = press("settings.dictionary.import")
         let importErrorVisible = await wait { !model.dictionaryImportError.isEmpty && node("settings.dictionary.import-error-close") != nil }
-        check("SETUI52", importErrorVisible && model.appleDictionaryImport == nil && model.snapshot.dictionary.count == 3, "Malformed files show an actual error alert without changing the dictionary")
+        check("SETUI52", importErrorVisible && model.dictionaryImport == nil && model.snapshot.dictionary.count == 3, "Malformed files show an actual error alert without changing the dictionary")
         let closedImportError = press("settings.dictionary.import-error-close"); await settle()
         check("SETUI53", closedImportError && model.dictionaryImportError.isEmpty, "Import error alert can be dismissed")
+        let csvFile = dir.appendingPathComponent("words.csv")
+        try Data("組織,そしき,社内での呼び方\n変換,へんかん,\n".utf8).write(to: csvFile)
+        selectedDictionaryURL = csvFile
+        _ = press("settings.dictionary.import")
+        let columnsVisible = await wait { !model.busy && node("settings.dictionary.import-column.reading") != nil && node("settings.dictionary.import-replace") != nil }
+        await model.assignImportColumns(.init(reading: 1, surface: 0, annotation: 2), hasHeader: false); await settle()
+        check("SETUI58", columnsVisible && model.dictionaryImportNewCount == 1 && node("settings.dictionary.import-confirm") != nil, "A CSV file shows its columns, and assigning them again keeps the preview open")
+        if let content = (importWindow.attachedSheet ?? importWindow).contentView,
+           let bitmap = content.bitmapImageRepForCachingDisplay(in: content.bounds) {
+            content.cacheDisplay(in: content.bounds, to: bitmap)
+            let outputIndex = CommandLine.arguments.firstIndex(of: "--output")!
+            try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: CommandLine.arguments[outputIndex + 1])
+                .deletingLastPathComponent().appendingPathComponent("settings-ui-tests/csv-import-\(appearance.rawValue).png"))
+        }
+        let replacing = press("settings.dictionary.import-replace"); await settle()
+        let counted = model.importReplacesAnnotations && model.dictionaryImportUpdatedKeys == [existingAppleWord.key]
+        _ = press("settings.dictionary.import-confirm")
+        let csvImported = await wait { model.dictionaryImport == nil && !model.busy && model.snapshot.dictionary.count == 4 }
+        check("SETUI59", replacing && counted && csvImported && model.snapshot.dictionary.contains { $0.id == existingAppleWord.id && $0.annotation == "社内での呼び方" },
+              "The annotation of a registered word is replaced only when asked")
+        check("SETUI60", node("settings.dictionary.export")?.isAccessibilityEnabled() == true, "The dictionary can be written out")
         dismiss(importWindow)
         for entry in model.snapshot.dictionary { try await store.removeEntry(entry.id) }
         await model.reload()
