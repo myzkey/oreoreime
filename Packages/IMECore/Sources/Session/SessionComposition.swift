@@ -11,6 +11,7 @@ struct SessionComposition: CompositionEditing {
     var committedText: String { latin?.text ?? kana.committedText }
     var typedText: String { latin?.text ?? kana.typedText }
     func typedText(in range: Range<Int>) -> String? { latin == nil ? kana.typedText(in: range) : nil }
+    func spelled(_ keys: String) -> String? { latin == nil ? kana.spelled(keys) : nil }
     var cursorUTF16: Int { latin?.utf16Cursor ?? kana.cursorUTF16 }
     mutating func beginLatin() { kana.clear(); latin = CompositionBuffer() }
     mutating func insert(_ text: String) {

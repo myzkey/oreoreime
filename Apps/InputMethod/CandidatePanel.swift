@@ -304,6 +304,14 @@ private struct CandidatePageSnapshot {
     }
 }
 
+/// Says of a word that it corrects the reading, so that it is not taken for one of its spellings.
+@MainActor private enum CandidateNote {
+    static let font = NSFont.systemFont(ofSize: 11)
+    static func text(_ candidate: Candidate?) -> String { candidate?.corrected == nil ? "" : "  もしかして" }
+    static func width(_ candidate: Candidate?) -> CGFloat { ceil((text(candidate) as NSString).size(withAttributes: [.font: font]).width) }
+    static func spoken(_ surface: String, _ note: String) -> String { note.isEmpty ? surface : "\(surface)、\(note.trimmingCharacters(in: .whitespaces))" }
+}
+
 @MainActor private final class CandidateCell: NSTableCellView {
     let button = CandidateButton(title: "", target: nil, action: nil)
     let blockButton = CandidateBlockButton()
@@ -342,13 +350,15 @@ private struct CandidatePageSnapshot {
         button.layer?.add(animation, forKey: "pop")
     }
     func stopPop() { button.layer?.removeAnimation(forKey: "pop") }
-    func configure(surface: String, number index: Int, selected: Bool, suggesting: Bool = false) {
-        if button.title != surface { stopPop() }
-        button.attributedTitle = NSAttributedString(string: surface, attributes: [
+    func configure(surface: String, note: String = "", number index: Int, selected: Bool, suggesting: Bool = false) {
+        if button.title != surface + note { stopPop() }
+        let title = NSMutableAttributedString(string: surface, attributes: [
             .font: NSFont.systemFont(ofSize: selected && surface.isEmoji ? Self.selectedEmojiSize : 14),
             .foregroundColor: selected ? NSColor.selectedMenuItemTextColor : NSColor.labelColor
         ])
-        button.setAccessibilityLabel(surface)
+        title.append(NSAttributedString(string: note, attributes: [.font: CandidateNote.font, .foregroundColor: selected ? NSColor.selectedMenuItemTextColor : .candidateDetail]))
+        button.attributedTitle = title
+        button.setAccessibilityLabel(CandidateNote.spoken(surface, note))
         button.setAccessibilityIdentifier("OreoreIME.candidate.\(index)")
         button.toolTip = "\(surface)（クリックで選択、Returnで確定）"
         number.setAccessibilityIdentifier("OreoreIME.candidate.shortcut.\(index)")
@@ -410,6 +420,7 @@ private struct CandidatePageSnapshot {
     private var visibleCandidates: [Candidate] { page.candidates }
     private var generation = UUID()
     private var rows: [String] { page.rows }
+    private func candidate(at row: Int) -> Candidate? { visibleCandidates.indices.contains(row) ? visibleCandidates[row] : nil }
     private var pageStart = 0
     private var selectedIndex = 0
     private var contentWidth: CGFloat = 160
@@ -507,10 +518,10 @@ private struct CandidatePageSnapshot {
         selectedIndex = selection
         let font = NSFont.systemFont(ofSize: 14)
         let previousWidth = contentWidth
-        contentWidth = min(360, max(message == nil ? 176 : 280, (rows.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 70) + 86))
+        contentWidth = min(360, max(message == nil ? 176 : 280, (rows.enumerated().map { ($1 as NSString).size(withAttributes: [.font: font]).width + CandidateNote.width(candidate(at: $0)) }.max() ?? 70) + 86))
         paged = candidates.count > 8
         if horizontal {
-            contentWidth = min(720, max(176, rows.reduce(CGFloat(0)) { $0 + ($1 as NSString).size(withAttributes: [.font: font]).width + 66 } + 10))
+            contentWidth = min(720, max(176, rows.enumerated().reduce(CGFloat(0)) { $0 + ($1.element as NSString).size(withAttributes: [.font: font]).width + CandidateNote.width(candidate(at: $1.offset)) + 66 } + 10))
         }
         if headerHeight > 0 { contentWidth = max(contentWidth, min(horizontal ? 720 : 480, phraseBar.wantedWidth + 10)) }
         // Paging, excluding and undoing must not move the buttons under the
@@ -788,18 +799,21 @@ private struct CandidatePageSnapshot {
             button.font = font; button.isBordered = false; button.refusesFirstResponder = true; button.tag = row
             button.cell?.lineBreakMode = .byTruncatingTail
             button.setAccessibilityIdentifier("OreoreIME.candidate.horizontal.\(row + 1)")
-            button.setAccessibilityLabel(surface)
+            let note = CandidateNote.text(candidate(at: row))
+            button.setAccessibilityLabel(CandidateNote.spoken(surface, note))
             button.toolTip = "\(surface)（クリックで選択、Returnで確定）"
             configureChoice(button, row: row)
             let selected = !suggesting && pageStart + row == selectedIndex
-            button.attributedTitle = NSAttributedString(string: button.title, attributes: [.font: font,
+            let title = NSMutableAttributedString(string: button.title, attributes: [.font: font,
                 .foregroundColor: selected ? NSColor.selectedMenuItemTextColor : NSColor.labelColor])
+            let size = min(334, title.size().width + CandidateNote.width(candidate(at: row)) + 24)
+            title.append(NSAttributedString(string: note, attributes: [.font: CandidateNote.font, .foregroundColor: selected ? NSColor.selectedMenuItemTextColor : .candidateDetail]))
+            button.attributedTitle = title
             if selected {
                 button.wantsLayer = true; button.layer?.cornerRadius = 5
                 button.layer?.backgroundColor = NSColor.selectedContentBackgroundColor.cgColor
                 button.contentTintColor = .selectedMenuItemTextColor
             }
-            let size = min(334, (button.title as NSString).size(withAttributes: [.font: font]).width + 24)
             button.widthAnchor.constraint(equalToConstant: size).isActive = true
             button.heightAnchor.constraint(equalToConstant: rowHeight).isActive = true
             let block = CandidateBlockButton()
@@ -852,7 +866,7 @@ private struct CandidatePageSnapshot {
         let cell = tableView.makeView(withIdentifier: NSUserInterfaceItemIdentifier("candidateCell"), owner: self) as? CandidateCell ?? CandidateCell()
         guard generation == token else { return nil }
         cell.identifier = NSUserInterfaceItemIdentifier("candidateCell")
-        cell.configure(surface: surface, number: row + 1, selected: row == table.selectedRow, suggesting: suggesting)
+        cell.configure(surface: surface, note: CandidateNote.text(candidate(at: row)), number: row + 1, selected: row == table.selectedRow, suggesting: suggesting)
         cell.button.tag = row; cell.button.target = self; cell.button.action = #selector(choose(_:))
         configureChoice(cell.button, row: row)
         configureBlock(cell.blockButton, row: row)
@@ -863,7 +877,7 @@ private struct CandidatePageSnapshot {
         for row in snapshot.rows.indices {
             if let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? CandidateCell {
                 guard token == generation else { return }
-                cell.configure(surface: snapshot.rows[row], number: row + 1, selected: row == table.selectedRow, suggesting: suggesting)
+                cell.configure(surface: snapshot.rows[row], note: CandidateNote.text(candidate(at: row)), number: row + 1, selected: row == table.selectedRow, suggesting: suggesting)
                 configureChoice(cell.button, row: row)
                 configureBlock(cell.blockButton, row: row)
             }

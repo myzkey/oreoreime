@@ -35,10 +35,12 @@ public struct Candidate: Hashable, Sendable, Identifiable {
     public let isDictionary: Bool
     /// The parts that can be corrected one at a time; empty when unknown.
     public let phrases: [CandidateKey]
+    /// Set when the reading seems mistyped: the word under the reading it really has.
+    public let corrected: CandidateKey?
     public var id: ID { ID(key: key, span: span) }
-    public init(key: CandidateKey, span: TextSpan, engineRank: Int, isDictionary: Bool = false, phrases: [CandidateKey] = []) {
+    public init(key: CandidateKey, span: TextSpan, engineRank: Int, isDictionary: Bool = false, phrases: [CandidateKey] = [], corrected: CandidateKey? = nil) {
         self.key = key; self.span = span; self.engineRank = engineRank; self.isDictionary = isDictionary
-        self.phrases = phrases
+        self.phrases = phrases; self.corrected = corrected
     }
 }
 

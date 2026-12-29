@@ -36,6 +36,7 @@ private func file(_ body: String, version: Int = 1) -> Data { Data(#"{"format":"
     }
     private func choose(_ preferences: UserDefaults) throws {
         preferences.set(false, forKey: "AutomaticSuggestionsEnabled"); preferences.set("always", forKey: LiveConversionMode.key)
+        preferences.set(false, forKey: Misreading.preferenceKey)
         preferences.set(0.3, forKey: CandidateAppearance.transparencyKey); preferences.set(true, forKey: CandidateAppearance.horizontalKey)
         preferences.set(try RomanTable.standard.setting([".": "．"]).encoded(), forKey: RomanTable.preferenceKey)
         preferences.set(CandidateShortcuts(block: .init(code: 51, modifiers: .shift)).encoded(), forKey: CandidateShortcuts.preferenceKey)
@@ -58,7 +59,7 @@ private func file(_ body: String, version: Int = 1) -> Data { Data(#"{"format":"
                 #expect(contents(await new.snapshot()) == expected && model.backupPreview == nil && !model.statusIsError)
                 let learning = await new.settingsSnapshot()
                 #expect(!learning.learnsEverywhere && learning.allowedApplications == ["test.app"] && model.applications == "test.app")
-                for key in ["AutomaticSuggestionsEnabled", LiveConversionMode.key, CandidateAppearance.transparencyKey, CandidateAppearance.horizontalKey] {
+                for key in ["AutomaticSuggestionsEnabled", Misreading.preferenceKey, LiveConversionMode.key, CandidateAppearance.transparencyKey, CandidateAppearance.horizontalKey] {
                     #expect(target.object(forKey: key) as? NSObject == source.object(forKey: key) as? NSObject, "\(key)")
                 }
                 #expect(RomanTable.decode(target.string(forKey: RomanTable.preferenceKey)).custom == [".": "．"])

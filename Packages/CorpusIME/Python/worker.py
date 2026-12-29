@@ -105,6 +105,15 @@ def phrase_table(alternatives):
     return table
 
 
+def ask(worker, request):
+    worker.stdin.write(json.dumps(request, ensure_ascii=False) + '\n')
+    worker.stdin.flush()
+    response = worker.stdout.readline()
+    if not response.startswith('OREOREIME:'):
+        raise RuntimeError('Rust worker disconnected')
+    return response
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--worker', type=Path, required=True)
@@ -142,28 +151,25 @@ def main():
             reading, limit = request['reading'], request['limit']
             if not isinstance(reading, str) or not 1 <= len(reading) <= 256 or '\0' in reading:
                 raise ValueError('Invalid reading')
+            among = request.get('among')
+            if among is not None:
+                # Comparing readings needs no ranking either.
+                if not isinstance(among, list) or not 1 <= len(among) < 160 or not all(isinstance(r, str) and 1 <= len(r) <= 24 and '\0' not in r for r in among):
+                    raise ValueError('Invalid comparison')
+                print(ask(worker, {'reading': reading, 'limit': len(among) + 1, 'among': among}), end='', flush=True)
+                continue
             if type(limit) is not int or not 1 <= limit <= 100:
                 raise ValueError('Invalid candidate limit')
             if request.get('written') is True:
                 # Readings of written text need no ranking: pass the answer on.
-                worker.stdin.write(json.dumps({'reading': reading, 'limit': limit, 'written': True}, ensure_ascii=False) + '\n')
-                worker.stdin.flush()
-                response = worker.stdout.readline()
-                if not response.startswith('OREOREIME:'):
-                    raise RuntimeError('Rust worker disconnected')
-                print(response, end='', flush=True)
+                print(ask(worker, {'reading': reading, 'limit': limit, 'written': True}), end='', flush=True)
                 continue
             key = normalized(reading)
             if key in cache:
                 result = cache.pop(key)
                 cache[key] = result
             else:
-                worker.stdin.write(json.dumps({'reading': reading, 'limit': 100}, ensure_ascii=False) + '\n')
-                worker.stdin.flush()
-                response = worker.stdout.readline()
-                if not response.startswith('OREOREIME:'):
-                    raise RuntimeError('Rust worker disconnected')
-                payload = json.loads(response[10:])
+                payload = json.loads(ask(worker, {'reading': reading, 'limit': 100})[10:])
                 alternatives = payload['alternatives']
                 if not alternatives or len(alternatives) > 8192:
                     raise ValueError('Invalid candidate pool')

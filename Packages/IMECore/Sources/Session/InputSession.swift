@@ -97,6 +97,12 @@ public extension CandidatePresenting {
     private var confirmationToken: UUID?
     private var continuationInput: [InputKey]?
     private var conversionTask: Task<Void, Never>?
+    private let correctsMistakes: @MainActor () -> Bool
+    private var correctionTask: Task<Void, Never>?
+    /// The correction task has not started to look yet: typing may go on.
+    private var correctionWaits = false
+    /// What was found for the latest reading, which may be converted more than once.
+    private var corrections: (reading: String, found: [Candidate])?
     private var ruleChangePending = false
     private var ruleUndoRevision: UInt64?
     public var onActivityChanged: (() -> Void)?
@@ -146,8 +152,8 @@ public extension CandidatePresenting {
     public var cursorUTF16: Int { composer.cursorUTF16 }
     var confirmationPending: Bool { confirmationToken != nil }
 
-    public init(composer: any CompositionEditing, engine: any ConversionEngine, store: (any SessionPolicyStore)?, presenter: any CandidatePresenting, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { true }, liveConversion: @escaping @MainActor () -> LiveConversionMode = { .off }, liveDelay: Duration = .milliseconds(100), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil) {
-        self.clock = clock; self.addresses = addresses; self.loanwords = loanwords
+    public init(composer: any CompositionEditing, engine: any ConversionEngine, store: (any SessionPolicyStore)?, presenter: any CandidatePresenting, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { true }, liveConversion: @escaping @MainActor () -> LiveConversionMode = { .off }, liveDelay: Duration = .milliseconds(100), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil, correctsMistakes: @escaping @MainActor () -> Bool = { false }) {
+        self.clock = clock; self.addresses = addresses; self.loanwords = loanwords; self.correctsMistakes = correctsMistakes
         self.composer = SessionComposition(kana: composer); self.engine = engine; self.store = store; self.panel = presenter
         self.automaticSuggestionsEnabled = automaticSuggestionsEnabled
         self.liveConversion = liveConversion; self.liveDelay = liveDelay
@@ -596,6 +602,7 @@ public extension CandidatePresenting {
         liveTask?.cancel(); liveTask = nil
         if !keepPreview { liveCandidate = nil }
         declined = nil
+        correctionTask?.cancel(); correctionTask = nil; correctionWaits = false
         gate.invalidate(); pending = nil; confirmationToken = nil; continuationInput = nil
         if active { activity = .editing }; candidates = []; selected = 0; phrases = nil; message = nil; if !keepPanel { panel.hide() }
     }
@@ -673,6 +680,7 @@ public extension CandidatePresenting {
         guard suggesting else { return }
         liveTask?.cancel(); liveTask = nil; pending = nil; gate.invalidate()
         activity = .selecting; panel.setSuggestionMode(false)
+        if correctionWaits { seekCorrections(for: composer.committedText) }
     }
     private func choose(_ index: Int) {
         guard active, (selecting || suggesting), currentClient != nil else { return }
@@ -726,7 +734,8 @@ public extension CandidatePresenting {
                         previewAfterPause(first, revision: request.revision)
                     }
                     if canSuggest, request.reading == composer.committedText {
-                        candidates = result.candidates; selected = 0; activity = .suggesting; render()
+                        candidates = corrected(result.candidates, reading: request.reading, policy: policy); selected = 0; activity = .suggesting; render()
+                        seekCorrections(for: request.reading, waiting: true)
                     }
                     return
                 }
@@ -734,14 +743,14 @@ public extension CandidatePresenting {
                     try await present(result, policy: policy, service: service, revision: request.revision); return
                 }
                 let previous = candidates.indices.contains(selected) ? candidates[selected].id : nil
-                candidates = result.candidates
+                candidates = corrected(result.candidates, reading: request.reading, policy: policy)
                 // The text as it was stays first, whatever its usual place is.
                 if let original = reconversion.flatMap({ Self.original($0.text, reading: request.reading) }), !policy.isBlocked(original.key) {
                     let known = candidates.first { $0.key == original.key }
                     candidates.removeAll { $0.key == original.key }; candidates.insert(known ?? original, at: 0)
                 }
                 selected = previous.flatMap { id in candidates.firstIndex { $0.id == id } } ?? 0
-                render()
+                render(); seekCorrections(for: request.reading)
             } catch {
                 guard current(request.revision, live: request.live) else { return }
                 if request.live { liveCandidate = nil; if let client = currentClient { updateMarked(client) }; return }
@@ -749,6 +758,37 @@ public extension CandidatePresenting {
                 else { message = "この文節の候補を読み込めません" }
                 render()
             }
+        }
+    }
+    private func corrected(_ list: [Candidate], reading: String, policy: PolicySnapshot) -> [Candidate] {
+        guard correctsMistakes(), reconversion == nil, let corrections, corrections.reading == reading else { return list }
+        return ConversionService.adding(corrections.found, to: list, snapshot: policy)
+    }
+    /// Look for what may have been meant once the ordinary candidates are shown,
+    /// so that they never wait for it. While typing, only after a pause.
+    private func seekCorrections(for reading: String, waiting: Bool = false) {
+        guard correctsMistakes(), let store, reconversion == nil, phrases == nil, corrections?.reading != reading,
+              currentClient?.secureInput == false, !composer.isLatin else { return }
+        func shown() -> Bool { (selecting || suggesting) && phrases == nil && composer.committedText == reading }
+        guard shown() else { return }
+        correctionTask?.cancel(); correctionWaits = waiting
+        let typed = typedLetters(for: reading), editor = composer
+        correctionTask = Task { [weak self] in
+            guard let self else { return }
+            defer { if !Task.isCancelled { correctionTask = nil } }
+            if waiting {
+                do { try await Task.sleep(for: liveDelay * 3) } catch { return }
+                correctionWaits = false
+            }
+            guard !Task.isCancelled, shown() else { return }
+            let service = ConversionService(engine: engine, store: store)
+            // Without corrections the ordinary candidates still stand.
+            guard let found = try? await service.corrections(of: reading, among: Misreading.corrections(of: reading, typed: typed) { editor.spelled($0) }),
+                  let policy = try? await store.snapshot(), !Task.isCancelled, shown() else { return }
+            corrections = (reading, found)
+            guard !found.isEmpty, !candidates.isEmpty, !ruleChangePending, confirmationToken == nil else { return }
+            candidates = ConversionService.adding(found, to: candidates, after: selected, snapshot: policy)
+            render()
         }
     }
     private func render() {
@@ -843,7 +883,7 @@ public extension CandidatePresenting {
                 let text = session.chosenText ?? candidate.key.surface
                 // Leaving the text as it was says nothing about it.
                 let unchanged = session.reconversion?.text == text
-                let learned = unchanged ? [] : session.phrases.map { session.confirmations($0.phrases, whole: $0) } ?? [(candidate.key, session.passedOver())]
+                let learned = unchanged ? [] : session.phrases.map { session.confirmations($0.phrases, whole: $0) } ?? [(candidate.corrected ?? candidate.key, session.passedOver())]
                 if !deletingLastCharacter { session.panel.finish() }
                 let state = deletingLastCharacter ? nil : session.confirmable(client)
                 session.reset()
@@ -875,8 +915,9 @@ public extension CandidatePresenting {
         let chosen = candidates[selected].key, typed = typedLetters(for: chosen.reading)
         let english = loanwords?.spellings(reading: chosen.reading) ?? []
         func extra(_ key: CandidateKey) -> Bool { key.surface.isPicture || key.surface == typed || english.contains(key.surface) }
-        guard !extra(chosen) else { return [] }
-        return candidates.prefix(min(selected, 8)).map(\.key).filter { !extra($0) }
+        // After a slip, the words above belong to a reading that was not meant.
+        guard !extra(chosen), candidates[selected].corrected == nil else { return [] }
+        return candidates.prefix(min(selected, 8)).filter { $0.corrected == nil }.map(\.key).filter { !extra($0) }
     }
     private func changeRule(_ kind: RuleKind) {
         guard active, selecting, !ruleChangePending, candidates.indices.contains(selected), panel.selectionMatches(selected), let store else { return }
@@ -920,9 +961,9 @@ public extension CandidatePresenting {
     }
     // Used by deterministic tests to drain actual production tasks, not a timer.
     func waitForIdle() async {
-        while liveTask != nil || conversionTask != nil || !actions.isEmpty {
-            let live = liveTask
-            await live?.value
+        while liveTask != nil || conversionTask != nil || correctionTask != nil || !actions.isEmpty {
+            let live = liveTask, correction = correctionTask
+            await live?.value; await correction?.value
             let conversion = conversionTask, running = Array(actions.values)
             await conversion?.value
             for action in running { await action.value }

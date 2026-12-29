@@ -5,9 +5,17 @@ public protocol ConversionEngine: Sendable {
     func candidates(reading: String, limit: Int) async throws -> [Candidate]
     /// How written text may be read, likeliest first; none when that is not known.
     func readings(of text: String, limit: Int) async throws -> [String]
+    /// The best spelling of each reading and its cost, lower being more natural.
+    /// Costs are only comparable within one call; none when that is not known.
+    func compare(_ readings: [String]) async throws -> [ReadingCost]
+}
+public struct ReadingCost: Equatable, Sendable {
+    public let surface: String, cost: Double
+    public init(surface: String, cost: Double) { self.surface = surface; self.cost = cost }
 }
 public extension ConversionEngine {
     func readings(of text: String, limit: Int) async throws -> [String] { [] }
+    func compare(_ readings: [String]) async throws -> [ReadingCost] { [] }
 }
 public struct ConversionResult: Sendable {
     public let candidates: [Candidate]
@@ -88,6 +96,49 @@ public struct ConversionService: Sendable {
             }
         }
         return ConversionResult(candidates: [], policyRevision: snapshot.revision)
+    }
+    /// What was probably meant, when the reading as typed makes much less sense.
+    /// Nothing for a reading that the user has registered or chosen a word for.
+    public func corrections(of reading: String, among likely: [Misreading.Correction]) async throws -> [Candidate] {
+        let normalized = try CandidateKey(reading: reading, surface: reading).reading
+        guard !likely.isEmpty else { return [] }
+        let snapshot = try await store.snapshot()
+        guard !snapshot.dictionary.contains(where: { $0.key.reading == normalized }),
+              !snapshot.useLearning || !snapshot.statistics.values.contains(where: { $0.key.reading == normalized && $0.positiveCount > 0 }) else { return [] }
+        let costs = try await engine.compare([normalized] + likely.map(\.reading))
+        guard costs.count == likely.count + 1, let original = costs.first else { return [] }
+        // The engine lets letters pass, but here they are what went wrong.
+        let letters = Double(normalized.filter(\.isASCII).count)
+        let worth = zip(likely, costs.dropFirst()).compactMap { correction, found -> (gain: Double, correction: Misreading.Correction)? in
+            let gain = original.cost + 25 * letters - found.cost
+            let needed = correction.cost == 0 ? -10 : max(8 + 10 * correction.cost, 0.2 * original.cost)
+            // Letters may have been meant, so what replaces them has to be good.
+            guard gain >= needed, letters == 0 || found.cost <= 9 * Double(correction.reading.count) + 14, found.surface != original.surface else { return nil }
+            return (gain - 10 * correction.cost + (correction.cost == 0 ? 100 : 0), correction)
+        }.sorted { ($1.gain, $0.correction.reading) < ($0.gain, $1.correction.reading) }
+        var seen = Set<String>(), result: [Candidate] = []
+        // A second one only when it is about as likely as the first.
+        for (gain, correction) in worth.prefix(4) where result.count < 2 && gain >= worth[0].gain - 12 {
+            let right = correction.reading
+            // The word that converting the right reading gives, with the user's own choices.
+            var word = correction.surface
+            if word == nil { word = try await convert(right).candidates.first?.key.surface }
+            guard let surface = word, surface != original.surface, surface != normalized, seen.insert(surface).inserted else { continue }
+            let corrected = try CandidateKey(reading: right, surface: surface)
+            guard !snapshot.isBlocked(corrected) else { continue }
+            result.append(Candidate(key: try CandidateKey(reading: normalized, surface: surface), span: TextSpan(count: normalized.count), engineRank: 100, corrected: corrected))
+        }
+        return result
+    }
+    /// Third, or further down when the user is already there. Rules for the
+    /// reading as typed apply.
+    public static func adding(_ corrections: [Candidate], to candidates: [Candidate], after selected: Int = 0, snapshot: PolicySnapshot) -> [Candidate] {
+        corrections.reversed().reduce(candidates) { shown, correction in
+            let rule = snapshot.rules[correction.key].flatMap { $0.enabled ? $0.kind : nil }
+            let index = rule == .demote ? shown.count : max(rule == .boost ? 1 : 2, selected + 1)
+            guard !shown.prefix(index + 1).contains(where: { $0.key == correction.key }) else { return shown }
+            return offering([correction], at: index, in: shown.filter { $0.key != correction.key }, snapshot: snapshot)
+        }
     }
     /// Like `offering`, for words that the engine may know too, further down. One
     /// with a rule of its own stays where the rule put it.

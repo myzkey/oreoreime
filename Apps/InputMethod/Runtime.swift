@@ -12,6 +12,7 @@ import ApplicationServices
 /// Switches shared by the input menu, the input session and the settings window.
 enum InputPreference: String {
     case automaticSuggestions = "AutomaticSuggestionsEnabled"
+    case correctionCandidates = "CorrectionCandidatesEnabled"
     var isOn: Bool { UserDefaults.standard.object(forKey: rawValue) as? Bool ?? true }
     func toggle() { UserDefaults.standard.set(!isOn, forKey: rawValue) }
 }
@@ -65,7 +66,7 @@ enum InputPreference: String {
     private let addresses = Bundle.main.url(forResource: "postal-codes", withExtension: "tsv").flatMap(PostalCodeTable.init(url:))
     private let loanwords = Bundle.main.url(forResource: "loanwords", withExtension: "tsv").flatMap(LoanwordTable.init(url:))
     func makeInputSession(presenter: any CandidatePresenting) -> InputSession {
-        let session = InputSession(composer: RomanComposer(table: romanTable.current), engine: engine, store: store, presenter: presenter, automaticSuggestionsEnabled: { InputPreference.automaticSuggestions.isOn }, liveConversion: { LiveConversionMode(preferences: .standard) }, shortcutSettings: { [weak self] in self?.configuredShortcuts() ?? .defaults }, addresses: addresses, loanwords: loanwords)
+        let session = InputSession(composer: RomanComposer(table: romanTable.current), engine: engine, store: store, presenter: presenter, automaticSuggestionsEnabled: { InputPreference.automaticSuggestions.isOn }, liveConversion: { LiveConversionMode(preferences: .standard) }, shortcutSettings: { [weak self] in self?.configuredShortcuts() ?? .defaults }, addresses: addresses, loanwords: loanwords, correctsMistakes: { InputPreference.correctionCandidates.isOn })
         sessions.append(WeakSession(session))
         session.onActivityChanged = { [weak self] in self?.updates.activityChanged() }
         return session

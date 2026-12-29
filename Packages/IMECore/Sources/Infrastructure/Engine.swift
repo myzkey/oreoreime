@@ -11,6 +11,7 @@ public struct RomanComposer: CompositionEditing {
     public var committedText: String { value.committedText }
     public var typedText: String { value.typedText }
     public func typedText(in range: Range<Int>) -> String? { value.typedText(in: range) }
+    public func spelled(_ keys: String) -> String? { value.spelled(keys) }
     public var cursorUTF16: Int { value.cursorUTF16 }
     public mutating func insert(_ text: String) { value.use(table()); value.insert(text) }
     public mutating func load(_ text: String) { value.clear(); value.use(table()); value.load(text) }
@@ -20,7 +21,7 @@ public struct RomanComposer: CompositionEditing {
     public mutating func clear() { value.clear() }
 }
 
-struct WorkerRequest: Codable { let reading: String; let limit: Int; var written: Bool? = nil }
+struct WorkerRequest: Codable { let reading: String; let limit: Int; var written: Bool? = nil; var among: [String]? = nil }
 struct WorkerResponse: Codable {
     /// How many characters of the reading a phrase covers, and its spelling.
     struct Phrase: Codable {
@@ -35,6 +36,7 @@ struct WorkerResponse: Codable {
         }
     }
     let surfaces: [String]
+    var costs: [Double]? = nil
     var phrases: [[Phrase]?]? = nil
     /// Phrases that do not add up to the candidate are ignored: they only help editing.
     func phrases(at index: Int, reading: String) -> [CandidateKey] {
@@ -90,6 +92,13 @@ public actor EngineAdapter: ConversionEngine {
         guard text.unicodeScalars.count <= 100 else { throw EngineError.inputTooLong }
         guard !text.isEmpty, !text.contains("\0"), (1...100).contains(limit) else { throw EngineError.invalidRequest }
         return try exchange(WorkerRequest(reading: text, limit: limit, written: true)) { $0.surfaces }
+    }
+    public func compare(_ readings: [String]) async throws -> [ReadingCost] {
+        guard (2...160).contains(readings.count), readings.allSatisfy({ !$0.isEmpty && !$0.contains("\0") && $0.unicodeScalars.count <= 24 }) else { throw EngineError.invalidRequest }
+        return try exchange(WorkerRequest(reading: readings[0], limit: readings.count, among: Array(readings.dropFirst()))) { response in
+            guard let costs = response.costs, costs.count == readings.count, response.surfaces.count == readings.count, costs.allSatisfy(\.isFinite) else { throw EngineError.invalidResponse }
+            return zip(response.surfaces, costs).map { ReadingCost(surface: $0, cost: $1) }
+        }
     }
     private func exchange<Value>(_ request: WorkerRequest, _ value: (WorkerResponse) throws -> Value) throws -> Value {
         do {
