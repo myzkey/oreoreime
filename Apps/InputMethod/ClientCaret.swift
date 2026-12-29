@@ -10,7 +10,9 @@ enum ClientCaret {
         guard length > 0, firstGlyphLength > 0, firstGlyphLength <= length, (0...length).contains(cursor),
             selected.location >= 0, selected.length >= 0, selected.length <= length
         else { return nil }
-        let start = selected.length == 0 ? selected.location - cursor : selected.location
+        // A shorter selection is the caret or the phrase being corrected; both
+        // begin at the cursor. Some clients select the whole composition instead.
+        let start = selected.length < length ? selected.location - cursor : selected.location
         guard start >= 0, start <= Int.max - firstGlyphLength else { return nil }
         return CFRange(location: start, length: firstGlyphLength)
     }
