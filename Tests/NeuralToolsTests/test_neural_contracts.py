@@ -112,6 +112,12 @@ class NeuralContractTests(unittest.TestCase):
         self.assertEqual(runtime.order_names(words,['GitLab','ギットハブ']),words)
         self.assertEqual(runtime.order_names(words,[]),words)
 
+    def test_phrases_come_from_the_best_path_of_a_spelling(self):
+        runtime=load('worker.py')
+        table=runtime.phrase_table([{'surface':'今日は雨','phrases':[[4,'今日は'],[2,'雨']]},
+            {'surface':'今日は雨','phrases':[[6,'今日は雨']]},{'surface':'きょう','phrases':[]}])
+        self.assertEqual(table,{'今日は雨':[[4,'今日は'],[2,'雨']]})
+
     def test_neural_limit_scores_only_the_best_and_estimates_the_rest(self):
         runtime=load('worker.py')
         class Recorder:

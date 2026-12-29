@@ -202,6 +202,61 @@ private extension NSColor {
     }
 }
 
+/// The whole text above the list, with the phrase being corrected marked. How
+/// the text itself is underlined is up to each application.
+@MainActor final class CandidatePhraseBar: NSView {
+    static let height: CGFloat = 30
+    private static let gap: CGFloat = 2, padding: CGFloat = 6
+    private(set) var phrases: [String] = []
+    private(set) var focus = 0
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        isHidden = true; clipsToBounds = true
+        setAccessibilityElement(true); setAccessibilityRole(.staticText)
+        setAccessibilityIdentifier("OreoreIME.candidate.phrases")
+    }
+    required init?(coder: NSCoder) { nil }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    func update(_ phrases: [String], focus: Int) {
+        self.phrases = phrases; self.focus = focus; isHidden = phrases.isEmpty; needsDisplay = true
+        guard phrases.indices.contains(focus) else { return }
+        setAccessibilityLabel("変換中の文節"); setAccessibilityValue("\(phrases[focus])（\(focus + 1) / \(phrases.count)）")
+    }
+    private func text(_ index: Int) -> NSAttributedString {
+        NSAttributedString(string: phrases[index], attributes: [
+            .font: NSFont.systemFont(ofSize: 13, weight: index == focus ? .semibold : .regular),
+            .foregroundColor: index == focus ? NSColor.labelColor : .candidateDetail
+        ])
+    }
+    private var widths: [CGFloat] { phrases.indices.map { ceil(text($0).size().width) + Self.padding * 2 } }
+    var wantedWidth: CGFloat { widths.reduce(0) { $0 + $1 + Self.gap } + 6 }
+    /// Where each phrase is drawn; a long text scrolls to keep the focus in view.
+    var frames: [NSRect] {
+        var x: CGFloat = 3
+        var result = widths.map { width in
+            defer { x += width + Self.gap }
+            return NSRect(x: x, y: 5, width: width, height: bounds.height - 9)
+        }
+        guard result.indices.contains(focus), x > bounds.width else { return result }
+        let offset = min(max(0, result[focus].midX - bounds.width / 2), max(0, x + 1 - bounds.width))
+        for index in result.indices { result[index].origin.x -= offset }
+        return result
+    }
+    override func draw(_ dirtyRect: NSRect) {
+        for (index, frame) in frames.enumerated() {
+            if index == focus {
+                let pill = NSBezierPath(roundedRect: frame.insetBy(dx: 0.75, dy: 0.75), xRadius: 5, yRadius: 5)
+                NSColor.controlAccentColor.withAlphaComponent(0.25).setFill(); pill.fill()
+                NSColor.controlAccentColor.setStroke(); pill.lineWidth = 1.5; pill.stroke()
+            }
+            let text = text(index), size = text.size()
+            text.draw(at: NSPoint(x: frame.minX + Self.padding, y: frame.midY - size.height / 2))
+        }
+        NSColor.separatorColor.setFill()
+        NSRect(x: 3, y: 0, width: bounds.width - 6, height: 1).fill()
+    }
+}
+
 private struct CandidateBlockTarget {
     let candidate: Candidate.ID
     let index: Int
@@ -328,6 +383,8 @@ private struct CandidatePageSnapshot {
     private var lastCaret: NSRect?
     private var lastMessage: String?
     private var browsingPage = false
+    private let phraseBar = CandidatePhraseBar()
+    private var headerHeight: CGFloat { phraseBar.phrases.isEmpty ? 0 : CandidatePhraseBar.height }
     private let status = NSTextField(labelWithString: "")
     private let previous = NSButton(image: NSImage(systemSymbolName: "chevron.up", accessibilityDescription: "前の候補")!, target: nil, action: nil)
     private let next = NSButton(image: NSImage(systemSymbolName: "chevron.down", accessibilityDescription: "次の候補")!, target: nil, action: nil)
@@ -337,6 +394,7 @@ private struct CandidatePageSnapshot {
     func setSuggestionMode(_ value: Bool) {
         suggesting = value; table.allowsEmptySelection = value; refreshCells()
     }
+    func setPhrases(_ phrases: [String], focus: Int) { phraseBar.update(phrases.count > 1 ? phrases : [], focus: focus) }
     private var canUndo = false
     private var shortcuts = CandidateShortcuts.defaults
     func setShortcuts(_ value: CandidateShortcuts) {
@@ -406,7 +464,7 @@ private struct CandidatePageSnapshot {
         undoButton.setAccessibilityIdentifier("OreoreIME.candidate.undo")
         undoButton.setAccessibilityLabel("直前のルール変更を元に戻す")
         undoButton.toolTip = "直前のルール変更を元に戻す（⌃Z）"
-        for view in [highlight, scroll, horizontalScroll, status, previous, next, actionsButton, undoButton] { container.addSubview(view) }
+        for view in [phraseBar, highlight, scroll, horizontalScroll, status, previous, next, actionsButton, undoButton] { container.addSubview(view) }
     }
     /// The system replaces either material when Reduce Transparency is on.
     private static func makeBackground() -> NSView {
@@ -450,6 +508,7 @@ private struct CandidatePageSnapshot {
         if horizontal {
             contentWidth = min(720, max(176, rows.reduce(CGFloat(0)) { $0 + ($1 as NSString).size(withAttributes: [.font: font]).width + 66 } + 10))
         }
+        if headerHeight > 0 { contentWidth = max(contentWidth, min(horizontal ? 720 : 480, phraseBar.wantedWidth + 10)) }
         // Paging, excluding and undoing must not move the buttons under the
         // pointer, so one reading's list never gets narrower while it is open.
         naturalWidth = contentWidth
@@ -532,26 +591,26 @@ private struct CandidatePageSnapshot {
     private func positionAndLayout(_ caret: NSRect?, animated: Bool = false) -> Bool {
         let screens = NSScreen.screens.map { ($0.frame, $0.visibleFrame) }
         let fullListHeight = CGFloat(horizontal ? 1 : shownRows) * rowHeight
-        let wanted = panel.frameRect(forContentRect: NSRect(x: 0, y: 0, width: contentWidth, height: fullListHeight + footerHeight + 10)).size
+        let wanted = panel.frameRect(forContentRect: NSRect(x: 0, y: 0, width: contentWidth, height: headerHeight + fullListHeight + footerHeight + 10)).size
         let chrome = wanted.height - fullListHeight - footerHeight - 10
         let proposed = Self.stablePlacement(size: wanted, caret: caret, screens: screens,
             pointer: NSEvent.mouseLocation, previous: placement, reserveHeight: 334 + chrome, minimumSpace: 126 + chrome)
         let content = panel.contentRect(forFrameRect: proposed.frame)
-        let footer = min(footerHeight, max(28, content.height - rowHeight - 10))
-        let listHeight = min(fullListHeight, floor(max(0, content.height - footer - 10) / rowHeight) * rowHeight)
+        let footer = min(footerHeight, max(28, content.height - headerHeight - rowHeight - 10))
+        let listHeight = min(fullListHeight, floor(max(0, content.height - headerHeight - footer - 10) / rowHeight) * rowHeight)
         guard listHeight >= rowHeight else { stopResizing(); panel.orderOut(nil); return false }
-        let rounded = panel.frameRect(forContentRect: NSRect(x: 0, y: 0, width: content.width, height: listHeight + footer + 10)).size
+        let rounded = panel.frameRect(forContentRect: NSRect(x: 0, y: 0, width: content.width, height: headerHeight + listHeight + footer + 10)).size
         let resolved = Self.stablePlacement(size: rounded, caret: caret, screens: screens,
             pointer: NSEvent.mouseLocation, previous: proposed, reserveHeight: 334 + chrome, minimumSpace: 126 + chrome)
         placement = resolved
         let clipped = listHeight < fullListHeight
         if scroll.hasVerticalScroller != clipped { scroll.hasVerticalScroller = clipped }
-        contentLayout = ContentLayout(width: panel.contentRect(forFrameRect: resolved.frame).width, listHeight: listHeight, footer: footer)
+        contentLayout = ContentLayout(width: panel.contentRect(forFrameRect: resolved.frame).width, listHeight: listHeight, footer: footer, header: headerHeight)
         applyFrame(resolved, animated: animated)
         return true
     }
     /// Views for the settled size; the current size may still be on its way there.
-    private struct ContentLayout { var width: CGFloat = 160; var listHeight: CGFloat = 26; var footer: CGFloat = 28 }
+    private struct ContentLayout { var width: CGFloat = 160; var listHeight: CGFloat = 26; var footer: CGFloat = 28; var header: CGFloat = 0 }
     private struct Resize { let from: NSSize; var target: Placement; let start: TimeInterval }
     private func applyFrame(_ target: Placement, animated: Bool) {
         if resize?.target.frame.size == target.frame.size {
@@ -593,8 +652,9 @@ private struct CandidatePageSnapshot {
     private func layoutContent() {
         guard let bounds = panel.contentView?.bounds else { return }
         let width = bounds.width, footer = contentLayout.footer
-        let listHeight = min(contentLayout.listHeight, max(0, bounds.height - footer - 10))
-        let scrollFrame = NSRect(x: 5, y: bounds.height - 5 - listHeight, width: max(1, width - 10), height: listHeight)
+        let listHeight = min(contentLayout.listHeight, max(0, bounds.height - contentLayout.header - footer - 10))
+        phraseBar.frame = NSRect(x: 5, y: bounds.height - 5 - contentLayout.header, width: max(1, width - 10), height: contentLayout.header)
+        let scrollFrame = NSRect(x: 5, y: bounds.height - 5 - contentLayout.header - listHeight, width: max(1, width - 10), height: listHeight)
         if scroll.frame != scrollFrame { scroll.frame = scrollFrame }
         scroll.isHidden = horizontal; horizontalScroll.isHidden = !horizontal
         horizontalScroll.frame = scrollFrame
@@ -679,7 +739,7 @@ private struct CandidatePageSnapshot {
     /// Closes at once like `hide`, leaving a short glow on the confirmed word.
     func finish() {
         if panel.isVisible, !preview, !suggesting, !reduceMotion(), rows.indices.contains(selectedIndex - pageStart), !allCandidates.isEmpty {
-            farewell.play(over: panel, views: [horizontal ? horizontalScroll : scroll, status, previous, next, actionsButton, undoButton],
+            farewell.play(over: panel, views: [phraseBar, horizontal ? horizontalScroll : scroll, status, previous, next, actionsButton, undoButton],
                           selection: confirmedRect(), tintOpacity: tint.opacity, towardTop: placement?.side != .above)
         }
         hide()

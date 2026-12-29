@@ -34,6 +34,14 @@ import Infrastructure
             #expect(recovered.allSatisfy { $0.key.reading == "まーじ" && $0.span.count == 3 && $0.engineRank == 0 })
         }
     }
+    @Test func phrasesThatDoNotFitTheCandidateAreIgnored() async throws {
+        try await fixture("phrases") { engine, _ in
+            let found = try await engine.candidates(reading: "きょうはあめ", limit: 30)
+            #expect(found.count == 5 && found[0].phrases.map(\.reading) == ["きょうは", "あめ"])
+            #expect(found[0].phrases.map(\.surface) == ["今日は", "雨"])
+            #expect(found.dropFirst().allSatisfy { $0.phrases.isEmpty })
+        }
+    }
     @Test(arguments: ["fragmented", "debug-prefix", "fragmented-debug", "coalesced-debug", "large-debug-line"])
     func validResponseCanBeSplitOrFollowDebugOutput(scenario: String) async throws {
         try await fixture(scenario) { engine, _ in

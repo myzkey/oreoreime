@@ -12,13 +12,41 @@ public struct RomanComposer: CompositionEditing {
     public var cursorUTF16: Int { value.cursorUTF16 }
     public mutating func insert(_ text: String) { value.insert(text) }
     public mutating func deleteBackward() { value.deleteBackward() }
+    public mutating func removeFirst(_ count: Int) { value.removeFirst(count) }
     public mutating func move(_ delta: Int) { value.move(delta) }
     public mutating func clear() { value.clear() }
 }
 
 struct WorkerRequest: Codable { let reading: String; let limit: Int }
 struct WorkerResponse: Codable {
+    /// How many characters of the reading a phrase covers, and its spelling.
+    struct Phrase: Codable {
+        let count: Int, surface: String
+        init(from decoder: any Decoder) throws {
+            var values = try decoder.unkeyedContainer()
+            count = try values.decode(Int.self); surface = try values.decode(String.self)
+        }
+        func encode(to encoder: any Encoder) throws {
+            var values = encoder.unkeyedContainer()
+            try values.encode(count); try values.encode(surface)
+        }
+    }
     let surfaces: [String]
+    var phrases: [[Phrase]?]? = nil
+    /// Phrases that do not add up to the candidate are ignored: they only help editing.
+    func phrases(at index: Int, reading: String) -> [CandidateKey] {
+        guard let phrases, phrases.indices.contains(index), let found = phrases[index], found.count > 1,
+              found.allSatisfy({ $0.count > 0 && $0.count <= 256 && !$0.surface.isEmpty }) else { return [] }
+        let scalars = Array(reading.unicodeScalars)
+        guard found.reduce(0, { $0 + $1.count }) == scalars.count, found.map(\.surface).joined() == surfaces[index] else { return [] }
+        var start = 0, result: [CandidateKey] = []
+        for phrase in found {
+            var text = String.UnicodeScalarView(); text.append(contentsOf: scalars[start..<(start + phrase.count)])
+            guard let key = try? CandidateKey(reading: String(text), surface: phrase.surface) else { return [] }
+            result.append(key); start += phrase.count
+        }
+        return result
+    }
     var workerPeakResidentBytes: Int? = nil
 }
 public enum EngineError: Error, Equatable { case disconnected, invalidResponse, inputTooLong, invalidRequest, timedOut }
@@ -68,7 +96,8 @@ public actor EngineAdapter: ConversionEngine {
                     preparationFailed = false
                     return try response.surfaces.enumerated().map { rank, surface in
                         Domain.Candidate(key: try CandidateKey(reading: reading, surface: surface),
-                                         span: TextSpan(count: reading.count), engineRank: rank)
+                                         span: TextSpan(count: reading.count), engineRank: rank,
+                                         phrases: response.phrases(at: rank, reading: reading))
                     }
                 }
                 scannedBytes = buffered.count

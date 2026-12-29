@@ -16,6 +16,9 @@ private struct LiteralComposition: CompositionEditing {
     var cursorUTF16: Int { buffer.utf16Cursor }
     mutating func insert(_ text: String) { buffer.insert(text) }
     mutating func deleteBackward() { buffer.deleteBackward() }
+    mutating func removeFirst(_ count: Int) {
+        let rest = String(buffer.text.dropFirst(count)); buffer.clear(); buffer.insert(rest)
+    }
     mutating func move(_ delta: Int) { buffer.move(delta) }
     mutating func clear() { buffer.clear() }
 }

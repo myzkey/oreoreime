@@ -57,6 +57,14 @@ public struct RomanInput {
         if end - first > 1 { for i in first..<end { sources[i] = Self.spelling(characters[i]) } }
         characters.remove(at: cursor); sources.remove(at: cursor)
     }
+    public mutating func removeFirst(_ count: Int) {
+        nasalCarry = nil
+        let count = min(max(0, count), characters.count)
+        // Respell a kana whose keys go away with its first character.
+        var next = count
+        while next < sources.count, sources[next] == nil { sources[next] = Self.spelling(characters[next]); next += 1 }
+        characters.removeFirst(count); sources.removeFirst(count); cursor = max(0, cursor - count)
+    }
     public mutating func move(_ delta: Int) {
         nasalCarry = nil
         // Avoid overflowing even for a client-provided extreme delta.

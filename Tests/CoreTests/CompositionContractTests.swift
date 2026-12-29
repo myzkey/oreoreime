@@ -33,6 +33,15 @@ import Infrastructure
         #expect(composer.text == remaining && composer.typedText == keys)
     }
 
+    @Test(arguments: [(4, "にいく", "niiku"), (0, "きょうににいく", "kyouniniiku"), (1, "ょうににいく", "lyouniniiku"), (99, "", "")])
+    func confirmedBeginningIsRemoved(count: Int, remaining: String, keys: String) {
+        var composer = RomanComposer()
+        composer.insert("kyouniniiku"); composer.removeFirst(count)
+        #expect(composer.text == remaining && composer.cursorUTF16 == remaining.count)
+        #expect(composer.typedText == keys)
+        composer.insert("ne"); #expect(composer.text == remaining + "ね")
+    }
+
     @Test func typedKeysStayConsistentUnderArbitraryEditing() {
         var generator = SystemRandomNumberGenerator()
         for _ in 0..<2_000 {
