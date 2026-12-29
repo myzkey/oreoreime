@@ -19,6 +19,8 @@ cargo fmt --manifest-path Packages/CorpusIME/Cargo.toml --check
 cargo clippy --locked --manifest-path Packages/CorpusIME/Cargo.toml --all-targets -- -D warnings
 cargo test --locked --manifest-path Packages/CorpusIME/Cargo.toml
 swift test -c release 2>&1 | tee build/qa/core-tests.log
+swift run -c release EngineContractTests --benchmark --without-engine --output build/qa/benchmark-without-engine.json
+Scripts/compare-benchmarks.py build/qa/benchmark-without-engine.json --budgets Tests/Fixtures/performance-budgets.json --set ci
 if $task_engine; then
   : "${OREOREIME_ENGINE_CONFIG:?Run Scripts/configure-engine.py and set OREOREIME_ENGINE_CONFIG}"
   swift run -c release EngineContractTests --corpus Tests/Fixtures/conversion-corpus.json --output build/qa/engine-contract-tests.json

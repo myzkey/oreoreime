@@ -16,6 +16,11 @@ if CommandLine.arguments.contains("--engine-worker") {
 } else if CommandLine.arguments.contains("--quality") {
     do { exit(try await runQualityChecks() ? 0 : 1) }
     catch { print("Quality check failed: \(error)"); exit(1) }
+} else if CommandLine.arguments.contains("--benchmark") {
+    // `--without-engine` measures only what needs no model.
+    guard let index = CommandLine.arguments.firstIndex(of: "--output"), CommandLine.arguments.indices.contains(index + 1) else { exit(2) }
+    do { try await runBenchmark(output: URL(fileURLWithPath: CommandLine.arguments[index + 1]), withEngine: !CommandLine.arguments.contains("--without-engine")) }
+    catch { print("Benchmark failed: \(error)"); exit(1) }
 } else if CommandLine.arguments.contains("--performance") {
     guard let index = CommandLine.arguments.firstIndex(of: "--output"), CommandLine.arguments.indices.contains(index + 1) else { exit(2) }
     exit(try await runPerformanceChecks(output: URL(fileURLWithPath: CommandLine.arguments[index + 1])) ? 0 : 1)

@@ -1,0 +1,40 @@
+{
+  "ci": {
+    "milliseconds": {
+      "history-open-10000": {"p50": 400},
+      "history-open-100000": {"p50": 4000},
+      "history-rank-10000": {"p95": 10, "samples": 100},
+      "history-rank-100000": {"p95": 40, "samples": 100},
+      "history-write-10000": {"p95": 20, "samples": 100},
+      "history-write-100000": {"p95": 60, "samples": 100},
+      "key-handling": {"p95": 5, "samples": 1000}
+    }
+  },
+  "reference": {
+    "milliseconds": {
+      "history-open-100000": {"p50": 400},
+      "history-rank-100000": {"p95": 3, "samples": 100},
+      "history-write-100000": {"p95": 5, "samples": 100},
+      "key-handling": {"p95": 1, "samples": 1000},
+      "first-conversion": {"max": 2500},
+      "cache-hit": {"p95": 5, "samples": 100},
+      "miss-short": {"p95": 50, "samples": 80},
+      "miss-ambiguous": {"p95": 40, "samples": 15},
+      "miss-sentence": {"p95": 90, "samples": 30},
+      "miss-mixed": {"p95": 60, "samples": 30},
+      "miss-prefixes": {"p95": 45, "samples": 100},
+      "miss-long": {"p95": 140, "samples": 20},
+      "miss-longest": {"max": 500, "samples": 6},
+      "after-long": {"p95": 40, "samples": 50},
+      "type-then-convert": {"p95": 50, "samples": 20},
+      "type-long-convert": {"max": 300, "samples": 4},
+      "edit-then-convert": {"p95": 60, "samples": 10},
+      "switch-then-convert": {"max": 60, "samples": 6}
+    },
+    "peakFootprintMegabytes": {
+      "memory-ordinary/ranker": 750,
+      "memory-typed/ranker": 1300,
+      "memory-typed/search": 260
+    }
+  }
+}
