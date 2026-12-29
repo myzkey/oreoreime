@@ -110,6 +110,8 @@ struct Check: Codable {
                 && $0.accessibilityValue() as? String == "会社に（2 / 3）" && $0.frames.allSatisfy($0.bounds.contains) } == true
                 && window.frame.height == plain.height + CandidatePhraseBar.height && panel.selectionMatches(0),
               "The phrase being corrected is named above an unchanged list")
+        panel.setPhrases(["今日は", "会社に", "行きます"], focus: nil); show(0)
+        check("UI63", bar?.isHidden == false && bar?.accessibilityValue() as? String == "今日は、会社に、行きます", "Boundaries show while the whole text is being chosen")
         panel.setPhrases((1...30).map { "とても長い文節\($0)" }, focus: 28); show(0)
         check("UI61", bar.map { $0.bounds.contains($0.frames[28]) } == true && window.frame.width <= 490, "A long text keeps the focused phrase in view")
         panel.setPhrases([], focus: 0); panel.hide(); show(0)

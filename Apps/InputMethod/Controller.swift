@@ -35,7 +35,7 @@ private final class ModeObservation: @unchecked Sendable {
         IMKDiagnostics.clientAction("client.marked", count: text.utf16.count)
         value.setMarkedText(text, selectionRange: NSRange(location: cursorUTF16, length: 0), replacementRange: range)
     }
-    func setMarkedText(_ text: String, phrases: [NSRange], focus: Int) {
+    func setMarkedText(_ text: String, phrases: [NSRange], focus: Int?) {
         IMKDiagnostics.clientAction("client.marked", count: text.utf16.count)
         let marked = NSMutableAttributedString(string: text)
         // The attributes travel to another process, so no colour may depend on this one.
@@ -44,13 +44,14 @@ private final class ModeObservation: @unchecked Sendable {
             // Without a colour the underline is black, even on a dark background.
             marked.addAttributes([
                 .underlineStyle: (index == focus ? NSUnderlineStyle.thick : .single).rawValue,
-                .underlineColor: index == focus ? accent : NSColor(srgbRed: 0.5, green: 0.5, blue: 0.5, alpha: 1),
+                // Alternating colours keep neighbours apart while none is chosen.
+                .underlineColor: index == focus || focus == nil && index.isMultiple(of: 2) ? accent : NSColor(srgbRed: 0.5, green: 0.5, blue: 0.5, alpha: 1),
                 .markedClauseSegment: index
             ], range: range)
         }
-        marked.addAttribute(.backgroundColor, value: accent.withAlphaComponent(0.35), range: phrases[focus])
+        if let focus { marked.addAttribute(.backgroundColor, value: accent.withAlphaComponent(0.35), range: phrases[focus]) }
         // Clients that ignore the colour still draw the phrase as selected.
-        value.setMarkedText(marked, selectionRange: phrases[focus],
+        value.setMarkedText(marked, selectionRange: focus.map { phrases[$0] } ?? NSRange(location: text.utf16.count, length: 0),
             replacementRange: NSRange(location: NSNotFound, length: 0))
     }
     func insertText(_ text: String) {
@@ -87,7 +88,7 @@ private final class ModeObservation: @unchecked Sendable {
     }
     init() { panel.onHelp = { Runtime.shared.showSettings(section: .privacy) } }
     func setSuggestionMode(_ suggesting: Bool) { panel.setSuggestionMode(suggesting) }
-    func setPhrases(_ phrases: [String], focus: Int) { panel.setPhrases(phrases, focus: focus) }
+    func setPhrases(_ phrases: [String], focus: Int?) { panel.setPhrases(phrases, focus: focus) }
     func setUndoAvailable(_ available: Bool) { panel.setUndoAvailable(available) }
     func setShortcuts(_ value: CandidateShortcuts) { panel.setShortcuts(value) }
     func show(candidates: [Candidate], selected: Int, reading: String, caret: CGRect?, message: String?) {

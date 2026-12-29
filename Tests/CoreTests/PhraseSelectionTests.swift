@@ -57,6 +57,13 @@ private actor PhraseEngine: ConversionEngine {
         #expect(learned == ["今日は会社似生きます", "会社似", "生きます"])
         #expect(await h.store.passedOver.map { $0.map(\.surface) } == [[], ["会社に"], ["行きます"]])
     }
+    @Test func boundariesShowBeforeAnyIsCorrected() async throws {
+        let h = try await fixture()
+        #expect(h.presenter.phrases == ["今日は", "会社に", "行きます"] && h.presenter.focus == nil)
+        #expect(h.client.phrases == ["今日は", "会社に", "行きます"] && h.client.marked.last?.cursor == 10)
+        await press(h, 125); #expect(h.presenter.phrases == ["教派", "会社に", "行きます"])
+        let word = try SessionFixture(); await word.convert(); #expect(word.presenter.phrases.isEmpty && word.client.phrases.isEmpty)
+    }
     @Test func theFirstArrowSelectsAnEndAndMovementWraps() async throws {
         let h = try await fixture()
         await press(h, 123); #expect(h.client.phrases.last == "[行きます]")
@@ -89,7 +96,8 @@ private actor PhraseEngine: ConversionEngine {
     @Test func escapeRestoresTheWholeThenTheReading() async throws {
         let h = try await fixture()
         await press(h, 123); await press(h, 49); await press(h, 53)
-        #expect(h.client.marked.last?.text == "今日は会社に行きます" && h.session.phrases == nil && h.presenter.phrases.isEmpty)
+        #expect(h.client.marked.last?.text == "今日は会社に行きます" && h.session.phrases == nil)
+        #expect(h.presenter.phrases == ["今日は", "会社に", "行きます"] && h.presenter.focus == nil)
         #expect(h.presenter.candidates.map(\.key.surface).contains("教派会社に行きます"))
         await press(h, 53); #expect(h.client.marked.last?.text == "きょうはかいしゃにいきます")
         await press(h, 53); #expect(h.session.reading.isEmpty && h.client.inserted.isEmpty)

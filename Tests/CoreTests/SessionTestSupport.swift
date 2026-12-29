@@ -13,8 +13,8 @@ import Infrastructure
     var inserted: [String] = []
     func setMarkedText(_ text: String, cursorUTF16: Int) { marked.append((text, cursorUTF16)) }
     var phrases: [String] = []
-    func setMarkedText(_ text: String, phrases ranges: [NSRange], focus: Int) {
-        setMarkedText(text, cursorUTF16: ranges[focus].location)
+    func setMarkedText(_ text: String, phrases ranges: [NSRange], focus: Int?) {
+        setMarkedText(text, cursorUTF16: focus.map { ranges[$0].location } ?? text.utf16.count)
         phrases = ranges.enumerated().map { index, range in
             let part = (text as NSString).substring(with: range)
             return index == focus ? "[\(part)]" : part
@@ -32,8 +32,8 @@ import Infrastructure
     func setShortcuts(_ value: CandidateShortcuts) { shortcuts = value }
     var suggestionMode = false
     func setSuggestionMode(_ suggesting: Bool) { suggestionMode = suggesting }
-    var phrases: [String] = [], focus = 0
-    func setPhrases(_ phrases: [String], focus: Int) { self.phrases = phrases; self.focus = focus }
+    var phrases: [String] = [], focus: Int?
+    func setPhrases(_ phrases: [String], focus: Int?) { self.phrases = phrases; self.focus = focus }
     var undoAvailable = false
     func setUndoAvailable(_ available: Bool) { undoAvailable = available }
     var candidates: [Candidate] = []

@@ -202,13 +202,13 @@ private extension NSColor {
     }
 }
 
-/// The whole text above the list, with the phrase being corrected marked. How
-/// the text itself is underlined is up to each application.
+/// The whole text above the list, divided into phrases, with the one being
+/// corrected marked. How the text itself is drawn is up to each application.
 @MainActor final class CandidatePhraseBar: NSView {
     static let height: CGFloat = 30
-    private static let gap: CGFloat = 2, padding: CGFloat = 6
+    private static let gap: CGFloat = 4, padding: CGFloat = 6
     private(set) var phrases: [String] = []
-    private(set) var focus = 0
+    private(set) var focus: Int?
     override init(frame: NSRect) {
         super.init(frame: frame)
         isHidden = true; clipsToBounds = true
@@ -217,15 +217,17 @@ private extension NSColor {
     }
     required init?(coder: NSCoder) { nil }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
-    func update(_ phrases: [String], focus: Int) {
+    func update(_ phrases: [String], focus: Int?) {
         self.phrases = phrases; self.focus = focus; isHidden = phrases.isEmpty; needsDisplay = true
-        guard phrases.indices.contains(focus) else { return }
+        guard let focus, phrases.indices.contains(focus) else {
+            setAccessibilityLabel("文節の区切り"); setAccessibilityValue(phrases.joined(separator: "、")); return
+        }
         setAccessibilityLabel("変換中の文節"); setAccessibilityValue("\(phrases[focus])（\(focus + 1) / \(phrases.count)）")
     }
     private func text(_ index: Int) -> NSAttributedString {
         NSAttributedString(string: phrases[index], attributes: [
             .font: NSFont.systemFont(ofSize: 13, weight: index == focus ? .semibold : .regular),
-            .foregroundColor: index == focus ? NSColor.labelColor : .candidateDetail
+            .foregroundColor: index == focus || focus == nil ? NSColor.labelColor : .candidateDetail
         ])
     }
     private var widths: [CGFloat] { phrases.indices.map { ceil(text($0).size().width) + Self.padding * 2 } }
@@ -237,15 +239,16 @@ private extension NSColor {
             defer { x += width + Self.gap }
             return NSRect(x: x, y: 5, width: width, height: bounds.height - 9)
         }
-        guard result.indices.contains(focus), x > bounds.width else { return result }
+        guard let focus, result.indices.contains(focus), x > bounds.width else { return result }
         let offset = min(max(0, result[focus].midX - bounds.width / 2), max(0, x + 1 - bounds.width))
         for index in result.indices { result[index].origin.x -= offset }
         return result
     }
     override func draw(_ dirtyRect: NSRect) {
         for (index, frame) in frames.enumerated() {
-            if index == focus {
-                let pill = NSBezierPath(roundedRect: frame.insetBy(dx: 0.75, dy: 0.75), xRadius: 5, yRadius: 5)
+            let pill = NSBezierPath(roundedRect: frame.insetBy(dx: 0.75, dy: 0.75), xRadius: 5, yRadius: 5)
+            if index != focus { NSColor.labelColor.withAlphaComponent(0.12).setFill(); pill.fill() }
+            else {
                 NSColor.controlAccentColor.withAlphaComponent(0.25).setFill(); pill.fill()
                 NSColor.controlAccentColor.setStroke(); pill.lineWidth = 1.5; pill.stroke()
             }
@@ -394,7 +397,7 @@ private struct CandidatePageSnapshot {
     func setSuggestionMode(_ value: Bool) {
         suggesting = value; table.allowsEmptySelection = value; refreshCells()
     }
-    func setPhrases(_ phrases: [String], focus: Int) { phraseBar.update(phrases.count > 1 ? phrases : [], focus: focus) }
+    func setPhrases(_ phrases: [String], focus: Int?) { phraseBar.update(phrases, focus: focus) }
     private var canUndo = false
     private var shortcuts = CandidateShortcuts.defaults
     func setShortcuts(_ value: CandidateShortcuts) {
