@@ -307,20 +307,31 @@ private final class ModeObservation: @unchecked Sendable {
     nonisolated override func menu() -> NSMenu! {
         MainActor.assumeIsolated {
             let menu = NSMenu()
-            for (title, preference, action) in [
-                ("ライブ変換", InputPreference.liveConversion, #selector(toggleLiveConversion(_:))),
-                ("入力中に候補を表示", .automaticSuggestions, #selector(toggleSuggestions(_:)))
+            // Kept flat: input menus do not reliably deliver actions from submenus.
+            menu.autoenablesItems = false
+            menu.addItem(withTitle: "ライブ変換", action: nil, keyEquivalent: "").isEnabled = false
+            let live = LiveConversionMode(preferences: .standard)
+            for (title, mode, action) in [
+                ("オフ", LiveConversionMode.off, #selector(liveConversionOff(_:))),
+                ("学習した語だけ", .learned, #selector(liveConversionLearned(_:))),
+                ("常に", .always, #selector(liveConversionAlways(_:)))
             ] {
                 let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
-                item.target = self; item.state = preference.isOn ? .on : .off
+                item.target = self; item.indentationLevel = 1; item.state = mode == live ? .on : .off
             }
+            menu.addItem(.separator())
+            let suggestions = menu.addItem(withTitle: "入力中に候補を表示", action: #selector(toggleSuggestions(_:)), keyEquivalent: "")
+            suggestions.target = self; suggestions.state = InputPreference.automaticSuggestions.isOn ? .on : .off
             menu.addItem(.separator())
             menu.addItem(withTitle: "単語を登録…", action: #selector(openDictionary(_:)), keyEquivalent: "").target = self
             menu.addItem(withTitle: "OreoreIME 設定…", action: #selector(openSettings(_:)), keyEquivalent: "").target = self
             return MainThreadValue(value: menu)
         }.value
     }
-    @objc private func toggleLiveConversion(_ sender: Any?) { InputPreference.liveConversion.toggle() }
+    @objc private func liveConversionOff(_ sender: Any?) { choose(.off) }
+    @objc private func liveConversionLearned(_ sender: Any?) { choose(.learned) }
+    @objc private func liveConversionAlways(_ sender: Any?) { choose(.always) }
+    private func choose(_ mode: LiveConversionMode) { UserDefaults.standard.set(mode.rawValue, forKey: LiveConversionMode.key) }
     @objc private func toggleSuggestions(_ sender: Any?) { InputPreference.automaticSuggestions.toggle() }
     @objc private func openDictionary(_ sender: Any?) { Runtime.shared.showSettings(section: .dictionary) }
     @objc private func openSettings(_ sender: Any?) { Runtime.shared.showSettings() }

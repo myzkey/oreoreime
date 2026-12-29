@@ -75,6 +75,12 @@ def merge_symbols(ordinary, reading, symbols, word_priority):
     return list(dict.fromkeys([*ordinary[:split], *literal, *symbols, *ordinary[split:]]))[:100]
 
 
+def order_names(ordinary, names):
+    """Put the spellings of one name in their listed order, in the places they hold."""
+    listed = iter([n for n in names if n in ordinary])
+    return [next(listed) if w in names else w for w in ordinary]
+
+
 def merge_emoji(ordinary, emoji):
     """Insert [words before it, emoji] pairs; the Rust worker orders them."""
     if not emoji:
@@ -146,6 +152,7 @@ def main():
                 costs = neural_costs(scorer, alternatives, active, neural_limit)
                 result = ranked(alternatives, costs, active, key, orthography, config['orthography_temperature'],
                                 None if payload.get('symbolCandidates') else config.get('consensus'))
+                result = order_names(result, payload.get('nameSpellings', []))
                 result = merge_symbols(result, key, payload.get('symbolCandidates', []), payload.get('symbolWordPriority', 0))
                 result = merge_emoji(result, payload.get('emojiCandidates', []))
                 cache[key] = result

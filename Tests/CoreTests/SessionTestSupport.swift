@@ -109,6 +109,9 @@ actor SessionStore: SessionPolicyStore {
         self.passedOver.append(passedOver)
         confirmations.append(Confirmation(key: key, app: application, secure: secure))
     }
+    func learn(_ statistics: [CandidateStatistics]) {
+        value.statistics = Dictionary(uniqueKeysWithValues: statistics.map { ($0.key, $0) }); value.revision += 1
+    }
     func rules() -> [CandidateKey: CandidateRule] { value.rules }
 }
 
@@ -139,8 +142,8 @@ func sessionCandidates(_ count: Int = 20, reading: String = "そしき", prefix:
 @MainActor final class SessionFixture {
     let client = TestClient(), presenter = TestPresenter(), store = SessionStore()
     let session: InputSession
-    init(engine: (any ConversionEngine)? = nil, storeAvailable: Bool = true, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { false }, liveConversionEnabled: @escaping @MainActor () -> Bool = { false }, liveDelay: Duration = .milliseconds(1), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }) throws {
-        session = InputSession(composer: RomanComposer(), engine: try engine ?? ScriptedEngine([sessionCandidates()]), store: storeAvailable ? store : nil, presenter: presenter, automaticSuggestionsEnabled: automaticSuggestionsEnabled, liveConversionEnabled: liveConversionEnabled, liveDelay: liveDelay, shortcutSettings: shortcutSettings)
+    init(engine: (any ConversionEngine)? = nil, storeAvailable: Bool = true, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { false }, liveConversionEnabled: @escaping @MainActor () -> Bool = { false }, learnedLive: Bool = false, liveDelay: Duration = .milliseconds(1), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }) throws {
+        session = InputSession(composer: RomanComposer(), engine: try engine ?? ScriptedEngine([sessionCandidates()]), store: storeAvailable ? store : nil, presenter: presenter, automaticSuggestionsEnabled: automaticSuggestionsEnabled, liveConversion: { liveConversionEnabled() ? .always : learnedLive ? .learned : .off }, liveDelay: liveDelay, shortcutSettings: shortcutSettings)
         session.activate(client)
     }
     @discardableResult func press(_ code: UInt16, text: String? = nil, modifiers: KeyModifiers = []) -> Bool {

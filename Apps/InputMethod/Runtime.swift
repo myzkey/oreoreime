@@ -12,8 +12,7 @@ import ApplicationServices
 /// Switches shared by the input menu, the input session and the settings window.
 enum InputPreference: String {
     case automaticSuggestions = "AutomaticSuggestionsEnabled"
-    case liveConversion = "LiveConversionEnabled"
-    var isOn: Bool { UserDefaults.standard.object(forKey: rawValue) as? Bool ?? (self == .automaticSuggestions) }
+    var isOn: Bool { UserDefaults.standard.object(forKey: rawValue) as? Bool ?? true }
     func toggle() { UserDefaults.standard.set(!isOn, forKey: rawValue) }
 }
 
@@ -63,7 +62,7 @@ enum InputPreference: String {
         inputModes.onActiveClientChange = { [weak self] in self?.updates.activityChanged() }
     }
     func makeInputSession(presenter: any CandidatePresenting) -> InputSession {
-        let session = InputSession(composer: RomanComposer(), engine: engine, store: store, presenter: presenter, automaticSuggestionsEnabled: { InputPreference.automaticSuggestions.isOn }, liveConversionEnabled: { InputPreference.liveConversion.isOn }, shortcutSettings: { [weak self] in self?.configuredShortcuts() ?? .defaults })
+        let session = InputSession(composer: RomanComposer(), engine: engine, store: store, presenter: presenter, automaticSuggestionsEnabled: { InputPreference.automaticSuggestions.isOn }, liveConversion: { LiveConversionMode(preferences: .standard) }, shortcutSettings: { [weak self] in self?.configuredShortcuts() ?? .defaults })
         sessions.append(WeakSession(session))
         session.onActivityChanged = { [weak self] in self?.updates.activityChanged() }
         return session
