@@ -3,9 +3,12 @@
 import argparse
 from collections import OrderedDict
 import json
+import os
 from pathlib import Path
+import queue
 import subprocess
 import sys
+import threading
 import time
 import unicodedata
 
@@ -22,13 +25,13 @@ def normalized(value):
                    for c in unicodedata.normalize('NFC', value))
 
 
-def neural_costs(scorer, alternatives, weights, limit=None):
+def neural_costs(scorer, alternatives, weights, limit=None, check=lambda: None):
     """Score the best LIMIT candidates; estimate the rest from character cost."""
     if limit is None or len(alternatives) <= limit:
-        return scorer.scores([a['surface'] for a in alternatives])
+        return scorer.scores([a['surface'] for a in alternatives], check)
     order = sorted(range(len(alternatives)), key=lambda i: (
         sum(a * b for a, b in zip(alternatives[i]['features'], weights)), alternatives[i]['surface']))[:limit]
-    scored = dict(zip(order, scorer.scores([alternatives[i]['surface'] for i in order])))
+    scored = dict(zip(order, scorer.scores([alternatives[i]['surface'] for i in order], check)))
     offsets = sorted(cost - alternatives[i]['features'][3] for i, cost in scored.items())
     offset = offsets[len(offsets) // 2]
     return [scored[i] if i in scored else a['features'][3] + offset for i, a in enumerate(alternatives)]
@@ -106,13 +109,64 @@ def phrase_table(alternatives):
     return table
 
 
-def ask(worker, request):
-    worker.stdin.write(json.dumps(request, ensure_ascii=False) + '\n')
-    worker.stdin.flush()
-    response = worker.stdout.readline()
-    if not response.startswith('OREOREIME:'):
-        raise RuntimeError('Rust worker disconnected')
-    return response
+class Cancelled(Exception):
+    """The request was given up. Not a failure."""
+
+
+class Requests:
+    """Requests in order. One that is given up is noted, and passed on to the
+    search, while it is being answered. They are numbered upwards."""
+
+    def __init__(self, source, worker):
+        self.worker, self.given_up = worker, 0
+        self.waiting, self.writing = queue.Queue(), threading.Lock()
+        threading.Thread(target=self.read, args=(source,), daemon=True).start()
+
+    def read(self, source):
+        # Not through sys.stdin: a thread waiting on its lock would keep the
+        # process from ending after an error.
+        rest = b''
+        while chunk := os.read(source, 65536):
+            *lines, rest = (rest + chunk).split(b'\n')
+            for line in lines:
+                self.receive(line)
+        self.waiting.put(None)
+
+    def receive(self, line):
+        try:
+            message = json.loads(line)
+        except ValueError as error:
+            message = error
+        if isinstance(message, dict) and type(message.get('cancel')) is int:
+            self.given_up = max(self.given_up, message['cancel'])
+            try:
+                self.send({'cancel': message['cancel']})
+            except (OSError, ValueError):
+                pass  # The search has ended; whoever waits for it finds out.
+        else:
+            self.waiting.put(message)
+
+    def send(self, message):
+        with self.writing:
+            self.worker.stdin.write(json.dumps(message, ensure_ascii=False) + '\n')
+            self.worker.stdin.flush()
+
+    def ask(self, request):
+        self.send(request)
+        response = self.worker.stdout.readline()
+        if not response.startswith('OREOREIME:'):
+            raise RuntimeError('Rust worker disconnected')
+        return response
+
+    def check(self, identity):
+        if identity and self.given_up >= identity:
+            raise Cancelled
+
+    def __iter__(self):
+        while (message := self.waiting.get()) is not None:
+            if not isinstance(message, dict):
+                raise ValueError('Invalid request')
+            yield message
 
 
 def main():
@@ -146,56 +200,73 @@ def main():
     cache = OrderedDict()
     worker = subprocess.Popen([str(args.worker), *options, '--trace'], stdin=subprocess.PIPE,
                               stdout=subprocess.PIPE, stderr=sys.stderr, text=True, bufsize=1)
+    requests = Requests(0, worker)
+
+    def answer(request, identity):
+        def check():
+            requests.check(identity)
+        check()
+        reading, limit = request['reading'], request['limit']
+        if not isinstance(reading, str) or not 1 <= len(reading) <= 256 or '\0' in reading:
+            raise ValueError('Invalid reading')
+        among = request.get('among')
+        if among is not None:
+            # Comparing readings needs no ranking.
+            if not isinstance(among, list) or not 1 <= len(among) < 160 or not all(isinstance(r, str) and 1 <= len(r) <= 24 and '\0' not in r for r in among):
+                raise ValueError('Invalid comparison')
+            return json.loads(requests.ask({'reading': reading, 'limit': len(among) + 1, 'among': among, 'id': identity})[10:])
+        if type(limit) is not int or not 1 <= limit <= 100:
+            raise ValueError('Invalid candidate limit')
+        if request.get('written') is True:
+            # Readings of written text need no ranking either.
+            return json.loads(requests.ask({'reading': reading, 'limit': limit, 'written': True, 'id': identity})[10:])
+        started, stages = time.perf_counter(), {}
+        key = normalized(reading)
+        if key in cache:
+            result = cache.pop(key)
+            cache[key] = result
+        else:
+            payload = json.loads(requests.ask({'reading': reading, 'limit': 100, 'id': identity})[10:])
+            asked = time.perf_counter()
+            if payload.get('cancelled'):
+                raise Cancelled
+            alternatives = payload['alternatives']
+            if not alternatives or len(alternatives) > 8192:
+                raise ValueError('Invalid candidate pool')
+            active = long_weights if sum('ぁ' <= c <= 'ヿ' for c in key) > config['short_length'] else weights
+            costs = neural_costs(scorer, alternatives, active, neural_limit, check)
+            scored = time.perf_counter()
+            check()
+            result = ranked(alternatives, costs, active, key, orthography, config['orthography_temperature'],
+                            None if payload.get('symbolCandidates') else config.get('consensus'))
+            result = order_names(result, payload.get('nameSpellings', []))
+            result = merge_symbols(result, key, payload.get('symbolCandidates', []), payload.get('symbolWordPriority', 0))
+            result = merge_emoji(result, payload.get('emojiCandidates', []))
+            known = phrase_table(alternatives)
+            result = result, [known.get(surface) for surface in result]
+            cache[key] = result
+            if len(cache) > 256:
+                cache.popitem(last=False)
+            search = payload.get('searchMilliseconds', 0)
+            stages = {'search': search, 'searchTransport': max(0, (asked - started) * 1000 - search),
+                      'neural': (scored - asked) * 1000, 'rank': (time.perf_counter() - scored) * 1000}
+        found = {'surfaces': result[0][:limit], 'phrases': result[1][:limit]}
+        if request.get('timed') is True:
+            found['timings'] = {**stages, 'worker': (time.perf_counter() - started) * 1000}
+        return found
+
     try:
-        for line in sys.stdin:
-            request = json.loads(line)
-            reading, limit = request['reading'], request['limit']
-            if not isinstance(reading, str) or not 1 <= len(reading) <= 256 or '\0' in reading:
-                raise ValueError('Invalid reading')
-            among = request.get('among')
-            if among is not None:
-                # Comparing readings needs no ranking either.
-                if not isinstance(among, list) or not 1 <= len(among) < 160 or not all(isinstance(r, str) and 1 <= len(r) <= 24 and '\0' not in r for r in among):
-                    raise ValueError('Invalid comparison')
-                print(ask(worker, {'reading': reading, 'limit': len(among) + 1, 'among': among}), end='', flush=True)
-                continue
-            if type(limit) is not int or not 1 <= limit <= 100:
-                raise ValueError('Invalid candidate limit')
-            if request.get('written') is True:
-                # Readings of written text need no ranking: pass the answer on.
-                print(ask(worker, {'reading': reading, 'limit': limit, 'written': True}), end='', flush=True)
-                continue
-            started, stages = time.perf_counter(), {}
-            key = normalized(reading)
-            if key in cache:
-                result = cache.pop(key)
-                cache[key] = result
-            else:
-                payload = json.loads(ask(worker, {'reading': reading, 'limit': 100})[10:])
-                asked = time.perf_counter()
-                alternatives = payload['alternatives']
-                if not alternatives or len(alternatives) > 8192:
-                    raise ValueError('Invalid candidate pool')
-                active = long_weights if sum('ぁ' <= c <= 'ヿ' for c in key) > config['short_length'] else weights
-                costs = neural_costs(scorer, alternatives, active, neural_limit)
-                scored = time.perf_counter()
-                result = ranked(alternatives, costs, active, key, orthography, config['orthography_temperature'],
-                                None if payload.get('symbolCandidates') else config.get('consensus'))
-                result = order_names(result, payload.get('nameSpellings', []))
-                result = merge_symbols(result, key, payload.get('symbolCandidates', []), payload.get('symbolWordPriority', 0))
-                result = merge_emoji(result, payload.get('emojiCandidates', []))
-                known = phrase_table(alternatives)
-                result = result, [known.get(surface) for surface in result]
-                cache[key] = result
-                if len(cache) > 256:
-                    cache.popitem(last=False)
-                search = payload.get('searchMilliseconds', 0)
-                stages = {'search': search, 'searchTransport': max(0, (asked - started) * 1000 - search),
-                          'neural': (scored - asked) * 1000, 'rank': (time.perf_counter() - scored) * 1000}
-            answer = {'surfaces': result[0][:limit], 'phrases': result[1][:limit]}
-            if request.get('timed') is True:
-                answer['timings'] = {**stages, 'worker': (time.perf_counter() - started) * 1000}
-            print('OREOREIME:' + json.dumps(answer, ensure_ascii=False), flush=True)
+        for request in requests:
+            identity = request.get('id', 0)
+            if type(identity) is not int or identity < 0:
+                raise ValueError('Invalid request number')
+            try:
+                found = answer(request, identity)
+            except Cancelled:
+                found = {'surfaces': [], 'cancelled': True}
+            if identity:
+                found['id'] = identity
+            print('OREOREIME:' + json.dumps(found, ensure_ascii=False), flush=True)
     finally:
         worker.stdin.close()
         try:

@@ -242,6 +242,17 @@ private func fillHistory(_ url: URL, _ size: Int) throws {
     await remember("memory-ordinary", "After ordinary readings")
     await measure("miss-long", "Unseen text of 60 characters", new((0..<20).map { text(60, $0) }))
     await measure("miss-longest", "Unseen text of 256 characters, the most that is accepted", new((0..<6).map { text(256, $0) }))
+    // Given up at different moments, so that every stage is interrupted.
+    var released: [Double] = [], finishedAnyway = 0
+    for i in 0..<20 {
+        let reading = text(250, 50 + i), current = engine
+        let work = Task { try await current.candidates(reading: reading, limit: 100) }
+        try await Task.sleep(for: .milliseconds(5 + 15 * i))
+        let start = ContinuousClock.now
+        work.cancel()
+        do { _ = try await work.value; finishedAnyway += 1 } catch is CancellationError { released.append(milliseconds(start)) }
+    }
+    scenarios.append(Scenario(id: "give-up", scope: "From giving up 250 characters to the engine being free for the next request", milliseconds: Distribution(released), counts: ["finished": finishedAnyway]))
     await remember("memory-long", "After the longest text")
     await measure("after-long", "Ordinary readings after long text", new((0..<60).map { String(sentences[$0 % sentences.count].dropFirst(5).prefix(5 + $0 / sentences.count)) }))
     await remember("memory-settled", "After ordinary readings again")

@@ -86,4 +86,30 @@ import Infrastructure
             #expect(restarted.count == 1)
         }
     }
+    /// A worker that is told goes on with the next request; an older one that
+    /// answers anyway is not believed either. Neither is restarted.
+    @Test(arguments: ["cancellable", "ignores-cancel"]) func givingUpFreesTheWorkerForTheNextRequest(scenario: String) async throws {
+        try await fixture(scenario) { engine, directory in
+            func log() -> [String] { ((try? String(contentsOf: directory.appendingPathComponent("log"), encoding: .utf8)) ?? "").split(separator: "\n").map(String.init) }
+            for i in 0..<3 {
+                let slow = Task { try await engine.candidates(reading: "おそい", limit: 30) }
+                while log().filter({ $0 == "おそい" }).count <= i { try await Task.sleep(for: .milliseconds(2)) }
+                // This one never reaches the worker.
+                let waiting = Task { try await engine.candidates(reading: "まつ", limit: 30) }
+                waiting.cancel(); slow.cancel()
+                await #expect(throws: CancellationError.self) { try await slow.value }
+                await #expect(throws: CancellationError.self) { try await waiting.value }
+                let next = try await engine.candidates(reading: "はやい", limit: 30)
+                #expect(next.map(\.key.surface) == ["はやい候補"])
+            }
+            #expect(log() == ["start"] + Array(repeating: ["おそい", "cancelled", "はやい"], count: 3).flatMap { $0 })
+        }
+    }
+    @Test func preparationThatWasGivenUpIsTriedAgain() async throws {
+        try await fixture("debug-prefix") { engine, directory in
+            let given = Task { await engine.prepare() }; given.cancel(); await given.value
+            await engine.prepare()
+            #expect(FileManager.default.fileExists(atPath: directory.appendingPathComponent("state").path))
+        }
+    }
 }

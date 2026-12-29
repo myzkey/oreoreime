@@ -21,7 +21,7 @@ public struct RomanComposer: CompositionEditing {
     public mutating func clear() { value.clear() }
 }
 
-struct WorkerRequest: Codable { let reading: String; let limit: Int; var written: Bool? = nil; var among: [String]? = nil; var timed: Bool? = nil }
+struct WorkerRequest: Codable { var id: UInt64 = 0; let reading: String; let limit: Int; var written: Bool? = nil; var among: [String]? = nil; var timed: Bool? = nil }
 struct WorkerResponse: Codable {
     /// How many characters of the reading a phrase covers, and its spelling.
     struct Phrase: Codable {
@@ -36,6 +36,8 @@ struct WorkerResponse: Codable {
         }
     }
     let surfaces: [String]
+    var id: UInt64? = nil
+    var cancelled: Bool? = nil
     var costs: [Double]? = nil
     /// Milliseconds spent on each stage, when the request asked for them.
     var timings: [String: Double]? = nil
@@ -56,12 +58,27 @@ struct WorkerResponse: Codable {
     }
     var workerPeakResidentBytes: Int? = nil
 }
+/// The worker's input. Requests come from the adapter; giving one up may come
+/// from anywhere while the adapter waits for the answer.
+private final class WorkerInput: @unchecked Sendable {
+    private let lock = NSLock()
+    private var handle: FileHandle?
+    func use(_ value: FileHandle?) { lock.withLock { try? handle?.close(); handle = value } }
+    func write(_ data: Data) throws {
+        try lock.withLock {
+            guard let handle else { throw EngineError.disconnected }
+            try handle.write(contentsOf: data)
+        }
+    }
+    func giveUp(_ request: UInt64) { try? write(Data("{\"cancel\":\(request)}\n".utf8)) }
+}
 public enum EngineError: Error, Equatable { case disconnected, invalidResponse, inputTooLong, invalidRequest, timedOut }
 
 /// Own Rust/optional neural worker runs outside the input method main thread.
 public actor EngineAdapter: ConversionEngine {
     private var worker: Process?
-    private var input: FileHandle?
+    private let input = WorkerInput()
+    private var lastRequest: UInt64 = 0
     private var output: FileHandle?
     private var buffered = Data()
     private let executable: URL
@@ -76,18 +93,20 @@ public actor EngineAdapter: ConversionEngine {
     /// is left for a real conversion to report, and is not retried on every focus.
     public func prepare() async {
         guard worker?.isRunning != true, !preparationFailed else { return }
-        preparationFailed = (try? await candidates(reading: "あ", limit: 1)) == nil
+        do { _ = try await candidates(reading: "あ", limit: 1) }
+        catch is CancellationError {}
+        catch { preparationFailed = true }
     }
     public func candidates(reading: String, limit: Int) async throws -> [Domain.Candidate] {
         guard reading.count <= 256 else { throw EngineError.inputTooLong }
         guard !reading.isEmpty, (1...100).contains(limit) else { throw EngineError.invalidRequest }
-        return try exchange(WorkerRequest(reading: reading, limit: limit)) { try Self.candidates($0, reading: reading) }
+        return try await exchange(WorkerRequest(reading: reading, limit: limit)) { try Self.candidates($0, reading: reading) }
     }
     /// The same, with the time that each stage of the engine took.
     public func timedCandidates(reading: String, limit: Int) async throws -> (candidates: [Domain.Candidate], stages: [String: Double]) {
         guard reading.count <= 256 else { throw EngineError.inputTooLong }
         guard !reading.isEmpty, (1...100).contains(limit) else { throw EngineError.invalidRequest }
-        return try exchange(WorkerRequest(reading: reading, limit: limit, timed: true)) { (try Self.candidates($0, reading: reading), $0.timings ?? [:]) }
+        return try await exchange(WorkerRequest(reading: reading, limit: limit, timed: true)) { (try Self.candidates($0, reading: reading), $0.timings ?? [:]) }
     }
     /// For measuring what the engine uses.
     public var processIdentifier: Int32? { worker?.isRunning == true ? worker?.processIdentifier : nil }
@@ -102,20 +121,30 @@ public actor EngineAdapter: ConversionEngine {
         // The worker counts code points.
         guard text.unicodeScalars.count <= 100 else { throw EngineError.inputTooLong }
         guard !text.isEmpty, !text.contains("\0"), (1...100).contains(limit) else { throw EngineError.invalidRequest }
-        return try exchange(WorkerRequest(reading: text, limit: limit, written: true)) { $0.surfaces }
+        return try await exchange(WorkerRequest(reading: text, limit: limit, written: true)) { $0.surfaces }
     }
     public func compare(_ readings: [String]) async throws -> [ReadingCost] {
         guard (2...160).contains(readings.count), readings.allSatisfy({ !$0.isEmpty && !$0.contains("\0") && $0.unicodeScalars.count <= 24 }) else { throw EngineError.invalidRequest }
-        return try exchange(WorkerRequest(reading: readings[0], limit: readings.count, among: Array(readings.dropFirst()))) { response in
+        return try await exchange(WorkerRequest(reading: readings[0], limit: readings.count, among: Array(readings.dropFirst()))) { response in
             guard let costs = response.costs, costs.count == readings.count, response.surfaces.count == readings.count, costs.allSatisfy(\.isFinite) else { throw EngineError.invalidResponse }
             return zip(response.surfaces, costs).map { ReadingCost(surface: $0, cost: $1) }
         }
     }
-    private func exchange<Value>(_ request: WorkerRequest, _ value: (WorkerResponse) throws -> Value) throws -> Value {
+    /// Cancelling the calling task gives up its request: before it is sent, that
+    /// costs nothing. Later the worker is told, and its short answer is still
+    /// awaited, so that the next request starts in step with it.
+    private func exchange<Value>(_ request: WorkerRequest, _ value: (WorkerResponse) throws -> Value) async throws -> Value {
+        try Task.checkCancellation()
+        lastRequest += 1
+        var request = request; request.id = lastRequest
+        let id = lastRequest, input = input
+        return try await withTaskCancellationHandler { try answer(to: request, value) } onCancel: { input.giveUp(id) }
+    }
+    private func answer<Value>(to request: WorkerRequest, _ value: (WorkerResponse) throws -> Value) throws -> Value {
         do {
             if worker?.isRunning != true { try start() }
             var data = try JSONEncoder().encode(request); data.append(10)
-            try input?.write(contentsOf: data)
+            try input.write(data)
             let deadline = ProcessInfo.processInfo.systemUptime + responseTimeout
             var scannedBytes = 0
             while true {
@@ -131,7 +160,10 @@ public actor EngineAdapter: ConversionEngine {
                     guard line.starts(with: prefix) else { continue } // Discard upstream debug output locally.
                     guard let response = try? JSONDecoder().decode(WorkerResponse.self, from: line.dropFirst(prefix.count)),
                           response.surfaces.count <= request.limit, response.surfaces.allSatisfy({ !$0.isEmpty }) else { throw EngineError.invalidResponse }
+                    if let id = response.id, id != request.id { continue }
                     preparationFailed = false
+                    // Also when the answer was already on its way.
+                    if response.cancelled == true || Task.isCancelled { throw CancellationError() }
                     return try value(response)
                 }
                 scannedBytes = buffered.count
@@ -146,19 +178,19 @@ public actor EngineAdapter: ConversionEngine {
                 buffered.append(chunk)
                 guard buffered.count < 4_000_000 else { throw EngineError.invalidResponse }
             }
-        } catch { shutdown(); throw error }
+        } catch let error as CancellationError { throw error } catch { shutdown(); throw error }
     }
     public func shutdown() {
-        try? input?.close(); try? output?.close()
+        input.use(nil); try? output?.close()
         if worker?.isRunning == true { worker?.terminate() }
-        worker = nil; input = nil; output = nil; buffered.removeAll()
+        worker = nil; output = nil; buffered.removeAll()
     }
     private func start() throws {
         let process = Process(), stdin = Pipe(), stdout = Pipe()
         process.executableURL = executable; process.arguments = arguments
         process.standardInput = stdin; process.standardOutput = stdout; process.standardError = FileHandle.nullDevice
         try process.run()
-        worker = process; input = stdin.fileHandleForWriting; output = stdout.fileHandleForReading; buffered.removeAll()
+        worker = process; input.use(stdin.fileHandleForWriting); output = stdout.fileHandleForReading; buffered.removeAll()
         // A crashed worker must produce a write error instead of terminating IME.
         _ = fcntl(stdin.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
     }

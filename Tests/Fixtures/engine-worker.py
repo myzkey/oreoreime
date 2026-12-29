@@ -10,6 +10,30 @@ scenario = sys.argv[1]
 state = Path(sys.argv[2])
 first = not state.exists()
 state.write_text('started')
+if scenario in ('cancellable', 'ignores-cancel'):
+    # One line at a time: a request waits until it is given up, `はやい` does not.
+    # What arrives is written down, and the process keeps one identity throughout.
+    log = state.with_name('log')
+    def note(text):
+        with log.open('a') as file:
+            file.write(text + '\n')
+    note('start')
+    while line := sys.stdin.readline():
+        request = json.loads(line)
+        if 'cancel' in request:
+            note('late cancel'); continue
+        note(request['reading'])
+        answer = {'id': request['id'], 'surfaces': [request['reading'] + '候補']}
+        if request['reading'] != 'はやい':
+            given_up = json.loads(sys.stdin.readline())
+            assert given_up == {'cancel': request['id']}
+            note('cancelled')
+            if scenario == 'cancellable':
+                answer = {'id': request['id'], 'surfaces': [], 'cancelled': True}
+        # An answer to an earlier request must be passed over.
+        os.write(1, b'OREOREIME:{"id":0,"surfaces":["stale"]}\n')
+        os.write(1, b'OREOREIME:' + json.dumps(answer, ensure_ascii=False).encode() + b'\n')
+    raise SystemExit
 for line in sys.stdin:
     request = json.loads(line)
     answer = {'surfaces': [request['reading'] + '候補']}

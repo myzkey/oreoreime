@@ -36,6 +36,7 @@ Scripts/compare-benchmarks.py build/qa/benchmark.json \
 | `cache-hit` | 同じ読みをもう一度変換 |
 | `miss-*` | 初めての読み。短い読み、曖昧な読み、文、英数字混じり、入力途中、60文字、256文字（上限） |
 | `type-*`・`edit-*`・`switch-*` | 速く打った直後にSpaceを押してから候補が出るまで。`counts`は要求と取り消しの件数 |
+| `give-up` | 不要になった長い変換を取り消してから、次の変換を始められるまで。途中で止まれない区間は、辞書探索の1文字分、モデルの64候補分、並べ替え1回分です |
 | `history-*` | 学習した語が1万件・10万件のデータベース |
 | `stages` | `search`は辞書探索、`neural`はモデル、`rank`は並べ替え、`searchTransport`と`transport`はプロセス間の受け渡し |
 

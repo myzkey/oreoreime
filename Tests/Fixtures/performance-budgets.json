@@ -25,6 +25,7 @@
       "miss-prefixes": {"p95": 45, "samples": 100},
       "miss-long": {"p95": 140, "samples": 20},
       "miss-longest": {"max": 500, "samples": 6},
+      "give-up": {"p95": 40, "samples": 15},
       "after-long": {"p95": 40, "samples": 50},
       "type-then-convert": {"p95": 50, "samples": 20},
       "type-long-convert": {"max": 300, "samples": 4},

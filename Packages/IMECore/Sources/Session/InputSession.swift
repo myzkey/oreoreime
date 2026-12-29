@@ -97,6 +97,8 @@ public extension CandidatePresenting {
     private var confirmationToken: UUID?
     private var continuationInput: [InputKey]?
     private var conversionTask: Task<Void, Never>?
+    /// What is being converted, for whichever request.
+    private var converting: String?
     private let correctsMistakes: @MainActor () -> Bool
     private var correctionTask: Task<Void, Never>?
     /// The correction task has not started to look yet: typing may go on.
@@ -319,7 +321,7 @@ public extension CandidatePresenting {
             guard !composer.text.isEmpty else { return false }
             if composer.isLatin { reset(); client.setMarkedText("", cursorUTF16: 0); return true }
             if selecting, let origin = phrases?.origin {
-                gate.invalidate(); pending = nil; confirmationToken = nil; phrases = nil
+                outdate(); pending = nil; confirmationToken = nil; phrases = nil
                 candidates = origin.candidates; selected = origin.selected; message = nil; render(); return true
             }
             if reconversion != nil { settle(client); return true }
@@ -336,7 +338,7 @@ public extension CandidatePresenting {
             }
             if suggesting { promoteSuggestions(); if candidates.isEmpty { requestConversion() }; render() }
             else if selecting { moveSelection(modifiers.contains(.shift) ? -1 : 1) }
-            else { leaveSelection(); activity = .selecting; requestConversion(); render() }
+            else { leaveSelection(asking: true); activity = .selecting; requestConversion(); render() }
             return true
         case 125, 126:
             if suggesting { promoteSuggestions(); if candidates.isEmpty { requestConversion() }; render(); return true }
@@ -352,7 +354,7 @@ public extension CandidatePresenting {
             if selecting {
                 confirmCandidate(client, deletingLastCharacter: true); return true
             }
-            leaveSelection(keepPanel: automaticSuggestionsEnabled()); composer.deleteBackward(); suggestionsSuppressed = false; if composer.text.isEmpty { liveSuppressed = false; reconversion = nil }; updateMarked(client); scheduleLive(); return true
+            leaveSelection(keepPanel: automaticSuggestionsEnabled(), asking: true); composer.deleteBackward(); suggestionsSuppressed = false; if composer.text.isEmpty { liveSuppressed = false; reconversion = nil }; updateMarked(client); scheduleLive(); return true
         default: break
         }
         guard let text = event.text, !text.isEmpty,
@@ -387,7 +389,7 @@ public extension CandidatePresenting {
             if confirmationToken != nil { return true }
             continuationInput = nil
         }
-        leaveSelection(keepPreview: liveConversion() == .always, keepPanel: automaticSuggestionsEnabled()); composer.insert(text); suggestionsSuppressed = false; updateMarked(client); scheduleLive(); return true
+        leaveSelection(keepPreview: liveConversion() == .always, keepPanel: automaticSuggestionsEnabled(), asking: true); composer.insert(text); suggestionsSuppressed = false; updateMarked(client); scheduleLive(); return true
     }
     private static let shapes: [UInt16: Mode] = [97: .hiragana, 98: .katakana, 100: .halfKatakana, 101: .fullLatin, 109: .halfLatin]
     private var resized: Bool { [.halfKatakana, .fullLatin, .halfLatin].contains(mode) }
@@ -618,12 +620,15 @@ public extension CandidatePresenting {
         guard let original = reconversion?.text else { commitLiteral(client); return }
         reset(); client.insertText(original)
     }
-    private func leaveSelection(keepPreview: Bool = false, keepPanel: Bool = false) {
+    /// With `asking`, a request may follow and decides what becomes of the running
+    /// one. Until then that goes on: what it looks up makes the next one faster.
+    private func leaveSelection(keepPreview: Bool = false, keepPanel: Bool = false, asking: Bool = false) {
         liveTask?.cancel(); liveTask = nil
         if !keepPreview { liveCandidate = nil }
         declined = nil
         correctionTask?.cancel(); correctionTask = nil; correctionWaits = false
-        gate.invalidate(); pending = nil; confirmationToken = nil; continuationInput = nil
+        if asking { gate.invalidate() } else { outdate() }
+        pending = nil; confirmationToken = nil; continuationInput = nil
         if active { activity = .editing }; candidates = []; selected = 0; phrases = nil; message = nil; if !keepPanel { panel.hide() }
     }
     private func reset() {
@@ -714,15 +719,26 @@ public extension CandidatePresenting {
         panel.scrollPage(delta)
     }
     private func current(_ revision: UInt64, live: Bool = false) -> Bool { active && (live ? (canPreview || canSuggest) && !selecting : selecting) && gate.accepts(revision) }
+    /// What was asked for before does not matter any more. The engine is told as
+    /// well, so that the next request does not wait for an answer nobody needs.
+    @discardableResult private func outdate() -> UInt64 {
+        conversionTask?.cancel(); return gate.invalidate()
+    }
     private func requestConversion(live: Bool = false, reading: String? = nil) {
-        pending = (reading ?? phrases?.focused.key.reading ?? composer.committedText, gate.invalidate(), live); pump()
+        let reading = reading ?? phrases?.focused.key.reading ?? composer.committedText
+        // Asked for ahead of time: the answer is on its way and will be ready at
+        // once, where starting again would take all of the time again.
+        if converting != reading { conversionTask?.cancel() }
+        // Possible mistakes are looked for again once there are candidates.
+        correctionTask?.cancel(); correctionTask = nil; correctionWaits = false
+        pending = (reading, gate.invalidate(), live); pump()
     }
     private func pump() {
         guard !busy, let request = pending else { return }
-        pending = nil
+        pending = nil; converting = request.reading
         conversionTask = Task { [weak self] in
             guard let self else { return }
-            defer { conversionTask = nil; if suggesting && !canSuggest { panel.hide() }; pump(); onActivityChanged?() }
+            defer { conversionTask = nil; converting = nil; if suggesting && !canSuggest { panel.hide() }; pump(); onActivityChanged?() }
             guard let store else {
                 if current(request.revision, live: request.live), !request.live { candidates = []; message = "ルールを読み込めません。Enterで読みを確定"; render() }
                 return
@@ -832,7 +848,7 @@ public extension CandidatePresenting {
     }
     private func confirmLive(_ client: any SessionClient) {
         guard let candidate = liveCandidate, let text = liveText, let store, confirmationToken == nil else { return }
-        let revision = gate.invalidate(), token = UUID(), source = composer.committedText
+        let revision = outdate(), token = UUID(), source = composer.committedText
         let app = client.applicationIdentifier, secure = client.secureInput
         liveTask?.cancel(); liveTask = nil; pending = nil
         confirmationToken = token

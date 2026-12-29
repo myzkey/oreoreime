@@ -39,7 +39,8 @@ class Scorer:
             return (losses*(target!=0)).sum(axis=1)
         self.cost=cost
 
-    def scores(self,texts):
+    def scores(self,texts,check=lambda:None):
+        # One batch is the most that is computed after a request was given up.
         chunks=[];owners=[]
         for i,text in enumerate(texts):
             for start in range(0,max(1,len(text)),127):
@@ -50,6 +51,7 @@ class Scorer:
             indices=sorted(range(len(chunks)),key=lambda i:len(chunks[i]))
             chunks=[chunks[i] for i in indices];owners=[owners[i] for i in indices]
         for start in range(0,len(chunks),64):
+            check()
             batch=chunks[start:start+64]
             count=len(batch)
             width=1+min(128,8*((max(len(row) for row in batch)-1+7)//8)) if self.bucketed else 129
