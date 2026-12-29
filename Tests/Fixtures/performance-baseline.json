@@ -1,0 +1,1020 @@
+{
+  "conditions" : {
+    "build" : "release",
+    "commit" : "7d29f0b4362e598c1180cb0a6d749605b9132248",
+    "configuration" : "5832834029fe7525556982bfd4d5c99eb7899ebaf3768bbe8335d5561e44d36b",
+    "engine" : "configured",
+    "input" : "Tests\/Fixtures\/context-regression.json and synthetic history; no personal data",
+    "machine" : "Apple M4 Pro",
+    "memoryBytes" : 25769803776,
+    "modified" : false,
+    "os" : "Version 27.3.1 (Build 26C91)"
+  },
+  "memory" : [
+    {
+      "id" : "memory-started",
+      "processes" : [
+        {
+          "cpuSeconds" : 2.01400275,
+          "footprintBytes" : 80904696,
+          "name" : "client",
+          "peakFootprintBytes" : 80904696,
+          "residentBytes" : 86523904
+        },
+        {
+          "cpuSeconds" : 0.188619875,
+          "footprintBytes" : 253478304,
+          "name" : "ranker",
+          "peakFootprintBytes" : 256459520,
+          "residentBytes" : 109133824
+        },
+        {
+          "cpuSeconds" : 0.08495383333333333,
+          "footprintBytes" : 48415632,
+          "name" : "search",
+          "peakFootprintBytes" : 48415632,
+          "residentBytes" : 121454592
+        }
+      ],
+      "scope" : "After one conversion"
+    },
+    {
+      "id" : "memory-ordinary",
+      "processes" : [
+        {
+          "cpuSeconds" : 2.4258865833333334,
+          "footprintBytes" : 81428984,
+          "name" : "client",
+          "peakFootprintBytes" : 81478136,
+          "residentBytes" : 87064576
+        },
+        {
+          "cpuSeconds" : 1.9503305833333333,
+          "footprintBytes" : 324961984,
+          "name" : "ranker",
+          "peakFootprintBytes" : 374343336,
+          "residentBytes" : 301776896
+        },
+        {
+          "cpuSeconds" : 3.0118330833333333,
+          "footprintBytes" : 68813976,
+          "name" : "search",
+          "peakFootprintBytes" : 69174424,
+          "residentBytes" : 220020736
+        }
+      ],
+      "scope" : "After ordinary readings"
+    },
+    {
+      "id" : "memory-long",
+      "processes" : [
+        {
+          "cpuSeconds" : 2.6323408333333336,
+          "footprintBytes" : 82919928,
+          "name" : "client",
+          "peakFootprintBytes" : 82919928,
+          "residentBytes" : 88555520
+        },
+        {
+          "cpuSeconds" : 3.0397230416666665,
+          "footprintBytes" : 359991000,
+          "name" : "ranker",
+          "peakFootprintBytes" : 430540504,
+          "residentBytes" : 350289920
+        },
+        {
+          "cpuSeconds" : 8.363792541666667,
+          "footprintBytes" : 89703600,
+          "name" : "search",
+          "peakFootprintBytes" : 90227888,
+          "residentBytes" : 245186560
+        }
+      ],
+      "scope" : "After the longest text"
+    },
+    {
+      "id" : "memory-settled",
+      "processes" : [
+        {
+          "cpuSeconds" : 2.6778812083333334,
+          "footprintBytes" : 82952696,
+          "name" : "client",
+          "peakFootprintBytes" : 82952696,
+          "residentBytes" : 88588288
+        },
+        {
+          "cpuSeconds" : 3.2990764583333334,
+          "footprintBytes" : 322094808,
+          "name" : "ranker",
+          "peakFootprintBytes" : 430540504,
+          "residentBytes" : 354713600
+        },
+        {
+          "cpuSeconds" : 8.720988916666666,
+          "footprintBytes" : 89703600,
+          "name" : "search",
+          "peakFootprintBytes" : 90227888,
+          "residentBytes" : 245366784
+        }
+      ],
+      "scope" : "After ordinary readings again"
+    },
+    {
+      "id" : "memory-typed",
+      "processes" : [
+        {
+          "cpuSeconds" : 3.5925897916666667,
+          "footprintBytes" : 12108280,
+          "name" : "client",
+          "peakFootprintBytes" : 83296784,
+          "residentBytes" : 28934144
+        },
+        {
+          "cpuSeconds" : 7.541735791666667,
+          "footprintBytes" : 343787224,
+          "name" : "ranker",
+          "peakFootprintBytes" : 434063064,
+          "residentBytes" : 368803840
+        },
+        {
+          "cpuSeconds" : 21.440868875,
+          "footprintBytes" : 81380552,
+          "name" : "search",
+          "peakFootprintBytes" : 90326192,
+          "residentBytes" : 247332864
+        }
+      ],
+      "scope" : "After typing"
+    }
+  ],
+  "scenarios" : [
+    {
+      "counts" : {
+
+      },
+      "id" : "history-open-10000",
+      "milliseconds" : {
+        "failures" : 0,
+        "max" : 36.09975,
+        "p50" : 24.215917,
+        "p95" : 36.09975,
+        "p99" : 36.09975,
+        "samples" : 5,
+        "timeouts" : 0
+      },
+      "scope" : "Opening a real database with 10000 learned words",
+      "stages" : {
+
+      }
+    },
+    {
+      "counts" : {
+
+      },
+      "id" : "history-rank-10000",
+      "milliseconds" : {
+        "failures" : 0,
+        "max" : 1.060667,
+        "p50" : 0.260875,
+        "p95" : 0.286958,
+        "p99" : 0.296417,
+        "samples" : 100,
+        "timeouts" : 0
+      },
+      "scope" : "Looking up and ranking 100 candidates among 10000 learned words; fixed engine",
+      "stages" : {
+
+      }
+    },
+    {
+      "counts" : {
+
+      },
+      "id" : "history-write-10000",
+      "milliseconds" : {
+        "failures" : 0,
+        "max" : 0.237458,
+        "p50" : 0.120958,
+        "p95" : 0.135208,
+        "p99" : 0.154208,
+        "samples" : 100,
+        "timeouts" : 0
+      },
+      "scope" : "Learning one confirmed word in a database of 10000",
+      "stages" : {
+
+      }
+    },
+    {
+      "counts" : {
+
+      },
+      "id" : "history-open-100000",
+      "milliseconds" : {
+        "failures" : 0,
+        "max" : 252.764875,
+        "p50" : 251.187125,
+        "p95" : 252.764875,
+        "p99" : 252.764875,
+        "samples" : 5,
+        "timeouts" : 0
+      },
+      "scope" : "Opening a real database with 100000 learned words",
+      "stages" : {
+
+      }
+    },
+    {
+      "counts" : {
+
+      },
+      "id" : "history-rank-100000",
+      "milliseconds" : {
+        "failures" : 0,
+        "max" : 1.206792,
+        "p50" : 0.980709,
+        "p95" : 1.03975,
+        "p99" : 1.132667,
+        "samples" : 100,
+        "timeouts" : 0
+      },
+      "scope" : "Looking up and ranking 100 candidates among 100000 learned words; fixed engine",
+      "stages" : {
+
+      }
+    },
+    {
+      "counts" : {
+
+      },
+      "id" : "history-write-100000",
+      "milliseconds" : {
+        "failures" : 0,
+        "max" : 1.989334,
+        "p50" : 1.01225,
+        "p95" : 1.173375,
+        "p99" : 1.355625,
+        "samples" : 100,
+        "timeouts" : 0
+      },
+      "scope" : "Learning one confirmed word in a database of 100000",
+      "stages" : {
+
+      }
+    },
+    {
+      "counts" : {
+
+      },
+      "id" : "key-handling",
+      "milliseconds" : {
+        "failures" : 0,
+        "max" : 0.089166,
+        "p50" : 0.005041,
+        "p95" : 0.008125,
+        "p99" : 0.008375,
+        "samples" : 1800,
+        "timeouts" : 0
+      },
+      "scope" : "Synchronous part of a key: typing, deleting, moving, confirming; no drawing",
+      "stages" : {
+
+      }
+    },
+    {
+      "counts" : {
+
+      },
+      "id" : "first-conversion",
+      "milliseconds" : {
+        "failures" : 0,
+        "max" : 300.4685,
+        "p50" : 298.623042,
+        "p95" : 300.4685,
+        "p99" : 300.4685,
+        "samples" : 3,
+        "timeouts" : 0
+      },
+      "scope" : "Starting the engine and converting one sentence; files may be in the system's cache",
+      "stages" : {
+
+      }
+    },
+    {
+      "counts" : {
+
+      },
+      "id" : "cache-hit",
+      "milliseconds" : {
+        "failures" : 0,
+        "max" : 1.527541,
+        "p50" : 1.367792,
+        "p95" : 1.452875,
+        "p99" : 1.467583,
+        "samples" : 100,
+        "timeouts" : 0
+      },
+      "scope" : "The same reading again",
+      "stages" : {
+        "transport" : {
+          "failures" : 0,
+          "max" : 1.521832996699758,
+          "p50" : 1.3657509993017725,
+          "p95" : 1.4505000001054722,
+          "p99" : 1.465457998371117,
+          "samples" : 100,
+          "timeouts" : 0
+        },
+        "worker" : {
+          "failures" : 0,
+          "max" : 0.006291000318014994,
+          "p50" : 0.002249998942716047,
+          "p95" : 0.004749999789055437,
+          "p99" : 0.005708003300242126,
+          "samples" : 100,
+          "timeouts" : 0
+        }
+      }
+    },
+    {
+      "counts" : {
+
+      },
+      "id" : "miss-short",
+      "milliseconds" : {
+        "failures" : 0,
+        "max" : 21.60925,
+        "p50" : 11.314292,
+        "p95" : 19.830875,
+        "p99" : 21.60925,
+        "samples" : 98,
+        "timeouts" : 0
+      },
+      "scope" : "Unseen readings of 2 to 5 characters",
+      "stages" : {
+        "neural" : {
+          "failures" : 0,
+          "max" : 9.670999999798369,
+          "p50" : 4.564167000353336,
+          "p95" : 6.193000001076143,
+          "p99" : 9.670999999798369,
+          "samples" : 98,
+          "timeouts" : 0
+        },
+        "rank" : {
+          "failures" : 0,
+          "max" : 2.0498340018093586,
+          "p50" : 1.1613329988904297,
+          "p95" : 1.7017499994835816,
+          "p99" : 2.0498340018093586,
+          "samples" : 98,
+          "timeouts" : 0
+        },
+        "search" : {
+          "failures" : 0,
+          "max" : 12.31875,
+          "p50" : 2.9065,
+          "p95" : 9.989833,
+          "p99" : 12.31875,
+          "samples" : 98,
+          "timeouts" : 0
+        },
+        "searchTransport" : {
+          "failures" : 0,
+          "max" : 5.143207998228725,
+          "p50" : 1.3441659992253725,
+          "p95" : 1.7039580004314034,
+          "p99" : 5.143207998228725,
+          "samples" : 98,
+          "timeouts" : 0
+        },
+        "transport" : {
+          "failures" : 0,
+          "max" : 1.4228749987484015,
+          "p50" : 0.7777499981430438,
+          "p95" : 1.2157920014715202,
+          "p99" : 1.4228749987484015,
+          "samples" : 98,
+          "timeouts" : 0
+        },
+        "worker" : {
+          "failures" : 0,
+          "max" : 20.65687499998603,
+          "p50" : 10.578124998573912,
+          "p95" : 18.864166999264853,
+          "p99" : 20.65687499998603,
+          "samples" : 98,
+          "timeouts" : 0
+        }
+      }
+    },
+    {
+      "counts" : {
+
+      },
+      "id" : "miss-ambiguous",
+      "milliseconds" : {
+        "failures" : 0,
+        "max" : 17.266042,
+        "p50" : 11.434875,
+        "p95" : 17.266042,
+        "p99" : 17.266042,
+        "samples" : 18,
+        "timeouts" : 0
+      },
+      "scope" : "Readings with very many spellings",
+      "stages" : {
+        "neural" : {
+          "failures" : 0,
+          "max" : 5.417750002379762,
+          "p50" : 4.582125002343673,
+          "p95" : 5.417750002379762,
+          "p99" : 5.417750002379762,
+          "samples" : 18,
+          "timeouts" : 0
+        },
+        "rank" : {
+          "failures" : 0,
+          "max" : 1.2054159997205716,
+          "p50" : 1.0042909998446703,
+          "p95" : 1.2054159997205716,
+          "p99" : 1.2054159997205716,
+          "samples" : 18,
+          "timeouts" : 0
+        },
+        "search" : {
+          "failures" : 0,
+          "max" : 9.336667,
+          "p50" : 3.898708,
+          "p95" : 9.336667,
+          "p99" : 9.336667,
+          "samples" : 18,
+          "timeouts" : 0
+        },
+        "searchTransport" : {
+          "failures" : 0,
+          "max" : 1.3974579982560984,
+          "p50" : 1.2700000012925434,
+          "p95" : 1.3974579982560984,
+          "p99" : 1.3974579982560984,
+          "samples" : 18,
+          "timeouts" : 0
+        },
+        "transport" : {
+          "failures" : 0,
+          "max" : 0.6866250019442681,
+          "p50" : 0.5537920021738394,
+          "p95" : 0.6866250019442681,
+          "p99" : 0.6866250019442681,
+          "samples" : 18,
+          "timeouts" : 0
+        },
+        "worker" : {
+          "failures" : 0,
+          "max" : 16.737457997805905,
+          "p50" : 10.917208001046674,
+          "p95" : 16.737457997805905,
+          "p99" : 16.737457997805905,
+          "samples" : 18,
+          "timeouts" : 0
+        }
+      }
+    },
+    {
+      "counts" : {
+
+      },
+      "id" : "miss-sentence",
+      "milliseconds" : {
+        "failures" : 0,
+        "max" : 44.251708,
+        "p50" : 33.061959,
+        "p95" : 41.365125,
+        "p99" : 44.251708,
+        "samples" : 33,
+        "timeouts" : 0
+      },
+      "scope" : "Unseen sentences of 10 to 20 characters",
+      "stages" : {
+        "neural" : {
+          "failures" : 0,
+          "max" : 16.47945800141315,
+          "p50" : 9.03854200078058,
+          "p95" : 15.34199999878183,
+          "p99" : 16.47945800141315,
+          "samples" : 33,
+          "timeouts" : 0
+        },
+        "rank" : {
+          "failures" : 0,
+          "max" : 3.091916998528177,
+          "p50" : 2.1407499989436474,
+          "p95" : 2.7681249994202517,
+          "p99" : 3.091916998528177,
+          "samples" : 33,
+          "timeouts" : 0
+        },
+        "search" : {
+          "failures" : 0,
+          "max" : 25.006416,
+          "p50" : 16.716124999999998,
+          "p95" : 24.367041,
+          "p99" : 25.006416,
+          "samples" : 33,
+          "timeouts" : 0
+        },
+        "searchTransport" : {
+          "failures" : 0,
+          "max" : 1.8664160000109113,
+          "p50" : 1.6965829995317776,
+          "p95" : 1.8566250005624187,
+          "p99" : 1.8664160000109113,
+          "samples" : 33,
+          "timeouts" : 0
+        },
+        "transport" : {
+          "failures" : 0,
+          "max" : 1.9377090007653166,
+          "p50" : 1.65229200115321,
+          "p95" : 1.9039999976823054,
+          "p99" : 1.9377090007653166,
+          "samples" : 33,
+          "timeouts" : 0
+        },
+        "worker" : {
+          "failures" : 0,
+          "max" : 42.36237499935669,
+          "p50" : 31.546333997539477,
+          "p95" : 39.74720800033538,
+          "p99" : 42.36237499935669,
+          "samples" : 33,
+          "timeouts" : 0
+        }
+      }
+    },
+    {
+      "counts" : {
+
+      },
+      "id" : "miss-mixed",
+      "milliseconds" : {
+        "failures" : 0,
+        "max" : 44.691208,
+        "p50" : 33.343,
+        "p95" : 40.32275,
+        "p99" : 44.691208,
+        "samples" : 30,
+        "timeouts" : 0
+      },
+      "scope" : "Kana with letters and digits",
+      "stages" : {
+        "neural" : {
+          "failures" : 0,
+          "max" : 18.79516699773376,
+          "p50" : 11.788416999479523,
+          "p95" : 17.492416001914535,
+          "p99" : 18.79516699773376,
+          "samples" : 30,
+          "timeouts" : 0
+        },
+        "rank" : {
+          "failures" : 0,
+          "max" : 9.290624999266583,
+          "p50" : 3.143417001410853,
+          "p95" : 3.9382499999192078,
+          "p99" : 9.290624999266583,
+          "samples" : 30,
+          "timeouts" : 0
+        },
+        "search" : {
+          "failures" : 0,
+          "max" : 19.360374999999998,
+          "p50" : 13.703375,
+          "p95" : 18.593708,
+          "p99" : 19.360374999999998,
+          "samples" : 30,
+          "timeouts" : 0
+        },
+        "searchTransport" : {
+          "failures" : 0,
+          "max" : 2.095499001852035,
+          "p50" : 1.7992910020758863,
+          "p95" : 1.9418749999883893,
+          "p99" : 2.095499001852035,
+          "samples" : 30,
+          "timeouts" : 0
+        },
+        "transport" : {
+          "failures" : 0,
+          "max" : 2.553874999708029,
+          "p50" : 2.0301260028158836,
+          "p95" : 2.244708001335283,
+          "p99" : 2.553874999708029,
+          "samples" : 30,
+          "timeouts" : 0
+        },
+        "worker" : {
+          "failures" : 0,
+          "max" : 42.4728750003851,
+          "p50" : 31.325040999945486,
+          "p95" : 38.390708999941126,
+          "p99" : 42.4728750003851,
+          "samples" : 30,
+          "timeouts" : 0
+        }
+      }
+    },
+    {
+      "counts" : {
+
+      },
+      "id" : "miss-prefixes",
+      "milliseconds" : {
+        "failures" : 0,
+        "max" : 41.813584,
+        "p50" : 21.725,
+        "p95" : 38.212625,
+        "p99" : 40.228542,
+        "samples" : 127,
+        "timeouts" : 0
+      },
+      "scope" : "Every prefix while sentences are typed",
+      "stages" : {
+        "neural" : {
+          "failures" : 0,
+          "max" : 15.880124999966938,
+          "p50" : 6.6487920012150425,
+          "p95" : 13.525667000067187,
+          "p99" : 15.30554199780454,
+          "samples" : 127,
+          "timeouts" : 0
+        },
+        "rank" : {
+          "failures" : 0,
+          "max" : 2.4083749995043036,
+          "p50" : 1.449166000384139,
+          "p95" : 2.1207919999142177,
+          "p99" : 2.2867919979034923,
+          "samples" : 127,
+          "timeouts" : 0
+        },
+        "search" : {
+          "failures" : 0,
+          "max" : 22.925708999999998,
+          "p50" : 11.121292,
+          "p95" : 19.715875,
+          "p99" : 22.353792000000002,
+          "samples" : 127,
+          "timeouts" : 0
+        },
+        "searchTransport" : {
+          "failures" : 0,
+          "max" : 9.129000001518854,
+          "p50" : 1.482582999657506,
+          "p95" : 1.6816669991114175,
+          "p99" : 1.7651239988166214,
+          "samples" : 127,
+          "timeouts" : 0
+        },
+        "transport" : {
+          "failures" : 0,
+          "max" : 1.9159999993787764,
+          "p50" : 1.1269160014315425,
+          "p95" : 1.6290419984587956,
+          "p99" : 1.8246260010967674,
+          "samples" : 127,
+          "timeouts" : 0
+        },
+        "worker" : {
+          "failures" : 0,
+          "max" : 40.33637500106124,
+          "p50" : 20.5502080025326,
+          "p95" : 36.50279199791839,
+          "p99" : 38.63962499963236,
+          "samples" : 127,
+          "timeouts" : 0
+        }
+      }
+    },
+    {
+      "counts" : {
+
+      },
+      "id" : "miss-long",
+      "milliseconds" : {
+        "failures" : 0,
+        "max" : 116.179916,
+        "p50" : 104.96675,
+        "p95" : 115.208583,
+        "p99" : 116.179916,
+        "samples" : 20,
+        "timeouts" : 0
+      },
+      "scope" : "Unseen text of 60 characters",
+      "stages" : {
+        "neural" : {
+          "failures" : 0,
+          "max" : 32.87754200209747,
+          "p50" : 28.69312500115484,
+          "p95" : 32.806040999275865,
+          "p99" : 32.87754200209747,
+          "samples" : 20,
+          "timeouts" : 0
+        },
+        "rank" : {
+          "failures" : 0,
+          "max" : 17.138166000222554,
+          "p50" : 6.244917000003625,
+          "p95" : 7.193250003183493,
+          "p99" : 17.138166000222554,
+          "samples" : 20,
+          "timeouts" : 0
+        },
+        "search" : {
+          "failures" : 0,
+          "max" : 71.504666,
+          "p50" : 60.707125,
+          "p95" : 70.21258399999999,
+          "p99" : 71.504666,
+          "samples" : 20,
+          "timeouts" : 0
+        },
+        "searchTransport" : {
+          "failures" : 0,
+          "max" : 2.955750001401313,
+          "p50" : 2.5596250008307777,
+          "p95" : 2.8883329990104656,
+          "p99" : 2.955750001401313,
+          "samples" : 20,
+          "timeouts" : 0
+        },
+        "transport" : {
+          "failures" : 0,
+          "max" : 5.711000000865766,
+          "p50" : 5.085958001492912,
+          "p95" : 5.6920419977108025,
+          "p99" : 5.711000000865766,
+          "samples" : 20,
+          "timeouts" : 0
+        },
+        "worker" : {
+          "failures" : 0,
+          "max" : 110.92170799747691,
+          "p50" : 99.758042000758,
+          "p95" : 110.05858300268301,
+          "p99" : 110.92170799747691,
+          "samples" : 20,
+          "timeouts" : 0
+        }
+      }
+    },
+    {
+      "counts" : {
+
+      },
+      "id" : "miss-longest",
+      "milliseconds" : {
+        "failures" : 0,
+        "max" : 383.571083,
+        "p50" : 351.2725,
+        "p95" : 383.571083,
+        "p99" : 383.571083,
+        "samples" : 6,
+        "timeouts" : 0
+      },
+      "scope" : "Unseen text of 256 characters, the most that is accepted",
+      "stages" : {
+        "neural" : {
+          "failures" : 0,
+          "max" : 88.61587499995949,
+          "p50" : 82.98283300246112,
+          "p95" : 88.61587499995949,
+          "p99" : 88.61587499995949,
+          "samples" : 6,
+          "timeouts" : 0
+        },
+        "rank" : {
+          "failures" : 0,
+          "max" : 39.558583001053194,
+          "p50" : 23.297415998968063,
+          "p95" : 39.558583001053194,
+          "p99" : 39.558583001053194,
+          "samples" : 6,
+          "timeouts" : 0
+        },
+        "search" : {
+          "failures" : 0,
+          "max" : 229.664333,
+          "p50" : 224.778583,
+          "p95" : 229.664333,
+          "p99" : 229.664333,
+          "samples" : 6,
+          "timeouts" : 0
+        },
+        "searchTransport" : {
+          "failures" : 0,
+          "max" : 6.630458000006257,
+          "p50" : 6.423166997347266,
+          "p95" : 6.630458000006257,
+          "p99" : 6.630458000006257,
+          "samples" : 6,
+          "timeouts" : 0
+        },
+        "transport" : {
+          "failures" : 0,
+          "max" : 19.95954199913575,
+          "p50" : 19.44066699792978,
+          "p95" : 19.95954199913575,
+          "p99" : 19.95954199913575,
+          "samples" : 6,
+          "timeouts" : 0
+        },
+        "worker" : {
+          "failures" : 0,
+          "max" : 363.61154100086424,
+          "p50" : 331.8318330020702,
+          "p95" : 363.61154100086424,
+          "p99" : 363.61154100086424,
+          "samples" : 6,
+          "timeouts" : 0
+        }
+      }
+    },
+    {
+      "counts" : {
+        "finished" : 0
+      },
+      "id" : "give-up",
+      "milliseconds" : {
+        "failures" : 0,
+        "max" : 21.032,
+        "p50" : 1.229,
+        "p95" : 10.45725,
+        "p99" : 21.032,
+        "samples" : 20,
+        "timeouts" : 0
+      },
+      "scope" : "From giving up 250 characters to the engine being free for the next request",
+      "stages" : {
+
+      }
+    },
+    {
+      "counts" : {
+
+      },
+      "id" : "after-long",
+      "milliseconds" : {
+        "failures" : 0,
+        "max" : 22.060334,
+        "p50" : 14.11125,
+        "p95" : 19.565583,
+        "p99" : 22.060334,
+        "samples" : 59,
+        "timeouts" : 0
+      },
+      "scope" : "Ordinary readings after long text",
+      "stages" : {
+        "neural" : {
+          "failures" : 0,
+          "max" : 10.001958002249012,
+          "p50" : 5.011584002204472,
+          "p95" : 8.076042002358008,
+          "p99" : 10.001958002249012,
+          "samples" : 59,
+          "timeouts" : 0
+        },
+        "rank" : {
+          "failures" : 0,
+          "max" : 1.7255829989153426,
+          "p50" : 1.449540999601595,
+          "p95" : 1.5765419993840624,
+          "p99" : 1.7255829989153426,
+          "samples" : 59,
+          "timeouts" : 0
+        },
+        "search" : {
+          "failures" : 0,
+          "max" : 12.745458,
+          "p50" : 5.133959,
+          "p95" : 9.734917,
+          "p99" : 12.745458,
+          "samples" : 59,
+          "timeouts" : 0
+        },
+        "searchTransport" : {
+          "failures" : 0,
+          "max" : 1.7541250001955775,
+          "p50" : 1.462792000066023,
+          "p95" : 1.6913320012479405,
+          "p99" : 1.7541250001955775,
+          "samples" : 59,
+          "timeouts" : 0
+        },
+        "transport" : {
+          "failures" : 0,
+          "max" : 1.1766250012362303,
+          "p50" : 0.9799999994097739,
+          "p95" : 1.1501250021143363,
+          "p99" : 1.1766250012362303,
+          "samples" : 59,
+          "timeouts" : 0
+        },
+        "worker" : {
+          "failures" : 0,
+          "max" : 21.058541002275888,
+          "p50" : 13.05970799876377,
+          "p95" : 18.61379200272495,
+          "p99" : 21.058541002275888,
+          "samples" : 59,
+          "timeouts" : 0
+        }
+      }
+    },
+    {
+      "counts" : {
+        "cancelled" : 4,
+        "failed" : 0,
+        "requests" : 340
+      },
+      "id" : "type-then-convert",
+      "milliseconds" : {
+        "failures" : 0,
+        "max" : 24.716875,
+        "p50" : 8.28925,
+        "p95" : 22.685209,
+        "p99" : 24.716875,
+        "samples" : 20,
+        "timeouts" : 0
+      },
+      "scope" : "From Space to candidates, right after typing 14 to 20 characters at 45 ms each",
+      "stages" : {
+
+      }
+    },
+    {
+      "counts" : {
+        "cancelled" : 190,
+        "failed" : 0,
+        "requests" : 252
+      },
+      "id" : "type-long-convert",
+      "milliseconds" : {
+        "failures" : 0,
+        "max" : 130.442541,
+        "p50" : 126.485917,
+        "p95" : 130.442541,
+        "p99" : 130.442541,
+        "samples" : 4,
+        "timeouts" : 0
+      },
+      "scope" : "The same after 80 characters at 30 ms each",
+      "stages" : {
+
+      }
+    },
+    {
+      "counts" : {
+        "cancelled" : 51,
+        "failed" : 0,
+        "requests" : 227
+      },
+      "id" : "edit-then-convert",
+      "milliseconds" : {
+        "failures" : 0,
+        "max" : 41.192959,
+        "p50" : 30.608416,
+        "p95" : 41.192959,
+        "p99" : 41.192959,
+        "samples" : 10,
+        "timeouts" : 0
+      },
+      "scope" : "From Space to candidates after deleting and typing again",
+      "stages" : {
+
+      }
+    },
+    {
+      "counts" : {
+        "cancelled" : 8,
+        "failed" : 0,
+        "requests" : 53
+      },
+      "id" : "switch-then-convert",
+      "milliseconds" : {
+        "failures" : 0,
+        "max" : 22.47975,
+        "p50" : 12.914125,
+        "p95" : 22.47975,
+        "p99" : 22.47975,
+        "samples" : 6,
+        "timeouts" : 0
+      },
+      "scope" : "From Space to candidates in another field, right after leaving a long text",
+      "stages" : {
+
+      }
+    }
+  ],
+  "version" : 1
+}
