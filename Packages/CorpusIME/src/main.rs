@@ -6,7 +6,6 @@ use std::{
     ffi::{c_char, c_int, c_void, CStr, CString},
     fs,
     io::{self, Write},
-    os::fd::AsRawFd,
     path::Path,
     sync::{
         atomic::{AtomicU64, Ordering},
@@ -20,12 +19,14 @@ mod emoji;
 mod fast_hash;
 mod kana;
 mod language_model;
+mod mapped;
 mod names;
 mod phrases;
 mod readings;
 mod symbols;
 use fast_hash::FastMap;
 use language_model::LanguageModel;
+use mapped::{MappedFile, RowIndex};
 
 #[link(name = "sqlite3")]
 extern "C" {
@@ -57,55 +58,26 @@ extern "C" {
     fn sqlite3_column_text(s: *mut c_void, i: c_int) -> *const u8;
     fn sqlite3_column_int(s: *mut c_void, i: c_int) -> c_int;
     fn sqlite3_column_double(s: *mut c_void, i: c_int) -> f64;
-    fn mmap(
-        address: *mut c_void,
-        length: usize,
-        protection: c_int,
-        flags: c_int,
-        fd: c_int,
-        offset: i64,
-    ) -> *mut c_void;
-    fn munmap(address: *mut c_void, length: usize) -> c_int;
 }
 
-struct MappedMatrix {
-    address: *mut c_void,
-    length: usize,
-}
+struct MappedMatrix(MappedFile);
 impl MappedMatrix {
     fn open(path: &Path) -> Result<Self, String> {
-        let f = fs::File::open(path).map_err(|e| e.to_string())?;
-        let length = usize::try_from(f.metadata().map_err(|e| e.to_string())?.len())
-            .map_err(|_| "Matrix too large")?;
-        if !(4..=4_000_000_000).contains(&length) {
-            return Err("Invalid matrix length".into());
+        let file = MappedFile::open(path)?;
+        if file.bytes().len() < 4 {
+            return Err("Truncated matrix".into());
         }
-        // POSIX read-only/private mapping: the source artifact is immutable.
-        // This avoids copying a modern UniDic's ~1GB matrix into the heap.
-        let address = unsafe { mmap(std::ptr::null_mut(), length, 1, 2, f.as_raw_fd(), 0) };
-        if address as isize == -1 {
-            return Err("Matrix mapping failed".into());
-        }
-        Ok(Self { address, length })
+        Ok(Self(file))
+    }
+    fn length(&self) -> usize {
+        self.0.bytes().len()
     }
     fn u16(&self, offset: usize) -> u16 {
-        assert!(
-            offset.checked_add(2).is_some_and(|end| end <= self.length),
-            "Matrix access out of bounds"
-        );
-        u16::from_le(unsafe {
-            (self.address.cast::<u8>().add(offset).cast::<u16>()).read_unaligned()
-        })
+        let bytes = self.0.bytes();
+        u16::from_le_bytes([bytes[offset], bytes[offset + 1]])
     }
     fn cost(&self, index: usize) -> f64 {
         self.u16(4 + index * 2) as i16 as f64 / 700.0
-    }
-}
-impl Drop for MappedMatrix {
-    fn drop(&mut self) {
-        unsafe {
-            munmap(self.address, self.length);
-        }
     }
 }
 
@@ -137,10 +109,53 @@ impl Drop for BoundText {
         }
     }
 }
+/// Words looked up lately, within a limit. What is used again moves to the newer
+/// half; when that is full the older half is dropped, never all of it at once.
+struct WordCache {
+    newer: HashMap<String, Arc<Lookup>>,
+    older: HashMap<String, Arc<Lookup>>,
+    size: usize,
+    limit: usize,
+}
+impl WordCache {
+    fn new(limit: usize) -> Self {
+        Self {
+            newer: HashMap::new(),
+            older: HashMap::new(),
+            size: 0,
+            limit,
+        }
+    }
+    /// About what an entry takes, with its allocations.
+    fn weight(key: &str, found: &Lookup) -> usize {
+        let words = found.words.iter().map(|w| w.surface.len() + 24);
+        160 + key.len() + found.words.capacity() * size_of::<Word>() + words.sum::<usize>()
+    }
+    fn get(&mut self, key: &str) -> Option<Arc<Lookup>> {
+        if let Some(found) = self.newer.get(key) {
+            return Some(found.clone());
+        }
+        let (key, found) = self.older.remove_entry(key)?;
+        self.insert(key, found.clone());
+        Some(found)
+    }
+    fn insert(&mut self, key: String, found: Arc<Lookup>) {
+        let weight = Self::weight(&key, &found);
+        if self.size + weight > self.limit / 2 {
+            self.older = std::mem::take(&mut self.newer);
+            self.size = 0;
+        }
+        self.size += weight;
+        self.newer.insert(key, found);
+    }
+    fn clear(&mut self) {
+        *self = Self::new(self.limit);
+    }
+}
 struct Database {
     db: *mut c_void,
     stmt: *mut c_void,
-    cache: HashMap<String, Arc<Lookup>>,
+    cache: WordCache,
     /// Grammar for added names; none are added without it.
     name: Option<Word>,
     /// Contexts of nouns, verbs, adjectives and adverbs.
@@ -178,7 +193,7 @@ impl Database {
         Ok(Self {
             db,
             stmt,
-            cache: HashMap::new(),
+            cache: WordCache::new(24 << 20),
             name: None,
             content: HashSet::new(),
         })
@@ -215,7 +230,7 @@ impl Database {
     }
     fn words(&mut self, key: &str) -> Result<Arc<Lookup>, String> {
         if let Some(v) = self.cache.get(key) {
-            return Ok(v.clone());
+            return Ok(v);
         }
         let binding = BoundText {
             stmt: self.stmt,
@@ -290,9 +305,7 @@ impl Database {
             sqlite3_reset(self.stmt);
             sqlite3_clear_bindings(self.stmt);
         }
-        if self.cache.len() >= 8192 {
-            self.cache.clear()
-        }
+        values.shrink_to_fit();
         if let Some(template) = &self.name {
             names::add(key, &mut values, template);
             more |= names::continues(key);
@@ -555,8 +568,9 @@ fn collect_arena(arena: &mut Vec<Node>, positions: &mut [Vec<usize>]) {
     }
 }
 struct WordModel {
-    counts: Vec<u32>,
-    pairs: FastMap<u64, u32>,
+    file: MappedFile,
+    words: usize,
+    pairs: RowIndex,
     total: f64,
 }
 // Retain the best three quarters globally, then representatives of alternative
@@ -649,7 +663,8 @@ impl SemanticModel {
 }
 impl WordModel {
     fn open(path: &Path) -> Result<Self, String> {
-        let bytes = fs::read(path).map_err(|e| e.to_string())?;
+        let file = MappedFile::open(path)?;
+        let bytes = file.bytes();
         if bytes.len() < 16 || &bytes[..8] != b"OREWORD5" {
             return Err("Invalid word model".into());
         }
@@ -658,45 +673,42 @@ impl WordModel {
         if n > 2_000_000 || k > 20_000_000 || bytes.len() != 16 + 4 * n + 12 * k {
             return Err("Invalid word model size".into());
         }
-        let counts: Vec<u32> = bytes[16..16 + 4 * n]
-            .chunks_exact(4)
-            .map(|b| u32::from_le_bytes(b.try_into().unwrap()))
-            .collect();
-        let mut pairs = FastMap::with_capacity_and_hasher(k, Default::default());
-        for b in bytes[16 + 4 * n..].chunks_exact(12) {
-            let key = u64::from_le_bytes(b[..8].try_into().unwrap());
-            let count = u32::from_le_bytes(b[8..].try_into().unwrap());
-            if key >> 32 >= n as u64
-                || (key & 0xffffffff) >= n as u64
-                || count == 0
-                || pairs.insert(key, count).is_some()
-            {
-                return Err("Invalid word pair".into());
-            }
-        }
-        let total = counts.iter().map(|x| *x as f64).sum::<f64>();
+        let total = (0..n).map(|word| Self::stored(bytes, word)).sum::<f64>();
         if total == 0.0 {
             return Err("Empty word model".into());
         }
+        let pairs = RowIndex::new(&file, 16 + 4 * n, k, |key, count| {
+            key >> 32 < n as u64 && (key & 0xffffffff) < n as u64 && count != 0
+        })?;
         Ok(Self {
-            counts,
+            file,
+            words: n,
             pairs,
             total,
         })
+    }
+    fn stored(bytes: &[u8], word: usize) -> f64 {
+        let at = 16 + 4 * word;
+        u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as f64
+    }
+    fn count(&self, word: u32) -> f64 {
+        if (word as usize) < self.words {
+            Self::stored(self.file.bytes(), word as usize)
+        } else {
+            0.0
+        }
     }
     fn cost(&self, a: u32, b: u32) -> f64 {
         if a == 0 || b == 0 {
             return 0.0;
         }
-        let ca = self.counts.get(a as usize).copied().unwrap_or(0) as f64;
-        let cb = self.counts.get(b as usize).copied().unwrap_or(0) as f64;
+        let (ca, cb) = (self.count(a), self.count(b));
         if ca == 0.0 || cb == 0.0 {
             return 0.0;
         }
         let pair = self
             .pairs
-            .get(&((a as u64) << 32 | b as u64))
-            .copied()
+            .get(&self.file, (a as u64) << 32 | b as u64)
             .unwrap_or(0) as f64;
         -((pair * self.total / cb + 20.0) / (ca + 20.0))
             .ln()
@@ -729,6 +741,8 @@ struct Engine {
     diverse_beam: bool,
     /// Words considered for one reading, commonest first.
     homophones: usize,
+    /// Most steps of a search that are kept at once.
+    nodes: usize,
     /// The request being answered, 0 for none, and the latest one given up.
     /// Requests are numbered upwards, so giving one up includes earlier ones.
     request: u64,
@@ -736,6 +750,10 @@ struct Engine {
 }
 /// What a search answers when its request was given up. Not a failure.
 const CANCELLED: &str = "Cancelled";
+/// What it answers when it would need more than `nodes`.
+const TOO_LARGE: &str = "Search resource limit";
+/// Room for the steps of ordinary text, kept from one search to the next.
+const KEPT_NODES: usize = 1 << 18;
 impl Engine {
     fn open(path: &Path, weights: Features, beam: usize, pool: usize) -> Result<Self, String> {
         if !(32..=8192).contains(&beam)
@@ -758,7 +776,7 @@ impl Engine {
             || height == 0
             || width > 40000
             || height > 40000
-            || matrix.length != 4 + 2 * width * height
+            || matrix.length() != 4 + 2 * width * height
         {
             return Err("Invalid matrix".into());
         }
@@ -837,6 +855,7 @@ impl Engine {
             numeric_aliases: false,
             diverse_beam: false,
             homophones: usize::MAX,
+            nodes: 1_000_000,
             request: 0,
             given_up: Arc::new(AtomicU64::new(0)),
         })
@@ -986,7 +1005,31 @@ impl Engine {
             self.search(input, limit)
         }
     }
+    /// One long text must not leave its room behind, but taking and returning it
+    /// for every search would make the allocator hold on to even more.
+    fn keep(&mut self, mut arena: Vec<Node>) {
+        arena.clear();
+        arena.shrink_to(KEPT_NODES);
+        self.arena = arena;
+    }
+    /// Text that needs too much room is searched again with fewer possibilities
+    /// at a time, which finds a slightly worse answer instead of none.
     fn search(
+        &mut self,
+        input: &str,
+        limit: usize,
+    ) -> Result<(Vec<String>, Vec<Alternative>), String> {
+        let (beam, homophones) = (self.beam, self.homophones);
+        let mut result = self.search_once(input, limit);
+        while self.beam > 8 && result.as_ref().is_err_and(|e| e == TOO_LARGE) {
+            self.beam /= 4;
+            self.homophones = self.homophones.min(100);
+            result = self.search_once(input, limit);
+        }
+        (self.beam, self.homophones) = (beam, homophones);
+        result
+    }
+    fn search_once(
         &mut self,
         input: &str,
         limit: usize,
@@ -1026,7 +1069,7 @@ impl Engine {
         for pos in 0..chars.len() {
             // One position is the most that is done after giving up.
             if self.cancelled() {
-                self.arena = arena;
+                self.keep(arena);
                 return Err(CANCELLED.into());
             }
             let previous = self.prune(std::mem::take(&mut at[pos]), &arena, false);
@@ -1296,12 +1339,12 @@ impl Engine {
                     }
                 }
             }
-            if arena.len() > 8_000_000 {
-                return Err("Search resource limit".into());
-            }
-            if arena.len() >= next_collection {
+            if arena.len() >= next_collection.min(self.nodes) {
                 collect_arena(&mut arena, &mut at);
                 next_collection = 200000.max(arena.len() * 2);
+                if arena.len() >= self.nodes {
+                    return Err(TOO_LARGE.into());
+                }
             }
         }
         let ids = self.prune(std::mem::take(&mut at[chars.len()]), &arena, true);
@@ -1371,7 +1414,7 @@ impl Engine {
             result.insert(slot.min(result.len()), s.clone());
         }
         result.truncate(limit);
-        self.arena = arena;
+        self.keep(arena);
         Ok((result, alternatives))
     }
 }
@@ -1474,6 +1517,20 @@ fn run() -> Result<(), String> {
         .parse()
         .map_err(|_| "Invalid pool")?;
     let mut engine = Engine::open(Path::new(&dictionary), weights, beam, pool)?;
+    // Both may be lowered where memory is short. Neither changes an answer that fits.
+    if let Some(value) = argument(&args, "--cache-megabytes") {
+        let value: usize = value.parse().map_err(|_| "Invalid cache size")?;
+        if !(1..=1024).contains(&value) {
+            return Err("Invalid cache size".into());
+        }
+        engine.db.cache = WordCache::new(value << 20);
+    }
+    if let Some(value) = argument(&args, "--search-nodes") {
+        engine.nodes = value.parse().map_err(|_| "Invalid search size")?;
+        if !(10_000..=8_000_000).contains(&engine.nodes) {
+            return Err("Invalid search size".into());
+        }
+    }
     engine.unknown_runs = args.iter().any(|v| v == "--unknown-runs");
     engine.numeric_aliases = args.iter().any(|v| v == "--numeric-aliases");
     engine.diverse_beam = args.iter().any(|v| v == "--diverse-beam");
@@ -1881,6 +1938,58 @@ mod tests {
         assert_eq!(e.candidates("かんじん", 100).unwrap().0, before);
     }
     #[test]
+    fn the_cache_drops_its_older_half_and_keeps_what_is_used() {
+        let word = |n: usize| Word {
+            surface: Arc::from("語".repeat(n)),
+            left: 0,
+            right: 0,
+            lexical: 0.0,
+            prior: 0.0,
+            kana: 0.0,
+            word_id: 1,
+            structural: 0,
+        };
+        let found = Arc::new(Lookup {
+            words: vec![word(3); 4],
+            more: false,
+        });
+        let one = WordCache::weight("k00", &found);
+        let mut cache = WordCache::new(one * 20);
+        for i in 0..200 {
+            cache.insert(format!("k{i:02}"), found.clone());
+            assert!(cache.get("k00").is_some());
+            assert!(cache.size <= cache.limit / 2);
+            assert!(cache.newer.len() + cache.older.len() <= 20);
+        }
+        assert!(cache.get("k199").is_some() && cache.get("k100").is_none());
+        // One entry larger than everything is still usable.
+        let large = Arc::new(Lookup {
+            words: vec![word(3); 1000],
+            more: false,
+        });
+        cache.insert("large".into(), large);
+        assert!(cache.get("large").is_some() && cache.get("k199").is_some());
+    }
+    #[test]
+    fn text_that_needs_too_much_room_gets_a_simpler_answer() {
+        let mut sql = String::from("INSERT INTO lexicon VALUES ('あ','亜',0,0,0,0,1)");
+        for i in 0..60 {
+            sql += &format!(",('あ','亜{i}',{},{},{i},0,{})", i % 2, i % 2, i + 2);
+        }
+        let f = fixture(&(sql + ";"));
+        let mut e = Engine::open(&f.path, weights(), 512, 512).unwrap();
+        let text = "あ".repeat(12);
+        let ordinary = e.candidates(&text, 10).unwrap().0;
+        e.nodes = 20_000;
+        let simple = e.candidates(&text, 10).unwrap().0;
+        assert_eq!((simple[0].as_str(), e.beam), (ordinary[0].as_str(), 512));
+        assert!(e.arena.is_empty() && e.arena.capacity() <= KEPT_NODES);
+        e.nodes = 100;
+        assert_eq!(e.candidates(&text, 10).err().unwrap(), TOO_LARGE);
+        e.nodes = 1_000_000;
+        assert_eq!(e.candidates(&text, 10).unwrap().0, ordinary);
+    }
+    #[test]
     fn a_request_given_up_stops_and_the_next_one_is_unchanged() {
         let f =
             fixture("INSERT INTO lexicon VALUES ('かん','漢',1,1,1,0,1),('じん','人',1,1,1,0,2);");
@@ -1922,11 +2031,16 @@ mod tests {
     }
     #[test]
     fn word_association_uses_independent_counts() {
-        let m = WordModel {
-            counts: vec![0, 100, 50, 1000],
-            pairs: FastMap::from_iter([(1u64 << 32 | 2, 40)]),
-            total: 1150.0,
-        };
+        let mut bytes = b"OREWORD5".to_vec();
+        for value in [4u32, 1, 0, 100, 50, 1000] {
+            bytes.extend(value.to_le_bytes());
+        }
+        bytes.extend((1u64 << 32 | 2).to_le_bytes());
+        bytes.extend(40u32.to_le_bytes());
+        let f = fixture("");
+        let path = f.path.join("words.bin");
+        fs::write(&path, &bytes).unwrap();
+        let m = WordModel::open(&path).unwrap();
         assert!(m.cost(1, 2) < m.cost(1, 3));
         assert_eq!(m.cost(0, 2), 0.0);
         assert_eq!(m.cost(1, 100), 0.0);

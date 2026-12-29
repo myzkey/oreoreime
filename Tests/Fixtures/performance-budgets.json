@@ -33,9 +33,9 @@
       "switch-then-convert": {"max": 60, "samples": 6}
     },
     "peakFootprintMegabytes": {
-      "memory-ordinary/ranker": 750,
-      "memory-typed/ranker": 1300,
-      "memory-typed/search": 260
+      "memory-ordinary/ranker": 480,
+      "memory-typed/ranker": 560,
+      "memory-typed/search": 130
     }
   }
 }

@@ -20,13 +20,15 @@ def sha(p):
 
 
 class Scorer:
-    def __init__(self,path,bucketed=True):
+    # Every token needs a probability for each of 8192 characters, so this and
+    # not the size of the model decides how much memory scoring takes.
+    def __init__(self,path,bucketed=True,batch_tokens=1024):
         manifest=json.loads((path/'manifest.json').read_text())
         if manifest.get('status')!='complete' or manifest['pretrained_weights_used'] is not False or manifest['external_engine_assets_used'] is not False:raise ValueError('Complete source-only model required')
         for name in ['best.safetensors','characters.json','config.json']:
             if sha(path/name)!=manifest['artifacts'][name]['sha256']:raise ValueError('Model mismatch')
         self.model=CharacterTransformer(**json.loads((path/'config.json').read_text()))
-        self.bucketed=bucketed
+        self.bucketed=bucketed;self.batch_tokens=batch_tokens
         self.model.load_weights(str(path/'best.safetensors'));self.model.eval()
         self.ids={c:i for i,c in enumerate(json.loads((path/'characters.json').read_text())) if c is not None}
         mx.eval(self.model.parameters())
@@ -50,15 +52,20 @@ class Scorer:
         if self.bucketed:
             indices=sorted(range(len(chunks)),key=lambda i:len(chunks[i]))
             chunks=[chunks[i] for i in indices];owners=[owners[i] for i in indices]
-        for start in range(0,len(chunks),64):
+        def width_of(row):
+            return 1+min(128,8*((len(row)-1+7)//8)) if self.bucketed else 129
+        start=0
+        while start<len(chunks):
             check()
-            batch=chunks[start:start+64]
-            count=len(batch)
-            width=1+min(128,8*((max(len(row) for row in batch)-1+7)//8)) if self.bucketed else 129
+            # Few different shapes: each one is compiled once.
+            rows=64
+            while rows>8 and rows*(max(map(width_of,chunks[start:start+rows]))-1)>self.batch_tokens:rows//=2
+            batch=chunks[start:start+rows];count=len(batch);width=max(map(width_of,batch))
             batch=[row+[0]*(width-len(row)) for row in batch]
-            batch += [[0]*width]*(64-count)
+            batch += [[0]*width]*(rows-count)
             values=self.cost(mx.array(np.asarray(batch,dtype=np.int32)));mx.eval(values)
             for owner,value in zip(owners[start:start+count],values.tolist()):result[owner]+=value
+            start+=count
         return result
 
 

@@ -188,7 +188,10 @@ def main():
     manifest = json.loads((model / 'manifest.json').read_text())
     if manifest['model_source_sha256'] != sha(Path(__file__).with_name('model.py')):
         raise ValueError('Model implementation does not match its training record')
-    scorer = Scorer(model)
+    batch_tokens = config.get('neural_batch_tokens', 1024)
+    if type(batch_tokens) is not int or not 256 <= batch_tokens <= 8192:
+        raise ValueError('Invalid neural batch size')
+    scorer = Scorer(model, batch_tokens=batch_tokens)
     mx.set_cache_limit(config['metal_cache_bytes'])
     orthography = None
     if config['orthography_temperature'] < 1:
