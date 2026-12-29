@@ -75,6 +75,7 @@ public extension CandidatePresenting {
     private var suggestionsSuppressed = false
     private let liveConversion: @MainActor () -> LiveConversionMode
     private let liveDelay: Duration
+    private let clock: LocalClock
     private let shortcutSettings: @MainActor () -> CandidateShortcuts
     private var liveTask: Task<Void, Never>?
     private var liveCandidate: Candidate?
@@ -115,7 +116,8 @@ public extension CandidatePresenting {
     public var cursorUTF16: Int { composer.cursorUTF16 }
     var confirmationPending: Bool { confirmationToken != nil }
 
-    public init(composer: any CompositionEditing, engine: any ConversionEngine, store: (any SessionPolicyStore)?, presenter: any CandidatePresenting, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { true }, liveConversion: @escaping @MainActor () -> LiveConversionMode = { .off }, liveDelay: Duration = .milliseconds(100), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }) {
+    public init(composer: any CompositionEditing, engine: any ConversionEngine, store: (any SessionPolicyStore)?, presenter: any CandidatePresenting, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { true }, liveConversion: @escaping @MainActor () -> LiveConversionMode = { .off }, liveDelay: Duration = .milliseconds(100), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }, clock: LocalClock = .system) {
+        self.clock = clock
         self.composer = SessionComposition(kana: composer); self.engine = engine; self.store = store; self.panel = presenter
         self.automaticSuggestionsEnabled = automaticSuggestionsEnabled
         self.liveConversion = liveConversion; self.liveDelay = liveDelay
@@ -511,7 +513,7 @@ public extension CandidatePresenting {
                 // Without suggestions there is nothing to show for other readings.
                 if request.live, !canSuggest, liveConversion() == .learned,
                    try await store.snapshot().settledChoice(for: request.reading) == nil { return }
-                let service = ConversionService(engine: engine, store: store)
+                let service = ConversionService(engine: engine, store: store, clock: clock)
                 if !request.live, let rest = phrases?.undivided, phrases?.isLast == true {
                     // The focus moved on before the rest had been divided.
                     let following = try? await service.convert(rest.reading).candidates.first
@@ -598,7 +600,7 @@ public extension CandidatePresenting {
     /// reading when all of it was confirmed at once.
     private func confirmations(_ confirmed: [PhraseSelection.Phrase], whole: PhraseSelection?) -> [(CandidateKey, [CandidateKey])] {
         var result: [(CandidateKey, [CandidateKey])] = []
-        if let whole, whole.origin != nil, let key = try? CandidateKey(reading: whole.reading, surface: whole.text) { result.append((key, [])) }
+        if let whole, whole.origin != nil, !confirmed.contains(where: \.key.isMomentary), let key = try? CandidateKey(reading: whole.reading, surface: whole.text) { result.append((key, [])) }
         if confirmed.count > 1 || whole?.origin == nil {
             result += confirmed.filter(\.corrected).map { ($0.key, $0.passedOver) }
         }
@@ -659,7 +661,7 @@ public extension CandidatePresenting {
         }
     }
     private func learn(_ key: CandidateKey, passedOver: [CandidateKey] = [], application: String?, secure: Bool) async {
-        guard !key.isCalculation else { return }
+        guard !key.isMomentary else { return }
         try? await store?.recordConfirmation(key, passedOver: passedOver, application: application, secure: secure)
     }
     /// Only what was offered above the choice counts as passed over: words below

@@ -98,8 +98,3 @@ public enum Calculation {
         }
     }
 }
-
-public extension CandidateKey {
-    /// A calculated value says nothing about how the user writes.
-    var isCalculation: Bool { Calculation.result(of: reading) == surface }
-}
