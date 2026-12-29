@@ -1,6 +1,13 @@
 import AppKit
 import Domain
 
+/// The layout setting, changed while the panel is open; closing restores it.
+@MainActor var panelIsHorizontal = false
+@MainActor extension CandidatePanel {
+    func toggleLayout() { panelIsHorizontal.toggle(); redisplay() }
+    func close() { hide(); panelIsHorizontal = false }
+}
+
 /// Runs the production panel inside disposable AppKit processes. No keyboard
 /// events or input-source changes are sent to the user's applications.
 @MainActor private final class RowRequestAudit: NSObject, NSTableViewDelegate {
@@ -33,7 +40,7 @@ import Domain
         Candidate(key: try CandidateKey(reading: "そしき", surface: "再現候補\($0 + 1)"),
                   span: TextSpan(count: 3), engineRank: $0)
     }
-    let panel = CandidatePanel()
+    let panel = CandidatePanel(appearance: { CandidateAppearance(horizontal: panelIsHorizontal) })
     panel.show(candidates: candidates, selected: 0, reading: "そしき", caret: nil, message: nil)
     guard let window = NSApp.windows.first(where: { $0.identifier?.rawValue == "OreoreIME.Candidates" && $0.isVisible }),
           let content = window.contentView,
@@ -45,10 +52,10 @@ import Domain
     let previousLastRow = table.numberOfRows - 1
     var choices: [Int] = []
     panel.onChoose = { choices.append($0) }
-    defer { panel.hide(); table.delegate = delegate }
+    defer { panel.close(); table.delegate = delegate }
     switch name {
     case "hidden-table":
-        panel.hide()
+        panel.close()
         settlePanel(window)
         guard table.numberOfRows == 0, panel.numberOfRows(in: table) == 0 else {
             throw StabilityFailure("Hidden panel retained \(table.numberOfRows) cached rows after its data source became empty")
@@ -57,7 +64,7 @@ import Domain
         // The row was valid in the last layout. Deliver that delayed delegate
         // request after hiding, as an outstanding AppKit draw may do.
         guard previousLastRow >= 0 else { throw StabilityFailure("No initial rows") }
-        panel.hide()
+        panel.close()
         let view = audit.tableView(table, viewFor: table.tableColumns[0], row: previousLastRow)
         guard view == nil, table.numberOfRows == 0 else {
             throw StabilityFailure("A stale draw returned a cell or the table still retained old rows")
@@ -87,7 +94,7 @@ import Domain
             }
         }
         guard let stale = firstButton() else { throw StabilityFailure("Horizontal candidate unavailable") }
-        if name == "stale-after-reshow" { panel.hide() }
+        if name == "stale-after-reshow" { panel.close() }
         let replacement = name == "stale-replacement" ? Array(candidates.reversed()) : candidates
         panel.show(candidates: replacement, selected: 0, reading: "そしき", caret: nil, message: nil)
         if name == "stale-after-reshow" { panel.toggleLayout() }
@@ -104,7 +111,7 @@ import Domain
             throw StabilityFailure("Empty composition retained a visible or actionable candidate")
         }
     case "repeated-hide":
-        for _ in 0..<10 { panel.hide(); settlePanel(window) }
+        for _ in 0..<10 { panel.close(); settlePanel(window) }
         guard table.numberOfRows == 0, !window.isVisible, !panel.select(0), panel.selectLineIndex(0) == nil else {
             throw StabilityFailure("Repeated hide resurrected cached rows or selection")
         }
@@ -143,7 +150,7 @@ import Domain
                         throw StabilityFailure("Row/selection mismatch for candidate count \(count)")
                     }
                     if count == 17 { panel.toggleLayout(); settlePanel(window); panel.toggleLayout() }
-                    panel.hide()
+                    panel.close()
                     settlePanel(window)
                     guard table.numberOfRows == 0 else { throw StabilityFailure("Hide left cached rows during stress") }
                 }

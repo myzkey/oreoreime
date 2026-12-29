@@ -498,7 +498,8 @@ private struct CandidatePageSnapshot {
         guard !nextPageData.rows.isEmpty, !reading.isEmpty else { hide(); return }
         table.allowsEmptySelection = suggesting || !nextPageData.rows.indices.contains(selection - pageStart)
         generation = UUID()
-        tint.opacity = 1 - appearance().transparency
+        let look = appearance()
+        tint.opacity = 1 - look.transparency; horizontal = look.horizontal
         page = nextPageData
         // Publish one coherent page, then synchronize the table before any
         // frame/column changes can ask AppKit to draw its previous row range.
@@ -765,7 +766,7 @@ private struct CandidatePageSnapshot {
         highlight.move(to: nil, animated: false); highlightedPage = []; poppedEmoji = nil
         shownList = ([], 0); stopTurning()
         panel.orderOut(nil)
-        allCandidates = []; horizontal = false; browsingPage = false
+        allCandidates = []; browsingPage = false
     }
     func selectionMatches(_ index: Int) -> Bool {
         panel.isVisible && selectedIndex == index && (browsingPage || table.selectedRow == index - pageStart)
@@ -774,12 +775,9 @@ private struct CandidatePageSnapshot {
         guard panel.isVisible, !allCandidates.isEmpty else { return }
         let next = min(max(0, pageStart / 8 + delta), (allCandidates.count - 1) / 8) * 8
         guard next != pageStart else { return }
-        pageStart = next; browsingPage = true; displayPage(selection: selectedIndex)
+        pageStart = next; browsingPage = true; redisplay()
     }
-    func toggleLayout() {
-        guard panel.isVisible else { return }
-        horizontal.toggle(); displayPage(selection: selectedIndex)
-    }
+    func redisplay() { if panel.isVisible { displayPage(selection: selectedIndex) } }
     private func rebuildHorizontal() {
         horizontalStack.arrangedSubviews.forEach { horizontalStack.removeArrangedSubview($0); $0.removeFromSuperview() }
         guard horizontal else { return }

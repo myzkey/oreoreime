@@ -32,10 +32,16 @@ import Infrastructure
         #expect(h.client.marked.last?.text == "候補1" && h.client.inserted.isEmpty)
         h.press(36); await h.session.waitForIdle(); #expect(h.client.inserted == ["候補1"])
     }
-    @Test func tabChangesLayoutWithoutMovingOrConfirmingTheSelection() async throws {
+    @Test func tabWalksThroughCandidates() async throws {
         let h = try SessionFixture(); await h.convert()
-        h.press(48); h.press(48)
-        #expect(h.presenter.layoutChanges == 2 && h.session.selected == 0 && h.client.inserted.isEmpty)
+        h.press(48); h.press(48); #expect(h.session.selected == 2 && h.client.inserted.isEmpty)
+        h.press(48, modifiers: .shift); #expect(h.session.selected == 1 && h.client.marked.last?.text == "候補2")
+        h.press(48, modifiers: .shift); h.press(48, modifiers: .shift); #expect(h.session.selected == 19)
+    }
+    @Test func tabEntersSuggestionsAndThenMovesOn() async throws {
+        let h = try SessionFixture(automaticSuggestionsEnabled: { true }); h.type("soshiki"); await h.session.waitForIdle()
+        #expect(h.session.suggesting); h.press(48); #expect(h.session.selecting && h.session.selected == 0)
+        h.press(48); h.press(36); await h.session.waitForIdle(); #expect(h.client.inserted == ["候補2"])
     }
     @Test func clickPreviewsAndOnlyReturnRecordsConfirmation() async throws {
         let h = try SessionFixture(); await h.convert()

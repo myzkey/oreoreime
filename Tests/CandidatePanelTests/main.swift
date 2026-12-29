@@ -22,7 +22,7 @@ struct Check: Codable {
         NSApp.appearance = NSAppearance(named: appearance)
         var transparency = 1.0
         // Geometry checks read the settled frame; motion has its own checks below.
-        let panel = CandidatePanel(reduceMotion: { true }, appearance: { CandidateAppearance(transparency: transparency) })
+        let panel = CandidatePanel(reduceMotion: { true }, appearance: { CandidateAppearance(transparency: transparency, horizontal: panelIsHorizontal) })
         var choices: [Int] = [], pages: [Int] = []
         panel.onChoose = { choices.append($0) }; panel.onPage = { pages.append($0) }
         func check(_ id: String, _ condition: Bool, _ detail: String) {
@@ -45,7 +45,7 @@ struct Check: Codable {
         guard let window = NSApp.windows.first(where: { $0.identifier?.rawValue == "OreoreIME.Candidates" && $0.isVisible }),
               let content = window.contentView,
               let table = descendants(content).compactMap({ $0 as? NSTableView }).first else {
-            check("UI01", false, "Candidate window/table was not created"); panel.hide(); continue
+            check("UI01", false, "Candidate window/table was not created"); panel.close(); continue
         }
         check("UI01", !window.canBecomeKey && !window.canBecomeMain && !window.isKeyWindow,
               "Nonactivating production panel must preserve the client focus")
@@ -102,7 +102,7 @@ struct Check: Codable {
         show(0, Array(candidates.prefix(1)), message: "保存できませんでした")
         check("UI12", descendants(content).compactMap { $0 as? NSTextField }.contains { !$0.isHidden && $0.stringValue == "保存できませんでした" },
               "Persistence/conversion status message is visible")
-        panel.hide(); show(0); let plain = window.frame
+        panel.close(); show(0); let plain = window.frame
         panel.setPhrases(["今日は", "会社に", "行きます"], focus: 1); show(0)
         let bar = descendants(content).compactMap { $0 as? CandidatePhraseBar }.first
         let list = table.enclosingScrollView!
@@ -114,7 +114,7 @@ struct Check: Codable {
         check("UI63", bar?.isHidden == false && bar?.accessibilityValue() as? String == "今日は、会社に、行きます", "Boundaries show while the whole text is being chosen")
         panel.setPhrases((1...30).map { "とても長い文節\($0)" }, focus: 28); show(0)
         check("UI61", bar.map { $0.bounds.contains($0.frames[28]) } == true && window.frame.width <= 490, "A long text keeps the focused phrase in view")
-        panel.setPhrases([], focus: 0); panel.hide(); show(0)
+        panel.setPhrases([], focus: 0); panel.close(); show(0)
         check("UI62", bar?.isHidden == true && window.frame.size == plain.size, "The bar leaves no space behind")
         var undos = 0; panel.onUndo = { undos += 1 }
         panel.setUndoAvailable(true); show(0)
@@ -156,7 +156,7 @@ struct Check: Codable {
         panel.toggleLayout()
         let horizontalButtons = descendants(content).compactMap { $0 as? NSButton }.filter { $0.accessibilityIdentifier().hasPrefix("OreoreIME.candidate.horizontal.") == true }
         check("APPLE03", horizontalButtons.count == 8 && horizontalButtons[0].accessibilityLabel() == "検証候補9" && !window.canBecomeKey,
-              "Tab switches to a horizontal candidate row without taking input focus")
+              "The horizontal row does not take input focus")
         horizontalButtons.last?.performClick(nil)
         check("APPLE04", choices.last == 15 && panel.selectionMatches(15), "Horizontal clicks select the correct global candidate")
         content.layoutSubtreeIfNeeded()
@@ -171,7 +171,7 @@ struct Check: Codable {
             }
         }
         panel.toggleLayout(); show(0)
-        check("APPLE05", table.numberOfRows == 8 && panel.selectionMatches(0), "Tab returns to the vertical list")
+        check("APPLE05", table.numberOfRows == 8 && panel.selectionMatches(0), "The setting returns to the vertical list")
         let screens: [(frame: NSRect, visible: NSRect)] = [
             (NSRect(x: 0, y: 0, width: 1440, height: 900), NSRect(x: 0, y: 30, width: 1440, height: 845)),
             (NSRect(x: -1280, y: -100, width: 1280, height: 1024), NSRect(x: -1280, y: -70, width: 1280, height: 965))
@@ -215,7 +215,7 @@ struct Check: Codable {
         panel.updateCaret(nil);let temporarilyHidden = !window.isVisible
         panel.updateCaret(movedCaret)
         check("UI28",temporarilyHidden && window.isVisible && panel.selectionMatches(0),"Unavailable geometry hides candidates and valid geometry restores the same selection")
-        panel.hide();panel.updateCaret(movedCaret)
+        panel.close();panel.updateCaret(movedCaret)
         check("UI29",!window.isVisible,"A deactivated composition cannot be reopened by a late geometry result")
         let positions:[(CFRange,Int,Int,Int,CFRange?)]=[
             (CFRange(location:10,length:0),3,3,1,CFRange(location:7,length:1)),
@@ -256,7 +256,7 @@ struct Check: Codable {
         for (label, offset, isAbove) in [("above", CGFloat(200), true), ("below", CGFloat(600), false)] {
             guard let screen = NSScreen.screens.first else { continue }
             let caret = NSRect(x: screen.visibleFrame.minX + 140, y: screen.visibleFrame.minY + offset, width: 1, height: 20)
-            panel.hide(); panel.setSuggestionMode(true)
+            panel.close(); panel.setSuggestionMode(true)
             for count in [0, 1, 9, 20, 2, 0, 20] {
                 show(0, Array(candidates.prefix(count)), caret: caret)
                 let correctEdge = isAbove ? window.frame.minY == caret.maxY + 5 : window.frame.maxY == caret.minY - 5
@@ -283,7 +283,7 @@ struct Check: Codable {
         if let screen = NSScreen.screens.first {
             let spacious = NSRect(x: screen.visibleFrame.minX + 140, y: screen.visibleFrame.minY + 500, width: 1, height: 20)
             let limited = NSRect(x: spacious.minX, y: screen.visibleFrame.minY + 185, width: 1, height: 20)
-            panel.hide(); panel.setSuggestionMode(false); show(0, caret: spacious)
+            panel.close(); panel.setSuggestionMode(false); show(0, caret: spacious)
             _ = panel.select(7); panel.updateCaret(limited)
             check("UI42", window.frame.maxY == limited.minY - 5 && screen.visibleFrame.contains(window.frame) && window.frame.height < 246 && panel.selectionMatches(7) && table.rect(ofRow: 7).intersection(table.visibleRect).height >= table.rowHeight - 0.5, "Limited space scrolls whole rows on the same side and keeps keyboard selection visible")
             panel.updateCaret(spacious)
@@ -291,7 +291,7 @@ struct Check: Codable {
             let edge = NSRect(x: spacious.minX, y: screen.visibleFrame.minY + 10, width: 1, height: 20)
             panel.updateCaret(edge)
             check("UI44", window.frame.minY == edge.maxY + 5 && panel.selectionMatches(7), "A caret moved to the physical screen edge can change sides when the original side has no room")
-            panel.hide(); show(0, caret: spacious)
+            panel.close(); show(0, caret: spacious)
             check("UI45", window.frame.maxY == spacious.minY - 5, "A new composition releases the previous side lock")
             panel.setSuggestionMode(true); show(0, caret: spacious); panel.updateCaret(limited)
             table.scrollRowToVisible(7)
@@ -300,7 +300,7 @@ struct Check: Codable {
             check("UI46", manualOffset > 0 && table.visibleRect.minY == manualOffset && table.selectedRow == -1, "Position polling preserves manual scrolling in a clipped passive suggestion list")
             panel.setSuggestionMode(false)
         }
-        panel.hide(); panel.setSuggestionMode(true); show(0)
+        panel.close(); panel.setSuggestionMode(true); show(0)
         func blockButtons(_ root: NSView) -> [NSButton] {
             descendants(root).compactMap { $0 as? NSButton }.filter { $0.accessibilityIdentifier().hasPrefix("OreoreIME.candidate.block.") }
         }
@@ -334,7 +334,7 @@ struct Check: Codable {
         staleHorizontalBlock?.performClick(nil)
         check("BLOCK08", ruleActions.count == rulesBeforeStale, "Detached buttons from an old rendering cannot exclude a new candidate")
         let hiddenButton = blockButtons(content).first { !$0.isHidden }
-        panel.hide(); hiddenButton?.performClick(nil)
+        panel.close(); hiddenButton?.performClick(nil)
         check("BLOCK09", ruleActions.count == rulesBeforeStale && !window.canBecomeKey, "Hidden suggestions reject stale exclusion and preserve input focus")
         let customShortcuts = CandidateShortcuts(block:.init(code:51,modifiers:.shift),undo:.init(code:6,modifiers:[.control,.shift]))
         panel.setShortcuts(customShortcuts); show(0)
@@ -347,11 +347,11 @@ struct Check: Codable {
         let rulesBeforeKeyChange = ruleActions.count
         panel.setShortcuts(.defaults); customMenu?.performActionForItem(at:0)
         check("SHORTCUT04", ruleActions.count == rulesBeforeKeyChange, "Changing shortcuts invalidates actions from an old menu")
-        panel.hide()
+        panel.close()
         check("UI14", !window.isVisible && !panel.selectionMatches(0) && !panel.select(0), "Hidden panel rejects stale selection")
         show(0, reading: "")
         check("UI15", !window.isVisible, "Empty composition never opens a candidate window")
-        panel.hide()
+        panel.close()
         let tint = descendants(content).compactMap { $0 as? CandidateTint }.first
         show(0); let clear = tint?.opacity
         transparency = 0.25; show(0); let partial = tint?.opacity
@@ -381,14 +381,14 @@ struct Check: Codable {
             panel.setUndoAvailable(false); show(0, pool, caret: caret)
             check(horizontal ? "SIZE02" : "SIZE01", excluded == before && window.frame == before, "Excluding and undoing keep the panel's exact frame")
             check(horizontal ? "SIZE04" : "SIZE03", fits && undo != nil && actions != nil && !undo!.frame.intersects(actions!.frame), "Undo shares the footer without covering the count or the menu")
-            panel.hide()
+            panel.close()
         }
         let short = [Candidate(key: try CandidateKey(reading: "あ", surface: "亜"), span: TextSpan(count: 1), engineRank: 0)]
         show(0, short, reading: "あ")
         check("SIZE05", window.frame.width == 176, "A new reading starts from the compact width")
-        panel.hide()
+        panel.close()
         for reduced in [false, true] {
-            let id = reduced ? "REDUCED" : "MOTION", panel = CandidatePanel(reduceMotion: { reduced }, appearance: { CandidateAppearance() })
+            let id = reduced ? "REDUCED" : "MOTION", panel = CandidatePanel(reduceMotion: { reduced }, appearance: { CandidateAppearance(horizontal: panelIsHorizontal) })
             func present(_ selected: Int, _ pool: [Candidate]) {
                 panel.show(candidates: pool, selected: selected, reading: "そしき", caret: nil, message: nil)
             }
@@ -396,7 +396,7 @@ struct Check: Codable {
             guard let window = NSApp.windows.first(where: { $0.identifier?.rawValue == "OreoreIME.Candidates" && $0.isVisible && $0 !== content.window }),
                   let root = window.contentView, let highlight = descendants(root).compactMap({ $0 as? CandidateHighlight }).first,
                   let table = descendants(root).compactMap({ $0 as? NSTableView }).first else {
-                check("\(id)01", false, "Animated panel was not created"); panel.hide(); continue
+                check("\(id)01", false, "Animated panel was not created"); panel.close(); continue
             }
             func aligned(_ row: Int) -> Bool {
                 !highlight.isHidden && highlight.frame == root.convert(table.rect(ofRow: row), from: table).insetBy(dx: 3, dy: 1)
@@ -424,7 +424,7 @@ struct Check: Codable {
                 panel.show(candidates: pool, selected: 0, reading: reading, caret: NSRect(x: visible.minX + 40, y: above ? visible.minY + 30 : visible.maxY - 60, width: 1, height: 18), message: nil)
             }
             for above in [false, true] {
-                panel.hide(); panel.setSuggestionMode(true)
+                panel.close(); panel.setSuggestionMode(true)
                 type([], "そ", above: above); let single = window.frame
                 type(candidates, "そ", above: above)
                 var heights = [window.frame.height], edges = [above ? window.frame.minY : window.frame.maxY]
@@ -439,18 +439,18 @@ struct Check: Codable {
                 check("\(id)12\(above ? "A" : "B")", window.frame.height == full && table.rect(ofRow: 7).intersection(table.visibleRect).height >= table.rowHeight - 0.5, "The settled list shows every row")
                 type([], "そしきか", above: above); settle { window.frame.height == single.height }
                 check("\(id)13\(above ? "A" : "B")", window.frame.height == single.height, "Without candidates the panel lets go of the held size")
-                type(candidates, "そしき", above: above); panel.hide(); type(Array(candidates.prefix(3)), "そ", above: above)
+                type(candidates, "そしき", above: above); panel.close(); type(Array(candidates.prefix(3)), "そ", above: above)
                 check("\(id)14\(above ? "A" : "B")", window.frame.height == single.height + 52, "Closing mid-motion leaves no stale size")
             }
-            panel.setSuggestionMode(false); panel.hide(); present(3, candidates)
+            panel.setSuggestionMode(false); panel.close(); present(3, candidates)
             present(8, candidates)
             check("\(id)06", aligned(0) && !moving(), "Turning a page does not slide across unrelated candidates")
             panel.toggleLayout(); let hiddenHorizontally = highlight.isHidden
             panel.toggleLayout(); panel.setSuggestionMode(true); present(0, candidates)
             check("\(id)07", hiddenHorizontally && highlight.isHidden, "Horizontal and passive lists show no row highlight")
-            panel.setSuggestionMode(false); panel.hide()
+            panel.setSuggestionMode(false); panel.close()
             check("\(id)08", !window.isVisible && highlight.isHidden, "Hiding is immediate")
-            present(0, candidates); panel.hide(); present(0, candidates); settle { window.alphaValue == 1 }
+            present(0, candidates); panel.close(); present(0, candidates); settle { window.alphaValue == 1 }
             check("\(id)09", window.isVisible && window.alphaValue == 1, "Reopening during the fade still ends opaque")
             func farewell() -> NSWindow? { NSApp.windows.first { $0.identifier?.rawValue == "OreoreIME.Farewell" && $0.isVisible } }
             func turning() -> Bool { descendants(root).contains { $0.layer?.animation(forKey: kCATransition) != nil } }
@@ -469,7 +469,7 @@ struct Check: Codable {
             panel.finish(); settle { farewell() == nil }
             check("\(id)19", farewell() == nil && (ghost.map { descendants($0.contentView!).allSatisfy { !($0 is NSImageView) } } ?? true),
                   "The afterglow leaves by itself and keeps no confirmed text")
-            present(0, candidates); panel.hide()
+            present(0, candidates); panel.close()
             check("\(id)20", farewell() == nil, "Cancelling shows no afterglow")
             let faces = try ["絵文字", "😀", "❤️", "1"].enumerated().map {
                 Candidate(key: try CandidateKey(reading: "えもじ", surface: $0.element), span: TextSpan(count: 3), engineRank: $0.offset) }
@@ -495,7 +495,7 @@ struct Check: Codable {
             }
             print("\(id) finish ms: median \(costs.sorted()[10]), max \(costs.max()!)")
             check("\(id)22", costs.sorted()[10] < 8, "Closing with the afterglow stays within half a frame")
-            panel.hide()
+            panel.close()
         }
     }
     return checks
