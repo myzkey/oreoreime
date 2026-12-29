@@ -30,9 +30,12 @@ public struct ConversionService: Sendable {
         // Neither moves what the reading ordinarily converts to.
         let result = Calculation.result(of: normalized).map { [$0] } ?? []
         let made = result.isEmpty ? DateConversion.candidates(for: normalized, clock: clock) : result
-        let momentary = try made.enumerated().map {
-            Candidate(key: try CandidateKey(reading: normalized, surface: $1), span: TextSpan(count: normalized.count), engineRank: 100 + $0)
+        func offered(_ surfaces: [String]) throws -> [Candidate] {
+            try surfaces.enumerated().map {
+                Candidate(key: try CandidateKey(reading: normalized, surface: $1), span: TextSpan(count: normalized.count), engineRank: 100 + $0)
+            }
         }
+        let momentary = try offered(made), faces = try offered(Kaomoji.candidates(for: normalized))
         var pool: [Candidate] = []
         for limit in [30, 60, 100] {
             pool = try await engine.candidates(reading: normalized, limit: limit)
@@ -42,17 +45,18 @@ public struct ConversionService: Sendable {
             pool += remembered
             let ranked = RankingPolicy.rank(pool, snapshot: snapshot)
             if ranked.count >= 9 || limit == 100 {
-                let shown = Self.offering(momentary, at: result.isEmpty ? 3 : 1, in: ranked, snapshot: snapshot)
+                var shown = Self.offering(faces, at: Kaomoji.place(for: normalized), in: ranked, snapshot: snapshot)
+                shown = Self.offering(momentary, at: result.isEmpty ? 3 : 1, in: shown, snapshot: snapshot)
                 return ConversionResult(candidates: shown, policyRevision: snapshot.revision)
             }
         }
         return ConversionResult(candidates: [], policyRevision: snapshot.revision)
     }
     /// Below the ordinary candidates, so that they are only ever chosen on purpose.
-    private static func offering(_ momentary: [Candidate], at index: Int, in ranked: [Candidate], snapshot: PolicySnapshot) -> [Candidate] {
-        guard !momentary.isEmpty else { return ranked }
+    private static func offering(_ extra: [Candidate], at index: Int, in ranked: [Candidate], snapshot: PolicySnapshot) -> [Candidate] {
+        guard !extra.isEmpty else { return ranked }
         let known = Set(ranked.map(\.key))
-        let new = momentary.filter { !known.contains($0.key) && !snapshot.isBlocked($0.key) }
+        let new = extra.filter { !known.contains($0.key) && !snapshot.isBlocked($0.key) }
         func pinned(_ candidate: Candidate) -> Bool { snapshot.rules[candidate.key].map { $0.enabled && $0.kind == .pin } ?? false }
         var result = ranked
         result.insert(contentsOf: new.filter { !pinned($0) }, at: min(index, ranked.count))

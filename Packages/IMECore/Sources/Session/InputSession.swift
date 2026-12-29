@@ -783,10 +783,10 @@ public extension CandidatePresenting {
         try? await store?.recordConfirmation(key, passedOver: passedOver, application: application, secure: secure)
     }
     /// Only what was offered above the choice counts as passed over: words below
-    /// it may never have been seen. An emoji is an extra, not a correction.
+    /// it may never have been seen. A picture is an extra, not a correction.
     private func passedOver() -> [CandidateKey] {
-        guard candidates.indices.contains(selected), !candidates[selected].key.surface.isEmoji else { return [] }
-        return candidates.prefix(min(selected, 8)).map(\.key).filter { !$0.surface.isEmoji }
+        guard candidates.indices.contains(selected), !candidates[selected].key.surface.isPicture else { return [] }
+        return candidates.prefix(min(selected, 8)).map(\.key).filter { !$0.surface.isPicture }
     }
     private func changeRule(_ kind: RuleKind) {
         guard active, selecting, !ruleChangePending, candidates.indices.contains(selected), panel.selectionMatches(selected), let store else { return }

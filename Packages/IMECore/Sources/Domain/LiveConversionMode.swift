@@ -23,7 +23,7 @@ public extension PolicySnapshot {
         guard useLearning, reading.count >= 3 else { return nil }
         let chosen = statistics.values.filter { $0.key.reading == reading && $0.positiveCount > 0 }
         guard chosen.count == 1, let only = chosen.first, only.positiveCount >= 2,
-              !only.key.surface.isEmoji, !isBlocked(only.key) else { return nil }
+              !only.key.surface.isPicture, !isBlocked(only.key) else { return nil }
         return only.key
     }
 }
