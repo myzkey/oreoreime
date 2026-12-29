@@ -22,8 +22,8 @@ public struct InputKey: Sendable {
     var secureInput: Bool { get }
     var caret: CGRect? { get }
     func setMarkedText(_ text: String, cursorUTF16: Int)
-    /// Marked text divided into phrases, one of which is being corrected.
-    func setMarkedText(_ text: String, phrases: [NSRange], focus: Int)
+    /// Marked text divided into phrases, one of which may be being corrected.
+    func setMarkedText(_ text: String, phrases: [NSRange], focus: Int?)
     func insertText(_ text: String)
     /// The caret or selection in the client's document, or nil when it cannot tell.
     var selectedRange: NSRange? { get }
@@ -37,8 +37,8 @@ public extension SessionClient {
     var markedRange: NSRange? { nil }
     func text(in range: NSRange) -> String? { nil }
     func replace(_ range: NSRange, withMarkedText text: String, cursorUTF16: Int) {}
-    func setMarkedText(_ text: String, phrases: [NSRange], focus: Int) {
-        setMarkedText(text, cursorUTF16: phrases[focus].location)
+    func setMarkedText(_ text: String, phrases: [NSRange], focus: Int?) {
+        setMarkedText(text, cursorUTF16: focus.map { phrases[$0].location } ?? text.utf16.count)
     }
 }
 
@@ -48,8 +48,9 @@ public extension SessionClient {
     var onRule: ((Candidate.ID, RuleKind) -> Void)? { get set }
     var onUndo: (() -> Void)? { get set }
     func setSuggestionMode(_ suggesting: Bool)
-    /// The phrases of the text being converted and the one its candidates replace.
-    func setPhrases(_ phrases: [String], focus: Int)
+    /// The phrases of the text being converted, and the one its candidates
+    /// replace unless they replace all of it.
+    func setPhrases(_ phrases: [String], focus: Int?)
     func setUndoAvailable(_ available: Bool)
     func show(candidates: [Candidate], selected: Int, reading: String, caret: CGRect?, message: String?)
     func hide()
@@ -64,7 +65,7 @@ public extension SessionClient {
 
 public extension CandidatePresenting {
     func setSuggestionMode(_ suggesting: Bool) {}
-    func setPhrases(_ phrases: [String], focus: Int) {}
+    func setPhrases(_ phrases: [String], focus: Int?) {}
     func scrollPage(_ delta: Int) {}
     func toggleLayout() {}
     func finish() { hide() }
@@ -389,10 +390,26 @@ public extension CandidatePresenting {
         return liveText ?? literal
     }
     private var markedPhrases: PhraseSelection? { currentClient?.secureInput == false && chosenText != nil ? phrases : nil }
+    /// Boundaries show as soon as a sentence is converted, not only while they
+    /// are being moved.
+    private var shownPhrases: (texts: [String], focus: Int?)? {
+        if let phrases = markedPhrases { return (phrases.phrases.map(\.key.surface), phrases.focus) }
+        guard currentClient?.secureInput == false, selecting, candidates.indices.contains(selected),
+              candidates.contains(where: { $0.phrases.count > 1 }) else { return nil }
+        let candidate = candidates[selected]
+        return (candidate.phrases.isEmpty ? [candidate.key.surface] : candidate.phrases.map(\.surface), nil)
+    }
     public var markedCursorUTF16: Int { markedPhrases.map { $0.ranges[$0.focus].location } ?? literalCursorUTF16 }
     private var literalCursorUTF16: Int { markedText == literal && !resized ? composer.cursorUTF16 : markedText.utf16.count }
     private func updateMarked(_ client: any SessionClient) {
-        if let phrases = markedPhrases { client.setMarkedText(phrases.text, phrases: phrases.ranges, focus: phrases.focus) }
+        if let shown = shownPhrases, shown.texts.count > 1 || shown.focus != nil {
+            var start = 0
+            let ranges = shown.texts.map { text in
+                defer { start += text.utf16.count }
+                return NSRange(location: start, length: text.utf16.count)
+            }
+            client.setMarkedText(shown.texts.joined(), phrases: ranges, focus: shown.focus)
+        }
         else { client.setMarkedText(markedText, cursorUTF16: markedCursorUTF16) }
     }
     private func scheduleLive() {
@@ -663,7 +680,7 @@ public extension CandidatePresenting {
         panel.setShortcuts(shortcutSettings())
         if selecting, let client = currentClient { updateMarked(client) }
         panel.setUndoAvailable(ruleUndoRevision != nil && !ruleChangePending)
-        panel.setPhrases(markedPhrases?.phrases.map(\.key.surface) ?? [], focus: markedPhrases?.focus ?? 0)
+        panel.setPhrases(shownPhrases?.texts ?? [], focus: shownPhrases?.focus)
         panel.show(candidates: candidates, selected: selected, reading: literal, caret: currentClient?.caret, message: message)
     }
     private func perform(_ operation: @escaping @MainActor (InputSession) async -> Void) {
