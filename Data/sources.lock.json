@@ -53,5 +53,15 @@
     "license": "Unicode-3.0",
     "license_url": "https://raw.githubusercontent.com/unicode-org/cldr/release-48/LICENSE",
     "role": "Japanese emoji names and keywords, converted to hiragana readings in Data/emoji.tsv"
+  },
+  "postal_codes": {
+    "id": "japan-post-utf-ken-all",
+    "revision": "2026-12-22",
+    "url": "https://www.post.japanpost.jp/service/search/zipcode/download/utf/zip/utf_ken_all.zip",
+    "sha256": "814d70ebebab69d4c62fd03f5ec04e113716310fa9d04ec73c9172a639f13376",
+    "bytes": 2034107,
+    "license": "Japan Post claims no copyright in the postal code data and allows free distribution",
+    "license_url": "https://www.post.japanpost.jp/zipcode/dl/utf-readme.html",
+    "role": "postal codes and their addresses in Data/postal-codes.tsv; replaced monthly at the same URL"
   }
 }

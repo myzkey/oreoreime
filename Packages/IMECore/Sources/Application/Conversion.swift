@@ -13,8 +13,9 @@ public struct ConversionService: Sendable {
     public let engine: any ConversionEngine
     public let store: any PolicySnapshotReading
     private let clock: LocalClock
-    public init(engine: any ConversionEngine, store: any PolicySnapshotReading, clock: LocalClock = .system) {
-        self.engine = engine; self.store = store; self.clock = clock
+    private let addresses: (any AddressLookup)?
+    public init(engine: any ConversionEngine, store: any PolicySnapshotReading, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil) {
+        self.engine = engine; self.store = store; self.clock = clock; self.addresses = addresses
     }
     public func convert(_ reading: String) async throws -> ConversionResult {
         let normalized = try CandidateKey(reading: reading, surface: reading).reading
@@ -29,7 +30,9 @@ public struct ConversionService: Sendable {
         } : []
         // Neither moves what the reading ordinarily converts to.
         let result = Calculation.result(of: normalized).map { [$0] } ?? []
-        let made = result.isEmpty ? DateConversion.candidates(for: normalized, clock: clock) : result
+        let found = result.isEmpty ? PostalCode.digits(of: normalized).flatMap { addresses?.addresses(postalCode: $0) } ?? [] : []
+        let direct = result + found
+        let made = direct.isEmpty ? DateConversion.candidates(for: normalized, clock: clock) : direct
         func offered(_ surfaces: [String]) throws -> [Candidate] {
             try surfaces.enumerated().map {
                 Candidate(key: try CandidateKey(reading: normalized, surface: $1), span: TextSpan(count: normalized.count), engineRank: 100 + $0)
@@ -46,7 +49,7 @@ public struct ConversionService: Sendable {
             let ranked = RankingPolicy.rank(pool, snapshot: snapshot)
             if ranked.count >= 9 || limit == 100 {
                 var shown = Self.offering(faces, at: Kaomoji.place(for: normalized), in: ranked, snapshot: snapshot)
-                shown = Self.offering(momentary, at: result.isEmpty ? 3 : 1, in: shown, snapshot: snapshot)
+                shown = Self.offering(momentary, at: direct.isEmpty ? 3 : 1, in: shown, snapshot: snapshot)
                 return ConversionResult(candidates: shown, policyRevision: snapshot.revision)
             }
         }

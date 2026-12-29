@@ -21,6 +21,11 @@ public extension CompositionEditing {
     var typedText: String { text }
 }
 
+/// Addresses for a postal code of seven digits; none when it is not in use.
+public protocol AddressLookup: Sendable {
+    func addresses(postalCode: String) -> [String]
+}
+
 /// Conversion can read policy but cannot mutate rules or learning preferences.
 public protocol PolicySnapshotReading: Sendable {
     func snapshot() async throws -> PolicySnapshot
