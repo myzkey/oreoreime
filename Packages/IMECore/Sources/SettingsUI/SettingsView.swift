@@ -5,7 +5,7 @@ import Domain
 import SettingsFeature
 
 public enum SettingsSection: String, CaseIterable, Identifiable {
-    case privacy, typing, appearance, dictionary, rules, learning, history, updates
+    case privacy, typing, appearance, dictionary, rules, learning, history, backup, updates
     public var id: Self { self }
     var title: String {
         switch self {
@@ -16,6 +16,7 @@ public enum SettingsSection: String, CaseIterable, Identifiable {
         case .privacy: "入力とショートカット"
         case .typing: "ローマ字と記号"
         case .appearance: "見た目"
+        case .backup: "バックアップ"
         case .updates: "アップデート"
         }
     }
@@ -28,6 +29,7 @@ public enum SettingsSection: String, CaseIterable, Identifiable {
         case .privacy: "keyboard"
         case .typing: "character.cursor.ibeam"
         case .appearance: "circle.lefthalf.filled"
+        case .backup: "externaldrive"
         case .updates: "arrow.triangle.2.circlepath"
         }
     }
@@ -40,6 +42,7 @@ public enum SettingsSection: String, CaseIterable, Identifiable {
         case .privacy: .teal
         case .typing: .cyan
         case .appearance: .pink
+        case .backup: .green
         case .updates: .indigo
         }
     }
@@ -52,6 +55,7 @@ public enum SettingsSection: String, CaseIterable, Identifiable {
         case .privacy: "入力操作と、データの保存について。"
         case .typing: "キーを打ったときに出るかなと記号を選びます。"
         case .appearance: "候補パネルの透け具合・並べ方・動きを選びます。"
+        case .backup: "辞書・ルール・設定を書き出し、あとから復元します。"
         case .updates: "更新をダウンロードし、都合のよいときに適用します。"
         }
     }
@@ -70,12 +74,16 @@ public struct SettingsResources {
     public let positionPermissionGranted: (@MainActor () -> Bool)?
     public let selectApplications: (@MainActor () async -> [String]?)?
     public let selectDictionary: (@MainActor () async -> URL?)?
-    public init(storageURL: URL, licensesURL: URL?, versionLabel: String, selectApplications: (@MainActor () async -> [String]?)? = nil, openPositionPermission: (@MainActor () -> Void)? = nil,positionPermissionGranted: (@MainActor () -> Bool)? = nil, selectDictionary: (@MainActor () async -> URL?)? = nil) {
+    public let selectBackup: (@MainActor () async -> URL?)?
+    public let selectBackupDestination: (@MainActor () async -> URL?)?
+    public init(storageURL: URL, licensesURL: URL?, versionLabel: String, selectApplications: (@MainActor () async -> [String]?)? = nil, openPositionPermission: (@MainActor () -> Void)? = nil,positionPermissionGranted: (@MainActor () -> Bool)? = nil, selectDictionary: (@MainActor () async -> URL?)? = nil,
+                selectBackup: (@MainActor () async -> URL?)? = nil, selectBackupDestination: (@MainActor () async -> URL?)? = nil) {
         self.storageURL = storageURL; self.licensesURL = licensesURL; self.versionLabel = versionLabel
         self.positionPermissionGranted = positionPermissionGranted
         self.openPositionPermission = openPositionPermission
         self.selectApplications = selectApplications
         self.selectDictionary = selectDictionary
+        self.selectBackup = selectBackup; self.selectBackupDestination = selectBackupDestination
     }
 }
 
@@ -156,6 +164,7 @@ public struct SettingsView: View {
                     case .privacy: help
                     case .typing: RomanTableView()
                     case .appearance: appearanceView
+                    case .backup: BackupView(model: model, resources: resources)
                     case .updates: updateView
                     }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

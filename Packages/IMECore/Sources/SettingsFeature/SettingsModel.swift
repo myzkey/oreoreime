@@ -54,7 +54,11 @@ public struct LearningHistoryEntry: Identifiable {
     @Published public private(set) var statusIsError = false
     @Published public private(set) var busy = false
     @Published public private(set) var canUndoRule = false
-    public init(store: (any SettingsStore)?) { self.store = store }
+    @Published public private(set) var backupPreview: BackupPreview?
+    @Published public private(set) var backupError = ""
+    @Published public var restoreOptions = RestoreOptions()
+    private let preferences: UserDefaults
+    public init(store: (any SettingsStore)?, preferences: UserDefaults = .standard) { self.store = store; self.preferences = preferences }
     public var available: Bool { store != nil }
     public var learningDirty: Bool { learningDraft != persistedLearning }
     public var applicationIDs: [String] {
@@ -146,6 +150,63 @@ public struct LearningHistoryEntry: Identifiable {
             status = "\(imported.added)件を取り込みました（登録済み\(imported.skipped)件をスキップ\(updated)）"
         }
         return saved
+    }
+    public func exportBackup(to url: URL, includingLearning: Bool) async {
+        guard let store, !busy else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            let data = try Backup.encode(try await store.settingsSnapshot(), preferences: preferences, includingLearning: includingLearning)
+            try await Task.detached(priority: .userInitiated) {
+                try data.write(to: url, options: .atomic)
+                // Personal words: only for the owner, like the database itself.
+                try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+            }.value
+            status = "バックアップを書き出しました"; statusIsError = false
+        } catch { status = "書き出せませんでした。別の保存先を選んでください。"; statusIsError = true }
+    }
+    public func dismissBackupError() { backupError = "" }
+    public func cancelRestore() { if !busy { backupPreview = nil } }
+    public func prepareRestore(from url: URL) async {
+        guard available, !busy else { return }
+        busy = true
+        defer { busy = false }
+        backupError = ""; backupPreview = nil
+        do {
+            let backup = try await Task.detached(priority: .userInitiated) { try Backup.read(url) }.value
+            guard await refresh() == .applied else { backupError = "保存済みのデータを確認できませんでした。もう一度お試しください。"; return }
+            status = ""; statusIsError = false; restoreOptions = RestoreOptions()
+            backupPreview = BackupPreview(fileName: url.lastPathComponent, backup: backup)
+        } catch let error as BackupError { backupError = error.localizedDescription }
+        catch { backupError = "ファイルを読み込めませんでした。アクセスできるファイルを選び直してください。" }
+    }
+    /// The backup compared with what is stored now.
+    public var restoreCounts: (entries: RestoreCount, rules: RestoreCount, history: RestoreCount) {
+        guard let backup = backupPreview?.backup else { let none = RestoreCount(added: 0, same: 0, conflicting: 0); return (none, none, none) }
+        func count<Value>(_ incoming: [Value], _ compare: (Value) -> Bool?) -> RestoreCount {
+            let found = incoming.map(compare)
+            return RestoreCount(added: found.count { $0 == nil }, same: found.count { $0 == true }, conflicting: found.count { $0 == false })
+        }
+        let annotations = Dictionary(uniqueKeysWithValues: snapshot.dictionary.map { ($0.key, $0.annotation) })
+        return (count(backup.entries) { entry in annotations[entry.key].map { $0 == entry.annotation } },
+                count(backup.rules) { rule in snapshot.rules[rule.key].map { $0.kind == rule.kind && $0.weight == rule.weight && $0.enabled == rule.enabled } },
+                count(backup.statistics ?? []) { incoming in snapshot.statistics[incoming.key].map { $0.positiveCount == incoming.positiveCount } })
+    }
+    /// Replacing removes what is here now, so it has to be confirmed.
+    @discardableResult public func restoreBackup(confirmed: Bool = false) async -> Bool {
+        guard let backup = backupPreview?.backup else { return false }
+        let options = restoreOptions
+        guard !options.replacing || confirmed else { return false }
+        let restored = await perform { store in
+            let learning = options.settings ? backup.settings.learning(over: try await store.settingsSnapshot()) : nil
+            try await store.restore(RestoreRequest(entries: backup.entries, rules: backup.rules, statistics: options.learning ? backup.statistics : nil,
+                learning: learning, replacing: options.replacing, preferringIncoming: options.preferringBackup))
+        }
+        guard restored else { return false }
+        if options.settings { backup.settings.apply(to: preferences, replacing: options.replacing); applyLearning(persistedLearning) }
+        clearRuleDraft(); clearDictionaryDraft()
+        backupPreview = nil; status = "バックアップから復元しました"
+        return true
     }
     public var filteredHistory: [LearningHistoryEntry] {
         let query = historySearch.trimmingCharacters(in: .whitespacesAndNewlines)

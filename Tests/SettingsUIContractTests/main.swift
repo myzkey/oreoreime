@@ -81,6 +81,7 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
             .deletingLastPathComponent().appendingPathComponent("Fixtures/apple-user-dictionary.plist")
         var selectedDictionaryURL: URL? = appleFixture
         var dictionarySelections = 0
+        let backupURL = dir.appendingPathComponent("backup.json")
         func check(_ id: String, _ passed: Bool, _ detail: String) {
             checks.append(Check(id: id, appearance: appearance.rawValue, passed: passed, detail: detail))
             if !passed || (Int(id.dropFirst(5)) ?? 0) >= 45 {
@@ -90,7 +91,7 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         func present(_ section: SettingsSection, model: SettingsModel, updates: UpdateModel? = nil) -> NSWindow {
             let window = NSWindow(contentRect: NSRect(x: 150, y: 150, width: 900, height: 760), styleMask: [.titled, .closable], backing: .buffered, defer: false)
             window.title = "OreoreIME settings UI tests"; window.isReleasedWhenClosed = false
-            window.contentView = NSHostingView(rootView: SettingsView(model: model, resources: SettingsResources(storageURL: dir.appendingPathComponent("test.sqlite3"), licensesURL: nil, versionLabel: "Test", selectApplications: { ["test.selected-app"] }, selectDictionary: { dictionarySelections += 1; return selectedDictionaryURL }), initialSection: section, updates: updates))
+            window.contentView = NSHostingView(rootView: SettingsView(model: model, resources: SettingsResources(storageURL: dir.appendingPathComponent("test.sqlite3"), licensesURL: nil, versionLabel: "Test", selectApplications: { ["test.selected-app"] }, selectDictionary: { dictionarySelections += 1; return selectedDictionaryURL }, selectBackup: { backupURL }, selectBackupDestination: { backupURL }), initialSection: section, updates: updates))
             window.makeKeyAndOrderFront(nil); NSApp.activate(); window.contentView?.layoutSubtreeIfNeeded(); window.displayIfNeeded()
             // Query only this test process. This initializes SwiftUI's lazy AX
             // bridge without requesting permissions or accessing another app.
@@ -302,6 +303,27 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
             if let value { UserDefaults.standard.set(value, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) }
         }
         dismiss(looksWindow)
+        try await store.saveEntry(existingAppleWord); await model.reload()
+        let backupWindow = present(.backup, model: model); await settle()
+        let exported = press("settings.backup.export"); let written = await wait { !model.busy && FileManager.default.fileExists(atPath: backupURL.path) }
+        try await store.removeEntry(existingAppleWord.id); await model.reload()
+        let chosen = press("settings.backup.restore"); let shown = await wait { !model.busy && model.backupPreview != nil && node("settings.backup.confirm") != nil }
+        check("SETUI61", exported && written && chosen && shown && model.restoreCounts.entries.added == 1 && node("settings.backup.history") == nil && model.snapshot.dictionary.isEmpty,
+              "A backup is written, and choosing it shows what would change before anything does")
+        model.restoreOptions.settings = false; await settle()
+        if let content = (backupWindow.attachedSheet ?? backupWindow).contentView, let bitmap = content.bitmapImageRepForCachingDisplay(in: content.bounds) {
+            content.cacheDisplay(in: content.bounds, to: bitmap)
+            try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: CommandLine.arguments[CommandLine.arguments.firstIndex(of: "--output")! + 1])
+                .deletingLastPathComponent().appendingPathComponent("settings-ui-tests/backup-\(appearance.rawValue).png"))
+        }
+        let restored = press("settings.backup.confirm"); let finished = await wait { model.backupPreview == nil && model.snapshot.dictionary.count == 1 }
+        check("SETUI62", restored && finished && model.snapshot.dictionary.first?.annotation == existingAppleWord.annotation, "Restoring brings the word back with its annotation")
+        try Data("{}".utf8).write(to: backupURL); _ = press("settings.backup.restore")
+        let refusedBackup = await wait { node("settings.backup.error-close") != nil }; let closedBackupError = press("settings.backup.error-close"); await settle()
+        check("SETUI63", refusedBackup && closedBackupError && model.backupError.isEmpty && model.snapshot.dictionary.count == 1, "A damaged backup is refused and changes nothing")
+        dismiss(backupWindow)
+        for entry in model.snapshot.dictionary { try await store.removeEntry(entry.id) }
+        await model.reload()
         let oldTable = UserDefaults.standard.object(forKey: RomanTable.preferenceKey)
         UserDefaults.standard.removeObject(forKey: RomanTable.preferenceKey)
         func table() -> RomanTable { RomanTable.decode(UserDefaults.standard.string(forKey: RomanTable.preferenceKey)) }
