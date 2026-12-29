@@ -80,6 +80,15 @@ class NeuralContractTests(unittest.TestCase):
             b=scorer.scores(['かき','あいう','うえ'])[1]
             self.assertAlmostEqual(a,b,places=4)
             self.assertEqual(scorer.scores([]),[])
+            # Batches shrink as texts get longer; costs stay the same.
+            texts=['あいうえおかきく'[i%8:]*(1+i%40) for i in range(150)]
+            shapes=[];cost=scorer.cost
+            scorer.cost=lambda batch:(shapes.append(batch.shape),cost(batch))[1]
+            small=scorer.scores(texts)
+            self.assertTrue(all(rows*(width-1)<=1024 or rows==8 for rows,width in shapes))
+            self.assertLess(len(set(shapes)),20)
+            scorer.batch_tokens=1<<20
+            for one,other in zip(small,scorer.scores(texts)):self.assertAlmostEqual(one,other,delta=1e-4*max(1,abs(other)))
             (root/'characters.json').write_text('[]')
             with self.assertRaisesRegex(ValueError,'Model mismatch'):self.scoring.Scorer(root)
 

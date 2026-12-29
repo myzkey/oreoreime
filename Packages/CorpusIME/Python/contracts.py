@@ -2,6 +2,7 @@
 import hashlib
 import json
 from pathlib import Path
+import re
 import struct
 
 
@@ -9,10 +10,22 @@ def sha(path):
     with path.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
 
 
+def vocabulary_hash(path,size):
+    """Hash of the first SIZE words as they are written in a file of their own, or
+    None for a file that is written in another way or has fewer."""
+    # Hundreds of thousands of strings would leave the interpreter holding over
+    # 100 MB for good, so the words are counted in the file and not read.
+    written=path.read_bytes()
+    words=re.match(rb'\[(?:(?:, )?+"[^"\\]*+(?:\\.[^"\\]*+)*+"){%d}+'%size,written)
+    if words is None:return None
+    digest=hashlib.sha256(memoryview(written)[:words.end()]);digest.update(b']\n')
+    return digest.hexdigest()
+
+
 def validate_word_ids(options):
     if '--dictionary' not in options:raise ValueError('Dictionary argument required')
     dictionary=Path(options[options.index('--dictionary')+1])
-    vocabulary=json.loads((dictionary/'vocabulary.json').read_text())
+    path_of_words=dictionary/'vocabulary.json';known={};vocabulary=None
     for flag in ['--word-model','--content-word-model','--semantic-model']:
         if flag not in options:continue
         path=Path(options[options.index(flag)+1])
@@ -21,6 +34,10 @@ def validate_word_ids(options):
         magic=b'ORESEM7\0' if flag=='--semantic-model' else b'OREWORD5'
         if len(header)!=16 or header[:8]!=magic:raise ValueError('Word model header mismatch')
         size=struct.unpack_from('<I',header,8)[0]
+        if size not in known:known[size]=vocabulary_hash(path_of_words,size)
+        if known[size]==manifest['vocabulary_sha256']:continue
+        # The same words may be written in another way.
+        if vocabulary is None:vocabulary=json.loads(path_of_words.read_text())
         if size>len(vocabulary):raise ValueError('Word model vocabulary exceeds dictionary')
         encoded=(json.dumps(vocabulary[:size],ensure_ascii=False)+'\n').encode()
         if hashlib.sha256(encoded).hexdigest()!=manifest['vocabulary_sha256']:

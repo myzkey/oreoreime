@@ -27,7 +27,7 @@
   "neural_limit": 128,
   "orthography_temperature": 0.93,
   "orthography_mode": "lemma",
-  "metal_cache_bytes": 134217728,
+  "metal_cache_bytes": 67108864,
   "dictionary": "build/data/engine/dictionary",
   "model": "build/data/engine/neural",
   "orthography_model": "build/data/engine/orthography",
