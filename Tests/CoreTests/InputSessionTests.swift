@@ -40,6 +40,21 @@ import Infrastructure
         h.presenter.onRule?(old.id, .block); await h.session.waitForIdle()
         #expect(await h.store.rules() == before)
     }
+    @Test func onlyWordsAboveTheChoiceArePassedOver() async throws {
+        let h = try SessionFixture(); await h.convert()
+        let shown = h.session.candidates.map(\.key)
+        h.press(125); h.press(125); h.press(36); await h.session.waitForIdle()
+        #expect(await h.store.passedOver == [Array(shown.prefix(2))])
+        await h.convert(); h.press(125); h.press(53); h.press(53); await h.session.waitForIdle()
+        #expect(await h.store.passedOver.count == 1)
+    }
+    @Test func onlyConfirmingACandidateFinishesThePanel() async throws {
+        let h = try SessionFixture(); await h.convert()
+        h.press(53); #expect(h.presenter.finishes == 0 && !h.presenter.visible)
+        h.press(53); await h.convert()
+        h.press(36); await h.session.waitForIdle()
+        #expect(h.presenter.finishes == 1 && !h.presenter.visible && h.client.inserted.count == 1)
+    }
     @Test func confirmationWaitsForCandidateRuleWriteToFinish() async throws {
         let h = try SessionFixture(); await h.convert()
         let nextRead = await h.store.reads + 1

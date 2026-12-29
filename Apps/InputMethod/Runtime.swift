@@ -97,8 +97,9 @@ enum InputPreference: String {
         if let section { settingsNavigation.section = section }
         if settings == nil {
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 940, height: 780),
-                                  styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
+                                  styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
             window.title = "OreoreIME 設定"
+            window.titleVisibility = .hidden; window.titlebarAppearsTransparent = true
             window.identifier = NSUserInterfaceItemIdentifier("OreoreIMESettings")
             window.minSize = NSSize(width: 780, height: 590)
             let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.1"

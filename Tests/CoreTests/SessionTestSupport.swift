@@ -43,6 +43,8 @@ import Infrastructure
         self.message = message; self.caret = caret; visible = !reading.isEmpty; shows += 1
     }
     func hide() { visible = false }
+    var finishes = 0
+    func finish() { finishes += 1; hide() }
     func selectionMatches(_ index: Int) -> Bool { visible && !mismatch && selected == index }
     func selectLineIndex(_ line: Int) -> Int? {
         let index = pageStart + line
@@ -101,8 +103,10 @@ actor SessionStore: SessionPolicyStore {
         guard let previous else { throw StorageError.nothingToUndo }
         value.rules = previous; value.revision += 1; self.previous = nil
     }
-    func recordConfirmation(_ key: CandidateKey, application: String?, secure: Bool) throws {
+    private(set) var passedOver: [[CandidateKey]] = []
+    func recordConfirmation(_ key: CandidateKey, passedOver: [CandidateKey], application: String?, secure: Bool) throws {
         if failLearning { throw TestFailure.store }
+        self.passedOver.append(passedOver)
         confirmations.append(Confirmation(key: key, app: application, secure: secure))
     }
     func rules() -> [CandidateKey: CandidateRule] { value.rules }

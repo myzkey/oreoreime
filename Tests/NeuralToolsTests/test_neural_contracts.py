@@ -95,6 +95,16 @@ class NeuralContractTests(unittest.TestCase):
         bracket=runtime.merge_symbols(['「','【','other'],'「',['「','『','【'],0)
         self.assertEqual(bracket,['「','『','【','other'])
 
+    def test_emoji_follow_the_first_words_and_appear_once(self):
+        runtime=load('worker.py')
+        words=[f'word-{i}' for i in range(30)]
+        self.assertEqual(runtime.merge_emoji(words,[]),words)
+        plan=[[5,'🐱'],[5,'🐈'],[20,'🐾']]
+        result=runtime.merge_emoji([*words[:9],'🐱',*words[9:]],plan)
+        self.assertEqual(result,[*words[:5],'🐱','🐈',*words[5:20],'🐾',*words[20:]])
+        self.assertEqual(runtime.merge_emoji(['猫'],plan),['猫','🐱','🐈','🐾'])
+        self.assertEqual(len(runtime.merge_emoji([f'w{i}' for i in range(100)],plan)),100)
+
     def test_neural_limit_scores_only_the_best_and_estimates_the_rest(self):
         runtime=load('worker.py')
         class Recorder:

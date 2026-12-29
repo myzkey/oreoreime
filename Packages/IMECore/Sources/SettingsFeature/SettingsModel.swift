@@ -11,6 +11,7 @@ public enum LearningHistorySort: String, CaseIterable, Identifiable {
 public struct LearningHistoryEntry: Identifiable {
     public let key: CandidateKey
     public let positiveCount: Int
+    public let negativeCount: Int
     public var id: CandidateKey { key }
 }
 
@@ -21,6 +22,7 @@ public struct LearningHistoryEntry: Identifiable {
     private struct LearningDraft: Equatable {
         var enabled = false
         var useSaved = true
+        var everywhere = false
         var applications = ""
     }
     private var reloadGeneration: UInt64 = 0
@@ -45,6 +47,7 @@ public struct LearningHistoryEntry: Identifiable {
     @Published public var learning = false
     @Published public var useLearning = true
     @Published public var applications = ""
+    @Published public var learnsEverywhere = false
     @Published public private(set) var status = ""
     @Published public private(set) var statusIsError = false
     @Published public private(set) var busy = false
@@ -120,16 +123,16 @@ public struct LearningHistoryEntry: Identifiable {
         }.sorted {
             if historySort == .count, $0.positiveCount != $1.positiveCount { return $0.positiveCount > $1.positiveCount }
             return ($0.key.reading, $0.key.surface) < ($1.key.reading, $1.key.surface)
-        }.map { LearningHistoryEntry(key: $0.key, positiveCount: $0.positiveCount) }
+        }.map { LearningHistoryEntry(key: $0.key, positiveCount: $0.positiveCount, negativeCount: $0.negativeCount) }
     }
     @discardableResult public func reload() async -> Bool {
         await refresh() == .applied
     }
     private var learningDraft: LearningDraft {
-        LearningDraft(enabled: learning, useSaved: useLearning, applications: applications)
+        LearningDraft(enabled: learning, useSaved: useLearning, everywhere: learnsEverywhere, applications: applications)
     }
     private func applyLearning(_ draft: LearningDraft) {
-        learning = draft.enabled; useLearning = draft.useSaved; applications = draft.applications
+        learning = draft.enabled; useLearning = draft.useSaved; learnsEverywhere = draft.everywhere; applications = draft.applications
     }
     private func refresh() async -> ReloadResult {
         reloadGeneration &+= 1
@@ -141,7 +144,7 @@ public struct LearningHistoryEntry: Identifiable {
             let edited = learningDraft != persistedLearning
             snapshot = value.policy
             canUndoRule = value.canUndoRule
-            persistedLearning = LearningDraft(enabled: value.learningEnabled, useSaved: value.policy.useLearning,
+            persistedLearning = LearningDraft(enabled: value.learningEnabled, useSaved: value.policy.useLearning, everywhere: value.learnsEverywhere,
                 applications: value.allowedApplications.sorted().joined(separator: "\n"))
             if !edited { applyLearning(persistedLearning) }
             return .applied
@@ -191,9 +194,9 @@ public struct LearningHistoryEntry: Identifiable {
     @discardableResult public func saveLearning() async -> Bool {
         let submitted = learningDraft
         let allowed = Set(applications.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty })
-        let result = await perform { try await $0.setLearning(enabled: submitted.enabled, applications: allowed, useSaved: submitted.useSaved) }
+        let result = await perform { try await $0.setLearning(enabled: submitted.enabled, applications: allowed, everywhere: submitted.everywhere, useSaved: submitted.useSaved) }
         if result, learningDraft == submitted {
-            let saved = LearningDraft(enabled: submitted.enabled, useSaved: submitted.useSaved, applications: allowed.sorted().joined(separator: "\n"))
+            let saved = LearningDraft(enabled: submitted.enabled, useSaved: submitted.useSaved, everywhere: submitted.everywhere, applications: allowed.sorted().joined(separator: "\n"))
             persistedLearning = saved; applyLearning(saved)
         }
         return result

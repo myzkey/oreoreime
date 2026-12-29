@@ -118,6 +118,7 @@ func romanComposerLongVowels(input: String, expected: String) {
 @Test func learningGatesAndIndependentReset() async throws {
     let (store, dir) = try temporaryStore(); defer { try? FileManager.default.removeItem(at: dir) }
     let selected = try key("組織")
+    try await store.setLearning(enabled: false, applications: [], everywhere: true, useSaved: true)
     try await store.recordConfirmation(selected, application: "allowed", secure: false)
     #expect(await store.snapshot().statistics.isEmpty)
     try await store.setLearning(enabled: true, applications: ["allowed"], useSaved: true)

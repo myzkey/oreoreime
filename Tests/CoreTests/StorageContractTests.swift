@@ -5,11 +5,11 @@ import Domain
 import Infrastructure
 
 @Suite("SQLite保存・学習・復旧") struct StorageContractTests {
-    @Test func freshDatabaseHasPrivatePermissionsAndLearningOff() async throws {
+    @Test func freshDatabaseHasPrivatePermissionsAndLearningOnEverywhere() async throws {
         try await withTestStore { store, url in
-            let snapshot = await store.snapshot(), prefs = await store.learningPreferences()
+            let snapshot = await store.snapshot(), prefs = await store.settingsSnapshot()
             #expect(snapshot.rules.isEmpty && snapshot.dictionary.isEmpty && snapshot.statistics.isEmpty)
-            #expect(!prefs.enabled && prefs.applications.isEmpty)
+            #expect(prefs.learningEnabled && prefs.learnsEverywhere && prefs.allowedApplications.isEmpty)
             let file = try FileManager.default.attributesOfItem(atPath: url.path)
             let directory = try FileManager.default.attributesOfItem(atPath: url.deletingLastPathComponent().path)
             #expect((file[.posixPermissions] as? NSNumber)?.intValue == 0o600)
@@ -139,9 +139,9 @@ import Infrastructure
             defer { sqlite3_close(lock) }
             #expect(sqlite3_exec(lock, "BEGIN IMMEDIATE", nil, nil, nil) == SQLITE_OK)
             let revision = await store.snapshot().revision
-            await #expect(throws: StorageError.self) { try await store.setLearning(enabled: true, applications: ["test.allowed"], useSaved: false) }
-            let prefs = await store.learningPreferences()
-            #expect(!prefs.enabled && prefs.applications.isEmpty)
+            await #expect(throws: StorageError.self) { try await store.setLearning(enabled: false, applications: ["test.allowed"], useSaved: false) }
+            let prefs = await store.settingsSnapshot()
+            #expect(prefs.learningEnabled && prefs.learnsEverywhere && prefs.allowedApplications.isEmpty)
             #expect(await store.snapshot().revision == revision)
             #expect(sqlite3_exec(lock, "ROLLBACK", nil, nil, nil) == SQLITE_OK)
             try await store.setLearning(enabled: true, applications: ["test.recovered"], useSaved: false)

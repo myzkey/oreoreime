@@ -75,6 +75,20 @@ def merge_symbols(ordinary, reading, symbols, word_priority):
     return list(dict.fromkeys([*ordinary[:split], *literal, *symbols, *ordinary[split:]]))[:100]
 
 
+def merge_emoji(ordinary, emoji):
+    """Insert [words before it, emoji] pairs; the Rust worker orders them."""
+    if not emoji:
+        return ordinary
+    known = {e for _, e in emoji}
+    words = [w for w in ordinary if w not in known]
+    result, following = [], 0
+    for before, value in emoji:
+        result += words[following:before]
+        following = max(following, before)
+        result.append(value)
+    return (result + words[following:])[:100]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--worker', type=Path, required=True)
@@ -133,6 +147,7 @@ def main():
                 result = ranked(alternatives, costs, active, key, orthography, config['orthography_temperature'],
                                 None if payload.get('symbolCandidates') else config.get('consensus'))
                 result = merge_symbols(result, key, payload.get('symbolCandidates', []), payload.get('symbolWordPriority', 0))
+                result = merge_emoji(result, payload.get('emojiCandidates', []))
                 cache[key] = result
                 if len(cache) > 256:
                     cache.popitem(last=False)

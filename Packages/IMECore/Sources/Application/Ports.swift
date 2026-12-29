@@ -37,18 +37,26 @@ public extension PolicyStore {
     }
 }
 public protocol SessionPolicyStore: PolicyStore {
-    func recordConfirmation(_ key: CandidateKey, application: String?, secure: Bool) async throws
+    /// `passedOver` are the candidates offered above the confirmed one.
+    func recordConfirmation(_ key: CandidateKey, passedOver: [CandidateKey], application: String?, secure: Bool) async throws
+}
+public extension SessionPolicyStore {
+    func recordConfirmation(_ key: CandidateKey, application: String?, secure: Bool) async throws {
+        try await recordConfirmation(key, passedOver: [], application: application, secure: secure)
+    }
 }
 
 /// Policy and learning preferences captured in one repository operation.
 public struct SettingsSnapshot: Sendable {
     public let policy: PolicySnapshot
     public let learningEnabled: Bool
+    /// Every application may be learned from; `allowedApplications` is then unused.
+    public let learnsEverywhere: Bool
     public let allowedApplications: Set<String>
     public let canUndoRule: Bool
-    public init(policy: PolicySnapshot, learningEnabled: Bool, allowedApplications: Set<String>, canUndoRule: Bool = false) {
+    public init(policy: PolicySnapshot, learningEnabled: Bool, allowedApplications: Set<String>, learnsEverywhere: Bool = false, canUndoRule: Bool = false) {
         self.policy = policy; self.learningEnabled = learningEnabled; self.allowedApplications = allowedApplications
-        self.canUndoRule = canUndoRule
+        self.learnsEverywhere = learnsEverywhere; self.canUndoRule = canUndoRule
     }
 }
 public struct DictionaryImportResult: Sendable {
@@ -62,6 +70,11 @@ public protocol SettingsStore: PolicyStore {
     /// Atomic append; existing entries, including their annotation and ID, are preserved.
     func importEntries(_ entries: [DictionaryEntry]) async throws -> DictionaryImportResult
     func removeEntry(_ id: UUID) async throws
-    func setLearning(enabled: Bool, applications: Set<String>, useSaved: Bool) async throws
+    func setLearning(enabled: Bool, applications: Set<String>, everywhere: Bool, useSaved: Bool) async throws
     func resetStatistics(key: CandidateKey?) async throws
+}
+public extension SettingsStore {
+    func setLearning(enabled: Bool, applications: Set<String>, useSaved: Bool) async throws {
+        try await setLearning(enabled: enabled, applications: applications, everywhere: false, useSaved: useSaved)
+    }
 }

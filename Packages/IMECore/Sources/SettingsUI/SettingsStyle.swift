@@ -16,24 +16,32 @@ struct SettingsSymbol: View {
     }
 }
 
+extension Color {
+    /// Set apart from the window in both appearances.
+    static let settingsSurface = Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor(white: 1, alpha: 0.055) : NSColor(white: 0, alpha: 0.035)
+    })
+}
+
+extension View {
+    func settingsSurface() -> some View {
+        background(Color.settingsSurface, in: RoundedRectangle(cornerRadius: 12))
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.06), lineWidth: 1) }
+    }
+}
+
 struct SettingsCard<Content: View>: View {
     let title: String
-    let symbol: String
-    var tint: Color = .accentColor
     @ViewBuilder var content: Content
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 10) {
-                Image(systemName: symbol).font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(tint).frame(width: 20).accessibilityHidden(true)
-                Text(title).font(.system(size: 14, weight: .semibold)).accessibilityAddTraits(.isHeader)
-            }
-            content
+        VStack(alignment: .leading, spacing: 9) {
+            Text(title).font(.system(size: 13, weight: .semibold)).padding(.leading, 4)
+                .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 14) { content }
+                .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+                .settingsSurface()
         }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 14))
-        .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(.primary.opacity(0.07), lineWidth: 1) }
     }
 }
 
@@ -41,9 +49,9 @@ struct SettingsPage<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) { content }
-                .frame(maxWidth: 780)
-                .padding(24)
+            VStack(alignment: .leading, spacing: 26) { content }
+                .frame(maxWidth: 680)
+                .padding(.horizontal, 32).padding(.top, 4).padding(.bottom, 32)
                 .frame(maxWidth: .infinity)
         }
     }
@@ -64,24 +72,34 @@ struct SettingsSearch: View {
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 10)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
-        .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.primary.opacity(0.08), lineWidth: 1) }
+        .settingsSurface()
+    }
+}
+
+/// One key, drawn as the top of a keycap.
+private struct SettingsKeyCap: View {
+    let label: String
+    var body: some View {
+        Text(label).font(.system(size: 12, weight: .medium, design: .rounded))
+            .padding(.horizontal, 8).frame(minWidth: 26, minHeight: 23)
+            .background {
+                RoundedRectangle(cornerRadius: 6).fill(.primary.opacity(0.16))
+                RoundedRectangle(cornerRadius: 6).fill(Color(nsColor: .windowBackgroundColor)).padding(.bottom, 1.5)
+                RoundedRectangle(cornerRadius: 6).strokeBorder(.primary.opacity(0.13), lineWidth: 0.5)
+            }
     }
 }
 
 struct SettingsKeyRow: View {
     let title: String
-    let keys: String
+    let keys: [String]
     var body: some View {
         HStack(spacing: 16) {
             Text(title)
             Spacer(minLength: 8)
-            Text(keys).font(.system(size: 12, weight: .medium, design: .monospaced))
-                .foregroundStyle(.secondary).multilineTextAlignment(.trailing)
-                .padding(.horizontal, 9).padding(.vertical, 5)
-                .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 6))
+            HStack(spacing: 5) { ForEach(keys, id: \.self) { SettingsKeyCap(label: $0) } }
         }
-        .frame(minHeight: 30)
+        .frame(minHeight: 24)
         .accessibilityElement(children: .combine)
     }
 }

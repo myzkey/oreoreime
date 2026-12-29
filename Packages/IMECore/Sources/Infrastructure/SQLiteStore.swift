@@ -13,6 +13,9 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
     private var undo: [CandidateRule]?
     private var learningEnabled = false
     private var allowedApplications: Set<String> = []
+    private var learnsEverywhere = false
+    /// Enough to give way to the preferred word without sinking out of sight.
+    static let passedOverLimit = 3
     public static var defaultURL: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("io.github.myzkey.oreoreime/personal-ime.sqlite3")
@@ -35,12 +38,18 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
             try Self.execute(handle, "CREATE TABLE IF NOT EXISTS candidate_rules(id TEXT PRIMARY KEY, reading TEXT NOT NULL CHECK(length(reading)>0), surface TEXT NOT NULL CHECK(length(surface)>0), kind TEXT NOT NULL CHECK(kind IN ('block','pin','boost','demote')), weight INTEGER NOT NULL CHECK(weight BETWEEN 0 AND 3), enabled INTEGER NOT NULL CHECK(enabled IN (0,1)), UNIQUE(reading,surface), CHECK((kind IN ('block','pin') AND weight=0) OR (kind IN ('boost','demote') AND weight BETWEEN 1 AND 3)))")
             try Self.execute(handle, "CREATE TABLE IF NOT EXISTS user_dictionary(id TEXT PRIMARY KEY, reading TEXT NOT NULL CHECK(length(reading)>0), surface TEXT NOT NULL CHECK(length(surface)>0), annotation TEXT NOT NULL, UNIQUE(reading,surface))")
             try Self.execute(handle, "CREATE TABLE IF NOT EXISTS candidate_statistics(reading TEXT NOT NULL, surface TEXT NOT NULL, positive_count INTEGER NOT NULL CHECK(positive_count>=0), PRIMARY KEY(reading,surface))")
+            // A table of its own, so earlier versions can still open and write the file.
+            try Self.execute(handle, "CREATE TABLE IF NOT EXISTS candidate_passed_over(reading TEXT NOT NULL, surface TEXT NOT NULL, count INTEGER NOT NULL CHECK(count>0), PRIMARY KEY(reading,surface))")
             try Self.execute(handle, "CREATE TABLE IF NOT EXISTS preferences(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
             try Self.execute(handle, "PRAGMA user_version=1")
             try Self.execute(handle, "COMMIT")
             self.cache = try Self.load(handle, revision: 0)
             self.db = handle
-            self.learningEnabled = try Self.rows(handle, "SELECT value FROM preferences WHERE key='learningEnabled'").first?.first == "1"
+            // On everywhere until the user decides; a saved choice is kept as it was.
+            let saved = try Self.rows(handle, "SELECT value FROM preferences WHERE key='learningEnabled'").first?.first
+            let everywhere = try Self.rows(handle, "SELECT value FROM preferences WHERE key='learnsEverywhere'").first?.first
+            self.learningEnabled = saved.map { $0 == "1" } ?? true
+            self.learnsEverywhere = everywhere.map { $0 == "1" } ?? (saved == nil)
             let apps = try Self.rows(handle, "SELECT value FROM preferences WHERE key='allowedApplications'").first?.first ?? ""
             self.allowedApplications = Set(apps.split(separator: "\n").map(String.init))
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
@@ -53,16 +62,18 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
     }
     public func snapshot() -> PolicySnapshot { cache }
     public func settingsSnapshot() -> SettingsSnapshot {
-        SettingsSnapshot(policy: cache, learningEnabled: learningEnabled, allowedApplications: allowedApplications, canUndoRule: undo != nil)
+        SettingsSnapshot(policy: cache, learningEnabled: learningEnabled, allowedApplications: allowedApplications,
+                         learnsEverywhere: learnsEverywhere, canUndoRule: undo != nil)
     }
     public func learningPreferences() -> (enabled: Bool, applications: Set<String>) { (learningEnabled, allowedApplications) }
-    public func setLearning(enabled: Bool, applications: Set<String>, useSaved: Bool) throws {
+    public func setLearning(enabled: Bool, applications: Set<String>, everywhere: Bool, useSaved: Bool) throws {
         try transaction {
             try Self.execute(db, "INSERT OR REPLACE INTO preferences VALUES('learningEnabled',?)", [enabled ? "1" : "0"])
             try Self.execute(db, "INSERT OR REPLACE INTO preferences VALUES('allowedApplications',?)", [applications.sorted().joined(separator: "\n")])
+            try Self.execute(db, "INSERT OR REPLACE INTO preferences VALUES('learnsEverywhere',?)", [everywhere ? "1" : "0"])
             try Self.execute(db, "INSERT OR REPLACE INTO preferences VALUES('useLearning',?)", [useSaved ? "1" : "0"])
         }
-        learningEnabled = enabled; allowedApplications = applications
+        learningEnabled = enabled; allowedApplications = applications; learnsEverywhere = everywhere
     }
     public func setRule(_ rule: CandidateRule) throws {
         let previous = Array(cache.rules.values)
@@ -112,16 +123,33 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
         }
         return DictionaryImportResult(added: added, skipped: entries.count - added)
     }
-    public func recordConfirmation(_ key: CandidateKey, application: String?, secure: Bool) throws {
-        guard learningEnabled, !secure, let application, allowedApplications.contains(application), !cache.isBlocked(key) else { return }
-        try transaction {
+    public func recordConfirmation(_ key: CandidateKey, passedOver: [CandidateKey], application: String?, secure: Bool) throws {
+        guard learningEnabled, !secure, let application, learnsEverywhere || allowedApplications.contains(application), !cache.isBlocked(key) else { return }
+        // This runs for every confirmed word, so it must not reread the history.
+        var next = cache; next.revision &+= 1
+        var confirmed = next.statistics[key] ?? CandidateStatistics(key: key)
+        confirmed.positiveCount += 1; confirmed.negativeCount = 0
+        next.statistics[key] = confirmed
+        let skipped = Set(passedOver).subtracting([key])
+        for other in skipped {
+            var statistics = next.statistics[other] ?? CandidateStatistics(key: other)
+            statistics.negativeCount = min(Self.passedOverLimit, statistics.negativeCount + 1)
+            next.statistics[other] = statistics
+        }
+        try transaction(result: next) {
             try Self.execute(db, "INSERT INTO candidate_statistics VALUES(?,?,1) ON CONFLICT(reading,surface) DO UPDATE SET positive_count=positive_count+1", [key.reading, key.surface])
+            try Self.execute(db, "DELETE FROM candidate_passed_over WHERE reading=? AND surface=?", [key.reading, key.surface])
+            for other in skipped {
+                try Self.execute(db, "INSERT INTO candidate_passed_over VALUES(?,?,1) ON CONFLICT(reading,surface) DO UPDATE SET count=min(\(Self.passedOverLimit),count+1)", [other.reading, other.surface])
+            }
         }
     }
     public func resetStatistics(key: CandidateKey? = nil) throws {
         try transaction {
-            if let key { try Self.execute(db, "DELETE FROM candidate_statistics WHERE reading=? AND surface=?", [key.reading, key.surface]) }
-            else { try Self.execute(db, "DELETE FROM candidate_statistics") }
+            for table in ["candidate_statistics", "candidate_passed_over"] {
+                if let key { try Self.execute(db, "DELETE FROM \(table) WHERE reading=? AND surface=?", [key.reading, key.surface]) }
+                else { try Self.execute(db, "DELETE FROM \(table)") }
+            }
         }
     }
     private func writeRule(_ rule: CandidateRule) throws {
@@ -129,12 +157,12 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
         try Self.execute(db, "INSERT INTO candidate_rules VALUES(?,?,?,?,?,?) ON CONFLICT(reading,surface) DO UPDATE SET kind=excluded.kind,weight=excluded.weight,enabled=excluded.enabled",
                          [rule.id.uuidString, rule.key.reading, rule.key.surface, rule.kind.rawValue, String(rule.weight), rule.enabled ? "1" : "0"])
     }
-    private func transaction(_ body: () throws -> Void) throws {
+    private func transaction(result: PolicySnapshot? = nil, _ body: () throws -> Void) throws {
         guard !closed else { throw StorageError.unavailable }
         try Self.execute(db, "BEGIN IMMEDIATE")
         do {
             try body()
-            let next = try Self.load(db, revision: cache.revision &+ 1)
+            let next = try result ?? Self.load(db, revision: cache.revision &+ 1)
             try Self.execute(db, "COMMIT")
             cache = next
         } catch { try? Self.execute(db, "ROLLBACK"); throw error }
@@ -153,6 +181,10 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
         for row in try rows(db, "SELECT reading,surface,positive_count FROM candidate_statistics") {
             let key = try CandidateKey(reading: row[0], surface: row[1])
             result.statistics[key] = CandidateStatistics(key: key, positiveCount: Int(row[2]) ?? 0)
+        }
+        for row in try rows(db, "SELECT reading,surface,count FROM candidate_passed_over") {
+            let key = try CandidateKey(reading: row[0], surface: row[1])
+            result.statistics[key, default: CandidateStatistics(key: key)].negativeCount = Int(row[2]) ?? 0
         }
         result.useLearning = try rows(db, "SELECT value FROM preferences WHERE key='useLearning'").first?.first != "0"
         return result

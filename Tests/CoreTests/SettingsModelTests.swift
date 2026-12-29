@@ -35,8 +35,8 @@ private actor DelayedSettingsStore: SettingsStore {
     func saveEntry(_ entry: DictionaryEntry) async throws { try await base.saveEntry(entry) }
     func importEntries(_ entries: [DictionaryEntry]) async throws -> DictionaryImportResult { try await base.importEntries(entries) }
     func removeEntry(_ id: UUID) async throws { try await base.removeEntry(id) }
-    func recordConfirmation(_ key: CandidateKey, application: String?, secure: Bool) async throws { try await base.recordConfirmation(key, application: application, secure: secure) }
-    func setLearning(enabled: Bool, applications: Set<String>, useSaved: Bool) async throws { try await base.setLearning(enabled: enabled, applications: applications, useSaved: useSaved) }
+    func recordConfirmation(_ key: CandidateKey, passedOver: [CandidateKey], application: String?, secure: Bool) async throws { try await base.recordConfirmation(key, passedOver: passedOver, application: application, secure: secure) }
+    func setLearning(enabled: Bool, applications: Set<String>, everywhere: Bool, useSaved: Bool) async throws { try await base.setLearning(enabled: enabled, applications: applications, everywhere: everywhere, useSaved: useSaved) }
     func resetStatistics(key: CandidateKey?) async throws { try await base.resetStatistics(key: key) }
 }
 
