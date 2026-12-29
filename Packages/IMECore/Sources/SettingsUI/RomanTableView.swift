@@ -51,9 +51,9 @@ struct RomanTableView: View {
             }
             SettingsCard(title: "ローマ字の追加・変更") {
                 HStack(spacing: 10) {
-                    TextField("打つキー（例: zh）", text: $input).accessibilityLabel("打つキー").accessibilityIdentifier("settings.roman.input")
+                    TextField("打つキー（例: zs）", text: $input).accessibilityLabel("打つキー").accessibilityIdentifier("settings.roman.input")
                     Image(systemName: "arrow.right").foregroundStyle(.secondary).accessibilityHidden(true)
-                    TextField("出す文字（例: ←）", text: $output).accessibilityLabel("出す文字").accessibilityIdentifier("settings.roman.output")
+                    TextField("出す文字（例: ☆）", text: $output).accessibilityLabel("出す文字").accessibilityIdentifier("settings.roman.output")
                     Button("保存") { add() }.disabled(input.isEmpty || output.isEmpty).accessibilityIdentifier("settings.roman.save")
                 }.textFieldStyle(.roundedBorder).onSubmit { add() }
                 if !error.isEmpty {
