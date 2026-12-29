@@ -148,8 +148,7 @@ import Infrastructure
     @Test(arguments: [0, 7, 8, 15, 16, 19]) func numericSelectionUsesVisiblePageAndWaitsForReturn(index: Int) async throws {
         let h = try SessionFixture(); await h.convert()
         for _ in 0..<index { h.press(125) }
-        h.press(18, text: String(index % 8 + 1)); #expect(h.client.inserted.isEmpty)
-        h.press(36); await h.session.waitForIdle()
+        h.press(18, text: String(index % 8 + 1)); await h.session.waitForIdle()
         #expect(h.client.inserted == ["候補\(index + 1)"])
     }
     @Test func pageButtonsBrowseWithoutChangingTheSelectedText() async throws {
@@ -158,8 +157,7 @@ import Infrastructure
         h.presenter.onPage?(1); #expect(h.session.selected == 0 && h.presenter.pageStart == 8)
         h.presenter.onPage?(1); #expect(h.session.selected == 0 && h.presenter.pageStart == 16)
         h.press(20, text: "5"); #expect(h.client.inserted.isEmpty && h.session.selected == 0)
-        h.press(20, text: "3"); #expect(h.session.selected == 18 && h.client.inserted.isEmpty)
-        h.press(36); await h.session.waitForIdle(); #expect(h.client.inserted == ["候補19"])
+        h.press(20, text: "3"); await h.session.waitForIdle(); #expect(h.client.inserted == ["候補19"])
     }
     @Test func clickAndReturnCannotDoubleCommit() async throws {
         let h = try SessionFixture(); await h.convert()

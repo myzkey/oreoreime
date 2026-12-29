@@ -6,11 +6,17 @@ import Domain
 public protocol CompositionEditing {
     var text: String { get }
     var committedText: String { get }
+    /// The keys as typed, for turning a composition into Latin letters.
+    var typedText: String { get }
     var cursorUTF16: Int { get }
     mutating func insert(_ text: String)
     mutating func deleteBackward()
     mutating func move(_ delta: Int)
     mutating func clear()
+}
+
+public extension CompositionEditing {
+    var typedText: String { text }
 }
 
 /// Conversion can read policy but cannot mutate rules or learning preferences.

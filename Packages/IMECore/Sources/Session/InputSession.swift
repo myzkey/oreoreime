@@ -51,7 +51,7 @@ public extension CandidatePresenting {
 /// The production IMK controller delegates all editing, selection and async work
 /// to this session. Test clients/presenters exercise exactly this implementation.
 @MainActor public final class InputSession {
-    enum Mode { case hiragana, katakana, direct }
+    enum Mode { case hiragana, katakana, halfKatakana, fullLatin, halfLatin, direct }
     private var composer: SessionComposition
     private let gate = RevisionGate()
     private let engine: any ConversionEngine
@@ -203,9 +203,11 @@ public extension CandidatePresenting {
         if !modifiers.intersection([.command, .control, .option]).isEmpty { return false }
         if key == 102 { commitComposition(); mode = .direct; return true }
         if key == 104 { commitComposition(); mode = .hiragana; return true }
-        if key == 97 || key == 98 {
+        if let shape = Self.shapes[key] {
             guard !composer.text.isEmpty else { return false }
-            mode = key == 97 ? .hiragana : .katakana
+            mode = shape
+            // These spellings differ in length from the kana being edited.
+            if resized { composer.move(composer.text.count) }
             leaveSelection(); liveSuppressed = true; suggestionsSuppressed = true; updateMarked(client); return !composer.text.isEmpty
         }
         guard mode != .direct else { return false }
@@ -241,6 +243,7 @@ public extension CandidatePresenting {
             moveSelection(key == 125 ? 1 : -1); return true
         case 123, 124:
             guard !composer.text.isEmpty else { return false }
+            if resized { mode = .hiragana }
             leaveSelection(); composer.move(key == 123 ? -1 : 1); updateMarked(client); scheduleLive(); return true
         case 51:
             guard !composer.text.isEmpty else { return false }
@@ -262,6 +265,11 @@ public extension CandidatePresenting {
         if selecting, let number = Int(text), (1...8).contains(number), !candidates.isEmpty {
             if let index = panel.selectLineIndex(number - 1), candidates.indices.contains(index) {
                 selected = index; render()
+                // Keys typed before the asynchronous confirmation finishes
+                // belong to the next composition.
+                continuationInput = []
+                confirmCandidate(client)
+                if confirmationToken == nil { continuationInput = nil }
             }
             return true
         }
@@ -273,8 +281,18 @@ public extension CandidatePresenting {
         }
         leaveSelection(keepPreview: true, keepPanel: automaticSuggestionsEnabled()); composer.insert(text); suggestionsSuppressed = false; updateMarked(client); scheduleLive(); return true
     }
-    private var literal: String {
-        mode == .katakana ? composer.text.applyingTransform(.hiraganaToKatakana, reverse: false) ?? composer.text : composer.text
+    private static let shapes: [UInt16: Mode] = [97: .hiragana, 98: .katakana, 100: .halfKatakana, 101: .fullLatin, 109: .halfLatin]
+    private var resized: Bool { [.halfKatakana, .fullLatin, .halfLatin].contains(mode) }
+    private var literal: String { shaped(composer.text) }
+    private func shaped(_ kana: String) -> String {
+        func katakana() -> String { kana.applyingTransform(.hiraganaToKatakana, reverse: false) ?? kana }
+        switch mode {
+        case .hiragana, .direct: return kana
+        case .katakana: return katakana()
+        case .halfKatakana: return katakana().applyingTransform(.fullwidthToHalfwidth, reverse: false) ?? kana
+        case .fullLatin: return composer.typedText.applyingTransform(.fullwidthToHalfwidth, reverse: true) ?? composer.typedText
+        case .halfLatin: return composer.typedText
+        }
     }
     private var canSuggest: Bool {
         automaticSuggestionsEnabled() && !suggestionsSuppressed && !composer.isLatin && mode == .hiragana && currentClient?.secureInput == false
@@ -292,7 +310,7 @@ public extension CandidatePresenting {
         if currentClient?.secureInput == false, selecting, candidates.indices.contains(selected) { return candidates[selected].key.surface }
         return liveText ?? literal
     }
-    public var markedCursorUTF16: Int { markedText == literal ? composer.cursorUTF16 : markedText.utf16.count }
+    public var markedCursorUTF16: Int { markedText == literal && !resized ? composer.cursorUTF16 : markedText.utf16.count }
     private func updateMarked(_ client: any SessionClient) { client.setMarkedText(markedText, cursorUTF16: markedCursorUTF16) }
     private func scheduleLive() {
         if canSuggest { activity = .suggesting; render() }
@@ -322,11 +340,10 @@ public extension CandidatePresenting {
     }
     private func reset() {
         leaveSelection(); liveSuppressed = false; suggestionsSuppressed = false; composer.clear()
-        if mode == .katakana { mode = .hiragana }
+        if mode != .direct { mode = .hiragana }
     }
     private func commitLiteral(_ client: any SessionClient) {
-        let reading = composer.committedText
-        let text = selecting && candidates.indices.contains(selected) && client.secureInput == false ? candidates[selected].key.surface : liveText ?? (mode == .katakana ? reading.applyingTransform(.hiraganaToKatakana, reverse: false) ?? reading : reading)
+        let text = selecting && candidates.indices.contains(selected) && client.secureInput == false ? candidates[selected].key.surface : liveText ?? shaped(composer.committedText)
         reset()
         if !text.isEmpty { client.insertText(text) }
     }
@@ -440,14 +457,15 @@ public extension CandidatePresenting {
         let app = client.applicationIdentifier, secure = client.secureInput
         confirmationToken = token
         perform { session in
-            defer { if session.confirmationToken == token { session.confirmationToken = nil } }
+            // An abandoned confirmation must not keep queueing later keys.
+            defer { if session.confirmationToken == token { session.confirmationToken = nil; session.continuationInput = nil } }
             do {
                 let snapshot = try await store.snapshot()
                 guard session.current(revision), session.confirmationToken == token else { return }
                 guard session.candidates.indices.contains(session.selected), session.candidates[session.selected].id == candidate.id,
                       session.panel.selectionMatches(session.selected) else { return }
                 if snapshot.isBlocked(candidate.key) {
-                    if let queued = session.continuationInput {
+                    if let queued = session.continuationInput, !queued.isEmpty {
                         session.leaveSelection(); session.updateMarked(client)
                         for event in queued { _ = session.handle(event, client: client) }
                     } else { session.requestConversion() }
@@ -460,7 +478,7 @@ public extension CandidatePresenting {
                 if !deletingLastCharacter { try? await store.recordConfirmation(candidate.key, application: app, secure: secure) }
             } catch {
                 guard session.current(revision) else { return }
-                if let queued = session.continuationInput {
+                if let queued = session.continuationInput, !queued.isEmpty {
                     session.leaveSelection(); session.updateMarked(client)
                     for event in queued { _ = session.handle(event, client: client) }
                 }

@@ -9,6 +9,14 @@ import Session
 import Updating
 import ApplicationServices
 
+/// Switches shared by the input menu, the input session and the settings window.
+enum InputPreference: String {
+    case automaticSuggestions = "AutomaticSuggestionsEnabled"
+    case liveConversion = "LiveConversionEnabled"
+    var isOn: Bool { UserDefaults.standard.object(forKey: rawValue) as? Bool ?? (self == .automaticSuggestions) }
+    func toggle() { UserDefaults.standard.set(!isOn, forKey: rawValue) }
+}
+
 @MainActor final class Runtime {
     static let shared = Runtime()
     private var positionPermissionTarget:String?
@@ -55,11 +63,13 @@ import ApplicationServices
         inputModes.onActiveClientChange = { [weak self] in self?.updates.activityChanged() }
     }
     func makeInputSession(presenter: any CandidatePresenting) -> InputSession {
-        let session = InputSession(composer: RomanComposer(), engine: engine, store: store, presenter: presenter, automaticSuggestionsEnabled: { UserDefaults.standard.object(forKey: "AutomaticSuggestionsEnabled") as? Bool ?? true }, liveConversionEnabled: { UserDefaults.standard.object(forKey: "LiveConversionEnabled") as? Bool ?? false }, shortcutSettings: { [weak self] in self?.configuredShortcuts() ?? .defaults })
+        let session = InputSession(composer: RomanComposer(), engine: engine, store: store, presenter: presenter, automaticSuggestionsEnabled: { InputPreference.automaticSuggestions.isOn }, liveConversionEnabled: { InputPreference.liveConversion.isOn }, shortcutSettings: { [weak self] in self?.configuredShortcuts() ?? .defaults })
         sessions.append(WeakSession(session))
         session.onActivityChanged = { [weak self] in self?.updates.activityChanged() }
         return session
     }
+    /// Start the engine while the user is still reaching for the first key.
+    func prepareEngine() { Task { await engine.prepare() } }
     func installApplicationMenu() {
         let main = NSMenu()
         let application = NSMenuItem(); let appMenu = NSMenu()

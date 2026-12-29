@@ -111,6 +111,7 @@ private final class ModeObservation: @unchecked Sendable {
     private var modeRetry: Task<Void, Never>?
     private var modeSync: InputModeSynchronization { Runtime.shared.inputModes }
     private var activationEpoch: UInt64 = 0
+    private var enginePrepared = false
     private static let hiraganaMode = "com.apple.inputmethod.Japanese"
     private static let romanMode = "com.apple.inputmethod.Roman"
     deinit {
@@ -176,7 +177,16 @@ private final class ModeObservation: @unchecked Sendable {
         }
         IMKDiagnostics.trace("activate.end", session: diagnosticSession)
     }
+    /// Warm the engine once each time kana input becomes current, so direct
+    /// input alone never launches it.
+    private func prepareEngineIfNeeded() {
+        guard !applyingSystemMode else { return }
+        let needed = session.isActive && session.inputBehaviorMode == .hiragana
+        if needed && !enginePrepared { Runtime.shared.prepareEngine() }
+        enginePrepared = needed
+    }
     private func synchronizeInputMode() {
+        prepareEngineIfNeeded()
         guard session.isActive, !applyingSystemMode, modeSync.isActive(owner: diagnosticSession), let client = client() else { return }
         modeSync.report(clientReportedMode(), owner: diagnosticSession)
         guard clientReportedMode() != nil else { return }
@@ -295,10 +305,22 @@ private final class ModeObservation: @unchecked Sendable {
     nonisolated override func menu() -> NSMenu! {
         MainActor.assumeIsolated {
             let menu = NSMenu()
+            for (title, preference, action) in [
+                ("ライブ変換", InputPreference.liveConversion, #selector(toggleLiveConversion(_:))),
+                ("入力中に候補を表示", .automaticSuggestions, #selector(toggleSuggestions(_:)))
+            ] {
+                let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
+                item.target = self; item.state = preference.isOn ? .on : .off
+            }
+            menu.addItem(.separator())
+            menu.addItem(withTitle: "単語を登録…", action: #selector(openDictionary(_:)), keyEquivalent: "").target = self
             menu.addItem(withTitle: "OreoreIME 設定…", action: #selector(openSettings(_:)), keyEquivalent: "").target = self
             return MainThreadValue(value: menu)
         }.value
     }
+    @objc private func toggleLiveConversion(_ sender: Any?) { InputPreference.liveConversion.toggle() }
+    @objc private func toggleSuggestions(_ sender: Any?) { InputPreference.automaticSuggestions.toggle() }
+    @objc private func openDictionary(_ sender: Any?) { Runtime.shared.showSettings(section: .dictionary) }
     @objc private func openSettings(_ sender: Any?) { Runtime.shared.showSettings() }
     nonisolated override func handle(_ event: NSEvent!, client sender: Any!) -> Bool {
         let arguments = MainThreadValue(value: (event, sender))

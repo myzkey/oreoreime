@@ -85,7 +85,7 @@ import Infrastructure
     @Test func spaceDuringDebounceUsesManualRequestAndNumberSelectionWorks() async throws {
         let h = try fixture(); h.type("soshiki"); h.press(49); await h.session.waitForIdle()
         #expect(h.session.selecting && !h.presenter.suggestionMode)
-        h.type("2"); #expect(h.client.inserted.isEmpty); h.press(36); await h.session.waitForIdle(); #expect(h.client.inserted == ["候補2"])
+        h.type("2"); await h.session.waitForIdle(); #expect(h.client.inserted == ["候補2"])
     }
     @Test func focusChangeAndPaletteDismissRejectLateResults() async throws {
         let engine = BarrierEngine(), h = try fixture(engine)

@@ -23,6 +23,35 @@ import Infrastructure
         #expect(incremental.committedText == expected)
         #expect(batch.committedText == expected)
         #expect(incremental.cursorUTF16 == incremental.text.utf16.count)
+        #expect(incremental.typedText == input && batch.typedText == input)
+    }
+
+    @Test(arguments: [("sha", "し", "si"), ("nna", "ん", "nn"), ("kitte", "きっ", "kit")])
+    func typedKeysFollowDeletion(input: String, remaining: String, keys: String) {
+        var composer = RomanComposer()
+        composer.insert(input); composer.deleteBackward()
+        #expect(composer.text == remaining && composer.typedText == keys)
+    }
+
+    @Test func typedKeysStayConsistentUnderArbitraryEditing() {
+        var generator = SystemRandomNumberGenerator()
+        for _ in 0..<2_000 {
+            var composer = RomanComposer()
+            for _ in 0..<24 {
+                switch Int.random(in: 0..<8, using: &generator) {
+                case 0: composer.deleteBackward()
+                case 1: composer.move(-1)
+                case 2: composer.move(1)
+                default:
+                    let key = String("aiueonnkstyhx'-".randomElement(using: &generator)!)
+                    composer.insert(key)
+                }
+            }
+            #expect(composer.typedText.isEmpty == composer.text.isEmpty)
+            composer.move(-100); composer.move(100)
+            for _ in 0..<200 { composer.deleteBackward() }
+            #expect(composer.text.isEmpty && composer.typedText.isEmpty)
+        }
     }
 
     @Test func pendingConsonantAndClearDoNotLeakIntoNextComposition() {
