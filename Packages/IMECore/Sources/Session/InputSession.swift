@@ -85,6 +85,7 @@ public extension CandidatePresenting {
     private let liveConversion: @MainActor () -> LiveConversionMode
     private let liveDelay: Duration
     private let clock: LocalClock
+    private let addresses: (any AddressLookup)?
     private let shortcutSettings: @MainActor () -> CandidateShortcuts
     private var liveTask: Task<Void, Never>?
     private var liveCandidate: Candidate?
@@ -139,8 +140,8 @@ public extension CandidatePresenting {
     public var cursorUTF16: Int { composer.cursorUTF16 }
     var confirmationPending: Bool { confirmationToken != nil }
 
-    public init(composer: any CompositionEditing, engine: any ConversionEngine, store: (any SessionPolicyStore)?, presenter: any CandidatePresenting, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { true }, liveConversion: @escaping @MainActor () -> LiveConversionMode = { .off }, liveDelay: Duration = .milliseconds(100), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }, clock: LocalClock = .system) {
-        self.clock = clock
+    public init(composer: any CompositionEditing, engine: any ConversionEngine, store: (any SessionPolicyStore)?, presenter: any CandidatePresenting, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { true }, liveConversion: @escaping @MainActor () -> LiveConversionMode = { .off }, liveDelay: Duration = .milliseconds(100), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil) {
+        self.clock = clock; self.addresses = addresses
         self.composer = SessionComposition(kana: composer); self.engine = engine; self.store = store; self.panel = presenter
         self.automaticSuggestionsEnabled = automaticSuggestionsEnabled
         self.liveConversion = liveConversion; self.liveDelay = liveDelay
@@ -627,7 +628,7 @@ public extension CandidatePresenting {
                 // Without suggestions there is nothing to show for other readings.
                 if request.live, !canSuggest, liveConversion() == .learned,
                    try await store.snapshot().settledChoice(for: request.reading) == nil { return }
-                let service = ConversionService(engine: engine, store: store, clock: clock)
+                let service = ConversionService(engine: engine, store: store, clock: clock, addresses: addresses)
                 if !request.live, let rest = phrases?.undivided, phrases?.isLast == true {
                     // The focus moved on before the rest had been divided.
                     let following = try? await service.convert(rest.reading).candidates.first

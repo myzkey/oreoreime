@@ -82,6 +82,8 @@ public enum DateConversion {
 
 public extension CandidateKey {
     /// Results and dates are right only now: learning them would offer
-    /// yesterday's date for 「きょう」 tomorrow.
-    var isMomentary: Bool { Calculation.result(of: reading) == surface || DateConversion.made(surface, for: reading) }
+    /// yesterday's date for 「きょう」 tomorrow. Addresses are looked up each time.
+    var isMomentary: Bool {
+        Calculation.result(of: reading) == surface || DateConversion.made(surface, for: reading) || PostalCode.made(surface, for: reading)
+    }
 }

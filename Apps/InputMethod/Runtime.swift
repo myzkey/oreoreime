@@ -62,8 +62,9 @@ enum InputPreference: String {
         inputModes.onActiveClientChange = { [weak self] in self?.updates.activityChanged() }
     }
     private let romanTable = RomanTablePreference()
+    private let addresses = Bundle.main.url(forResource: "postal-codes", withExtension: "tsv").flatMap(PostalCodeTable.init(url:))
     func makeInputSession(presenter: any CandidatePresenting) -> InputSession {
-        let session = InputSession(composer: RomanComposer(table: romanTable.current), engine: engine, store: store, presenter: presenter, automaticSuggestionsEnabled: { InputPreference.automaticSuggestions.isOn }, liveConversion: { LiveConversionMode(preferences: .standard) }, shortcutSettings: { [weak self] in self?.configuredShortcuts() ?? .defaults })
+        let session = InputSession(composer: RomanComposer(table: romanTable.current), engine: engine, store: store, presenter: presenter, automaticSuggestionsEnabled: { InputPreference.automaticSuggestions.isOn }, liveConversion: { LiveConversionMode(preferences: .standard) }, shortcutSettings: { [weak self] in self?.configuredShortcuts() ?? .defaults }, addresses: addresses)
         sessions.append(WeakSession(session))
         session.onActivityChanged = { [weak self] in self?.updates.activityChanged() }
         return session

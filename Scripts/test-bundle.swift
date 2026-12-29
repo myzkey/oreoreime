@@ -45,6 +45,8 @@ do {
     check("BUNDLE08", !licenses.isEmpty && FileManager.default.fileExists(atPath: resources.appendingPathComponent("ja.lproj/InfoPlist.strings").path), "License and Japanese display-name resources are bundled")
     let runtime = try JSONSerialization.jsonObject(with: Data(contentsOf: resources.appendingPathComponent("EngineRuntime.json"))) as? [String: Any]
     check("BUNDLE09", runtime?["executable"] as? String != nil && FileManager.default.isExecutableFile(atPath: resources.appendingPathComponent("Engine/oreoreime-corpus").path), "Own engine runtime configuration and Rust worker are bundled")
+    let postal = try String(contentsOf: resources.appendingPathComponent("postal-codes.tsv"), encoding: .utf8)
+    check("BUNDLE18", postal.contains("\n1000001\t東京都千代田区千代田\n"), "Postal codes are bundled for offline use")
     let framework = app.appendingPathComponent("Contents/Frameworks/Sparkle.framework")
     check("BUNDLE12", FileManager.default.fileExists(atPath: framework.path) && licenses.contains("Sparkle.txt"), "Pinned updater framework and its full license are bundled")
     let updatesEnabled = info["OreoreIMEUpdatesEnabled"] as? Bool == true
