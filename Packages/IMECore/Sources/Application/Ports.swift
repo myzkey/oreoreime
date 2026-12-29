@@ -8,6 +8,8 @@ public protocol CompositionEditing {
     var committedText: String { get }
     /// The keys as typed, for turning a composition into Latin letters.
     var typedText: String { get }
+    /// The same for some of the characters; nil unless those keys were really typed.
+    func typedText(in range: Range<Int>) -> String?
     var cursorUTF16: Int { get }
     mutating func insert(_ text: String)
     mutating func deleteBackward()
@@ -19,6 +21,7 @@ public protocol CompositionEditing {
 
 public extension CompositionEditing {
     var typedText: String { text }
+    func typedText(in range: Range<Int>) -> String? { nil }
 }
 
 /// Addresses for a postal code of seven digits; none when it is not in use.

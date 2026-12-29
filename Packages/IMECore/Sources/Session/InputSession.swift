@@ -365,6 +365,15 @@ public extension CandidatePresenting {
         case .halfLatin: return composer.typedText
         }
     }
+    /// The keys behind the text being converted, when they hold letters.
+    private func typedLetters(for reading: String) -> String? {
+        guard currentClient?.secureInput == false, !composer.isLatin else { return nil }
+        let start = phrases.map { $0.phrases[..<$0.focus].map(\.key.reading.count).reduce(0, +) } ?? 0
+        let range = start..<(start + reading.count), text = Array(composer.committedText)
+        guard range.upperBound <= text.count, String(text[range]) == reading, phrases != nil || range.count == text.count,
+              let typed = composer.typedText(in: range), typed != reading, typed.allSatisfy(\.isASCII), typed.contains(where: \.isLetter) else { return nil }
+        return typed
+    }
     private var canSuggest: Bool {
         automaticSuggestionsEnabled() && !suggestionsSuppressed && !composer.isLatin && mode == .hiragana && currentClient?.secureInput == false
             && composer.cursorUTF16 == composer.text.utf16.count && !composer.text.isEmpty
@@ -565,7 +574,9 @@ public extension CandidatePresenting {
     }
     private func chooseForPhrase() {
         guard phrases != nil, candidates.indices.contains(selected) else { return }
-        phrases?.choose(candidates[selected].key, passedOver: passedOver())
+        // Looks at the phrases itself, so it comes before they are changed.
+        let passedOver = passedOver()
+        phrases?.choose(candidates[selected].key, passedOver: passedOver)
     }
     /// Fit the engine's answer to the focused phrase, then convert what follows a
     /// moved boundary.
@@ -635,17 +646,19 @@ public extension CandidatePresenting {
                     guard current(request.revision), phrases?.undivided == rest else { return }
                     phrases?.divide(into: following); showPhrase(); return
                 }
-                let result = try await service.convert(request.reading)
+                let typed = typedLetters(for: request.reading)
+                let result = try await service.convert(request.reading, typed: typed)
                 guard current(request.revision, live: request.live) else { return }
                 let policy = try await store.snapshot()
                 // snapshot() suspends too: focus/edit may change during this await.
                 guard current(request.revision, live: request.live) else { return }
                 guard policy.revision == result.policyRevision else { requestConversion(live: request.live, reading: request.reading); return }
                 if request.live {
+                    // Letters are only ever chosen, however often that has been.
                     if liveConversion() == .always {
-                        liveCandidate = canPreview ? result.candidates.first : nil
+                        liveCandidate = canPreview ? result.candidates.first { $0.key.surface != typed } : nil
                         if let client = currentClient { updateMarked(client) }
-                    } else if let first = result.candidates.first, policy.settledChoice(for: request.reading) == first.key {
+                    } else if let first = result.candidates.first, first.key.surface != typed, policy.settledChoice(for: request.reading) == first.key {
                         previewAfterPause(first, revision: request.revision)
                     }
                     if canSuggest, request.reading == composer.committedText {
@@ -784,10 +797,14 @@ public extension CandidatePresenting {
         try? await store?.recordConfirmation(key, passedOver: passedOver, application: application, secure: secure)
     }
     /// Only what was offered above the choice counts as passed over: words below
-    /// it may never have been seen. A picture is an extra, not a correction.
+    /// it may never have been seen. A picture or the typed letters are an extra,
+    /// not a correction: 「make」 says nothing against 「負け」.
     private func passedOver() -> [CandidateKey] {
-        guard candidates.indices.contains(selected), !candidates[selected].key.surface.isPicture else { return [] }
-        return candidates.prefix(min(selected, 8)).map(\.key).filter { !$0.surface.isPicture }
+        guard candidates.indices.contains(selected) else { return [] }
+        let chosen = candidates[selected].key, typed = typedLetters(for: chosen.reading)
+        func extra(_ key: CandidateKey) -> Bool { key.surface.isPicture || key.surface == typed }
+        guard !extra(chosen) else { return [] }
+        return candidates.prefix(min(selected, 8)).map(\.key).filter { !extra($0) }
     }
     private func changeRule(_ kind: RuleKind) {
         guard active, selecting, !ruleChangePending, candidates.indices.contains(selected), panel.selectionMatches(selected), let store else { return }

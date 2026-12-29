@@ -153,9 +153,9 @@ import Infrastructure
     }
     @Test func selectionCyclesInBothDirections() async throws {
         let h = try SessionFixture(); await h.convert()
-        h.press(126); #expect(h.session.selected == 19)
+        h.press(126); #expect(h.session.selected == 20)
         h.press(125); #expect(h.session.selected == 0)
-        h.press(49, modifiers: .shift); #expect(h.session.selected == 19)
+        h.press(49, modifiers: .shift); #expect(h.session.selected == 20)
         h.press(49); #expect(h.session.selected == 0)
         h.press(125); h.press(36); await h.session.waitForIdle()
         #expect(h.client.inserted == ["候補2"] && !h.presenter.visible)
@@ -164,21 +164,22 @@ import Infrastructure
         let h = try SessionFixture(); await h.convert()
         for _ in 0..<index { h.press(125) }
         h.press(18, text: String(index % 8 + 1)); await h.session.waitForIdle()
-        #expect(h.client.inserted == ["候補\(index + 1)"])
+        // The typed letters are the eighth.
+        #expect(h.client.inserted == [index == 7 ? "soshiki" : "候補\(index < 7 ? index + 1 : index)"])
     }
     @Test func pageButtonsBrowseWithoutChangingTheSelectedText() async throws {
         let h = try SessionFixture(); await h.convert()
         h.presenter.onPage?(-1); #expect(h.presenter.pageStart == 0)
         h.presenter.onPage?(1); #expect(h.session.selected == 0 && h.presenter.pageStart == 8)
         h.presenter.onPage?(1); #expect(h.session.selected == 0 && h.presenter.pageStart == 16)
-        h.press(20, text: "5"); #expect(h.client.inserted.isEmpty && h.session.selected == 0)
-        h.press(20, text: "3"); await h.session.waitForIdle(); #expect(h.client.inserted == ["候補19"])
+        h.press(20, text: "6"); #expect(h.client.inserted.isEmpty && h.session.selected == 0)
+        h.press(20, text: "3"); await h.session.waitForIdle(); #expect(h.client.inserted == ["候補18"])
     }
     @Test func clickAndReturnCannotDoubleCommit() async throws {
         let h = try SessionFixture(); await h.convert()
         h.presenter.click(10); h.press(36); h.presenter.click(10)
         await h.session.waitForIdle()
-        #expect(h.client.inserted == ["候補11"])
+        #expect(h.client.inserted == ["候補10"])
         #expect(await h.store.confirmations.count == 1)
         h.presenter.click(0); #expect(h.client.inserted.count == 1)
     }

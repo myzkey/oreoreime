@@ -45,7 +45,8 @@ import Application
     @MainActor @Test func aChosenFaceIsInsertedAndLearnedWithoutBlamingTheWords() async throws {
         let engine = ScriptedEngine([try (0..<9).map { try testCandidate("候補\($0)", reading: "なく", rank: $0) }])
         let h = try SessionFixture(engine: engine); await h.convert("naku")
-        for _ in 0..<8 { h.press(125) }
+        // The typed letters are the eighth, just before the faces.
+        for _ in 0..<9 { h.press(125) }
         h.press(36); await h.session.waitForIdle()
         #expect(h.client.inserted == ["(´；ω；｀)"])
         let saved = await h.store.confirmations
