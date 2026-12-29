@@ -704,9 +704,6 @@ public struct SettingsView: View {
                         onBegin: { shortcutError = "" }, onRecord: { saveShortcut($0, isBlock: false) })
                         .fixedSize().frame(height: 28)
                 }.accessibilityElement(children: .contain)
-                Divider()
-                SettingsKeyRow(title: "ピン留め", keys: ["⌃⌥P"])
-                SettingsKeyRow(title: "優先度を上げる・下げる", keys: ["⌃⌥↑", "⌃⌥↓"])
                 Text("ボタンをクリックしてキーを押すと変更できます。Escでキャンセルします。")
                     .font(.caption).foregroundStyle(.secondary)
                 if !shortcutError.isEmpty {
@@ -714,27 +711,13 @@ public struct SettingsView: View {
                         .accessibilityIdentifier("settings.shortcuts.error")
                 }
                 Button("ショートカットを初期値に戻す") {
-                    shortcutPreferences = CandidateShortcuts.defaults.encoded(); shortcutError = ""
+                    shortcutPreferences = shortcuts.resettingCandidateKeys().encoded(); shortcutError = ""
                 }.accessibilityIdentifier("settings.shortcuts.reset")
                 Text("Space・上下キーで対象を選び、\(shortcuts.block.display)で除外します。Returnで確定する必要はありません。\(shortcuts.undo.display)で直前の変更を取り消せます。")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            SettingsCard(title: "基本のキー操作") {
-                SettingsKeyRow(title: "変換・次の候補", keys: ["Space", "Tab"])
-                SettingsKeyRow(title: "前の候補", keys: ["⇧Space", "⇧Tab"])
-                SettingsKeyRow(title: "候補を移動", keys: ["↑", "↓", "⌃P", "⌃N"])
-                SettingsKeyRow(title: "直す文節を選ぶ", keys: ["←", "→"])
-                SettingsKeyRow(title: "文節の長さを変える", keys: ["⇧←", "⇧→"])
-                SettingsKeyRow(title: "選んだ文節までを確定", keys: ["⌃Return"])
-                SettingsKeyRow(title: "一覧のページ送り", keys: ["⇧↑", "⇧↓", "Page Up", "Page Down"])
-                SettingsKeyRow(title: "表示中の候補を確定", keys: ["1 – 8"])
-                SettingsKeyRow(title: "表示中の候補を選択", keys: ["クリック"])
-                SettingsKeyRow(title: "確定", keys: ["Return"])
-                SettingsKeyRow(title: "直前の確定を取り消す", keys: ["⌃⌫"])
-                SettingsKeyRow(title: "候補を閉じる・入力を取り消す", keys: ["Esc"])
-                SettingsKeyRow(title: "ひらがな・カタカナ", keys: ["F6", "F7"])
-                SettingsKeyRow(title: "半角カタカナ・全角英字・半角英字", keys: ["F8", "F9", "F10"])
-                SettingsKeyRow(title: "直接入力・ひらがな入力", keys: ["英数", "かな"])
+            SettingsCard(title: "キー操作") {
+                KeyBindingsView(shortcuts: shortcuts) { shortcutPreferences = $0.encoded() }
             }
             if let openPositionPermission=resources.openPositionPermission {
                 SettingsCard(title: "候補の位置追従") {
@@ -763,7 +746,7 @@ public struct SettingsView: View {
             }
             SettingsCard(title: "このアプリについて") {
                 LabeledContent("バージョン", value: resources.versionLabel)
-                Text("試作版です。設定・辞書のバックアップには未対応です。変換エンジンの構成によっては、候補の並べ替えにこのMac上で動くニューラルモデルを使います。")
+                Text("試作版です。変換エンジンの構成によっては、候補の並べ替えにこのMac上で動くニューラルモデルを使います。")
                     .font(.callout).foregroundStyle(.secondary)
             }
         }
@@ -773,7 +756,7 @@ public struct SettingsView: View {
         if isBlock { updated.block = shortcut } else { updated.undo = shortcut }
         if let error = updated.validationError {
             switch error {
-            case .duplicate: shortcutError = "除外と取り消しには別のキーを指定してください。"
+            case .duplicate: shortcutError = "このキーはほかの操作に使っています。別のキーを指定してください。"
             case .modifierRequired: shortcutError = "Control・Option・Commandなどの修飾キーと組み合わせてください。"
             case .unsupportedKey: shortcutError = "文字・数字・Deleteキーを指定してください。"
             case .reserved: shortcutError = "このキーは既存の入力操作やアプリ操作で使用しています。別のキーを指定してください。"

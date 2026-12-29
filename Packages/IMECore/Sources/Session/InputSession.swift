@@ -202,6 +202,26 @@ public extension CandidatePresenting {
         guard let event, event.isKeyDown, let client else { return false }
         currentClient = client; if !active { activity = .editing }
         if restoring != nil { restoring?.keys.append(event); return true }
+        guard let action = chosenAction(for: event), let key = action.standardKeys.first else { return handle(event, typed: event, client: client) }
+        let handled = handle(InputKey(key.code, modifiers: key.modifiers), typed: event, client: client)
+        // While text is being converted, the key must not reach the application.
+        return handled || action.scope == .composing || action.scope == .selecting
+    }
+    /// The action that the user has chosen this key for, if it means something now.
+    private func chosenAction(for event: InputKey) -> InputAction? {
+        guard let action = shortcutSettings().action(for: CandidateShortcut(code: event.code, modifiers: event.modifiers)) else { return nil }
+        let applies = switch action.scope {
+        // In English a space is a space.
+        case .composing: !composer.text.isEmpty && !(composer.isLatin && action == .convert)
+        case .selecting: selecting
+        case .justConfirmed: confirmed != nil && composer.text.isEmpty
+        case .always: action != .reconvert || mode == .hiragana
+        }
+        return applies ? action : nil
+    }
+    /// `typed` is the key itself, for when it has to wait: what it is chosen for
+    /// may not apply any more by then.
+    private func handle(_ event: InputKey, typed: InputKey, client: any SessionClient) -> Bool {
         if let last = confirmed {
             confirmed = nil
             if composer.text.isEmpty, event.code == Self.undoConfirmation.code, event.modifiers == Self.undoConfirmation.modifiers {
@@ -229,7 +249,7 @@ public extension CandidatePresenting {
             if key == 53 || !modifiers.intersection([.command, .option]).isEmpty {
                 continuationInput = nil; confirmationToken = nil
             } else {
-                continuationInput?.append(event); return true
+                continuationInput?.append(typed); return true
             }
         }
         if (selecting || suggesting), event.code == shortcuts.undo.code, event.modifiers == shortcuts.undo.modifiers {

@@ -39,7 +39,7 @@ private func file(_ body: String, version: Int = 1) -> Data { Data(#"{"format":"
         preferences.set(false, forKey: Misreading.preferenceKey)
         preferences.set(0.3, forKey: CandidateAppearance.transparencyKey); preferences.set(true, forKey: CandidateAppearance.horizontalKey)
         preferences.set(try RomanTable.standard.setting([".": "．"]).encoded(), forKey: RomanTable.preferenceKey)
-        preferences.set(CandidateShortcuts(block: .init(code: 51, modifiers: .shift)).encoded(), forKey: CandidateShortcuts.preferenceKey)
+        preferences.set(CandidateShortcuts(block: .init(code: 51, modifiers: .shift), keys: [.confirm: .init(code: 46, modifiers: .control)]).encoded(), forKey: CandidateShortcuts.preferenceKey)
         preferences.set("秘密", forKey: "SomeAPIKey")
     }
     @Test(arguments: [true, false]) func everythingMovesToAnotherMac(includingLearning: Bool) async throws {
@@ -64,6 +64,7 @@ private func file(_ body: String, version: Int = 1) -> Data { Data(#"{"format":"
                 }
                 #expect(RomanTable.decode(target.string(forKey: RomanTable.preferenceKey)).custom == [".": "．"])
                 #expect(CandidateShortcuts.decode(target.string(forKey: CandidateShortcuts.preferenceKey)).block.modifiers == .shift)
+                #expect(CandidateShortcuts.decode(target.string(forKey: CandidateShortcuts.preferenceKey)).keys == [.confirm: .init(code: 46, modifiers: .control)])
                 #expect(target.object(forKey: "SomeAPIKey") == nil && target.object(forKey: CandidateAppearance.animationKey) == nil)
                 // A second time changes nothing.
                 await model.prepareRestore(from: url)

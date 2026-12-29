@@ -319,7 +319,10 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         let restored = press("settings.backup.confirm"); let finished = await wait { model.backupPreview == nil && model.snapshot.dictionary.count == 1 }
         check("SETUI62", restored && finished && model.snapshot.dictionary.first?.annotation == existingAppleWord.annotation, "Restoring brings the word back with its annotation")
         try Data("{}".utf8).write(to: backupURL); _ = press("settings.backup.restore")
-        let refusedBackup = await wait { node("settings.backup.error-close") != nil }; let closedBackupError = press("settings.backup.error-close"); await settle()
+        let refusedBackup = await wait { node("settings.backup.error-close") != nil }; let closedBackupError = await wait {
+            if model.backupError.isEmpty { return true }
+            _ = press("settings.backup.error-close"); return false
+        }; await settle()
         check("SETUI63", refusedBackup && closedBackupError && model.backupError.isEmpty && model.snapshot.dictionary.count == 1, "A damaged backup is refused and changes nothing")
         dismiss(backupWindow)
         for entry in model.snapshot.dictionary { try await store.removeEntry(entry.id) }
@@ -429,6 +432,28 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         check("SETUI34", recorder("settings.shortcuts.block")?.title == "⇧⌫" && recorder("settings.shortcuts.undo")?.title == "⌃⇧Z", "A newly opened settings window reloads persisted bindings")
         let resetShortcuts = press("settings.shortcuts.reset"); await settle()
         check("SETUI35", resetShortcuts && shortcutValue() == .defaults && recorder("settings.shortcuts.block")?.title == "⌃⌫", "Reset restores both default shortcuts")
+        if let button = recorder("settings.keys.confirm") { _ = button.scrollToVisible(button.bounds) }; await settle()
+        let addedKey = await record("settings.keys.confirm", code: 46, modifiers: .control); await settle()
+        check("SETUI38", addedKey && shortcutValue().keys == [.confirm: CandidateShortcut(code: 46, modifiers: .control)] && recorder("settings.keys.confirm")?.title == "⌃M", "A key can be added to an input action")
+        let withKey = shortcutValue()
+        for (code, modifiers) in [(UInt16(46), NSEvent.ModifierFlags.control), (0, []), (12, .command), (51, .control)] {
+            let recorded = await record("settings.keys.cancel", code: code, modifiers: modifiers); await settle()
+            let explained = await wait { node("settings.keys.notice") != nil }
+            check("SETUI39", recorded && explained && shortcutValue() == withKey, "A key that is taken, types or belongs to the application is refused with a reason (key \(code), recorded \(recorded), kept \(shortcutValue() == withKey))")
+        }
+        _ = await record("settings.keys.convert", code: 38, modifiers: .control); await settle()
+        if let view = recorder("settings.keys.convert")?.window?.contentView, let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: CommandLine.arguments[CommandLine.arguments.firstIndex(of: "--output")! + 1])
+                .deletingLastPathComponent().appendingPathComponent("settings-ui-tests/keys-\(appearance.rawValue).png"))
+        }
+        check("SETUI40", shortcutValue().keys[.convert] == CandidateShortcut(code: 38, modifiers: .control) && node("settings.keys.notice") != nil, "Taking over a standard key is allowed and pointed out")
+        _ = press("settings.shortcuts.reset"); await settle()
+        check("SETUI41", shortcutValue().keys.count == 2, "Resetting the candidate shortcuts keeps the added keys")
+        let removedKey = press("settings.keys.remove.confirm"); await settle()
+        check("SETUI42", removedKey && Array(shortcutValue().keys.keys) == [.convert], "One added key can be removed")
+        let clearedKeys = press("settings.keys.reset"); await settle()
+        check("SETUI43", clearedKeys && shortcutValue() == .defaults && recorder("settings.keys.convert")?.title == "追加…", "All added keys can be removed together")
         dismiss(reloadedShortcuts)
         if let oldShortcuts { UserDefaults.standard.set(oldShortcuts, forKey:CandidateShortcuts.preferenceKey) }
         else { UserDefaults.standard.removeObject(forKey:CandidateShortcuts.preferenceKey) }

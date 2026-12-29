@@ -20,7 +20,7 @@ public struct CandidateShortcut: Codable, Equatable, Sendable {
     ]
     public var display: String {
         (modifiers.contains(.control) ? "⌃" : "") + (modifiers.contains(.option) ? "⌥" : "")
-        + (modifiers.contains(.shift) ? "⇧" : "") + (modifiers.contains(.command) ? "⌘" : "") + (Self.keyNames[code] ?? "?")
+        + (modifiers.contains(.shift) ? "⇧" : "") + (modifiers.contains(.command) ? "⌘" : "") + (Self.keyNames[code] ?? Self.actionKeyNames[code] ?? "?")
     }
     public var validationError: ShortcutValidationError? {
         guard Self.keyNames[code] != nil, modifiers.rawValue & ~UInt8(15) == 0 else { return .unsupportedKey }
@@ -35,16 +35,49 @@ public struct CandidateShortcut: Codable, Equatable, Sendable {
 
 public enum ShortcutValidationError: Error, Equatable, Sendable { case unsupportedKey, modifierRequired, reserved, duplicate }
 
+/// The keys that the user has chosen. Settings from before `keys` existed stay
+/// valid as they are, and an earlier version simply does not see it.
 public struct CandidateShortcuts: Codable, Equatable, Sendable {
     public static let preferenceKey = "CandidateShortcutsV1"
     public static let defaults = Self()
     public let version: Int
     public var block: CandidateShortcut
     public var undo: CandidateShortcut
-    public init(block: CandidateShortcut = .init(code: 51, modifiers: .control), undo: CandidateShortcut = .init(code: 6, modifiers: .control), version: Int = 1) {
-        self.block = block; self.undo = undo; self.version = version
+    /// One more key for an action, next to those that always work.
+    public var keys: [InputAction: CandidateShortcut]
+    public init(block: CandidateShortcut = .init(code: 51, modifiers: .control), undo: CandidateShortcut = .init(code: 6, modifiers: .control), keys: [InputAction: CandidateShortcut] = [:], version: Int = 1) {
+        self.block = block; self.undo = undo; self.keys = keys; self.version = version
     }
-    public var validationError: ShortcutValidationError? { block.validationError ?? undo.validationError ?? (block == undo ? .duplicate : nil) }
+    private enum CodingKeys: String, CodingKey { case version, block, undo, keys }
+    /// One key that cannot be used does not take the others with it.
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        version = try values.decode(Int.self, forKey: .version)
+        block = try values.decode(CandidateShortcut.self, forKey: .block); undo = try values.decode(CandidateShortcut.self, forKey: .undo)
+        keys = [:]
+        let stored = (try? values.decodeIfPresent([String: CandidateShortcut].self, forKey: .keys)) ?? [:]
+        for action in InputAction.allCases {
+            if let key = stored[action.rawValue], error(assigning: key, to: action) == nil { keys[action] = key }
+        }
+    }
+    public func encode(to encoder: any Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(version, forKey: .version); try values.encode(block, forKey: .block); try values.encode(undo, forKey: .undo)
+        if !keys.isEmpty { try values.encode(Dictionary(uniqueKeysWithValues: keys.map { ($0.key.rawValue, $0.value) }), forKey: .keys) }
+    }
+    /// The first settings for excluding and undoing, with the chosen keys that still fit.
+    public func resettingCandidateKeys() -> Self {
+        var value = Self.defaults
+        for action in InputAction.allCases {
+            if let key = keys[action], value.error(assigning: key, to: action) == nil { value.keys[action] = key }
+        }
+        return value
+    }
+    public func action(for key: CandidateShortcut) -> InputAction? { keys.first { $0.value == key }?.key }
+    public func error(assigning key: CandidateShortcut, to action: InputAction) -> ShortcutValidationError? {
+        key.actionError ?? (key == block || key == undo || keys.contains { $0.key != action && $0.value == key } ? .duplicate : nil)
+    }
+    public var validationError: ShortcutValidationError? { block.validationError ?? undo.validationError ?? (block == undo ? .duplicate : nil) ?? keys.lazy.compactMap { error(assigning: $0.value, to: $0.key) }.first }
     public static func decode(_ raw: String?) -> Self {
         guard let raw, let data = raw.data(using: .utf8), let value = try? JSONDecoder().decode(Self.self, from: data), value.version == 1, value.validationError == nil else { return .defaults }
         return value
