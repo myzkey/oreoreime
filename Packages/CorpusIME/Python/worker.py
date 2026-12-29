@@ -95,6 +95,16 @@ def merge_emoji(ordinary, emoji):
     return (result + words[following:])[:100]
 
 
+def phrase_table(alternatives):
+    """Phrases of each spelling, taken from its best path."""
+    table = {}
+    for value in alternatives:
+        if value.get('phrases'):
+            table.setdefault(unicodedata.normalize('NFC', value['surface']),
+                             [[count, unicodedata.normalize('NFC', text)] for count, text in value['phrases']])
+    return table
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--worker', type=Path, required=True)
@@ -155,10 +165,12 @@ def main():
                 result = order_names(result, payload.get('nameSpellings', []))
                 result = merge_symbols(result, key, payload.get('symbolCandidates', []), payload.get('symbolWordPriority', 0))
                 result = merge_emoji(result, payload.get('emojiCandidates', []))
+                known = phrase_table(alternatives)
+                result = result, [known.get(surface) for surface in result]
                 cache[key] = result
                 if len(cache) > 256:
                     cache.popitem(last=False)
-            print('OREOREIME:' + json.dumps({'surfaces': result[:limit]}, ensure_ascii=False), flush=True)
+            print('OREOREIME:' + json.dumps({'surfaces': result[0][:limit], 'phrases': result[1][:limit]}, ensure_ascii=False), flush=True)
     finally:
         worker.stdin.close()
         try:

@@ -33,9 +33,12 @@ public struct Candidate: Hashable, Sendable, Identifiable {
     public let span: TextSpan
     public let engineRank: Int
     public let isDictionary: Bool
+    /// The parts that can be corrected one at a time; empty when unknown.
+    public let phrases: [CandidateKey]
     public var id: ID { ID(key: key, span: span) }
-    public init(key: CandidateKey, span: TextSpan, engineRank: Int, isDictionary: Bool = false) {
+    public init(key: CandidateKey, span: TextSpan, engineRank: Int, isDictionary: Bool = false, phrases: [CandidateKey] = []) {
         self.key = key; self.span = span; self.engineRank = engineRank; self.isDictionary = isDictionary
+        self.phrases = phrases
     }
 }
 

@@ -17,6 +17,7 @@ mod fast_hash;
 mod kana;
 mod language_model;
 mod names;
+mod phrases;
 mod symbols;
 use fast_hash::FastMap;
 use language_model::LanguageModel;
@@ -188,6 +189,25 @@ impl Database {
         self.cache.clear();
         Ok(())
     }
+    /// UniDic numbers its contexts by part of speech, so the prefixes lie
+    /// between two of them.
+    fn prefixes(&mut self) -> Result<HashSet<u16>, String> {
+        let mut lefts = |reading: &str, surface: &str| -> Result<Vec<u16>, String> {
+            let found = self.words(reading)?;
+            let words = found.words.iter();
+            Ok(words
+                .filter(|word| word.surface.as_ref() == surface)
+                .map(|word| word.left)
+                .collect())
+        };
+        let (first, last) = (lefts("かく", "各")?, lefts("ご", "御")?);
+        Ok(match (first.iter().min(), last.iter().max()) {
+            (Some(first), Some(last)) => (*first..=*last)
+                .filter(|left| !self.content.contains(left))
+                .collect(),
+            _ => HashSet::new(),
+        })
+    }
     fn words(&mut self, key: &str) -> Result<Arc<Lookup>, String> {
         if let Some(v) = self.cache.get(key) {
             return Ok(v.clone());
@@ -299,6 +319,10 @@ type CharacterCost = ([u32; 2], f64, f64);
 struct Node {
     prev: usize,
     word: Arc<str>,
+    /// Where the word starts in the reading, and its grammar.
+    start: u16,
+    left: u16,
+    structural: u8,
     features: Features,
     score: f64,
     right: u16,
@@ -315,6 +339,8 @@ struct Alternative {
     surface: String,
     features: Features,
     score: f64,
+    /// Characters of the reading and the surface of each phrase.
+    phrases: Vec<(usize, String)>,
 }
 fn normalize(s: &str) -> String {
     s.nfc()
@@ -693,6 +719,7 @@ struct Engine {
     short_weights: Option<Features>,
     short_length: usize,
     number_grammar: NumberGrammar,
+    phrase_grammar: phrases::Grammar,
     numeric_aliases: bool,
     diverse_beam: bool,
 }
@@ -766,6 +793,12 @@ impl Engine {
         {
             return Err("Invalid numeral grammar state".into());
         }
+        let phrase_grammar = phrases::Grammar {
+            content: content_lefts.clone(),
+            prefixes: db.prefixes()?,
+            numbers: number_grammar.numbers.iter().copied().collect(),
+            counters: number_grammar.counters.iter().copied().collect(),
+        };
         Ok(Self {
             db,
             matrix,
@@ -787,9 +820,26 @@ impl Engine {
             short_weights: None,
             short_length: 8,
             number_grammar,
+            phrase_grammar,
             numeric_aliases: false,
             diverse_beam: false,
         })
+    }
+    fn phrases(&self, arena: &[Node], mut id: usize, end: usize) -> Vec<(usize, String)> {
+        let (mut pieces, mut end) = (Vec::new(), end);
+        while id != 0 {
+            let n = &arena[id];
+            pieces.push(phrases::Piece {
+                surface: &n.word,
+                reading: end - n.start as usize,
+                left: n.left,
+                structural: n.structural,
+            });
+            end = n.start as usize;
+            id = n.prev;
+        }
+        pieces.reverse();
+        phrases::split(&pieces, &self.phrase_grammar)
     }
     fn connection(&self, right: u16, left: u16) -> f64 {
         assert!(
@@ -931,6 +981,9 @@ impl Engine {
         arena.push(Node {
             prev: 0,
             word: Arc::from(""),
+            start: 0,
+            left: 0,
+            structural: 0,
             features: [0.0; 9],
             score: 0.0,
             right: 0,
@@ -1174,6 +1227,9 @@ impl Engine {
                     let node = Node {
                         prev: *id,
                         word: w.surface.clone(),
+                        start: pos as u16,
+                        left: w.left,
+                        structural: w.structural,
                         features: *features,
                         score: *score,
                         right: if w.structural == 2 { n.right } else { w.right },
@@ -1226,6 +1282,7 @@ impl Engine {
                 surface: rendered(&arena, *id),
                 features: arena[*id].features,
                 score: arena[*id].score,
+                phrases: self.phrases(&arena, *id, chars.len()),
             })
             .collect();
         if self.numeric_aliases {
@@ -1243,6 +1300,8 @@ impl Engine {
                         .filter(|c| ('\u{3400}'..='\u{9fff}').contains(c))
                         .count() as f64;
                     aliases.push(Alternative {
+                        phrases: phrases::respelled(&original.phrases, &surface)
+                            .unwrap_or_default(),
                         surface,
                         features: f,
                         score: self.score(&f),
@@ -1510,6 +1569,9 @@ mod tests {
             (1, "都"),
         ] {
             arena.push(Node {
+                start: 0,
+                left: 0,
+                structural: 0,
                 prev,
                 word: Arc::from(word),
                 features: [0.0; 9],

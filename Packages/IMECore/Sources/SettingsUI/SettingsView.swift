@@ -653,6 +653,9 @@ public struct SettingsView: View {
             SettingsCard(title: "基本のキー操作") {
                 SettingsKeyRow(title: "変換・次の候補", keys: ["Space"])
                 SettingsKeyRow(title: "候補を移動", keys: ["↑", "↓", "⌃P", "⌃N"])
+                SettingsKeyRow(title: "直す文節を選ぶ", keys: ["←", "→"])
+                SettingsKeyRow(title: "文節の長さを変える", keys: ["⇧←", "⇧→"])
+                SettingsKeyRow(title: "選んだ文節までを確定", keys: ["⌃Return"])
                 SettingsKeyRow(title: "一覧のページ送り", keys: ["⇧↑", "⇧↓", "Page Up", "Page Down"])
                 SettingsKeyRow(title: "候補の縦・横表示", keys: ["Tab"])
                 SettingsKeyRow(title: "表示中の候補を確定", keys: ["1 – 8"])

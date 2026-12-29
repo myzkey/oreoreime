@@ -12,7 +12,12 @@ first = not state.exists()
 state.write_text('started')
 for line in sys.stdin:
     request = json.loads(line)
-    payload = b'OREOREIME:' + json.dumps({'surfaces': [request['reading'] + '候補']}, ensure_ascii=False).encode() + b'\n'
+    answer = {'surfaces': [request['reading'] + '候補']}
+    if scenario == 'phrases':
+        answer = {'surfaces': ['今日は雨', '京は雨', '教派雨', 'きょうはあめ', '今日は飴'],
+                  'phrases': [[[4, '今日は'], [2, '雨']], [[9, '京は'], [2, '雨']], [[4, '違う'], [2, '雨']], None,
+                              [[-1, '今日は'], [7, '飴']]]}
+    payload = b'OREOREIME:' + json.dumps(answer, ensure_ascii=False).encode() + b'\n'
     if first and scenario == 'crash':
         os._exit(7)
     if first and scenario == 'partial-eof':

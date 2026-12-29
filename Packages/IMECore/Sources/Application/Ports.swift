@@ -11,6 +11,8 @@ public protocol CompositionEditing {
     var cursorUTF16: Int { get }
     mutating func insert(_ text: String)
     mutating func deleteBackward()
+    /// Drop the beginning, which has been confirmed on its own.
+    mutating func removeFirst(_ count: Int)
     mutating func move(_ delta: Int)
     mutating func clear()
 }

@@ -21,6 +21,7 @@ struct SessionComposition: CompositionEditing {
             if latin?.text.isEmpty == true { latin = nil }
         } else { kana.deleteBackward() }
     }
+    mutating func removeFirst(_ count: Int) { if latin == nil { kana.removeFirst(count) } }
     mutating func move(_ delta: Int) {
         if latin != nil { latin?.move(delta) } else { kana.move(delta) }
     }

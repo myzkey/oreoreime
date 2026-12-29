@@ -22,7 +22,14 @@ public struct InputKey: Sendable {
     var secureInput: Bool { get }
     var caret: CGRect? { get }
     func setMarkedText(_ text: String, cursorUTF16: Int)
+    /// Marked text divided into phrases, one of which is being corrected.
+    func setMarkedText(_ text: String, phrases: [NSRange], focus: Int)
     func insertText(_ text: String)
+}
+public extension SessionClient {
+    func setMarkedText(_ text: String, phrases: [NSRange], focus: Int) {
+        setMarkedText(text, cursorUTF16: phrases[focus].location)
+    }
 }
 
 @MainActor public protocol CandidatePresenting: AnyObject {
@@ -82,6 +89,9 @@ public extension CandidatePresenting {
     private var actions: [UUID: Task<Void, Never>] = [:]
     private(set) var candidates: [Candidate] = []
     private(set) var selected = 0
+    /// Set while the phrases of the selected candidate are corrected one by one;
+    /// `candidates` then belong to the focused phrase.
+    private(set) var phrases: PhraseSelection?
     private enum Activity { case inactive, editing, suggesting, selecting }
     private var activity: Activity = .inactive
     var suggesting: Bool { activity == .suggesting }
@@ -205,6 +215,13 @@ public extension CandidatePresenting {
                 panel.scrollPage(key == 121 ? 1 : -1); return true
             }
         }
+        if modifiers == .control, key == 36 || key == 76, let phrases, selecting {
+            // Keys typed before this finishes belong to what remains.
+            continuationInput = []
+            confirmCandidate(client, onlyThroughFocus: !phrases.isLast)
+            if confirmationToken == nil { continuationInput = nil }
+            return true
+        }
         if !modifiers.intersection([.command, .control, .option]).isEmpty { return false }
         if key == 102 { commitComposition(); mode = .direct; return true }
         if key == 104 { commitComposition(); mode = .hiragana; return true }
@@ -226,6 +243,10 @@ public extension CandidatePresenting {
         case 53:
             guard !composer.text.isEmpty else { return false }
             if composer.isLatin { reset(); client.setMarkedText("", cursorUTF16: 0); return true }
+            if selecting, let origin = phrases?.origin {
+                gate.invalidate(); pending = nil; confirmationToken = nil; phrases = nil
+                candidates = origin.candidates; selected = origin.selected; message = nil; render(); return true
+            }
             if selecting || suggesting || (liveConversion() == .always && !liveSuppressed && (liveCandidate != nil || liveTask != nil || busy)) || (liveConversion() == .learned && liveText != nil) {
                 let shown = liveConversion() == .learned && !selecting && liveText != nil ? liveCandidate?.key : nil
                 leaveSelection(); declined = shown; liveSuppressed = true; suggestionsSuppressed = true; updateMarked(client) }
@@ -250,6 +271,7 @@ public extension CandidatePresenting {
             moveSelection(key == 125 ? 1 : -1); return true
         case 123, 124:
             guard !composer.text.isEmpty else { return false }
+            if selecting, moveAcrossPhrases(key == 123 ? -1 : 1, resizing: modifiers.contains(.shift)) { return true }
             if resized { mode = .hiragana }
             leaveSelection(); composer.move(key == 123 ? -1 : 1); updateMarked(client); scheduleLive(); return true
         case 51:
@@ -271,7 +293,13 @@ public extension CandidatePresenting {
         }
         if selecting, let number = Int(text), (1...8).contains(number), !candidates.isEmpty {
             if let index = panel.selectLineIndex(number - 1), candidates.indices.contains(index) {
-                selected = index; render()
+                selected = index
+                if let phrases {
+                    chooseForPhrase()
+                    if phrases.isLast { render() } else { self.phrases?.move(1); showPhrase() }
+                    return true
+                }
+                render()
                 // Keys typed before the asynchronous confirmation finishes
                 // belong to the next composition.
                 continuationInput = []
@@ -313,12 +341,21 @@ public extension CandidatePresenting {
         guard canPreview, let candidate = liveCandidate, composer.committedText.hasPrefix(candidate.key.reading) else { return nil }
         return candidate.key.surface + String(composer.committedText.dropFirst(candidate.key.reading.count))
     }
+    private var chosenText: String? {
+        guard selecting, candidates.indices.contains(selected) else { return nil }
+        return phrases?.text ?? candidates[selected].key.surface
+    }
     public var markedText: String {
-        if currentClient?.secureInput == false, selecting, candidates.indices.contains(selected) { return candidates[selected].key.surface }
+        if currentClient?.secureInput == false, let chosenText { return chosenText }
         return liveText ?? literal
     }
-    public var markedCursorUTF16: Int { markedText == literal && !resized ? composer.cursorUTF16 : markedText.utf16.count }
-    private func updateMarked(_ client: any SessionClient) { client.setMarkedText(markedText, cursorUTF16: markedCursorUTF16) }
+    private var markedPhrases: PhraseSelection? { currentClient?.secureInput == false && chosenText != nil ? phrases : nil }
+    public var markedCursorUTF16: Int { markedPhrases.map { $0.ranges[$0.focus].location } ?? literalCursorUTF16 }
+    private var literalCursorUTF16: Int { markedText == literal && !resized ? composer.cursorUTF16 : markedText.utf16.count }
+    private func updateMarked(_ client: any SessionClient) {
+        if let phrases = markedPhrases { client.setMarkedText(phrases.text, phrases: phrases.ranges, focus: phrases.focus) }
+        else { client.setMarkedText(markedText, cursorUTF16: markedCursorUTF16) }
+    }
     private func scheduleLive() {
         if canSuggest { activity = .suggesting; render() }
         else if !selecting { panel.hide() }
@@ -368,20 +405,74 @@ public extension CandidatePresenting {
         if !keepPreview { liveCandidate = nil }
         declined = nil
         gate.invalidate(); pending = nil; confirmationToken = nil; continuationInput = nil
-        if active { activity = .editing }; candidates = []; selected = 0; message = nil; if !keepPanel { panel.hide() }
+        if active { activity = .editing }; candidates = []; selected = 0; phrases = nil; message = nil; if !keepPanel { panel.hide() }
     }
     private func reset() {
         leaveSelection(); liveSuppressed = false; suggestionsSuppressed = false; composer.clear()
         if mode != .direct { mode = .hiragana }
     }
     private func commitLiteral(_ client: any SessionClient) {
-        let text = selecting && candidates.indices.contains(selected) && client.secureInput == false ? candidates[selected].key.surface : liveText ?? shaped(composer.committedText)
+        let text = (client.secureInput ? nil : chosenText) ?? liveText ?? shaped(composer.committedText)
         reset()
         if !text.isEmpty { client.insertText(text) }
     }
     private func moveSelection(_ delta: Int) {
         guard !candidates.isEmpty else { return }
-        selected = (selected + delta + candidates.count) % candidates.count; render()
+        selected = (selected + delta + candidates.count) % candidates.count; chooseForPhrase(); render()
+    }
+    /// Returns false where the arrow keys still edit the reading: a single word
+    /// has nothing to move across.
+    private func moveAcrossPhrases(_ delta: Int, resizing: Bool) -> Bool {
+        guard candidates.indices.contains(selected) else { return false }
+        guard !ruleChangePending, confirmationToken == nil else { return true }
+        let entering = phrases == nil
+        if entering {
+            let candidate = candidates[selected]
+            guard resizing || candidate.phrases.count > 1 else { return false }
+            phrases = PhraseSelection(candidate, origin: (candidates, selected), atEnd: !resizing && delta < 0)
+        }
+        if resizing {
+            if phrases?.resize(delta) != true, !entering { return true }
+        } else if !entering { phrases?.move(delta) }
+        showPhrase(); return true
+    }
+    /// Until the engine answers, the panel shows the phrase as it stands.
+    private func showPhrase() {
+        guard let key = phrases?.focused.key else { return }
+        candidates = [Candidate(key: key, span: TextSpan(count: key.reading.count), engineRank: 0)]
+        selected = 0; message = nil
+        render(); requestConversion()
+    }
+    private func chooseForPhrase() {
+        guard phrases != nil, candidates.indices.contains(selected) else { return }
+        phrases?.choose(candidates[selected].key, passedOver: passedOver())
+    }
+    /// Fit the engine's answer to the focused phrase, then convert what follows a
+    /// moved boundary.
+    private func present(_ result: ConversionResult, policy: PolicySnapshot, service: ConversionService, revision: UInt64) async throws {
+        guard let phrase = phrases?.focused else { return }
+        candidates = result.candidates
+        if phrase.state == .settled, !policy.isBlocked(phrase.key) {
+            if let index = candidates.firstIndex(where: { $0.key == phrase.key }) { selected = index }
+            else {
+                candidates.insert(Candidate(key: phrase.key, span: TextSpan(count: phrase.key.reading.count), engineRank: 0), at: 0)
+                selected = 0
+            }
+        } else {
+            if candidates.isEmpty { candidates = [Candidate(key: try CandidateKey(reading: phrase.key.reading, surface: phrase.key.reading), span: TextSpan(count: phrase.key.reading.count), engineRank: 0)] }
+            selected = 0; phrases?.propose(candidates[0].key)
+        }
+        render()
+        // The focus may have left a phrase before its new boundary was converted.
+        while let left = phrases?.unconverted {
+            let spelling = try? await service.convert(left.reading).candidates.first?.key
+            guard current(revision), phrases?.unconverted == left else { return }
+            phrases?.convert(to: spelling ?? left); render()
+        }
+        guard let rest = phrases?.undivided else { return }
+        let following = try? await service.convert(rest.reading).candidates.first
+        guard current(revision), phrases?.undivided == rest else { return }
+        phrases?.divide(into: following); render()
     }
     private func promoteSuggestions() {
         guard suggesting else { return }
@@ -391,7 +482,7 @@ public extension CandidatePresenting {
     private func choose(_ index: Int) {
         guard active, (selecting || suggesting), currentClient != nil else { return }
         promoteSuggestions()
-        if candidates.indices.contains(index) { selected = index; render() }
+        if candidates.indices.contains(index) { selected = index; chooseForPhrase(); render() }
         else if candidates.isEmpty, index == 0 { render() }
     }
     private func page(_ delta: Int) {
@@ -401,7 +492,7 @@ public extension CandidatePresenting {
     }
     private func current(_ revision: UInt64, live: Bool = false) -> Bool { active && (live ? (canPreview || canSuggest) && !selecting : selecting) && gate.accepts(revision) }
     private func requestConversion(live: Bool = false, reading: String? = nil) {
-        pending = (reading ?? composer.committedText, gate.invalidate(), live); pump()
+        pending = (reading ?? phrases?.focused.key.reading ?? composer.committedText, gate.invalidate(), live); pump()
     }
     private func pump() {
         guard !busy, let request = pending else { return }
@@ -417,7 +508,14 @@ public extension CandidatePresenting {
                 // Without suggestions there is nothing to show for other readings.
                 if request.live, !canSuggest, liveConversion() == .learned,
                    try await store.snapshot().settledChoice(for: request.reading) == nil { return }
-                let result = try await ConversionService(engine: engine, store: store).convert(request.reading)
+                let service = ConversionService(engine: engine, store: store)
+                if !request.live, let rest = phrases?.undivided, phrases?.isLast == true {
+                    // The focus moved on before the rest had been divided.
+                    let following = try? await service.convert(rest.reading).candidates.first
+                    guard current(request.revision), phrases?.undivided == rest else { return }
+                    phrases?.divide(into: following); showPhrase(); return
+                }
+                let result = try await service.convert(request.reading)
                 guard current(request.revision, live: request.live) else { return }
                 let policy = try await store.snapshot()
                 // snapshot() suspends too: focus/edit may change during this await.
@@ -435,6 +533,9 @@ public extension CandidatePresenting {
                     }
                     return
                 }
+                if phrases != nil {
+                    try await present(result, policy: policy, service: service, revision: request.revision); return
+                }
                 let previous = candidates.indices.contains(selected) ? candidates[selected].id : nil
                 candidates = result.candidates
                 selected = previous.flatMap { id in candidates.firstIndex { $0.id == id } } ?? 0
@@ -442,7 +543,9 @@ public extension CandidatePresenting {
             } catch {
                 guard current(request.revision, live: request.live) else { return }
                 if request.live { liveCandidate = nil; if let client = currentClient { updateMarked(client) }; return }
-                candidates = []; message = "変換できません。Enterで読みを確定"; render()
+                if phrases == nil { candidates = []; message = "変換できません。Enterで読みを確定" }
+                else { message = "この文節の候補を読み込めません" }
+                render()
             }
         }
     }
@@ -487,7 +590,17 @@ public extension CandidatePresenting {
             }
         }
     }
-    private func confirmCandidate(_ client: any SessionClient, deletingLastCharacter: Bool = false) {
+    /// What to learn from confirming `phrases`: the corrected ones, and the whole
+    /// reading when all of it was confirmed at once.
+    private func confirmations(_ confirmed: [PhraseSelection.Phrase], whole: PhraseSelection?) -> [(CandidateKey, [CandidateKey])] {
+        var result: [(CandidateKey, [CandidateKey])] = []
+        if let whole, whole.origin != nil, let key = try? CandidateKey(reading: whole.reading, surface: whole.text) { result.append((key, [])) }
+        if confirmed.count > 1 || whole?.origin == nil {
+            result += confirmed.filter(\.corrected).map { ($0.key, $0.passedOver) }
+        }
+        return result
+    }
+    private func confirmCandidate(_ client: any SessionClient, deletingLastCharacter: Bool = false, onlyThroughFocus: Bool = false) {
         guard !ruleChangePending else { return }
         guard candidates.indices.contains(selected), let store else { commitLiteral(client); return }
         guard confirmationToken == nil else { return }
@@ -510,13 +623,27 @@ public extension CandidatePresenting {
                     } else { session.requestConversion() }
                     return
                 }
+                if onlyThroughFocus, let confirmed = session.phrases?.removeConfirmed() {
+                    let learned = session.confirmations(confirmed, whole: nil)
+                    let queued = session.continuationInput ?? []
+                    session.confirmationToken = nil; session.continuationInput = nil
+                    session.composer.removeFirst(confirmed.map(\.key.reading.count).reduce(0, +))
+                    client.insertText(confirmed.map(\.key.surface).joined())
+                    session.showPhrase()
+                    for event in queued { _ = session.handle(event, client: client) }
+                    for (key, passedOver) in learned { try? await store.recordConfirmation(key, passedOver: passedOver, application: app, secure: secure) }
+                    return
+                }
                 let queued = session.continuationInput ?? []
-                let passedOver = session.passedOver()
+                let text = session.chosenText ?? candidate.key.surface
+                let learned = session.phrases.map { session.confirmations($0.phrases, whole: $0) } ?? [(candidate.key, session.passedOver())]
                 if !deletingLastCharacter { session.panel.finish() }
-                session.reset(); client.insertText(deletingLastCharacter ? String(candidate.key.surface.dropLast()) : candidate.key.surface)
+                session.reset(); client.insertText(deletingLastCharacter ? String(text.dropLast()) : text)
                 for event in queued { _ = session.handle(event, client: client) }
                 // insertText has no acknowledgement in IMK; this is its API boundary.
-                if !deletingLastCharacter { try? await store.recordConfirmation(candidate.key, passedOver: passedOver, application: app, secure: secure) }
+                if !deletingLastCharacter {
+                    for (key, passedOver) in learned { try? await store.recordConfirmation(key, passedOver: passedOver, application: app, secure: secure) }
+                }
             } catch {
                 guard session.current(revision) else { return }
                 if let queued = session.continuationInput, !queued.isEmpty {
@@ -546,6 +673,7 @@ public extension CandidatePresenting {
                 guard session.current(revision) else { return }
                 session.ruleUndoRevision = snapshot.revision
                 session.candidates = RankingPolicy.rank(session.candidates, snapshot: snapshot); session.selected = 0
+                if kind == .block, !session.candidates.isEmpty { session.chooseForPhrase() }
                 session.message = kind == .block ? nil : "「\(key.surface)」のルールを保存しました"
                 session.render(); session.requestConversion()
             } catch {
