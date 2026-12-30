@@ -45,6 +45,14 @@ class SupplyChainTests(unittest.TestCase):
                 self.assertEqual(len(chain.check(self.root, TODAY)), 1)
                 (self.root / name).write_text(before)
 
+    def test_only_what_is_merged_may_publish_the_site(self):
+        site = 'on:\n  push:\n    branches: [main]\n' + WORKFLOW.replace('    steps:', '    permissions:\n      pages: write\n      id-token: write\n    steps:')
+        self.assertEqual(chain.workflow(site), [])
+        for old, new in [('pages: write', 'contents: write'), ('pages: write', 'packages: write'), ('[main]', "['**']"), ('    branches: [main]\n', ''),
+                         ('on:\n', 'on:\n  pull_request:\n'), ('pages: write', '"contents": "write"')]:
+            with self.subTest(new=new):
+                self.assertTrue(chain.workflow(site.replace(old, new)))
+
     def test_workflows_may_only_read(self):
         self.assertEqual(chain.workflow(WORKFLOW), [])
         for old, new in [('@' + 'a' * 40, '@v4'), ('contents: read', 'contents: write'), ('permissions:\n  contents: read\n', ''), ('permissions:', 'on: pull_request_target\npermissions:'),
