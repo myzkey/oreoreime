@@ -18,13 +18,14 @@ if np is not None:
 NEEDS = unittest.skipIf(np is None, 'needs numpy, as in build/data/wiki-tools')
 
 
-def doubting(*doubted, threshold=0.9, window=20):
+def doubting(*doubted, threshold=0.9, window=20, automatic=0.9, scores=None):
     """A validity that doubts the given surfaces, without models."""
     found = validity.Validity.__new__(validity.Validity)
-    found.threshold, found.window = threshold, window
+    found.threshold, found.window, found.automatic = threshold, window, automatic
     found.tagger = found.words = None
     validity.describe = lambda *args: {}
-    found.doubt = lambda reading, surface, rank, first, described=None: 1.0 if surface in doubted else 0.0
+    scores = scores or {}
+    found.doubt = lambda reading, surface, rank, first, described=None: scores.get(surface, 1.0 if surface in doubted else 0.0)
     return found
 
 
@@ -50,6 +51,48 @@ class ReorderTests(unittest.TestCase):
         self.assertEqual(moved[:10], ['a', '語0', '語1', '語2', '語4', '語5', '語6', '語7', '語8', '語3'])
         self.assertEqual(moved[10:], result[10:])
         self.assertEqual(doubting('x').reorder(['y', 'x'], 'え'), ['y', 'x'])
+
+
+@NEEDS
+class TypingTests(unittest.TestCase):
+    """What the list shown while typing leaves out, which conversion still shows."""
+
+    def setUp(self):
+        self.describe = validity.describe
+
+    def tearDown(self):
+        validity.describe = self.describe
+
+    def test_a_lower_threshold_only_marks_and_moves_nothing_more(self):
+        result = ['美術館', '美術観', '美術間', '美術官', 'びじゅつかん']
+        found = doubting(automatic=0.6, scores={'美術観': 0.95, '美術間': 0.7, '美術官': 0.3})
+        doubts = found.judge(result, 'びじゅつかん')
+        self.assertEqual(found.reorder(result, 'びじゅつかん', doubts), ['美術館', '美術間', '美術官', 'びじゅつかん', '美術観'])
+        shown = found.reorder(result, 'びじゅつかん', doubts)
+        self.assertEqual([shown[i] for i in found.doubted(shown, doubts)], ['美術間', '美術観'])
+
+    def test_the_first_the_reading_in_kana_and_letters_are_never_marked(self):
+        result = ['一書', 'いっしょ', 'イッショ', 'issho', '🤝', '一緒']
+        found = doubting(*result, automatic=0.5)
+        doubts = found.judge(result, 'いっしょ')
+        self.assertEqual(set(doubts), {'一緒'})
+        self.assertEqual(found.doubted(['一緒', *result], doubts), [6])
+
+    def test_only_the_window_is_marked(self):
+        result = ['a', *[f'語{i}' for i in range(30)]]
+        found = doubting(*result, window=10, automatic=0.5)
+        self.assertEqual(found.doubted(result, found.judge(result, 'ご')), list(range(1, 10)))
+
+    def test_the_weights_reject_a_typing_threshold_above_the_other(self):
+        found = validity.Validity.__new__(validity.Validity)
+        with self.assertRaises(ValueError):
+            validity.Validity.__init__(found, {'weights': str(ROOT / 'Data/candidate-validity.json'), 'threshold': 0.9, 'window': 20,
+                                               'automatic_threshold': 0.95, 'morphology': '', 'lexicon': ''})
+
+    def test_the_profile_marks_less_surely_than_it_moves(self):
+        settings = json.loads((ROOT / 'Data/engine-profile.json').read_text())['validity']
+        self.assertLessEqual(0.5, settings['automatic_threshold'])
+        self.assertLess(settings['automatic_threshold'], settings['threshold'])
 
 
 @NEEDS

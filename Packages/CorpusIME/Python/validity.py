@@ -2,7 +2,8 @@
 美術館, 一書 for 一緒, ガメン設計. A small logistic model over how the words of
 the candidate are found in the everyday sentences, compared with the first
 candidate. What it doubts is put after the others of the first page; nothing
-is taken away, and the first candidate never moves.
+is taken away, and the first candidate never moves. What it doubts less surely
+is only said, for the list shown while typing to leave out.
 
 Trained by train_validity.py; the weights are in Data/candidate-validity.json."""
 import hashlib
@@ -31,6 +32,10 @@ def char_type(c):
 
 def hiragana(text):
     return ''.join(chr(ord(c) - 96) if 'ァ' <= c <= 'ヶ' else c for c in text)
+
+
+def katakana(text):
+    return ''.join(chr(ord(c) + 96) if 'ぁ' <= c <= 'ゖ' else c for c in text)
 
 
 def word_hash(surface):
@@ -104,7 +109,6 @@ def features(tagger, words, reading, surface, rank, first, described=None):
 
 class Validity:
     def __init__(self, configuration):
-        import fugashi
         weights = json.loads(Path(configuration['weights']).read_text())
         if tuple(weights['names']) != NAMES:
             raise ValueError('The validity weights are for other features')
@@ -113,8 +117,12 @@ class Validity:
         if not np.all(self.scale > 0) or not np.all(np.isfinite([*self.weights, self.bias, *self.mean])):
             raise ValueError('Invalid validity weights')
         self.threshold, self.window = float(configuration['threshold']), int(configuration['window'])
-        if not 0.5 <= self.threshold < 1 or not 2 <= self.window <= 100:
+        # Leaving a candidate out of the list shown while typing costs less than
+        # putting it after the others when conversion is asked for: it is one key away.
+        self.automatic = float(configuration.get('automatic_threshold', self.threshold))
+        if not 0.5 <= self.threshold < 1 or not 2 <= self.window <= 100 or not 0.5 <= self.automatic <= self.threshold:
             raise ValueError('Invalid validity settings')
+        import fugashi
         directory = Path(configuration['morphology'])
         self.tagger = fugashi.GenericTagger(f'-r "{directory}/dicrc" -d "{directory}"')
         self.words = Words(configuration['lexicon'])
@@ -125,14 +133,25 @@ class Validity:
         # Not known is not doubted.
         return 1 / (1 + math.exp(-score)) if math.isfinite(score) else 0.0
 
-    def reorder(self, result, reading):
+    def judge(self, result, reading):
+        """How much each of the first WINDOW is doubted; none for the first, the
+        reading in kana, and letters, English spellings and symbols as typed,
+        which are offered on purpose."""
+        if len(result) < 2:
+            return {}
+        top = describe(self.tagger, self.words, reading, result[0])
+        kana = {reading, katakana(reading)}
+        return {surface: self.doubt(reading, surface, rank, result[0], top) for rank, surface in enumerate(result[1:self.window], 2)
+                if surface not in kana and any(char_type(c) in 'hkK' for c in surface)}
+
+    def reorder(self, result, reading, doubts=None):
         """The doubted ones of the first WINDOW go after the others there."""
         if len(result) < 3:
             return result
-        top = describe(self.tagger, self.words, reading, result[0])
-        kept, doubted = [result[0]], []
-        for rank, surface in enumerate(result[1:self.window], 2):
-            # Letters as typed, English spellings and symbols are offered on purpose.
-            sure = surface == reading or not any(char_type(c) in 'hkK' for c in surface)
-            (kept if sure or self.doubt(reading, surface, rank, result[0], top) < self.threshold else doubted).append(surface)
-        return kept + doubted + result[self.window:]
+        doubts = self.judge(result, reading) if doubts is None else doubts
+        doubted = [s for s in result[1:self.window] if doubts.get(s, 0) >= self.threshold]
+        return [result[0], *(s for s in result[1:self.window] if s not in doubted), *doubted, *result[self.window:]]
+
+    def doubted(self, surfaces, doubts):
+        """Which places the list shown while typing may leave out: never the first."""
+        return [index for index, surface in enumerate(surfaces) if index and doubts.get(surface, 0) >= self.automatic]

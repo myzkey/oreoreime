@@ -1102,7 +1102,8 @@ public extension CandidatePresenting {
                     if canSuggest, request.reading == composer.committedText {
                         let all = corrected(result.candidates, reading: request.reading, policy: policy)
                         asked = (request.reading, all); selected = 0
-                        candidates = all.filter { !policy.hidesWhileTyping($0.key) }
+                        // What the engine doubts is left out until conversion is asked for.
+                        candidates = ConversionService.suggestions(all.filter { !policy.hidesWhileTyping($0.key) }, snapshot: policy)
                         // Only what is hidden here: nothing at all still shows, as it did.
                         if candidates.isEmpty, !all.isEmpty { if suggesting { activity = .editing }; panel.hide() } else { activity = .suggesting; render() }
                         seekCorrections(for: request.reading, waiting: true)

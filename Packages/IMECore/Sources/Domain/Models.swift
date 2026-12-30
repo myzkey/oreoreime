@@ -43,10 +43,13 @@ public struct Candidate: Hashable, Sendable, Identifiable {
     public let snippet: Snippet?
     /// Said beside the surface instead of how a snippet begins.
     public let detail: String?
+    /// Set when the engine doubts that this is Japanese at all. It is then not
+    /// offered while typing, but conversion still shows it.
+    public let doubted: Bool
     public var id: ID { ID(key: key, span: span) }
-    public init(key: CandidateKey, span: TextSpan, engineRank: Int, isDictionary: Bool = false, phrases: [CandidateKey] = [], corrected: CandidateKey? = nil, snippet: Snippet? = nil, detail: String? = nil) {
+    public init(key: CandidateKey, span: TextSpan, engineRank: Int, isDictionary: Bool = false, phrases: [CandidateKey] = [], corrected: CandidateKey? = nil, snippet: Snippet? = nil, detail: String? = nil, doubted: Bool = false) {
         self.snippet = snippet; self.detail = detail; self.key = key; self.span = span; self.engineRank = engineRank; self.isDictionary = isDictionary
-        self.phrases = phrases; self.corrected = corrected
+        self.phrases = phrases; self.corrected = corrected; self.doubted = doubted
     }
 }
 
@@ -121,6 +124,13 @@ public struct PolicySnapshot: Sendable {
             }
             return dictionary.contains { $0.key == base }
         })
+    }
+    /// What the user registered, chose before or gave a rule of their own. The
+    /// engine's doubt does not hide it.
+    public func vouches(for key: CandidateKey) -> Bool {
+        if let rule = rules[key], rule.enabled, rule.kind != .block { return true }
+        if dictionary.contains(where: { $0.key == key }) { return true }
+        return useLearning && (statistics[key]?.positiveCount ?? 0) > 0
     }
     /// Right when asked for, but not offered while the user types. What the user
     /// chose, registered or kept by a rule of their own is offered all the same.

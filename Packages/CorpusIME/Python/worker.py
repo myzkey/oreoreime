@@ -260,8 +260,10 @@ def main():
             check()
             result = ranked(alternatives, costs, active, key, orthography, config['orthography_temperature'],
                             None if payload.get('symbolCandidates') else config.get('consensus'))
+            doubted = {}
             if doubts is not None:
-                result = doubts.reorder(result, key)
+                doubted = doubts.judge(result, key)
+                result = doubts.reorder(result, key, doubted)
             result = order_names(result, payload.get('nameSpellings', []))
             result = everyday_first(result, payload.get('everydaySpelling'))
             result = merge_symbols(result, key, payload.get('symbolCandidates', []), payload.get('symbolWordPriority', 0))
@@ -269,7 +271,7 @@ def main():
             if traced is not None:
                 traced = {'decoder': payload['surfaces'][:limit], 'origins': origins(result[:limit], alternatives, payload)}
             known = phrase_table(alternatives)
-            result = result, [known.get(surface) for surface in result]
+            result = result, [known.get(surface) for surface in result], doubted
             cache[key] = result
             if len(cache) > 256:
                 cache.popitem(last=False)
@@ -277,6 +279,11 @@ def main():
             stages = {'search': search, 'searchTransport': max(0, (asked - started) * 1000 - search),
                       'neural': (scored - asked) * 1000, 'rank': (time.perf_counter() - scored) * 1000}
         found = {'surfaces': result[0][:limit], 'phrases': result[1][:limit], **(traced or {})}
+        if doubts is not None:
+            # What the list shown while typing leaves out; conversion shows it all.
+            found['doubted'] = doubts.doubted(found['surfaces'], result[2])
+            if traced is not None:
+                found['doubts'] = [round(result[2][s], 4) if s in result[2] else None for s in found['surfaces']]
         if request.get('timed') is True:
             found['timings'] = {**stages, 'worker': (time.perf_counter() - started) * 1000}
         return found
