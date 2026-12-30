@@ -7,8 +7,10 @@ public struct CandidateKey: Hashable, Codable, Sendable {
     public let surface: String
     public init(reading: String, surface: String) throws {
         // ICU's reverse kana transform expands ー to the preceding vowel
-        // (まーじ → まあじ). Preserve it as part of the exact reading key.
+        // (まーじ → まあじ), the half-width one too. Preserve it as part of the
+        // exact reading key.
         let normalized = reading.precomposedStringWithCanonicalMapping
+            .replacingOccurrences(of: "ｰ", with: "ー")
             .components(separatedBy: "ー")
             .map { $0.applyingTransform(.hiraganaToKatakana, reverse: true) ?? $0 }
             .joined(separator: "ー")
