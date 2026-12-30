@@ -106,6 +106,31 @@ import Infrastructure
         }
     }
 
+    @Test func theListIsTheReviewedTable() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let rows = try String(contentsOf: root.appendingPathComponent("Data/default-candidate-exclusions.tsv"), encoding: .utf8).split(separator: "\n").dropFirst()
+        #expect(DefaultCandidateExclusions.entries.map { [$0.id, $0.key.reading, $0.key.surface, $0.match == .exact ? "exact" : "contains", $0.reason, $0.source].joined(separator: "\t") } == rows.map(String.init))
+        #expect(Set(DefaultCandidateExclusions.entries.map(\.key)).count == rows.count)
+    }
+
+    @Test @MainActor func exactExclusionsAreReplacedAndMayLeaveNothing() async throws {
+        let entry = try #require(DefaultCandidateExclusions.entries.first { $0.match == .exact })
+        let reading = entry.key.reading, bad = try testCandidate(entry.key.surface, reading: reading, count: reading.count)
+        let more = try (1...12).map { try testCandidate("候補\($0)", reading: reading, rank: $0, count: reading.count) }
+        try await withTestStore { store, _ in
+            let short = ScriptedEngine([[bad] + more.prefix(3), [bad] + more])
+            let replaced = try await ConversionService(engine: short, store: store).convert(reading).candidates
+            #expect(replaced == more)
+            #expect(await short.calls.map(\.limit) == [30, 60])
+            let nothing = ScriptedEngine([[bad], [bad], [bad]])
+            let left = try await ConversionService(engine: nothing, store: store).convert(reading).candidates
+            #expect(left.isEmpty)
+            // Only this one spelling: what contains it stays.
+            let longer = try CandidateKey(reading: reading + "を", surface: entry.key.surface + "を")
+            #expect(!PolicySnapshot().isBlocked(longer))
+        }
+    }
+
     @Test func everyDefaultPreservesItsLiteralQuotationAndAnExplicitPersonalRegistration() throws {
         for entry in DefaultCandidateExclusions.entries {
             let quoted = try CandidateKey(reading: "「"+entry.key.reading+"」が「"+entry.key.surface+"」とひょうじされた", surface: "「"+entry.key.reading+"」が「"+entry.key.surface+"」と表示された")

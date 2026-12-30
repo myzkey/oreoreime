@@ -10,7 +10,7 @@ import sqlite3
 import sys
 
 from .errors import QualityError, RefusedData
-from . import classify, collect, export, fingerprints, generate, review
+from . import build_filter, classify, collect, export, fingerprints, generate, review
 from .importers import KINDS, import_file, import_inputs, import_repository, manifest_of, write_inputs
 from .lexicon import Lexicon, configured
 from .model import LABELS, MODES, SCOPES, SPLITS, STAGES, digest
@@ -225,6 +225,18 @@ def _export(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
     return manifest, '\n'.join(lines)
 
 
+def _build_filter(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
+    tools = build_filter.generator()
+    if arguments.labels:
+        change = build_filter.plan(build_filter.labels_from(arguments.labels), None, tools.SOURCE)
+    else:
+        with Store.open(arguments.database, reading=True) as store:
+            change = build_filter.plan(build_filter.labels_of(store), store, tools.SOURCE)
+    if arguments.write:
+        build_filter.write(change, tools.SOURCE, tools.OUTPUT)
+    return {'written': arguments.write, **change.summary}, build_filter.describe(change) + ('\nWrote the table and the Swift file; review them with git diff' if arguments.write else '\nNothing was written; use --write')
+
+
 def _probe(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
     with Probe() as probe:
         greeting = probe.greeting
@@ -316,6 +328,12 @@ def parser() -> argparse.ArgumentParser:
     item = command('export', _export, 'write the approved labels to a new folder')
     item.add_argument('--format', choices=('jsonl',), default='jsonl', help='default: jsonl')
     item.add_argument('--output', type=Path, default=DEFAULT_DATABASE.parent / 'export', help='default: build/quality/export')
+    item = command('build-filter', _build_filter, 'show what approved labels would add to the exclusions of the app')
+    item.add_argument('--approved-only', action='store_true', help='always so; there is no other way')
+    item.add_argument('--labels', type=Path, metavar='FOLDER', help='an export, instead of the database')
+    which = item.add_mutually_exclusive_group()
+    which.add_argument('--dry-run', action='store_true', help='change nothing (the default)')
+    which.add_argument('--write', action='store_true', help='change Data/default-candidate-exclusions.tsv and the Swift file made of it')
     item = command('probe', _probe, 'show the candidates of one made-up input at each stage; keeps nothing')
     which = item.add_mutually_exclusive_group(required=True)
     which.add_argument('--reading', help='text to convert')
