@@ -39,6 +39,10 @@ if config['arguments'][0] == '--dictionary':
 else:
     config['arguments'][0] = '@RESOURCES@/Engine/worker.py'
     config['arguments'][2] = '@RESOURCES@/Engine/oreoreime-corpus'
+    # A copy: what is tried in build/engine later must not change the app.
+    profile = config['arguments'].index('--configuration') + 1
+    (app / 'Contents/Resources/Engine/profile.json').write_bytes(pathlib.Path(config['arguments'][profile]).read_bytes())
+    config['arguments'][profile] = '@RESOURCES@/Engine/profile.json'
 (app / 'Contents/Resources/EngineRuntime.json').write_text(json.dumps(config) + '\n')
 PYCONFIG
 codesign --force --sign "${SIGNING_IDENTITY:--}" "$task_app/Contents/Resources/Engine/oreoreime-corpus"
