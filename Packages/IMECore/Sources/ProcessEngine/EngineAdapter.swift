@@ -18,6 +18,13 @@ private final class WorkerInput: @unchecked Sendable {
     }
     func giveUp(_ request: UInt64) { try? write(Data("{\"cancel\":\(request)}\n".utf8)) }
 }
+public struct EngineTrace: Sendable {
+    public let decoder: [String], ranked: [String], origins: [String]
+    public let milliseconds: [String: Double]
+    public init(decoder: [String], ranked: [String], origins: [String], milliseconds: [String: Double]) {
+        self.decoder = decoder; self.ranked = ranked; self.origins = origins; self.milliseconds = milliseconds
+    }
+}
 /// Own Rust/optional neural worker runs outside the input method main thread.
 public actor EngineAdapter: ConversionEngine {
     private var worker: Process?
@@ -48,6 +55,15 @@ public actor EngineAdapter: ConversionEngine {
     public func timedCandidates(reading: String, limit: Int) async throws -> (candidates: [Domain.Candidate], stages: [String: Double]) {
         var request = try WorkerRequest.candidates(reading: reading, limit: limit); request.timed = true
         return try await exchange(request) { (try $0.candidates(reading: reading), $0.timings ?? [:]) }
+    }
+    /// What the search found, what the model made of it and where each of those
+    /// comes from. For development tools; the app never asks for it.
+    public func trace(reading: String, limit: Int) async throws -> EngineTrace {
+        var request = try WorkerRequest.candidates(reading: reading, limit: limit); request.timed = true; request.trace = true
+        return try await exchange(request) { response in
+            guard let decoder = response.decoder, decoder.count <= limit, let origins = response.origins, origins.count == response.surfaces.count else { throw EngineError.invalidResponse }
+            return EngineTrace(decoder: decoder, ranked: response.surfaces, origins: origins, milliseconds: response.timings ?? [:])
+        }
     }
     /// For measuring what the engine uses.
     public var processIdentifier: Int32? { worker?.isRunning == true ? worker?.processIdentifier : nil }

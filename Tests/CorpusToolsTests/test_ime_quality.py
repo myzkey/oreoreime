@@ -86,7 +86,7 @@ class StoreTests(Folder):
         store.close()
         store = self.store()
         rows = store.db.execute('SELECT rank,surface,key_surface FROM observations ORDER BY retrieval,rank').fetchall()
-        self.assertEqual(len(rows), 6)
+        self.assertEqual(len(rows), 2 * len(model.STAGES))
         self.assertEqual(tuple(rows[1]), (2, 'か\u3099', 'が'))
         self.assertEqual(store.db.execute('SELECT seed FROM inputs').fetchone()[0], 42)
         self.assertEqual(self.codes(store), [])

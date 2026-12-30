@@ -99,6 +99,13 @@ def merge_emoji(ordinary, emoji):
     return (result + words[following:])[:100]
 
 
+def origins(result, alternatives, payload):
+    """Where each candidate comes from, for development tools."""
+    found = {unicodedata.normalize('NFC', a['surface']) for a in alternatives}
+    symbols, emoji = set(payload.get('symbolCandidates', [])), {e for _, e in payload.get('emojiCandidates', [])}
+    return ['search' if s in found else 'symbol' if s in symbols else 'emoji' if s in emoji else 'kana' for s in result]
+
+
 def phrase_table(alternatives):
     """Phrases of each spelling, taken from its best path."""
     table = {}
@@ -225,7 +232,9 @@ def main():
             return json.loads(requests.ask({'reading': reading, 'limit': limit, 'written': True, 'id': identity})[10:])
         started, stages = time.perf_counter(), {}
         key = normalized(reading)
-        if key in cache:
+        # What the search found is not kept, so it is asked again.
+        traced = {} if request.get('trace') is True else None
+        if key in cache and traced is None:
             result = cache.pop(key)
             cache[key] = result
         else:
@@ -245,6 +254,8 @@ def main():
             result = order_names(result, payload.get('nameSpellings', []))
             result = merge_symbols(result, key, payload.get('symbolCandidates', []), payload.get('symbolWordPriority', 0))
             result = merge_emoji(result, payload.get('emojiCandidates', []))
+            if traced is not None:
+                traced = {'decoder': payload['surfaces'][:limit], 'origins': origins(result[:limit], alternatives, payload)}
             known = phrase_table(alternatives)
             result = result, [known.get(surface) for surface in result]
             cache[key] = result
@@ -253,7 +264,7 @@ def main():
             search = payload.get('searchMilliseconds', 0)
             stages = {'search': search, 'searchTransport': max(0, (asked - started) * 1000 - search),
                       'neural': (scored - asked) * 1000, 'rank': (time.perf_counter() - scored) * 1000}
-        found = {'surfaces': result[0][:limit], 'phrases': result[1][:limit]}
+        found = {'surfaces': result[0][:limit], 'phrases': result[1][:limit], **(traced or {})}
         if request.get('timed') is True:
             found['timings'] = {**stages, 'worker': (time.perf_counter() - started) * 1000}
         return found

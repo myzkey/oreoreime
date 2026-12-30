@@ -1,0 +1,51 @@
+# 変換の途中を観測する（QualityProbe）
+
+作り物の入力をアプリと同じ部品に通し、それぞれの段階で候補がどうなっているかを取り出す、開発者用のプログラムです。変換、並べ替え、除外はここでは行いません。アプリには入りません。
+
+```sh
+swift build -c release --product QualityProbe
+Tools/IMEQuality/ime-quality probe --keys de-ta      # キーを1つずつ打つ
+Tools/IMEQuality/ime-quality probe --reading でーた   # 読みをそのまま入れる
+```
+
+変換エンジンの用意（`build/engine/EngineRuntime.json`）が要ります。
+
+## 何を見るか
+
+| 段階（stage） | 中身 |
+| --- | --- |
+| `decoder` | 探索の結果。モデルで並べる前 |
+| `ranked` | エンジンの答え。モデルで並べた後 |
+| `presented` | ルールと除外を通し、日付や英字などを足して、最初に見せる候補 |
+| `corrected` | 打ち間違いの候補を足して見せ直したもの。変わったときだけ |
+
+| 聞き方（mode） | 中身 |
+| --- | --- |
+| `diagnostic` | エンジンへ直接、いつも100件 |
+| `suggestion` | 入力中の候補 |
+| `conversion` | 変換キー。入力中の候補は出さない |
+| `handover` | 入力中の候補が出ているときに変換キーを押す |
+
+- `limit`は、エンジンに頼んだ件数です。アプリは30件から始め、使える候補が9件に満たないと60件、100件と頼み直します。
+- 候補は順位の順です。`presented`の先頭8件が、最初のページです。画面の描画そのものは`Scripts/test-candidate-panel.sh`で確かめます。
+- `handover`では、出ている候補をそのまま引き継ぐので、エンジンには聞きません。
+- 由来（origin）は、`search`（探索）、`kana`、`symbol`、`emoji`、`loanword`、`date`、`calculation`、`address`、`kaomoji`、`typed`（打った英字）、`correction`（打ち間違い）です。エンジンの答えで、`diagnostic`の100件にないものは`engine`になります。
+- 「kaigis」のように、かなになっていない文字が残るときは、入力中は「かいぎ」、変換キーでは「かいぎs」が対象です。
+- 候補が0件なのと、失敗したのは別です。失敗には`error`が付きます。
+
+## いつも同じ結果にするために
+
+- 時計は2026年1月15日12時（日本時間）で止めています。
+- 学習、辞書、ルール、定型文はどれも空です。利用者のデータベースは開きません。
+- 時間は`diagnostic`だけに付けます。ほかはエンジンが直前の答えを覚えているので、速さとしては使えません。速さは[性能の測り方](performance.md)で測ります。
+
+## やりとりの形
+
+標準入力に1行に1つのJSONを書くと、同じ順で1行ずつ返します。最初の1行は版の知らせです。形は`Tools/QualityProbe/Observation/Messages.swift`にあります。
+
+```json
+{"id": "1", "keys": "de-ta", "modes": ["diagnostic", "suggestion"]}
+{"cancel": "1"}
+```
+
+エンジンが時間内に答えないと、その入力だけを失敗にして次へ進みます。入力を閉じると終わります。Pythonからは`Tools/IMEQuality/ime_quality/probe.py`を使います。

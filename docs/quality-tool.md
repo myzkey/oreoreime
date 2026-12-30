@@ -2,7 +2,7 @@
 
 候補の品質を測り、不自然な候補を集めて直すための、開発者用のコマンドです。Pythonの標準ライブラリだけで動きます。アプリには入りません。
 
-今あるのは土台だけです。入力の生成、候補の収集、分類、レビュー、評価は、[#59](https://github.com/myzkey/oreoreime/issues/59)の順に足していきます。
+今あるのは、データベースと、[変換の途中の観測](quality-probe.md)です。入力の生成、候補の収集、分類、レビュー、評価は、[#59](https://github.com/myzkey/oreoreime/issues/59)の順に足していきます。
 
 ## 使い方
 
@@ -45,7 +45,7 @@ Tools/IMEQuality/ime-quality schema                # 表の定義
 | `manifests` | 実行などの条件の記録 |
 
 - 候補は「読み×表記」で数えます。読みのそろえ方はアプリの`CandidateKey`と同じで、`Tests/Fixtures/reading-normalization.json`を使って両方をテストします。表記はNFCにそろえるだけで、`Ａ`と`A`は別のものとして扱います。
-- 段階は`decoder`（デコーダーの出力）、`ranked`（モデルで並べた後）、`presented`（実際に見せる候補）です。使い方は`suggestion`（入力中）と`conversion`（変換キー）を分けます。
+- 段階（`decoder`、`ranked`、`presented`、`corrected`）と聞き方（`diagnostic`、`suggestion`、`conversion`、`handover`）の意味は[こちら](quality-probe.md)にあります。
 - 同じ結果をもう一度入れても増えません。同じ条件で違う結果は断ります。失敗だけは、後から成功した結果に置き換えられます。
 
 ## ラベル

@@ -1306,7 +1306,7 @@ public extension CandidatePresenting {
         }
     }
     // Used by deterministic tests to drain actual production tasks, not a timer.
-    func waitForIdle() async {
+    package func waitForIdle() async {
         while liveTask != nil || conversionTask != nil || correctionTask != nil || !actions.isEmpty {
             let live = liveTask, correction = correctionTask
             await live?.value; await correction?.value
