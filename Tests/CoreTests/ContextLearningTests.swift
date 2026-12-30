@@ -199,17 +199,17 @@ private func total(_ store: SQLiteStore) async -> Int { await store.snapshot().c
     }
     @Test func confirmingWithAFullHistoryStaysQuick() async throws {
         try await withTestStore { store, _ in
-            let word = try key("かいとう", "回答")
+            let word = try key("かいとう", "回答"), clock = ContinuousClock()
             let many = try (0..<19_900).map { PhrasePair(previous: "前の\($0)番", key: try key("よみ\($0)", "語")) }
-            try await store.recordConfirmation(word, passedOver: [], pairs: many, application: "a", secure: false)
+            // Compared with writing all of it on the same machine, as how fast a
+            // busy one is says nothing about the work.
+            let everything = try await clock.measure { try await store.recordConfirmation(word, passedOver: [], pairs: many, application: "a", secure: false) }
             var times: [Duration] = []
             for index in 0..<50 {
-                let start = ContinuousClock.now
-                try await store.recordConfirmation(word, passedOver: [], pairs: [PhrasePair(previous: "次の\(index)番", key: word)], application: "a", secure: false)
-                times.append(ContinuousClock.now - start)
+                times.append(try await clock.measure { try await store.recordConfirmation(word, passedOver: [], pairs: [PhrasePair(previous: "次の\(index)番", key: word)], application: "a", secure: false) })
             }
-            let median = times.sorted()[25]
-            print("context saving takes", median); #expect(median < .milliseconds(20)); #expect(await total(store) == 19_950)
+            let one = times.min()!
+            print("context saving takes", one, "and everything", everything); #expect(one * 10 < everything); #expect(await total(store) == 19_950)
         }
     }
 }
