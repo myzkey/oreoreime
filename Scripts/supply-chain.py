@@ -100,7 +100,11 @@ def workflow(text):
     for forbidden in ['pull_request_target', 'workflow_run', 'secrets.', 'secrets[', 'write-all']:
         if forbidden in code:
             problems.append(f'uses {forbidden}')
-    if not re.search(r'^permissions:\n  contents: read$', code, re.M) or re.search(r':\s*write\b', code):
+    # Only what is merged may publish the site, and nothing else may be written.
+    published = 'pull_request' not in code and re.search(r'^on:\n  push:\n    branches: \[main\]$', code, re.M)
+    allowed = {'pages', 'id-token'} if published else set()
+    written = set(re.findall(r'([\w-]*)["\']?\s*:\s*["\']?write\b', code))
+    if not re.search(r'^permissions:\n  contents: read$', code, re.M) or written - allowed:
         problems.append('has more than permission to read')
     if code.count('actions/checkout@') != code.count('persist-credentials: false'):
         problems.append('leaves the token in the checkout')

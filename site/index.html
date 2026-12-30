@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OreoreIME</title>
+<meta name="description" content="独自の変換エンジンで動く、macOS向けの日本語入力。変換も学習もMacの中で完結します。開発中のオープンソースプロジェクトです。">
+<meta property="og:title" content="OreoreIME">
+<meta property="og:description" content="Macの中だけで動く、日本語入力。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://myzkey.github.io/oreoreime/">
+<meta property="og:image" content="https://myzkey.github.io/oreoreime/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#22345f">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{color-scheme:light;--night:#1b2c42;--lake:#21466a;--peach:#f0ab8c;--sun:#fff2d1;--ink:#16243a;--blue:#2862dc}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--night);color:var(--ink);font:17px/1.75 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI",sans-serif;overflow-x:clip}
+h1,h2,h3,p,dl,dd{margin:0}
+h1,h2{line-height:1.25;font-weight:700;text-wrap:balance;word-break:auto-phrase}
+h1{font-size:clamp(34px,4.6vw,52px)}h2{font-size:clamp(27px,3.6vw,40px)}
+h3{font-size:20px;line-height:1.45;margin-bottom:6px}
+a{color:inherit;text-underline-offset:.2em}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px;border-radius:8px}
+.in{max-width:1200px;margin:auto;padding-inline:max(5vw,18px)}
+.band{padding-block:clamp(60px,8vw,112px)}
+.band h2+p{margin-top:16px;max-width:38em}
+
+.scene{position:relative;overflow:hidden;color:#fff;background:linear-gradient(#22345f,#3b4377 34%,#6b5485 58%,#a9677f 71%,#e79a80 79%,#fbcf9c 83.8%,#3f6f8f 84%,#28506f 93%,var(--lake))}
+.scene :focus-visible{outline-color:var(--sun)}
+.sun{position:absolute;left:var(--x,62%);bottom:16%;width:120px;height:90px;margin-left:-60px;background:radial-gradient(circle at 60px 60px,var(--sun) 59.5px,#0000 60.5px)}
+.glow{position:absolute;left:var(--x,62%);top:84%;width:200px;height:15%;margin-left:-100px;background:repeating-linear-gradient(#fff2d1b0 0 3px,#0000 3px 13px);clip-path:polygon(20% 0,80% 0,62% 100%,38% 100%)}
+.hills{position:absolute;inset:auto 0 16% 0;width:100%;height:9%}
+nav{position:relative;display:flex;align-items:center;gap:10px;padding-block:20px}
+nav img{width:34px}nav b{font-size:18px;margin-right:auto}
+nav a{padding:10px 0 10px 18px}
+.top{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(32px,5vw,72px);align-items:start;padding-block:clamp(28px,5vw,72px) clamp(150px,17vw,230px)}
+.top h1+p{margin:20px 0 28px;max-width:28em}
+.btn{display:inline-block;padding:12px 24px;border-radius:12px;background:#fff;color:var(--ink);font-weight:600;text-decoration:none}
+.top small{display:block;margin-top:14px;font-size:15px}
+
+#pad{height:432px;border-radius:14px}
+#line{height:52px;font-size:clamp(21px,2.6vw,31px);line-height:52px;font-weight:600;white-space:nowrap}
+#mark{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:8px}
+#mark.done{text-decoration:none}
+#line i{display:inline-block;width:2px;height:1.1em;background:var(--sun);vertical-align:-.15em;margin-left:3px}
+.panel{width:min(330px,100%);margin:10px 0 0;padding:6px;list-style:none;border-radius:13px;color:var(--ink);background:rgb(246 246 250/var(--a,.62));backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);box-shadow:0 0 0 1px #ffffff40,0 16px 40px #14203859}
+.panel[hidden]{display:none}
+.panel li{display:flex;justify-content:space-between;align-items:center;gap:12px;height:42px;padding:0 13px;border-radius:8px;font-size:18px;white-space:nowrap}
+#panel li{cursor:pointer}
+.panel li span:first-child{overflow:hidden;text-overflow:ellipsis}
+.panel li span+span{font-size:14px;font-variant-numeric:tabular-nums}
+.panel [aria-selected=true]{background:var(--blue);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.chips button{font:inherit;font-size:15px;min-height:44px;padding:4px 15px;border:0;border-radius:11px;background:#ffffff2b;color:#fff;cursor:pointer}
+.chips [aria-pressed=true]{background:#fff;color:var(--ink)}
+.keys{position:relative;background:var(--lake);color:#dbe4ef;font-size:15px;line-height:1.65}
+.keys p{padding-block:0 28px}
+kbd{font:inherit;font-size:14px;padding:1px 8px;border-radius:5px;background:#ffffff24;color:#fff}
+
+.words{background:#fff}
+.words dl{margin-top:36px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:clamp(32px,6vw,88px)}
+.words dl div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:2px 16px;align-items:baseline;padding-block:20px;border-top:1px solid #16243a26}
+.words dt{font-size:17px;overflow-wrap:anywhere}
+.words dd{font-size:clamp(19px,2.1vw,27px);font-weight:700;line-height:1.35;color:var(--blue)}
+.words dd+dd{grid-column:1/-1;font-size:15px;font-weight:400;line-height:1.65;color:#44536a}
+
+.learn{background:var(--sun)}
+.pair{margin-top:36px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,36px)}
+.pair p{font-size:clamp(23px,3.4vw,42px);font-weight:700;line-height:1.4;padding:clamp(22px,3vw,36px);border-radius:18px;background:var(--ink);color:#fff}
+.pair ruby{color:var(--peach)}.pair rt{font-size:15px;font-weight:400;color:#fff}
+.three{margin:44px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px clamp(24px,4vw,56px)}
+
+.look{--x:74%}
+.look .in{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:36px clamp(32px,6vw,88px);align-items:center;padding-bottom:clamp(60px,10vw,130px)}
+.look label{display:flex;justify-content:space-between;margin-top:32px;font-weight:600}
+.look input{width:100%;height:44px;margin:0;accent-color:var(--sun);cursor:pointer}
+
+.own{background:var(--lake);color:#fff}
+.own h3{color:var(--sun)}
+.own a:focus-visible,footer a:focus-visible{outline-color:var(--sun)}
+.now{background:var(--peach)}
+.now p+p{margin-top:14px;max-width:38em}
+.now .btn{margin-top:28px;background:var(--ink);color:#fff}
+footer{color:#dbe4ef;font-size:15px;padding-block:32px}
+footer .in{display:flex;flex-wrap:wrap;gap:4px 28px}footer a,footer span{padding-block:8px}footer span{margin-right:auto}
+@media(max-width:860px){.top,.look .in,.words dl{grid-template-columns:minmax(0,1fr)}.three{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:620px){.pair{grid-template-columns:minmax(0,1fr)}nav a.sub{display:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="scene">
+  <div class="sun"></div><div class="glow"></div>
+  <svg class="hills" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true"><path fill="#a5788d" d="M0 120V62C120 30 210 20 330 58S560 96 700 70 900 36 1010 58s130 30 190 20v42z"/><path fill="#5f5a80" d="M0 120V92c90-22 190-34 300-10s200 30 330 26 330-34 570-6v18z"/></svg>
+  <div class="in">
+    <nav><img src="icon.svg" alt="" width="34" height="34"><b>OreoreIME</b><a class="sub" href="#can">できること</a><a class="sub" href="#private">データの扱い</a><a href="#now">開発状況</a><a href="https://github.com/myzkey/oreoreime">GitHub</a></nav>
+    <div class="top">
+      <div>
+        <h1>Macの中だけで動く、日本語入力。</h1>
+        <p>OreoreIMEは、独自の変換エンジンで作っているmacOS向けの日本語入力です。打った文字も、覚えた言葉も、外へは送りません。</p>
+        <a class="btn" href="https://github.com/myzkey/oreoreime">GitHubで見る</a>
+        <small>開発中のため、ダウンロード版はまだありません。</small>
+      </div>
+      <div>
+        <div class="chips" id="chips"></div>
+        <div id="pad" tabindex="0" role="group" aria-label="変換を試す" aria-describedby="hint">
+          <div id="line"><span id="mark">静かな湖に夕日が沈む</span><i></i></div>
+          <ul class="panel" id="panel" role="listbox" aria-label="変換候補"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+<div class="keys"><p class="in" id="hint">言葉を選ぶと変換を試せます。<kbd>Space</kbd> <kbd>↑</kbd> <kbd>↓</kbd> で選び、<kbd>Enter</kbd> か数字キーかクリックで確定します。候補は実際のエンジンの出力を載せたもので、このページの中では変換していません。</p></div>
+<main>
+<section class="band words" id="can"><div class="in">
+  <h2>読みを打てば、漢字以外も候補に出ます</h2>
+  <dl id="words"></dl>
+</div></section>
+<section class="band learn"><div class="in">
+  <h2>選んだ言葉を、前後のつながりごと覚えます</h2>
+  <p>「かいとう」のように同じ読みの言葉でも、直前の言葉との組み合わせを覚えて、続きに合う候補を上げます。</p>
+  <div class="pair"><p>質問に<ruby>回答<rt>かいとう</rt></ruby></p><p>冷凍食品を<ruby>解凍<rt>かいとう</rt></ruby></p></div>
+  <ul class="three">
+    <li><h3>いらない候補を外せる</h3>候補の固定や除外が、変換中のショートカットでできます。</li>
+    <li><h3>確定した後でも直せる</h3>直後なら確定を取り消せます。すでに書いた文字を選んで、変換し直すこともできます。</li>
+    <li><h3>アプリごとに変えられる</h3>ターミナルではライブ変換を切る、といった設定ができます。</li>
+  </ul>
+</div></section>
+<section class="band scene look"><div class="sun"></div><div class="glow"></div><div class="in">
+  <div><h2>候補パネルの透け具合も選べます</h2><p>書いている文章を隠しすぎない濃さに、設定画面で調整できます。候補は縦にも横にも並べられます。</p>
+  <label for="clear"><span>透明度</span><output id="amount" for="clear">60%</output></label><input type="range" id="clear" min="0" max="100" value="60"></div>
+  <ul class="panel" id="sample" aria-label="候補パネルの見本"></ul>
+</div></section>
+<section class="band own" id="private"><div class="in">
+  <h2>変換も学習も、手元で完結します</h2>
+  <ul class="three">
+    <li><h3>変換はオフライン</h3>辞書とモデルをMacに置き、変換のために通信しません。</li>
+    <li><h3>パスワードは覚えない</h3>パスワード欄など、保護された入力では学習せず、個人の候補も出しません。</li>
+    <li><h3>学習を一時的に止められる</h3>プライベート入力にすると、学習と履歴の利用が止まります。アプリごとに常にオンにもできます。</li>
+    <li><h3>履歴はMacに保存</h3>学習履歴とユーザ辞書は手元のデータベースに入ります。暗号化はしていません。</li>
+    <li><h3>履歴は1件ずつ消せる</h3>覚えた内容を検索して、個別にも、まとめても消せます。</li>
+    <li><h3>読み取る範囲を公開</h3>入力先のアプリから何を読むかを、<a href="https://github.com/myzkey/oreoreime/blob/main/docs/access.md">文書にまとめています</a>。</li>
+  </ul>
+</div></section>
+<section class="band now" id="now"><div class="in">
+  <h2>いまは開発中です</h2>
+  <p>macOS 15以降に対応しています。変換の精度はまだ改善の途中で、一般的な日本語入力と同等とは言えません。</p>
+  <p>辞書とモデルはリポジトリに含めていないため、アプリだけを入れて使える形にはなっていません。仕組みとコードはGitHubで公開しています。</p>
+  <a class="btn" href="https://github.com/myzkey/oreoreime">コードを見る</a>
+</div></section>
+</main>
+<footer><div class="in"><span>OreoreIME</span><a href="https://github.com/myzkey/oreoreime/blob/main/LICENSE">MITライセンス</a><a href="https://github.com/myzkey/oreoreime/blob/main/Licenses/README.md">利用しているデータとライセンス</a><a href="https://github.com/myzkey/oreoreime/issues">不具合の報告</a></div></footer>
+<script>
+{
+const $=id=>document.getElementById(id);
+// What the engine really offers for these readings.
+const first='しずかなみずうみにゆうひがしずむ';
+const words={
+ [first]:['静かな湖に夕日が沈む','静かな水海に夕日が沈む','静かな湖に夕陽が沈む','静かな水海に夕陽が沈む','静かな湖にゆう日が沈む','静かな湖に言う日が沈む','静かな水海にゆう日が沈む','静かな水海に言う日が沈む'],
+ 'ねこ':['猫','ネコ','ね子','ねこ','根子','🐱','🐈','🐈‍⬛'],
+ 'たんじょうび':['誕生日','誕生美','誕生び','誕生尾','誕生ビ','🎂','🎉','🎁'],
+ 'やじるし':['→','←','↑','↓','↔','↕️','↔️','⬆️'],
+ 'すらっく':['スラック','Slack','すラック','すらっく','すらっ区','巣ラック','酢ラック','スラっ区']};
+const examples=[
+ ['ねこ','🐱 🐈 🐈‍⬛','「わらう」なら 😄 や (^_^) も並びます。'],
+ ['すみかっこ','【】','括弧や矢印は、名前で呼び出せます。'],
+ ['すらっく','Slack','よく使われるサービスや製品は、元の表記も出ます。'],
+ ['あーきてくちゃ','architecture','カタカナ語の読みから、英語の綴りを出します。'],
+ ['うるおぼえ','うろ覚え','読みを間違えていそうなときは「もしかして」と添えます。自動では置き換えません。'],
+ ['1280*1.1=','1408','式の最後に = を付けて変換すると、答えが出ます。'],
+ ['1000001','東京都千代田区千代田','7桁の郵便番号から住所を出します。通信はしません。'],
+ ['きょう','日付・和暦・曜日','今日の日付を、いくつかの書き方で出します。']];
+const row=(s,i,at)=>`<li role="option" aria-selected="${i===at}"><span>${s}</span><span>${i+1}</span></li>`;
+$('words').innerHTML=examples.map(([a,b,c])=>`<div><dt>${a}</dt><dd>${b}</dd><dd>${c}</dd></div>`).join('');
+$('sample').innerHTML=['透明','東名','島名','東明','党名','とうめい'].map((s,i)=>row(s,i,0)).join('');
+const clear=()=>{$('amount').textContent=$('clear').value+'%';$('sample').style.setProperty('--a',(.96-$('clear').value*.0056).toFixed(3))};
+$('clear').oninput=clear;clear();
+
+let reading=first,at=0,open=true,timer;
+$('chips').innerHTML=Object.keys(words).map(w=>`<button type="button" data-w="${w}">${w===first?'文章':w}</button>`).join('');
+const draw=()=>{
+  const list=words[reading];
+  $('mark').textContent=at<0?reading:list[at];
+  $('mark').className=open?'':'done';
+  $('panel').hidden=!open;
+  $('panel').innerHTML=list.map((s,i)=>row(s,i,at)).join('');
+  for(const b of $('chips').children)b.setAttribute('aria-pressed',b.dataset.w===reading);
+};
+const stop=()=>{if(timer){clearTimeout(timer);timer=0;at=0;open=true;draw()}};
+$('chips').onclick=e=>{const b=e.target.closest('button');if(b){stop();reading=b.dataset.w;at=0;open=true;draw();$('pad').focus({preventScroll:true})}};
+$('panel').onclick=e=>{const li=e.target.closest('li');if(li){stop();at=[...li.parentNode.children].indexOf(li);open=false;draw()}};
+$('pad').onkeydown=e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  const n=words[reading].length,k=e.key;
+  if(timer&&[' ','Enter','Escape','ArrowUp','ArrowDown'].includes(k)){stop();e.preventDefault();return}
+  if(!open){if(k===' '){open=true;at=0}else return}
+  else if(k==='ArrowUp'||(k===' '&&e.shiftKey))at=(Math.max(at,0)+n-1)%n;
+  else if(k===' '||k==='ArrowDown')at=(at+1)%n;
+  else if(k==='Enter')open=false;
+  else if(k==='Escape'){at=-1;open=false}
+  else if(k>='1'&&k<=String(n)){at=k-1;open=false}
+  else return;
+  e.preventDefault();draw();
+};
+draw();
+// Once, letter by letter as it is typed, and then converted.
+if(!matchMedia('(prefers-reduced-motion:reduce)').matches&&!location.hash){
+  const frames=[];let done='';
+  for(const part of 'shiし zuず kaか naな miみ zuず uう miみ niに yuゆ uう hiひ gaが shiし zuず muむ'.split(' ')){
+    const kana=part.at(-1),keys=part.slice(0,-1);
+    for(let i=1;i<keys.length;i++)frames.push(done+keys.slice(0,i));
+    frames.push(done+=kana);
+  }
+  $('panel').hidden=true;$('mark').textContent='';
+  const next=()=>{
+    if(!frames.length){timer=0;draw();return}
+    $('mark').textContent=frames.shift();
+    timer=setTimeout(next,frames.length?85:650);
+  };
+  timer=setTimeout(next,500);
+}
+}
+</script>
+</body>
+</html>
