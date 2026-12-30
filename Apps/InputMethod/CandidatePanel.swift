@@ -309,6 +309,7 @@ private struct CandidatePageSnapshot {
 @MainActor private enum CandidateNote {
     static let font = NSFont.systemFont(ofSize: 11)
     static func text(_ candidate: Candidate?) -> String {
+        if let detail = candidate?.detail { return "  " + detail }
         if let snippet = candidate?.snippet { return (snippet.command.isEmpty ? "" : "  ;\(snippet.command)") + "  " + snippet.preview(14) }
         return candidate?.corrected == nil ? "" : "  もしかして"
     }

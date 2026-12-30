@@ -1,7 +1,9 @@
 import SwiftUI
 import Domain
+import SettingsFeature
 
 struct SnippetsView: View {
+    let clipboard: ClipboardModel?
     @AppStorage(SnippetLibrary.preferenceKey) private var preference = ""
     @State private var editing: UUID?
     @State private var name = ""
@@ -51,6 +53,7 @@ struct SnippetsView: View {
                         .disabled(name.isEmpty || text.isEmpty).accessibilityIdentifier("settings.snippet.save")
                 }
             }
+            if let clipboard { ClipboardCard(clipboard: clipboard) }
             SettingsCard(title: "呼び出し方") {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("ひらがな入力で、文の最初に「;」を打つと一覧が出ます。「;review」のようにコマンドを続けるか、「;sn」の後に文字を続けて名前を探せます（かなの部分だけ。漢字の読みでは探せません）。")

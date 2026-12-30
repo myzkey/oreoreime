@@ -80,8 +80,10 @@ public struct SettingsResources {
     public let selectDictionary: (@MainActor () async -> URL?)?
     public let selectBackup: (@MainActor () async -> URL?)?
     public let selectBackupDestination: (@MainActor () async -> URL?)?
+    public let clipboard: ClipboardModel?
     public init(storageURL: URL, licensesURL: URL?, versionLabel: String, selectApplications: (@MainActor () async -> [String]?)? = nil, openPositionPermission: (@MainActor () -> Void)? = nil,positionPermissionGranted: (@MainActor () -> Bool)? = nil, selectDictionary: (@MainActor () async -> URL?)? = nil,
-                selectBackup: (@MainActor () async -> URL?)? = nil, selectBackupDestination: (@MainActor () async -> URL?)? = nil) {
+                selectBackup: (@MainActor () async -> URL?)? = nil, selectBackupDestination: (@MainActor () async -> URL?)? = nil, clipboard: ClipboardModel? = nil) {
+        self.clipboard = clipboard
         self.storageURL = storageURL; self.licensesURL = licensesURL; self.versionLabel = versionLabel
         self.positionPermissionGranted = positionPermissionGranted
         self.openPositionPermission = openPositionPermission
@@ -168,7 +170,7 @@ public struct SettingsView: View {
                     switch current {
                     case .rules: rules
                     case .dictionary: dictionary
-                    case .snippets: SnippetsView()
+                    case .snippets: SnippetsView(clipboard: resources.clipboard)
                     case .learning: learningView
                     case .history: historyView
                     case .privacy: help
@@ -564,7 +566,7 @@ public struct SettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             SettingsCard(title: "プライベート入力") {
-                SettingsToggleRow(title: "プライベート入力にする", detail: "オンの間は学習せず、これまでの履歴も候補に使いません。変換はふだんどおりできます。入力メニューや、追加したキーでも切り替えられます。",
+                SettingsToggleRow(title: "プライベート入力にする", detail: "オンの間は学習せず、これまでの履歴も候補に使いません。コピーした内容も出しません。変換はふだんどおりできます。入力メニューや、追加したキーでも切り替えられます。",
                     identifier: "settings.private.enabled", value: $privateEnabled)
                 Divider()
                 SettingsToggleRow(title: "ユーザ辞書を使う", detail: "オフにすると、プライベート入力中は登録した単語を候補に出しません。", identifier: "settings.private.dictionary", value: $privateUsesDictionary)

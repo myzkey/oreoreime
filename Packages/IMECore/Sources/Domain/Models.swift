@@ -39,9 +39,11 @@ public struct Candidate: Hashable, Sendable, Identifiable {
     public let corrected: CandidateKey?
     /// Set for a snippet, which the surface only names.
     public let snippet: Snippet?
+    /// Said beside the surface instead of how a snippet begins.
+    public let detail: String?
     public var id: ID { ID(key: key, span: span) }
-    public init(key: CandidateKey, span: TextSpan, engineRank: Int, isDictionary: Bool = false, phrases: [CandidateKey] = [], corrected: CandidateKey? = nil, snippet: Snippet? = nil) {
-        self.snippet = snippet; self.key = key; self.span = span; self.engineRank = engineRank; self.isDictionary = isDictionary
+    public init(key: CandidateKey, span: TextSpan, engineRank: Int, isDictionary: Bool = false, phrases: [CandidateKey] = [], corrected: CandidateKey? = nil, snippet: Snippet? = nil, detail: String? = nil) {
+        self.snippet = snippet; self.detail = detail; self.key = key; self.span = span; self.engineRank = engineRank; self.isDictionary = isDictionary
         self.phrases = phrases; self.corrected = corrected
     }
 }
