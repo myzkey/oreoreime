@@ -13,6 +13,7 @@ done
 mkdir -p build/qa
 python3 Scripts/check-architecture.py
 python3 Scripts/generate-default-exclusions.py --check
+python3 Scripts/supply-chain.py check
 python3 -m unittest discover -s Tests/CorpusToolsTests
 python3 -m unittest discover -s Tests/NeuralToolsTests
 cargo fmt --manifest-path Packages/CorpusIME/Cargo.toml --check

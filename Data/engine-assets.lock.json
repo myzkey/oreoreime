@@ -1,0 +1,78 @@
+{
+ "build/data/engine/content/wordlm.bin": {
+  "bytes": 18066884,
+  "sha256": "765cbd4686f69ac7d4259708ff44f2e1802456291d3f8978dc723ef1b347ec63"
+ },
+ "build/data/engine/context/context.bin": {
+  "bytes": 25992784,
+  "sha256": "346726ddc01d03ae5a2067ad59a5f1bcb503e8d7a65fe0b62a12b3c9205cc23d"
+ },
+ "build/data/engine/dictionary/content-lefts.json": {
+  "bytes": 127331,
+  "sha256": "2f5b66d3972f2ee934547dadfdcd3ac23ac563d0f79ec8e7cd772d45cd4855dc"
+ },
+ "build/data/engine/dictionary/lexicon.sqlite3": {
+  "bytes": 115523584,
+  "sha256": "9f23f2b7836b8a540d423d337c3831b64e3c9f4018b75aedf9184861dcfe7691"
+ },
+ "build/data/engine/dictionary/manifest.json": {
+  "bytes": 4720,
+  "sha256": "32432657ab137b9750b136b0ded50945bc501e1ac9e501b5f0b3cfc1375b490b"
+ },
+ "build/data/engine/dictionary/matrix.bin": {
+  "bytes": 1029505504,
+  "sha256": "89d66ff216f5f9a00764cff2ec3e31818ac06c2f80c72050feb15d8fcf84a623"
+ },
+ "build/data/engine/dictionary/number-grammar.json": {
+  "bytes": 5936,
+  "sha256": "1ffb99048b480b9e5dcd59f1e0248dbe4c6488e5a58dd58551d8fd3e523ccd64"
+ },
+ "build/data/engine/dictionary/vocabulary.json": {
+  "bytes": 13089436,
+  "sha256": "405874e5e11f07fe275f0b2ae5dbe7b66602c6f008434fb08a22e24fb222a8d9"
+ },
+ "build/data/engine/neural/best.safetensors": {
+  "bytes": 13477056,
+  "sha256": "bf8f25beb2aaaa97bdcc52c0d67475321bae7ec54678077b53dcbb47dc3af947"
+ },
+ "build/data/engine/neural/characters.json": {
+  "bytes": 56701,
+  "sha256": "595c10eb63e50a006ea27fbe1f64d9883823e7539a6f11d5742a570836b894f6"
+ },
+ "build/data/engine/neural/config.json": {
+  "bytes": 87,
+  "sha256": "8403bdde656f460652a46c592efe14db32214d55d29ee94dfe04daba9669386c"
+ },
+ "build/data/engine/neural/manifest.json": {
+  "bytes": 3753,
+  "sha256": "1d4515a48ee3242c1286820617d344adfa947c503c79aa00d572229c088aa6c5"
+ },
+ "build/data/engine/orthography/char.bin": {
+  "bytes": 262496,
+  "sha256": "8e4120cf1b5edeb715e7ea0856874fc0c2e6d22832b12bb9b0115eea5ef4d789"
+ },
+ "build/data/engine/orthography/dicrc": {
+  "bytes": 1016,
+  "sha256": "2740e82083ff5da971b0cf8da2e2a82769d73253aa59a17151af7a85a24bace7"
+ },
+ "build/data/engine/orthography/manifest.json": {
+  "bytes": 2109,
+  "sha256": "10398faf9fd92ef12ff470dd1f8cac0677d5a52cca476fa966eb8b5396385cc0"
+ },
+ "build/data/engine/orthography/matrix.bin": {
+  "bytes": 1029505504,
+  "sha256": "89d66ff216f5f9a00764cff2ec3e31818ac06c2f80c72050feb15d8fcf84a623"
+ },
+ "build/data/engine/orthography/sys.dic": {
+  "bytes": 283854185,
+  "sha256": "9a512d20024f2fdcffe9922948f020c710e78083c163e7c6be48c2a2a401153a"
+ },
+ "build/data/engine/orthography/unk.dic": {
+  "bytes": 5815,
+  "sha256": "dbb46a63b728e6cc2dfe38503faa3357567c00ada5656ba6941b322a9f70dfc7"
+ },
+ "build/data/engine/word/wordlm.bin": {
+  "bytes": 15529376,
+  "sha256": "86e33eab27f27a4eb3330322770cb20966825d260b12cad0ed750274a32c2016"
+ }
+}
