@@ -9,6 +9,8 @@ enum SelectedFile {
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
         #endif
+        // Anything else, such as a pipe, may never end or never begin.
+        guard try FileManager.default.attributesOfItem(atPath: url.resolvingSymlinksInPath().path)[.type] as? FileAttributeType == .typeRegular else { throw DictionaryImportError.notAFile }
         let file = try FileHandle(forReadingFrom: url)
         defer { try? file.close() }
         return try file.read(upToCount: limit + 1) ?? Data()

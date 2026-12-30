@@ -71,13 +71,25 @@ public struct DictionaryTable: Sendable {
 
     /// The dictionary as a file this can read back. The mark at the beginning
     /// keeps spreadsheets from guessing another encoding.
-    public static func csv(_ entries: [DictionaryEntry]) -> Data {
+    ///
+    /// They also take 「=」 and a few more at the beginning for a formula, which can
+    /// fetch or run something. `forSpreadsheets` puts an apostrophe before those,
+    /// so such a file has other words in it and is not for reading back.
+    public static func csv(_ entries: [DictionaryEntry], forSpreadsheets: Bool = false) -> Data {
+        func cell(_ field: String) -> String { quoted(forSpreadsheets && isFormula(field) ? "'" + field : field) }
         func quoted(_ field: String) -> String {
             let plain = !field.contains { $0 == "\"" || $0 == "," || $0 == "\t" || $0.isNewline } && field.first?.isWhitespace != true && field.last?.isWhitespace != true
             return plain ? field : "\"" + field.replacingOccurrences(of: "\"", with: "\"\"") + "\""
         }
         let lines = [["読み", "表記", "注釈"]] + entries.map { [$0.key.reading, $0.key.surface, $0.annotation] }
-        return Data(("\u{FEFF}" + lines.map { $0.map(quoted).joined(separator: ",") + "\r\n" }.joined()).utf8)
+        return Data(("\u{FEFF}" + lines.map { $0.map(cell).joined(separator: ",") + "\r\n" }.joined()).utf8)
+    }
+
+    static func isFormula(_ field: String) -> Bool {
+        field.unicodeScalars.first { !CharacterSet.whitespacesAndNewlines.contains($0) }.map { "=+-@＝＋－＠".unicodeScalars.contains($0) } ?? false
+    }
+    public static func formulaCount(_ entries: [DictionaryEntry]) -> Int {
+        entries.count { isFormula($0.key.reading) || isFormula($0.key.surface) || isFormula($0.annotation) }
     }
 
     private static func text(_ data: Data) throws -> String {
@@ -99,32 +111,45 @@ public struct DictionaryTable: Sendable {
         var line = 1, start = 1, quoted = false, wasQuoted = false
         let scalars = Array(text.unicodeScalars)
         var index = 0
-        func endRow() {
-            fields.append(String(field)); field = .init(); wasQuoted = false
-            if fields.contains(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty }) { rows.append(Row(line: start, fields: fields)) }
-            fields = []
+        var length = 0
+        func endField() throws {
+            guard fields.count < ImportLimits.columns else { throw DictionaryImportError.tooManyColumns }
+            fields.append(String(field)); field = .init(); length = 0; wasQuoted = false
+        }
+        func add(_ scalar: Unicode.Scalar) throws {
+            length += 1
+            guard length <= ImportLimits.fieldCharacters else { throw DictionaryImportError.tooManyColumns }
+            field.append(scalar)
+        }
+        func endRow() throws {
+            try endField()
+            defer { fields = [] }
+            guard fields.contains(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty }) else { return }
+            // The names of the columns, and a few lines about the file.
+            guard rows.count <= DictionaryImporter.maximumEntries + 100 else { throw DictionaryImportError.tooManyEntries }
+            rows.append(Row(line: start, fields: fields))
         }
         while index < scalars.count {
             let scalar = scalars[index]; index += 1
             let crlf = scalar == "\r" && index < scalars.count && scalars[index] == "\n"
             if quoted {
                 if scalar == "\"" {
-                    if index < scalars.count, scalars[index] == "\"" { field.append("\""); index += 1 } else { quoted = false }
+                    if index < scalars.count, scalars[index] == "\"" { try add("\""); index += 1 } else { quoted = false }
                 } else {
-                    field.append(scalar)
+                    try add(scalar)
                     if scalar == "\n" || scalar == "\r" && !crlf { line += 1 }
                 }
             } else if scalar == separator {
-                fields.append(String(field)); field = .init(); wasQuoted = false
+                try endField()
             } else if scalar == "\n" || scalar == "\r" {
                 if crlf { index += 1 }
-                endRow(); line += 1; start = line
+                try endRow(); line += 1; start = line
             } else if quotes, scalar == "\"", field.isEmpty, !wasQuoted {
                 quoted = true; wasQuoted = true
-            } else { field.append(scalar) }
+            } else { try add(scalar) }
         }
         guard !quoted else { throw DictionaryImportError.unclosedQuote(line: start) }
-        if !field.isEmpty || !fields.isEmpty { endRow() }
+        if !field.isEmpty || !fields.isEmpty { try endRow() }
         return rows
     }
 }

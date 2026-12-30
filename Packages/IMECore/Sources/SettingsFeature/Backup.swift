@@ -3,10 +3,11 @@ import Domain
 import Application
 
 public enum BackupError: Error, LocalizedError {
-    case tooLarge, notABackup, newerVersion
+    case tooLarge, notABackup, newerVersion, tooManyRecords
     public var errorDescription: String? {
         switch self {
         case .tooLarge: "ファイルが大きすぎます。OreoreIMEで書き出したバックアップを選んでください。"
+        case .tooManyRecords: "登録できる件数を超えています。OreoreIMEで書き出したバックアップを選んでください。"
         case .notABackup: "OreoreIMEのバックアップとして読み取れません。壊れているか、別の種類のファイルです。"
         case .newerVersion: "このバックアップは、対応していない版で作られています。OreoreIMEを更新してから復元してください。"
         }
@@ -123,6 +124,8 @@ public struct Backup: Sendable {
         guard let header = try? decoder.decode(Header.self, from: data), header.format == Self.format else { throw BackupError.notABackup }
         guard header.version == Self.version else { throw header.version > Self.version ? BackupError.newerVersion : .notABackup }
         guard let contents = try? decoder.decode(Contents.self, from: data) else { throw BackupError.notABackup }
+        guard contents.dictionary.count <= ImportLimits.dictionaryWords, contents.rules.count <= ImportLimits.rules,
+              contents.learning?.count ?? 0 <= ImportLimits.choices else { throw BackupError.tooManyRecords }
         var duplicates = 0, invalid = 0
         func unique<Record, Value>(_ records: [Lossy<Record>], _ key: (Value) -> CandidateKey, _ make: (Record) throws -> Value?) -> [Value] {
             var seen: Set<CandidateKey> = []
@@ -132,14 +135,13 @@ public struct Backup: Sendable {
                 return value
             }
         }
-        func key(_ reading: String, _ surface: String) throws -> CandidateKey? {
-            guard reading.count <= 256, !reading.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains), !surface.contains("\0"),
+        func key(_ reading: String, _ surface: String, _ annotation: String = "") throws -> CandidateKey? {
+            guard ImportLimits.problem(reading: reading, surface: surface, annotation: annotation) == nil,
                   !surface.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
             return try CandidateKey(reading: reading, surface: surface)
         }
         entries = unique(contents.dictionary, \.key) { word in
-            guard word.annotation?.contains("\0") != true else { return nil }
-            return try key(word.reading, word.surface).map { DictionaryEntry(key: $0, annotation: word.annotation ?? "") }
+            try key(word.reading, word.surface, word.annotation ?? "").map { DictionaryEntry(key: $0, annotation: word.annotation ?? "") }
         }
         rules = unique(contents.rules, \.key) { rule in
             guard let kind = RuleKind(rawValue: rule.kind) else { return nil }

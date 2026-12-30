@@ -78,7 +78,8 @@ public struct ConversionService: Sendable {
         var pool: [Candidate] = []
         for limit in [30, 60, 100] {
             pool = try await engine.candidates(reading: normalized, limit: limit)
-            pool += snapshot.dictionary.filter { $0.key.reading == normalized }.map {
+            // An imported dictionary may have any number of words for one reading.
+            pool += snapshot.dictionary.lazy.filter { $0.key.reading == normalized }.prefix(500).map {
                 Candidate(key: $0.key, span: TextSpan(count: normalized.count), engineRank: 100, isDictionary: true)
             }
             pool += remembered
