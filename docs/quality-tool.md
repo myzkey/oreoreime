@@ -2,7 +2,7 @@
 
 候補の品質を測り、不自然な候補を集めて直すための、開発者用のコマンドです。Pythonの標準ライブラリだけで動きます。アプリには入りません。
 
-今あるのは、データベース、入力の生成、[変換の途中の観測](quality-probe.md)、候補の収集、規則による分類、レビューと書き出し、除外リストへの反映、評価と比較、変更ごとの自動検査です。
+今あるのは、データベース、入力の生成、[変換の途中の観測](quality-probe.md)、候補の収集、規則と手元のモデルによる分類、レビューと書き出し、除外リストへの反映、評価と比較、変更ごとの自動検査です。
 
 ## 使い方
 
@@ -95,6 +95,61 @@ Tools/IMEQuality/ime-quality proposals --reason conflict        # 正例と食�
 - `holdout`の読みは、分類にも根拠にも使いません。打ちかけの英字が付いた読み（あさからs）も同じです。
 - 並び順は、正例との食い違い、除くかもしれない候補、表示される位置、出てきた入力の数の順です。
 - 正例・許容表記・外来語・人名の一覧を1つも否定しないことを、エンジンがある環境のテストで確かめています。
+
+### モデルにも聞く
+
+規則で決められなかった候補を、手元の言語モデルにも聞けます。**モデルの答えも提案です。** 確からしさが高い`invalid`でも、人が承認するまで、ラベルにも除外リストにもなりません。
+
+```sh
+# まず、何件を聞くことになるかを見る（何も書かず、モデルにも聞かない）
+Tools/IMEQuality/ime-quality classify --strategy hybrid --model-adapter mock --dry-run
+# モデルなしで流れを試す。答えは決まった規則で作るだけで、候補の良し悪しとは関係ない
+Tools/IMEQuality/ime-quality classify --strategy hybrid --model-adapter mock
+# 手元のサーバー（llama.cppのllama-server、Ollamaなど）に聞く
+Tools/IMEQuality/ime-quality classify --strategy hybrid --model-adapter http \
+  --model qwen2.5-7b-instruct --model-version q4_k_m --model-url http://127.0.0.1:8080/v1/chat/completions
+# 手元のプログラムに聞く。要求のJSONを標準入力に渡し、答えのJSONを標準出力から読む
+Tools/IMEQuality/ime-quality classify --strategy hybrid --model-adapter command --model my-model --model-command 'build/tools/ask-model'
+```
+
+- `--strategy hybrid`は、規則が`unknown`とした候補のうち、`composed`、`not-in-dictionary`、`rare-word`、`typed-letters`だけを聞きます。`--strategy llm`は、規則が推測で決めた候補（`dictionary-word`、`split-loanword`など）も聞きます。どちらも、正例・許容表記・一覧・除外リスト・保留・食い違い・アプリが作った候補・打ったままのかな、人が承認した候補、`holdout`の読みは聞きません。
+- 規則の提案はこれまでどおり付けます。モデルの提案は別に（提案者`model`として）残ります。
+- 標準ではネットワークを使いません。`http`はこのマシンのサーバー（`localhost`、`127.0.0.1`、`::1`）だけに送り、プロキシも通しません。ほかのアドレスは断ります。外部のAPIには対応していません。APIキーも扱いません。
+- 送るのは、読み、候補、その読みの正例と許容表記（5件まで）、候補の出どころ（`kind`）、形の特徴（文字の種類、長さ、辞書にあるか、分け方、辞書にない部分の数、規則の理由）だけです。
+
+**答えの形**　1つのJSONで、候補ごとに`{"id", "label": "valid|invalid|unsure", "reason", "confidence", "abstain"}`を返してもらいます。
+
+- 余計な項目、知らないラベル、120文字を超える理由、改行や制御文字を含む理由、0から1の外の確からしさ、同じidへの2つの答えは、その候補の答えとして使いません（`model-bad-answer`）。
+- JSONとして読めない、時間切れ（`--timeout`）、プログラムやサーバーの失敗は、`--retries`回やり直し、だめなら`unknown`として残します（`model-bad-answer`、`model-timeout`、`model-failed`）。失敗は次回もう一度聞きます。プログラムが標準エラーに書いたことは残しません。
+- `unsure`と`abstain`は`unknown`になります（`model-unsure`、`model-abstained`）。`valid`は`valid`、`invalid`は`invalid`の提案になります（`model-valid`、`model-invalid`）。モデルの理由は`evidence`の`said`に残ります。
+- 確からしさは、モデルが言った参考の値です。測っていないので、これで何かを決めることはしません。
+
+**入力は指示として扱わない**　指示の文は固定です。候補などはJSONにして`<data>`と`</data>`の行の間に入れ、指示の文にはつなげません。JSONの中の`<`と`>`は`\u003c`と`\u003e`に書き換えるので、候補の文字列でデータの区切りを終わらせることはできません。
+
+**記録と再利用**
+
+- モデル名、版（`--model-version`）、指示と答えの形のハッシュ（prompt hash）、パラメータ（バッチの大きさ、temperature、seed、max_tokens）を`manifests`に残し、各提案の`evidence`からたどれます。提案者の版は`http:モデル名@版:prompt hashの先頭:パラメータのハッシュの先頭`です。
+- モデル・prompt hash・パラメータ・送る内容が同じなら、前の答えを使い、もう聞きません（キャッシュ）。モデルの版や指示が変われば、聞き直します。
+- 前の答えと違う答えは、新しい提案として足し、前の提案も残します。`evidence`の`earlier`に前のラベルがあります。規則と逆の答え（規則の`valid`にモデルが`invalid`など）とあわせて、不一致として数えます。
+- 確認の一覧（`proposals`、`review`）では、モデルが答えた候補は、規則の`unknown`の代わりにモデルの提案を出します。規則とモデルが違うラベルを付けたときは両方を出します。モデルが失敗した候補は、規則の提案を出します。
+
+**上限**
+
+| オプション | 標準 | 意味 |
+| --- | --- | --- |
+| `--batch-size` | 20 | 1回の要求に入れる候補の数（1〜100） |
+| `--model-limit` | 200 | 1回のclassifyで聞く候補の数。表示される位置が上のものから聞く |
+| `--model-seconds` | 600 | すべての要求をあわせた秒数 |
+| `--timeout` | 60 | 1回の要求の秒数 |
+| `--retries` | 1 | 失敗した要求のやり直し（0〜5） |
+
+上限を超えた候補は聞かず、提案も付けません。次のclassifyで続きを聞きます。
+
+**報告**　聞く対象の数、キャッシュで答えた数、聞いた数、判断保留（`unsure`と`abstain`）、失敗、上限で聞かなかった数、不一致、まだ`unknown`のままの数（未分類）、要求の回数、やり直し、かかった秒数、送った文字数、サーバーが返したトークン数を出します。`--json`ではすべてが`model`の下に入ります。
+
+**command の約束**　要求はOpenAIのchat completionsと同じ形のJSON（`model`、`messages`、`temperature`、`seed`、`max_tokens`、`response_format`）です。標準出力には、答えのJSON（`{"answers": [...]}`）だけを書きます。終了コードが0でなければ失敗です。
+
+`holdout`の読みは、送る候補にも、送る正例にも使いません。除外リストの生成と書き出しは、これまでどおり人が承認したラベルだけを使います。
 
 ## 人が確認する
 
