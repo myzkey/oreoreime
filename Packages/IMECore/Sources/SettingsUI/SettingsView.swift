@@ -5,7 +5,7 @@ import Domain
 import SettingsFeature
 
 public enum SettingsSection: String, CaseIterable, Identifiable {
-    case privacy, typing, appearance, dictionary, snippets, rules, learning, history, backup, updates
+    case privacy, applications, typing, appearance, dictionary, snippets, rules, learning, history, backup, updates
     public var id: Self { self }
     var title: String {
         switch self {
@@ -16,6 +16,7 @@ public enum SettingsSection: String, CaseIterable, Identifiable {
         case .history: "学習履歴"
         case .privacy: "入力とショートカット"
         case .typing: "ローマ字と記号"
+        case .applications: "アプリごとの設定"
         case .appearance: "見た目"
         case .backup: "バックアップ"
         case .updates: "アップデート"
@@ -30,6 +31,7 @@ public enum SettingsSection: String, CaseIterable, Identifiable {
         case .history: "clock.arrow.circlepath"
         case .privacy: "keyboard"
         case .typing: "character.cursor.ibeam"
+        case .applications: "square.grid.2x2"
         case .appearance: "circle.lefthalf.filled"
         case .backup: "externaldrive"
         case .updates: "arrow.triangle.2.circlepath"
@@ -44,6 +46,7 @@ public enum SettingsSection: String, CaseIterable, Identifiable {
         case .history: .mint
         case .privacy: .teal
         case .typing: .cyan
+        case .applications: .gray
         case .appearance: .pink
         case .backup: .green
         case .updates: .indigo
@@ -57,6 +60,7 @@ public enum SettingsSection: String, CaseIterable, Identifiable {
         case .learning: "このMacに保存する学習を管理します。"
         case .history: "確定した読み・表記と、その確定回数を確認します。"
         case .privacy: "入力操作と、データの保存について。"
+        case .applications: "ターミナルなど、使い方の違うアプリだけ変えられます。"
         case .typing: "キーを打ったときに出るかなと記号を選びます。"
         case .appearance: "候補パネルの透け具合・並べ方・動きを選びます。"
         case .backup: "辞書・ルール・設定を書き出し、あとから復元します。"
@@ -175,6 +179,7 @@ public struct SettingsView: View {
                     case .history: historyView
                     case .privacy: help
                     case .typing: RomanTableView()
+                    case .applications: ApplicationsView(resources: resources)
                     case .appearance: appearanceView
                     case .backup: BackupView(model: model, resources: resources)
                     case .updates: updateView
@@ -659,31 +664,12 @@ public struct SettingsView: View {
                     .accessibilityIdentifier("settings.learning.reset-all")
                     .disabled(model.snapshot.statistics.isEmpty || !model.available)
                     .confirmationDialog("学習データを消去しますか？", isPresented: $resetConfirmation) {
-                        Button("学習データを消去", role: .destructive) { perform { await model.resetAllStatistics(confirmed: true) } }
+                        Button("学習データを消去", role: .destructive) { UserDefaults.standard.removeObject(forKey: SnippetUses.preferenceKey); perform { await model.resetAllStatistics(confirmed: true) } }
                             .accessibilityIdentifier("settings.learning.confirm-reset")
                         Button("キャンセル", role: .cancel) { }.accessibilityIdentifier("settings.learning.cancel-reset")
                     } message: { Text("すべての学習履歴と確定回数を消去します。変換ルールとユーザ辞書は残ります。") }
             }
         }
-    }
-    private func applicationName(_ identifier: String, url: URL?) -> String {
-        guard let url else { return identifier }
-        let bundle = Bundle(url: url)
-        return bundle?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
-            ?? bundle?.object(forInfoDictionaryKey: "CFBundleName") as? String
-            ?? url.deletingPathExtension().lastPathComponent
-    }
-    private func chooseApplications() async -> [String]? {
-        let picker = NSOpenPanel()
-        picker.title = "学習を許可するアプリを選択"
-        picker.prompt = "追加"; picker.allowedContentTypes = [.applicationBundle]
-        picker.allowsMultipleSelection = true; picker.canChooseDirectories = false
-        picker.directoryURL = URL(fileURLWithPath: "/Applications")
-        let response: NSApplication.ModalResponse = await withCheckedContinuation { continuation in
-            picker.begin { continuation.resume(returning: $0) }
-        }
-        guard response == .OK else { return nil }
-        return picker.urls.compactMap { Bundle(url: $0)?.bundleIdentifier }
     }
     private var appearanceView: some View {
         SettingsPage {

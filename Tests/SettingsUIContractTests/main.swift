@@ -403,13 +403,29 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         _ = press("settings.clipboard.enabled"); let forgotten = await wait { !clipboard.collects && clipboard.history.items.isEmpty }
         check("SETUI70", collectsNothing && turnedOn && warned && first && second && removedCopy && emptied && third && forgotten, "Copies are kept only when asked for, can be deleted, and are gone when it is turned off")
         for (key, old) in zip(clipboardKeys, oldClipboard) { if let old { UserDefaults.standard.set(old, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) } }
+        let oldProfiles = UserDefaults.standard.object(forKey: ApplicationProfiles.preferenceKey)
+        UserDefaults.standard.removeObject(forKey: ApplicationProfiles.preferenceKey)
+        func profiles() -> [ApplicationProfile] { ApplicationProfiles.decode(UserDefaults.standard.string(forKey: ApplicationProfiles.preferenceKey)).profiles }
+        dismiss(snippetWindow); let applicationWindow = present(.applications, model: model); await settle()
+        let addsProfile = press("settings.profile.add")
+        let addedProfile = await wait { profiles() == [ApplicationProfile(application: "test.selected-app")] && node("settings.profile.live.test.selected-app") != nil }
+        let everyChoice = ["suggestions", "live", "corrections", "starts"].allSatisfy { node("settings.profile.\($0).test.selected-app") != nil }
+        if let view = applicationWindow.contentView, let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: CommandLine.arguments[CommandLine.arguments.firstIndex(of: "--output")! + 1]).deletingLastPathComponent()
+                .appendingPathComponent("settings-ui-tests/applications-\(appearance.rawValue).png"))
+        }
+        _ = press("settings.profile.remove.test.selected-app"); let removedProfile = await wait { profiles().isEmpty && node("settings.profile.live.test.selected-app") == nil }
+        check("SETUI71", addsProfile && addedProfile && everyChoice && removedProfile, "An application gets settings of its own, which follow all others until chosen, and loses them again")
+        if let oldProfiles { UserDefaults.standard.set(oldProfiles, forKey: ApplicationProfiles.preferenceKey) } else { UserDefaults.standard.removeObject(forKey: ApplicationProfiles.preferenceKey) }
+        dismiss(applicationWindow); let snippetsAgain = present(.snippets, model: model); await settle()
         let editsSnippet = press("settings.snippet.edit.レビュー依頼"); await settle()
         _ = fill("settings.snippet.name", "確認依頼"); await settle(); _ = press("settings.snippet.save")
         let changedSnippet = await wait { snippets().map(\.name) == ["確認依頼"] && node("settings.snippet.delete.確認依頼") != nil }
         _ = press("settings.snippet.delete.確認依頼"); let removedSnippet = await wait { snippets().isEmpty && node("settings.snippet.start") != nil }
         check("SETUI68", editsSnippet && changedSnippet && removedSnippet, "A snippet can be changed and deleted")
         if let oldSnippets { UserDefaults.standard.set(oldSnippets, forKey: SnippetLibrary.preferenceKey) } else { UserDefaults.standard.removeObject(forKey: SnippetLibrary.preferenceKey) }
-        dismiss(snippetWindow)
+        dismiss(snippetsAgain)
         let privacy = present(.privacy, model: model); await settle()
         let labels = elements().compactMap { $0.accessibilityLabel() }
         check("SETUI16", labels.contains { $0.contains("保存フォルダを開く") } && labels.contains { $0.contains("第三者ライセンスを開く") }, "Privacy/help links are accessible; tests do not open external apps")

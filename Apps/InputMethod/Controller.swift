@@ -210,8 +210,20 @@ private final class ModeObservation: @unchecked Sendable {
             applyingSystemMode = false
             traceMode("activate.ready")
             synchronizeAfterCurrentCallback()
+            startInOwnMode(of: client?.bundleIdentifier())
         }
         IMKDiagnostics.trace("activate.end", session: diagnosticSession)
+    }
+    /// Only after the callback, like a choice made with the keyboard: until then
+    /// the system still tells which mode it has.
+    private func startInOwnMode(of application: String?) {
+        guard let mode = Runtime.shared.startingMode(for: application, now: modeSync.base) else { return }
+        let epoch = modeSync.epoch
+        Task { @MainActor [weak self] in
+            await Task.yield()
+            guard let self, self.modeSync.epoch == epoch, !self.session.hasPendingWork else { return }
+            self.session.selectInputMode(mode)
+        }
     }
     /// Warm the engine once each time kana input becomes current, so direct
     /// input alone never launches it.
@@ -343,8 +355,10 @@ private final class ModeObservation: @unchecked Sendable {
             let menu = NSMenu()
             // Kept flat: input menus do not reliably deliver actions from submenus.
             menu.autoenablesItems = false
-            menu.addItem(withTitle: "ライブ変換", action: nil, keyEquivalent: "").isEnabled = false
-            let live = LiveConversionMode(preferences: .standard)
+            // What the application has of its own is changed in the settings.
+            let profile = Runtime.shared.profile(for: self.client()?.bundleIdentifier()), own = "（このアプリの設定）"
+            menu.addItem(withTitle: "ライブ変換" + (profile?.liveConversion == nil ? "" : own), action: nil, keyEquivalent: "").isEnabled = false
+            let live = profile?.liveConversion ?? LiveConversionMode(preferences: .standard)
             for (title, mode, action) in [
                 ("オフ", LiveConversionMode.off, #selector(liveConversionOff(_:))),
                 ("学習した語だけ", .learned, #selector(liveConversionLearned(_:))),
@@ -352,10 +366,12 @@ private final class ModeObservation: @unchecked Sendable {
             ] {
                 let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
                 item.target = self; item.indentationLevel = 1; item.state = mode == live ? .on : .off
+                item.isEnabled = profile?.liveConversion == nil
             }
             menu.addItem(.separator())
-            let suggestions = menu.addItem(withTitle: "入力中に候補を表示", action: #selector(toggleSuggestions(_:)), keyEquivalent: "")
-            suggestions.target = self; suggestions.state = InputPreference.automaticSuggestions.isOn ? .on : .off
+            let suggestions = menu.addItem(withTitle: "入力中に候補を表示" + (profile?.suggestions == nil ? "" : own), action: #selector(toggleSuggestions(_:)), keyEquivalent: "")
+            suggestions.target = self; suggestions.state = profile?.suggestions ?? InputPreference.automaticSuggestions.isOn ? .on : .off
+            suggestions.isEnabled = profile?.suggestions == nil
             let privacy = PrivateInput(preferences: .standard)
             let chosen = !privacy.enabled && session.isPrivateInput
             let item = menu.addItem(withTitle: chosen ? "プライベート入力（このアプリでは常にオン）" : "プライベート入力", action: #selector(togglePrivateInput(_:)), keyEquivalent: "")
