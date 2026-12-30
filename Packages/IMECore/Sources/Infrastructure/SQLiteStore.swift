@@ -114,7 +114,7 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
         }
         undo = previous
     }
-    public func removeRule(_ id: UUID) throws {
+    public func removeRule(_ id: Foundation.UUID) throws {
         guard cache.rules.values.contains(where: { $0.id == id }) else { return }
         let previous = Array(cache.rules.values)
         try transaction { try Self.execute(db, "DELETE FROM candidate_rules WHERE id=?", [id.uuidString]) }
@@ -139,7 +139,7 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
                              [entry.id.uuidString, entry.key.reading, entry.key.surface, entry.annotation])
         }
     }
-    public func removeEntry(_ id: UUID) throws {
+    public func removeEntry(_ id: Foundation.UUID) throws {
         try transaction { try Self.execute(db, "DELETE FROM user_dictionary WHERE id=?", [id.uuidString]) }
     }
     public func importEntries(_ entries: [DictionaryEntry], replacingAnnotations: Bool) throws -> DictionaryImportResult {
@@ -230,12 +230,12 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
     private static func load(_ db: OpaquePointer, revision: UInt64) throws -> PolicySnapshot {
         var result = PolicySnapshot(revision: revision)
         for row in try rows(db, "SELECT id,reading,surface,kind,weight,enabled FROM candidate_rules") {
-            guard let id = UUID(uuidString: row[0]), let kind = RuleKind(rawValue: row[3]), let weight = Int(row[4]) else { throw StorageError.queryFailed }
+            guard let id = Foundation.UUID(uuidString: row[0]), let kind = RuleKind(rawValue: row[3]), let weight = Int(row[4]) else { throw StorageError.queryFailed }
             let key = try CandidateKey(reading: row[1], surface: row[2])
             result.rules[key] = try CandidateRule(id: id, key: key, kind: kind, weight: weight, enabled: row[5] == "1")
         }
         for row in try rows(db, "SELECT id,reading,surface,annotation FROM user_dictionary") {
-            guard let id = UUID(uuidString: row[0]) else { throw StorageError.queryFailed }
+            guard let id = Foundation.UUID(uuidString: row[0]) else { throw StorageError.queryFailed }
             result.dictionary.append(DictionaryEntry(id: id, key: try CandidateKey(reading: row[1], surface: row[2]), annotation: row[3]))
         }
         for row in try rows(db, "SELECT reading,surface,positive_count FROM candidate_statistics") {
