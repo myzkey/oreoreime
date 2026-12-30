@@ -124,6 +124,18 @@ pub fn cuts(
     words.iter().any(|word| {
         let first = path.iter().position(|p| p.start == word.start);
         let last = path.iter().position(|p| p.end == word.end);
+        // A piece that goes on past the word: only plain tearing counts there.
+        let across = path
+            .iter()
+            .position(|p| p.start < word.end && p.end > word.end);
+        if let (Some(first), None, Some(across)) = (first, last, across) {
+            let inside = &path[first..=across];
+            let text: String = inside.iter().map(|p| p.surface).collect();
+            let torn = inside
+                .windows(2)
+                .any(|pair| is_torn(pair[0].surface, pair[1].surface));
+            return torn && is_mixed(&text, inside, word.drawn);
+        }
         let (Some(first), Some(last)) = (first, last) else {
             return false;
         };
@@ -135,11 +147,24 @@ pub fn cuts(
         let more = inside.iter().map(|p| p.cost).sum::<f64>() - word.cost;
         is_mixed(&text, inside, word.drawn)
             && !is_composed(inside)
-            && (more > MEANT || more > 0.0 && inside.iter().any(|p| !p.known))
+            && (more > MEANT
+                || more > 0.0 && inside.iter().any(|p| !p.known)
+                || inside
+                    .windows(2)
+                    .any(|pair| is_torn(pair[0].surface, pair[1].surface)))
             && !spelled(word.start, word.end, &text)
     })
 }
 
+/// No word begins with 「っ」 or 「ー」, and one that ends in 「ー」 inside a
+/// borrowed word draws out what goes on: 「リハ」「っく」 and 「まー」「持して」 for
+/// 「リハック」 and 「マージして」 are what the search tried, whatever they cost.
+/// 「コピー」「機」 is two words.
+fn is_torn(before: &str, after: &str) -> bool {
+    let small = |c: char| "ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮー".contains(c);
+    let word = is_borrowed(before) && before.chars().count() >= SHORTEST;
+    before.ends_with('ー') && !word || after.starts_with(small)
+}
 /// Katakana or letters beside something else, or a remainder that is no word. A
 /// 「ー」 at the end only draws a word out, as in 「好きー」, but 「さー美す」 is a
 /// piece of 「サービス」. Nothing but a borrowed word is read like 「りりーす」, so
@@ -199,6 +224,35 @@ mod tests {
             ("と", 1, 20.0),
         ];
         assert!(is_cut(&project, &other));
+    }
+    #[test]
+    fn no_piece_begins_with_a_small_letter_or_follows_a_long_sound() {
+        let hack = [("リハック", 4, 30.0)];
+        assert!(is_cut(&hack, &[("リハ", 2, 15.0), ("っく", 2, 15.5)]));
+        assert!(is_cut(
+            &hack,
+            &[("リハ", 2, 15.0), ("っ", 1, 8.0), ("区", 1, 8.0)]
+        ));
+        let merge = [("マージ", 3, 10.0), ("して", 2, 5.0)];
+        assert!(is_cut(
+            &merge,
+            &[("まー", 2, 6.0), ("持", 1, 5.0), ("して", 2, 4.5)]
+        ));
+        // Also where a piece goes on past the word.
+        assert!(is_cut(
+            &merge,
+            &[("まー", 2, 6.0), ("持し", 2, 5.0), ("て", 1, 4.5)]
+        ));
+        assert!(is_cut(
+            &merge,
+            &[("マ", 1, 9.0), ("ージし", 3, 9.0), ("て", 1, 4.5)]
+        ));
+        // Not cut where the word ends, nor in katakana alone.
+        assert!(!is_cut(&merge, &[("マージ", 3, 10.0), ("して", 2, 6.0)]));
+        assert!(!is_cut(
+            &[("コーヒー", 4, 10.0)],
+            &[("コー", 2, 6.0), ("ヒー", 2, 6.0)]
+        ));
     }
     #[test]
     fn what_may_be_meant_stays() {
