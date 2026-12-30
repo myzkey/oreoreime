@@ -1,15 +1,8 @@
 name: Shared core
-on:
-  push:
-    branches: [main]
-    paths-ignore: ['site/**']
-  pull_request:
-    paths-ignore: ['site/**']
+# Only by hand, until a release for iOS or Windows comes near.
+on: workflow_dispatch
 permissions:
   contents: read
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   ios-simulator:
     runs-on: macos-26
