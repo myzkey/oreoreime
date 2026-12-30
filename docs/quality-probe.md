@@ -78,6 +78,72 @@ Tools/IMEQuality/ime-quality explain でーた デー多
 
 探索のプログラムには、トレースを付けた要求に`"explain": "表記"`を加えたときだけ、この調べを頼めます。通常の変換では何もしません。
 
+## 段階ごとに、どこで、なぜ消えたかを診断する
+
+```sh
+Tools/IMEQuality/ime-quality diagnose でーた --expect デー多
+Tools/IMEQuality/ime-quality diagnose --set build/quality/sentences/development.json --output build/quality/diagnosis.json
+```
+
+```text
+でーた → デー多
+  lost at: search-rule: taken away by a rule of the search
+  cause:   fragment-composition: made of fragments: a piece of katakana and a single kanji (whole borrowed words)
+  path:    デー (でー, dictionary, 名詞-普通名詞) | 多 (た, dictionary, 形容詞-一般)
+  search:  not among 8; held to it, it costs 106.1, the last kept 204.1
+  ranks:   search -, features -, neural -, orthography -, consensus -, validity -, worker -, app -
+  first:   データ [search] データ (でーた, dictionary, 名詞-普通名詞); one-word
+  costs:   98.9 against 28.3; more for lexical +23.8, spelling +19.5, neural +17.1
+  limits:  beam 512, heldBeam 8192, pool 512, nodes 1000000, budgetMilliseconds 20000, neural 128
+```
+
+`explain`より細かく、次の段階を順に調べます。何も保存しません（`--output`を付けたときだけ、`build/`の下の新しいファイルに結果を書きます）。作った読みか、`--set`で渡した[読み, 表記]の組だけを使います。アプリの入力や履歴は読みません。
+
+| 段階 | 調べ方 |
+|---|---|
+| `lattice` | 辞書の語と読みそのままの字で作れるか（`explain`と同じ） |
+| `search` | 探索が並べ替えに渡す候補（`pool`、512件まで）に残るか |
+| `features` | 並べ替えの重みのうち、探索の特徴量の分だけで並べた順 |
+| `neural` | それにニューラルの費用を足した順 |
+| `orthography`、`consensus` | 表記をまとめる処理と、合議の後の順 |
+| `validity` | 妥当性の判定（`validity.py`）で後ろに回した後の順 |
+| `worker` | 名前、記号、絵文字を入れた後。エンジンの答え |
+| `app` | アプリが変換で最初に見せる候補（プローブ） |
+
+`features`から`worker`までは、`stages.py`が`worker.py`の関数を同じ順に呼んで再現します。再現した答えがエンジンの答え（プローブの`diagnostic`の`ranked`）と違うときは、`ranking`として段階を分けません。
+
+探索の段階では、通常の探索のあと、同じ読みをもう一度、欲しい表記だけを作る道に絞って探します（幅は8192）。こうすると、表記の費用（語ごと、特徴量ごと）がわかり、次を区別できます。
+
+- `beam`：探索が残した最後の候補より安いのに残らなかった。枝刈りで消えた
+- `search-rule`：最後まで届いたが、探索の規則（外来語を割った表記、1字だけのカタカナ）で除かれた
+- `search-score`：探索が残すどの候補よりも高い
+
+探索が時間（`--budget`、標準で最大の20秒）か作業の上限に届いたときは、`unknown`（`limit-reached`）とし、どこで消えたかは言いません。使った上限は`limits`に出します。
+
+原因（`cause`）は次のどれかです。
+
+| 原因 | 意味 |
+|---|---|
+| `missing-entry` | 辞書にない語（未知語）。カタカナを辞書にない字で作るときもこれ |
+| `reading-mismatch` | 語は辞書にあるが、別の読み |
+| `homophone-limit` | 探索が取る同音語の数を超える |
+| `fragment-composition` | カタカナの断片と漢字1字の組み合わせ（デー多、サー馬ー） |
+| `segmentation-connection` | 切り方が違い、接続の費用で負けた |
+| `homophone-context` | 切り方は同じで、語が違う。文脈で区別できなかった同音語 |
+| `spelling-variant` | 書き方の違い。かなと漢字、または`Data/orthographic-variants.tsv`で提案中の書き換え |
+| `score` | 切り方が違い、接続以外の費用で負けた |
+| `beam`、`search-rule` | 上の探索の段階と同じ |
+| `display-policy` | エンジンは1位にしたが、アプリが出さないか、下げた |
+| `limit-reached` | 上限に届いたのでわからない |
+
+`Data/orthographic-variants.tsv`で承認された書き換えをした表記は、正解として扱います（`sentences`と同じ）。
+
+最初に見せた候補が違うときは、それがどう作られたかも示します。語ごとの読みの範囲、品詞、由来（`dictionary`、`kana`、`kana-run`、`as-typed`、`number`、探索以外の`kana`・`symbol`・`emoji`やアプリの由来）と、特徴量×重みとニューラルの費用です。品詞は、表記全体を形態素解析辞書で読んだときのもので、切り方が違う語はその語だけで読んだものです。
+
+`--set`では、段階と原因ごとの件数と、違う候補の形（`fragment`、`dictionary-words`、`not-dictionary`など）を数えます。1,500文で数分かかります。
+
+探索のプログラムには、トレースを付けた要求に`"explain"`を加えたときだけ、この絞った探索を頼めます（`"budget"`でミリ秒を指定）。通常の変換では、探索がこれを使っていないかを確かめるだけで、記録もしません。
+
 ## 日常の文をまとめて測る
 
 ```sh

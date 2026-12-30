@@ -775,6 +775,9 @@ struct Engine {
     /// Requests are numbered upwards, so giving one up includes earlier ones.
     request: u64,
     given_up: Arc<AtomicU64>,
+    /// For a diagnosis only: what the search is held to, what it found that
+    /// way, when it must give up, and how the last search was done.
+    diagnosis: explain::Diagnosis,
 }
 /// What a search answers when its request was given up. Not a failure.
 const CANCELLED: &str = "Cancelled";
@@ -886,10 +889,12 @@ impl Engine {
             nodes: 1_000_000,
             request: 0,
             given_up: Arc::new(AtomicU64::new(0)),
+            diagnosis: explain::Diagnosis::default(),
         })
     }
     fn cancelled(&self) -> bool {
-        self.request != 0 && self.given_up.load(Ordering::Relaxed) >= self.request
+        (self.request != 0 && self.given_up.load(Ordering::Relaxed) >= self.request)
+            || self.diagnosis.overdue()
     }
     fn phrases(&self, arena: &[Node], mut id: usize, end: usize) -> Vec<(usize, String)> {
         let (mut pieces, mut end) = (Vec::new(), end);
@@ -1046,6 +1051,7 @@ impl Engine {
     ) -> Result<(Vec<String>, Vec<Alternative>), String> {
         let normalized = normalize(input);
         let size = self.weigh(&normalized);
+        self.diagnosis.unknown_runs = self.unknown_runs;
         if let Some(threshold) = self.unknown_threshold {
             let previous = self.unknown_runs;
             self.unknown_runs = false;
@@ -1067,6 +1073,7 @@ impl Engine {
                 self.unknown_runs = true;
                 let result = self.search(input, limit);
                 self.unknown_runs = previous;
+                self.diagnosis.unknown_runs = true;
                 return result;
             }
             Ok(baseline)
@@ -1210,6 +1217,7 @@ impl Engine {
             self.homophones = self.homophones.min(100);
             result = self.search_once(input, limit);
         }
+        self.diagnosis.reduced = self.beam != beam;
         (self.beam, self.homophones) = (beam, homophones);
         result
     }
@@ -1289,7 +1297,12 @@ impl Engine {
                 .map(|id| *id != 0 && after_digit(&arena[*id], &chars))
                 .collect();
             let typed_before = !is_digit(c) && pos > 0 && is_digit(chars[pos - 1]);
+            // Only when a diagnosis holds the search to one spelling.
+            let spelled = self.diagnosis.spelled(&previous, &arena);
             for (dest, mut w) in edges {
+                let allowed = spelled
+                    .as_ref()
+                    .map(|s| self.diagnosis.allowed(s, &w.surface, dest == chars.len()));
                 let typed_after = !is_digit(c) && dest < chars.len() && is_digit(chars[dest]);
                 if continues_number(&w.surface, typed_before, typed_after) {
                     continue;
@@ -1395,6 +1408,9 @@ impl Engine {
                         local.push((score, *id, index, f));
                     }
                 }
+                if let Some(allowed) = &allowed {
+                    local.retain(|(_, _, index, _)| allowed[*index]);
+                }
                 local.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
                 // At most pool distinct prefixes can contribute to the requested
                 // N-best final surfaces for this fixed edge.
@@ -1452,8 +1468,19 @@ impl Engine {
             }
         }
         let ids = self.prune(std::mem::take(&mut at[chars.len()]), &arena, true);
+        self.diagnosis.finals = ids.len();
+        let watched = self.diagnosis.watched(&ids, &arena);
         let ids = self.whole_words(ids, &arena, &chars)?;
+        let whole = watched.map(|id| ids.contains(&id));
         let ids = without_lone_katakana(ids, &arena);
+        if self.diagnosis.looking() {
+            // Of the last search only: kana runs and a smaller beam search again.
+            self.diagnosis.found = watched.map(|id| explain::Found {
+                path: explain::path(&arena, id, &chars),
+                whole_words: whole == Some(true),
+                kept: ids.contains(&id),
+            });
+        }
         let mut alternatives: Vec<Alternative> = ids
             .iter()
             .map(|id| Alternative {

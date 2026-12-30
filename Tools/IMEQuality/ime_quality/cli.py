@@ -335,6 +335,36 @@ def _explain(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
     return found, explain.describe(found)
 
 
+def _diagnose(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
+    from . import diagnose, sentences
+    if (arguments.reading is None) == (arguments.set is None):
+        raise RefusedData('give a reading with --expect, or --set, but not both')
+    if arguments.reading is not None and not arguments.expect:
+        raise RefusedData('give the spelling that is wanted with --expect')
+    output = writable(arguments.output, new=True) if arguments.output else None
+    items = sentences.read_set(readable(arguments.set)) if arguments.set else [(arguments.reading, arguments.expect)]
+    if arguments.limit is not None:
+        items = items[:max(0, arguments.limit)]
+    rows = sentences.variants(arguments.variants)
+    session = diagnose.Session(readable(arguments.engine), app=not arguments.no_app)
+    try:
+        if arguments.set is None:
+            found = diagnose.diagnose(arguments.reading, arguments.expect, session=session, budget=arguments.budget, rows=rows)
+            result, message = found, diagnose.describe(found)
+        else:
+            progress = (lambda done, total: print(f'{done}/{total}', file=sys.stderr, flush=True) if done % 50 == 0 else None)
+            result = diagnose.batch(items, session=session, budget=arguments.budget, rows=rows, progress=progress)
+            result['set'] = arguments.set.name
+            message = diagnose.describe_batch(result)
+    finally:
+        session.close()
+    if output:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding='utf-8')
+        message += f'\nwritten to {output}'
+    return result, message
+
+
 def _sentence_sets(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
     from . import sentences
     import fugashi
@@ -508,6 +538,16 @@ def parser() -> argparse.ArgumentParser:
     item = command('explain', _explain, 'say where the spelling wanted for one made-up reading is lost; keeps nothing')
     item.add_argument('reading', help='text to convert')
     item.add_argument('surface', help='the spelling that is wanted')
+    item = command('diagnose', _diagnose, 'say stage by stage where, and why, the spelling wanted for made-up readings is lost; keeps nothing')
+    item.add_argument('reading', nargs='?', help='text to convert')
+    item.add_argument('--expect', help='the spelling that is wanted for the reading')
+    item.add_argument('--set', type=Path, metavar='FILE', help='[reading, spelling] pairs instead, such as build/quality/sentences/development.json')
+    item.add_argument('--limit', type=int, help='with --set: only the first N')
+    item.add_argument('--budget', type=int, default=20000, metavar='MS', help='time for the search of each reading (default and most: 20000)')
+    item.add_argument('--no-app', action='store_true', help='leave out what the app shows, which needs the probe')
+    item.add_argument('--engine', type=Path, default=ROOT / 'build/engine/EngineRuntime.json', help='default: build/engine/EngineRuntime.json')
+    item.add_argument('--variants', type=Path, default=ROOT / 'Data/orthographic-variants.tsv')
+    item.add_argument('--output', type=Path, help='also write the result here as JSON: a new file under build/')
     return top
 
 
