@@ -10,8 +10,9 @@ from .errors import RefusedData
 LABELS = ('valid', 'valid_variant', 'invalid', 'low_quality', 'context_dependent', 'unknown')
 #: Labels that could take a candidate away from someone.
 NEGATIVE = ('invalid', 'low_quality')
-STAGES = ('decoder', 'ranked', 'presented')
-MODES = ('suggestion', 'conversion')
+# As in Tools/QualityProbe/Observation/Messages.swift.
+STAGES = ('decoder', 'ranked', 'presented', 'corrected')
+MODES = ('diagnostic', 'suggestion', 'conversion', 'handover')
 STATUSES = ('ok', 'empty', 'error')
 DECISIONS = ('approved', 'rejected', 'withdrawn')
 FINGERPRINTS = ('engine', 'model', 'dictionary', 'profile', 'commit', 'input', 'config')

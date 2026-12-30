@@ -24,7 +24,7 @@ CREATE INDEX source_records_key ON source_records(key_reading, key_surface);
 
 CREATE TABLE inputs(
     id TEXT PRIMARY KEY, reading TEXT NOT NULL, category TEXT NOT NULL, family TEXT NOT NULL,
-    mode TEXT CHECK(mode IN ('suggestion','conversion')), typed_keys TEXT, seed INTEGER, source INTEGER NOT NULL REFERENCES sources(id)) STRICT;
+    mode TEXT CHECK(mode IN ('suggestion','conversion','handover')), typed_keys TEXT, seed INTEGER, source INTEGER NOT NULL REFERENCES sources(id)) STRICT;
 
 CREATE TABLE runs(
     id TEXT PRIMARY KEY, created TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('running','finished','failed','cancelled')),
@@ -34,7 +34,7 @@ CREATE TABLE runs(
 -- One request. No row: not asked yet. 'empty': asked, and there was nothing.
 CREATE TABLE retrievals(
     id INTEGER PRIMARY KEY, run TEXT NOT NULL REFERENCES runs(id), input TEXT NOT NULL REFERENCES inputs(id),
-    stage TEXT NOT NULL CHECK(stage IN ('decoder','ranked','presented')), mode TEXT NOT NULL CHECK(mode IN ('suggestion','conversion')),
+    stage TEXT NOT NULL CHECK(stage IN ('decoder','ranked','presented','corrected')), mode TEXT NOT NULL CHECK(mode IN ('diagnostic','suggestion','conversion','handover')),
     retrieval_limit INTEGER NOT NULL CHECK(retrieval_limit BETWEEN 1 AND 1000), status TEXT NOT NULL CHECK(status IN ('ok','empty','error')),
     returned INTEGER NOT NULL CHECK(returned BETWEEN 0 AND retrieval_limit), milliseconds REAL CHECK(milliseconds>=0), error TEXT,
     CHECK((status='ok') = (returned>0)), CHECK((status='error') = (error IS NOT NULL)),

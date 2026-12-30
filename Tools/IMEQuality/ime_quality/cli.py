@@ -11,6 +11,7 @@ from .errors import QualityError, RefusedData
 from .importers import KINDS, import_file, import_repository
 from .model import digest
 from .paths import DEFAULT_DATABASE, read_limited
+from .probe import Probe
 from .schema import MIGRATIONS
 from .store import Store
 from .validate import problems
@@ -99,6 +100,20 @@ def _schema(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
     return {'version': len(MIGRATIONS), 'sha256': digest(script), 'sql': script}, f'-- Version {len(MIGRATIONS)}\n{script}'
 
 
+def _probe(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
+    with Probe() as probe:
+        greeting = probe.greeting
+        answer = probe.ask('probe', reading=arguments.reading, keys=arguments.keys)
+    if answer.get('error'):
+        raise RefusedData(answer['error'])
+    lines = [f'{answer["reading"]}' + (f' ({answer["unfinished"]})' if answer['unfinished'] else '')]
+    for item in answer['observations']:
+        # What is not from the search says where it is from.
+        words = [candidate['surface'] + ('' if candidate['origin'] == 'search' else f' [{candidate["origin"]}]') for candidate in item['candidates'][:greeting['firstPage']]]
+        lines.append(f'{item["mode"]:11}{item["stage"]:10}{item["limit"]:>4}{len(item["candidates"]):>4}  {item.get("error") or " ".join(words)}')
+    return answer, '\n'.join(lines)
+
+
 def parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     # Without a default here, so that both places work: before and after the command.
@@ -128,6 +143,10 @@ def parser() -> argparse.ArgumentParser:
     command('backup', _backup, 'copy the database to a new file').add_argument('file', type=Path)
     command('restore', _restore, 'put a backup in place; the present database is kept').add_argument('file', type=Path)
     command('schema', _schema, 'print the tables')
+    item = command('probe', _probe, 'show the candidates of one made-up input at each stage; keeps nothing')
+    which = item.add_mutually_exclusive_group(required=True)
+    which.add_argument('--reading', help='text to convert')
+    which.add_argument('--keys', help='keys that are typed one by one')
     return top
 
 

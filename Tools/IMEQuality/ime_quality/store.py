@@ -235,7 +235,7 @@ class Store:
                 mode, keys, seed = item.get('mode'), item.get('typed_keys'), item.get('seed')
                 added += self._add('inputs', 'id', {
                     'id': text(item.get('id'), 'id'), 'reading': text(item.get('reading'), 'reading'), 'category': text(item.get('category'), 'category'),
-                    'family': text(item.get('family'), 'family'), 'mode': None if mode is None else choice(mode, 'mode', MODES),
+                    'family': text(item.get('family'), 'family'), 'mode': None if mode is None else choice(mode, 'mode', MODES[1:]),
                     'typed_keys': None if keys is None else text(keys, 'typed_keys'), 'seed': None if seed is None else number(seed, 'seed', *SEEDS), 'source': source})
         return added
 

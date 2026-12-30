@@ -13,6 +13,8 @@ package struct WorkerRequest: Codable {
     package var written: Bool? = nil
     package var among: [String]? = nil
     package var timed: Bool? = nil
+    /// Also what the search found before it was ranked, for development tools.
+    package var trace: Bool? = nil
     /// For an engine that is not followed by a ranking model.
     package var final: Bool? = nil
 
@@ -52,6 +54,8 @@ package struct WorkerResponse: Codable {
     /// Milliseconds spent on each stage, when the request asked for them.
     package var timings: [String: Double]? = nil
     package var phrases: [[Phrase]?]? = nil
+    package var decoder: [String]? = nil
+    package var origins: [String]? = nil
     /// Phrases that do not add up to the candidate are ignored: they only help editing.
     package func phrases(at index: Int, reading: String) -> [CandidateKey] {
         guard let phrases, phrases.indices.contains(index), let found = phrases[index], found.count > 1,

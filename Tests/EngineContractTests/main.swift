@@ -67,6 +67,10 @@ if CommandLine.arguments.contains("--engine-worker") {
         let after = try await engine.candidates(reading: first.reading, limit: 30)
         checks.append(EngineCheck(id: "ENG11", passed: sentence.first == "このけんはにほんごでかいた" && several.prefix(2) == ["かた", "ほう"] && after == restarted,
             detail: "Written text gives its readings, and conversion goes on as before", milliseconds: milliseconds(start)))
+        start = ContinuousClock.now
+        let trace = try await engine.trace(reading: first.reading, limit: 100), untraced = try await engine.candidates(reading: first.reading, limit: 100)
+        checks.append(EngineCheck(id: "ENGTRACE", passed: trace.ranked == untraced.map(\.key.surface) && trace.origins.count == trace.ranked.count && Set(trace.decoder).contains(first.surface),
+            detail: "Looking at the stages of a conversion does not change its result", milliseconds: milliseconds(start)))
         // 20に must not become 202, wherever it stands.
         start = ContinuousClock.now
         var changed: [String] = []
