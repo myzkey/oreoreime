@@ -902,6 +902,12 @@ public extension CandidatePresenting {
         correctionTask?.cancel(); correctionTask = nil; correctionWaits = false
         pending = (reading, gate.invalidate(), live); pump()
     }
+    /// What stands before the text to convert: a phrase of the same sentence, or
+    /// the one confirmed last.
+    private var precedingPhrase: String? {
+        guard let phrases, phrases.focus > 0 else { return previous }
+        return PhrasePair.context(phrases.phrases[phrases.focus - 1].key.surface)
+    }
     private func pump() {
         guard !busy, let request = pending else { return }
         pending = nil; converting = request.reading
@@ -924,8 +930,8 @@ public extension CandidatePresenting {
                     phrases?.divide(into: following); showPhrase(); return
                 }
                 let typed = typedLetters(for: request.reading)
-                var context = phrases.map { $0.focus > 0 ? PhrasePair.context($0.phrases[$0.focus - 1].key.surface) : previous } ?? previous
-                if context != nil, try await !store.learns(from: currentClient?.applicationIdentifier) { context = nil; previous = nil }
+                var context = precedingPhrase
+                if context != nil, try await !store.learns(from: currentClient?.applicationIdentifier) { context = nil; self.previous = nil }
                 let result = try await service.convert(request.reading, typed: typed, after: context)
                 guard current(request.revision, live: request.live) else { return }
                 let policy = try await service.policy()
@@ -949,14 +955,14 @@ public extension CandidatePresenting {
                 if phrases != nil {
                     try await present(result, policy: policy, service: service, revision: request.revision); return
                 }
-                let previous = candidates.indices.contains(selected) ? candidates[selected].id : nil
+                let chosen = candidates.indices.contains(selected) ? candidates[selected].id : nil
                 candidates = corrected(result.candidates, reading: request.reading, policy: policy)
                 // The text as it was stays first, whatever its usual place is.
                 if let original = reconversion.flatMap({ Self.original($0.text, reading: request.reading) }), !policy.isBlocked(original.key) {
                     let known = candidates.first { $0.key == original.key }
                     candidates.removeAll { $0.key == original.key }; candidates.insert(known ?? original, at: 0)
                 }
-                selected = previous.flatMap { id in candidates.firstIndex { $0.id == id } } ?? 0
+                selected = chosen.flatMap { id in candidates.firstIndex { $0.id == id } } ?? 0
                 render(); seekCorrections(for: request.reading)
             } catch {
                 guard current(request.revision, live: request.live) else { return }
