@@ -3,6 +3,9 @@ import Foundation
 /// IMKTextInput's attributes index is relative to the inline session, unlike
 /// markedRange/selectedRange, whose locations are relative to the document.
 enum ClientCaret {
+    /// How often a place that cannot be told is asked for again while the panel
+    /// stays as it is. Each time may read what was typed out of the field.
+    static let retries = 4
     static func allowsGeometry(role: String, subrole: String?, protected: Bool) -> Bool {
         ["AXTextArea", "AXTextField", "AXComboBox"].contains(role) && subrole != "AXSecureTextField" && !protected
     }

@@ -30,7 +30,11 @@ private final class ModeObservation: @unchecked Sendable {
     var selectedRange: NSRange? { known(value.selectedRange()) }
     var markedRange: NSRange? { known(value.markedRange()) }
     private func known(_ range: NSRange) -> NSRange? { range.location == NSNotFound || range.location < 0 ? nil : range }
-    func text(in range: NSRange) -> String? { value.attributedSubstring(from: range)?.string }
+    /// Only as much as the session asks for, and nothing once a field is protected.
+    func text(in range: NSRange) -> String? {
+        guard !secureInput, ClientText.allows(range) else { return nil }
+        return value.attributedSubstring(from: range)?.string
+    }
     func replace(_ range: NSRange, withMarkedText text: String, cursorUTF16: Int) {
         IMKDiagnostics.clientAction("client.marked", count: text.utf16.count)
         value.setMarkedText(text, selectionRange: NSRange(location: cursorUTF16, length: 0), replacementRange: range)
@@ -108,6 +112,7 @@ private final class ModeObservation: @unchecked Sendable {
         let follows = AccessibleCaret.isGranted, protected = IsSecureEventInputEnabled()
         // No key or notification says that a field became protected.
         if follows || !protected {
+            var retries = ClientCaret.retries
             positionTask = Task { @MainActor [weak self] in
                 while !Task.isCancelled {
                     do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
@@ -115,6 +120,8 @@ private final class ModeObservation: @unchecked Sendable {
                     if !protected, IsSecureEventInputEnabled() { self.onProtectionChange?(); return }
                     guard follows else { continue }
                     if self.anchor == nil {
+                        guard retries > 0 else { if protected { return }; continue }
+                        retries -= 1
                         self.anchor = AccessibleCaret.capture(
                             bundleIdentifier: bundleID, reading: anchorText, cursorUTF16: cursor)
                     }

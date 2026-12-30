@@ -27,6 +27,12 @@ public enum SessionCommand: Sendable {
 
 /// The place that text goes to. Everything optional is what a system may not
 /// tell; the session then leaves out what needs it and never guesses.
+/// What may be read out of a client's document: the text confirmed last, to see
+/// that it is still there, and a selection that the user wants converted again.
+public enum ClientText {
+    public static let maximumUTF16 = 1_000
+    public static func allows(_ range: NSRange) -> Bool { range.location >= 0 && (1...maximumUTF16).contains(range.length) }
+}
 @MainActor public protocol SessionClient: AnyObject {
     /// Nothing is learned from an application that is not known.
     var applicationIdentifier: String? { get }
@@ -301,8 +307,8 @@ public extension CandidatePresenting {
     private func enter(_ client: any SessionClient) {
         if let last = currentClient, last !== client,
            let old = last.applicationIdentifier, let new = client.applicationIdentifier, old != new {
-            if !composer.text.isEmpty { settle(last); confirmed = nil; restoring = nil }
-            previous = nil
+            if !composer.text.isEmpty { settle(last); restoring = nil }
+            confirmed = nil; previous = nil
         }
         currentClient = client; if !active { activity = .editing }
         if composer.text.isEmpty { typedPrivate = privateNow }
@@ -779,6 +785,7 @@ public extension CandidatePresenting {
                 // The caret may be in a protected field by now.
                 guard !client.secureInput else { session.confirmed = nil; return true }
                 let length = last.text.utf16.count
+                guard (1...ClientText.maximumUTF16).contains(length), session.currentClient?.applicationIdentifier == last.application else { return true }
                 guard let caret = client.selectedRange, caret.length == 0, caret.location >= length,
                       client.text(in: NSRange(location: caret.location - length, length: length)) == last.text else { return false }
                 session.confirmed?.start = caret.location - length
