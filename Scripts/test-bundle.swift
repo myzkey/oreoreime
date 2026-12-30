@@ -45,6 +45,9 @@ do {
     check("BUNDLE08", !licenses.isEmpty && FileManager.default.fileExists(atPath: resources.appendingPathComponent("ja.lproj/InfoPlist.strings").path), "License and Japanese display-name resources are bundled")
     let runtime = try JSONSerialization.jsonObject(with: Data(contentsOf: resources.appendingPathComponent("EngineRuntime.json"))) as? [String: Any]
     check("BUNDLE09", runtime?["executable"] as? String != nil && FileManager.default.isExecutableFile(atPath: resources.appendingPathComponent("Engine/oreoreime-corpus").path), "Own engine runtime configuration and Rust worker are bundled")
+    let engineArguments = runtime?["arguments"] as? [String] ?? []
+    let profile = engineArguments.firstIndex(of: "--configuration").map { engineArguments.index(after: $0) }.flatMap { engineArguments.indices.contains($0) ? engineArguments[$0] : nil }
+    check("BUNDLE20", profile == nil || profile == "@RESOURCES@/Engine/profile.json" && FileManager.default.fileExists(atPath: resources.appendingPathComponent("Engine/profile.json").path), "The engine settings are a copy inside the bundle")
     let postal = try String(contentsOf: resources.appendingPathComponent("postal-codes.tsv"), encoding: .utf8)
     check("BUNDLE18", postal.contains("\n1000001\t東京都千代田区千代田\n"), "Postal codes are bundled for offline use")
     let loanwords = try String(contentsOf: resources.appendingPathComponent("loanwords.tsv"), encoding: .utf8)

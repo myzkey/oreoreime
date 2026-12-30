@@ -52,7 +52,7 @@ Scripts/compare-benchmarks.py build/qa/benchmark.json \
 
 ### 上限の設定
 
-`Data/engine-profile.json`で変えられます。
+`Data/engine-profile.json`で変えられます。`Scripts/configure-engine.py`が`build/engine/profile.json`に書き出し、`Scripts/build.sh`がそれをアプリの中に写します。インストールしたアプリは写しだけを読むので、変えたらビルドとインストールをやり直します。
 
 | 設定 | 既定値 | 意味と、上限に達したときの動き |
 | --- | --- | --- |
