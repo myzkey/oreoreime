@@ -158,6 +158,10 @@ public extension CandidatePresenting {
     /// when asked for. Pressing a key to choose brings it back.
     private var asked: (reading: String, candidates: [Candidate])?
     private var ruleChangePending = false
+    /// The candidates from before proofreading was asked for, which Escape brings
+    /// back. While it is set, the candidates are the text and its fixes.
+    private var proofreading: (candidates: [Candidate], selected: Int, phrases: PhraseSelection?)?
+    private let proofreadsEverywhere: @MainActor () -> Bool
     private var ruleUndoRevision: UInt64?
     public var onActivityChanged: (() -> Void)?
     public var hasPendingWork: Bool { !composer.text.isEmpty || liveTask != nil || conversionTask != nil || !actions.isEmpty || confirmationPending }
@@ -258,8 +262,8 @@ public extension CandidatePresenting {
     public var cursorUTF16: Int { composer.cursorUTF16 }
     var confirmationPending: Bool { confirmationToken != nil }
 
-    public init(composer: any CompositionEditing, engine: any ConversionEngine, store: (any SessionPolicyStore)?, presenter: any CandidatePresenting, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { true }, liveConversion: @escaping @MainActor () -> LiveConversionMode = { .off }, liveDelay: Duration = .milliseconds(100), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil, correctsMistakes: @escaping @MainActor () -> Bool = { false }, snippets: @escaping @MainActor () -> SnippetLibrary = { SnippetLibrary() }, privacy: @escaping @MainActor () -> PrivateInput = { PrivateInput() }, clipboard: (any ClipboardReading)? = nil, profiles: @escaping @MainActor () -> ApplicationProfiles = { ApplicationProfiles() }, snippetUses: SnippetUsePreference? = nil, keyboardInput: @escaping @MainActor () -> KeyboardInput = { .romaji }) {
-        self.profiles = profiles; self.snippetUses = snippetUses; self.keyboardInput = keyboardInput
+    public init(composer: any CompositionEditing, engine: any ConversionEngine, store: (any SessionPolicyStore)?, presenter: any CandidatePresenting, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { true }, liveConversion: @escaping @MainActor () -> LiveConversionMode = { .off }, liveDelay: Duration = .milliseconds(100), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil, correctsMistakes: @escaping @MainActor () -> Bool = { false }, snippets: @escaping @MainActor () -> SnippetLibrary = { SnippetLibrary() }, privacy: @escaping @MainActor () -> PrivateInput = { PrivateInput() }, clipboard: (any ClipboardReading)? = nil, profiles: @escaping @MainActor () -> ApplicationProfiles = { ApplicationProfiles() }, snippetUses: SnippetUsePreference? = nil, keyboardInput: @escaping @MainActor () -> KeyboardInput = { .romaji }, proofreads: @escaping @MainActor () -> Bool = { false }) {
+        self.profiles = profiles; self.snippetUses = snippetUses; self.keyboardInput = keyboardInput; proofreadsEverywhere = proofreads
         self.clipboard = clipboard
         self.privacy = privacy
         self.snippets = snippets
@@ -421,6 +425,7 @@ public extension CandidatePresenting {
             case 126: changeRule(.boost); return true
             case 125: changeRule(.demote); return true
             case 35: changeRule(.pin); return true
+            case 40: proofread(); return true
             default: break
             }
         }
@@ -467,6 +472,7 @@ public extension CandidatePresenting {
         case 53:
             guard !composer.text.isEmpty else { return false }
             if composer.isLatin { reset(); client.setMarkedText("", cursorUTF16: 0); return true }
+            if selecting, proofreading != nil { endProofreading(); return true }
             if selecting, let origin = phrases?.origin {
                 outdate(); pending = nil; confirmationToken = nil; phrases = nil
                 candidates = origin.candidates; selected = origin.selected; message = nil; render(); return true
@@ -782,6 +788,11 @@ public extension CandidatePresenting {
     private func confirmable(_ client: any SessionClient) -> Confirmed? {
         guard !protected, !composer.isLatin, composer.command == nil, !composer.text.isEmpty else { return nil }
         let chosen = selecting && !candidates.isEmpty
+        // Taking back a fix returns to the candidates it was made from.
+        if chosen, let origin = proofreading {
+            return Confirmed(composer: composer, candidates: origin.candidates, selected: origin.selected, phrases: origin.phrases,
+                             application: client.applicationIdentifier, previous: previous)
+        }
         return Confirmed(composer: composer, candidates: chosen ? candidates : [], selected: chosen ? selected : 0,
                          phrases: chosen ? phrases : nil, application: client.applicationIdentifier, previous: previous)
     }
@@ -910,7 +921,7 @@ public extension CandidatePresenting {
         correctionTask?.cancel(); correctionTask = nil; correctionWaits = false
         if asking { gate.invalidate() } else { outdate() }
         pending = nil; confirmationToken = nil; continuationInput = nil
-        if active { activity = .editing }; candidates = []; selected = 0; phrases = nil; message = nil; asked = nil; if !keepPanel { panel.hide() }
+        if active { activity = .editing }; candidates = []; selected = 0; phrases = nil; proofreading = nil; message = nil; asked = nil; if !keepPanel { panel.hide() }
     }
     private func reset() {
         leaveSelection(); liveSuppressed = false; suggestionsSuppressed = false; composer.clear(); reconversion = nil; typedProtected = false; typedPrivate = privateNow
@@ -949,7 +960,7 @@ public extension CandidatePresenting {
     /// has nothing to move across.
     private func moveAcrossPhrases(_ delta: Int, resizing: Bool) -> Bool {
         guard candidates.indices.contains(selected) else { return false }
-        guard !ruleChangePending, confirmationToken == nil else { return true }
+        guard !ruleChangePending, confirmationToken == nil, proofreading == nil else { return true }
         let entering = phrases == nil
         if entering {
             let candidate = candidates[selected]
@@ -1249,7 +1260,8 @@ public extension CandidatePresenting {
                 let text = session.chosenText ?? candidate.key.surface
                 // Leaving the text as it was says nothing about it.
                 let unchanged = session.reconversion?.text == text
-                let learned = unchanged ? [] : session.phrases.map { session.confirmations($0.phrases, whole: $0) } ?? [(candidate.corrected ?? candidate.key, session.passedOver())]
+                // A fix is not a spelling of the reading: nothing is learned from it.
+                let learned = unchanged || session.proofreading != nil ? [] : session.phrases.map { session.confirmations($0.phrases, whole: $0) } ?? [(candidate.corrected ?? candidate.key, session.passedOver())]
                 let units = session.chosenUnits, picked = session.selected > 0, corrected = session.phrases?.phrases.map(\.corrected)
                 let pairs = session.pairs(units) { corrected?[$0] ?? picked }
                 if !deletingLastCharacter { session.panel.finish() }
@@ -1289,9 +1301,41 @@ public extension CandidatePresenting {
         guard !extra(chosen), candidates[selected].corrected == nil else { return [] }
         return candidates.prefix(min(selected, 8)).filter { $0.corrected == nil }.map(\.key).filter { !extra($0) }
     }
+    /// Show the text being converted with the fixes that the proofreader offers,
+    /// the text itself first. Nothing changes until one is chosen and confirmed.
+    private func proofread() {
+        guard selecting, proofreading == nil, !ruleChangePending, confirmationToken == nil, composer.command == nil,
+              candidates.indices.contains(selected), let text = chosenText else { return }
+        guard proofreadsEverywhere() else { message = "校正は設定でオンにできます"; render(); return }
+        guard !protected else { message = "保護された入力欄では校正しません"; render(); return }
+        let found = Proofreader.suggestions(in: text), reading = composer.committedText
+        func candidate(_ surface: String, _ detail: String) -> Candidate? {
+            (try? CandidateKey(reading: reading, surface: surface)).map { Candidate(key: $0, span: TextSpan(count: $0.reading.count), engineRank: 0, detail: detail) }
+        }
+        var list = candidate(text, "そのまま").map { [$0] } ?? []
+        for suggestion in found {
+            let fixed = suggestion.applied(to: text)
+            if !list.contains(where: { $0.key.surface == fixed }), let fix = candidate(fixed, suggestion.reason) { list.append(fix) }
+        }
+        let all = Proofreader.applying(found, to: text)
+        if list.count > 2, !list.contains(where: { $0.key.surface == all }), let fix = candidate(all, "すべて直す") { list.append(fix) }
+        guard list.count > 1 else { message = "校正の候補はありません"; render(); return }
+        // What the engine still answers belongs to the candidates from before.
+        outdate(); pending = nil
+        correctionTask?.cancel(); correctionTask = nil; correctionWaits = false
+        proofreading = (candidates, selected, phrases)
+        phrases = nil; candidates = list; selected = 0
+        message = "校正の候補です。Escで戻ります"; render()
+    }
+    private func endProofreading() {
+        guard let origin = proofreading else { return }
+        outdate(); pending = nil; confirmationToken = nil; proofreading = nil
+        candidates = origin.candidates; selected = origin.selected; phrases = origin.phrases; message = nil; render()
+    }
     private func changeRule(_ kind: RuleKind) {
         guard active, selecting, !ruleChangePending, candidates.indices.contains(selected), panel.selectionMatches(selected), let store else { return }
         guard candidates[selected].snippet == nil else { return }
+        guard proofreading == nil else { message = "校正の候補にはルールを付けません"; render(); return }
         // A rule keeps the word.
         guard !noticeProtection() else { message = "保護された入力欄ではルールを保存しません"; render(); return }
         guard !isPrivateInput else { message = "プライベート入力中はルールを保存しません"; render(); return }

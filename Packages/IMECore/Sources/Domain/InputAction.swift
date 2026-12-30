@@ -3,7 +3,7 @@ public enum InputAction: String, CaseIterable, Sendable {
     case convert, previousCandidate, nextPage, previousPage, confirm, cancel
     case nextPhrase, previousPhrase, widenPhrase, narrowPhrase, confirmPhrase
     case hiragana, katakana, halfKatakana, fullLatin, halfLatin
-    case pin, boost, demote
+    case pin, boost, demote, proofread
     case takeBack, reconvert, kanaMode, directMode, privateInput
 
     /// When a chosen key counts. At any other time it means what it meant before,
@@ -12,7 +12,7 @@ public enum InputAction: String, CaseIterable, Sendable {
     public var scope: Scope {
         switch self {
         case .convert, .confirm, .cancel, .hiragana, .katakana, .halfKatakana, .fullLatin, .halfLatin: .composing
-        case .previousCandidate, .nextPage, .previousPage, .nextPhrase, .previousPhrase, .widenPhrase, .narrowPhrase, .confirmPhrase, .pin, .boost, .demote: .selecting
+        case .previousCandidate, .nextPage, .previousPage, .nextPhrase, .previousPhrase, .widenPhrase, .narrowPhrase, .confirmPhrase, .pin, .boost, .demote, .proofread: .selecting
         case .takeBack: .justConfirmed
         case .reconvert, .kanaMode, .directMode, .privateInput: .always
         }
@@ -41,6 +41,7 @@ public enum InputAction: String, CaseIterable, Sendable {
         case .pin: [key(35, [.control, .option])]
         case .boost: [key(126, [.control, .option])]
         case .demote: [key(125, [.control, .option])]
+        case .proofread: [key(40, [.control, .option])]
         case .takeBack: [key(51, .control)]
         case .reconvert: [key(15, [.control, .shift])]
         case .kanaMode: [key(104)]

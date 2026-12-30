@@ -28,6 +28,7 @@ extension InputAction {
         case .kanaMode: "ひらがな入力に切り替え"
         case .directMode: "直接入力に切り替え"
         case .privateInput: "プライベート入力のオン・オフ"
+        case .proofread: "校正の候補を表示"
         }
     }
 }
@@ -42,7 +43,8 @@ struct KeyBindingsView: View {
         ("変換と確定", [.convert, .previousCandidate, .nextPage, .previousPage, .confirm, .cancel, .takeBack, .reconvert]),
         ("文節", [.nextPhrase, .previousPhrase, .widenPhrase, .narrowPhrase, .confirmPhrase]),
         ("文字の種類と入力モード", [.hiragana, .katakana, .halfKatakana, .fullLatin, .halfLatin, .kanaMode, .directMode, .privateInput]),
-        ("候補の優先度", [.pin, .boost, .demote])
+        ("候補の優先度", [.pin, .boost, .demote]),
+        ("校正", [.proofread])
     ]
     var body: some View {
         Text("はじめからあるキーはそのまま使えます。右のボタンで、操作ごとにキーを1つ追加できます。")
