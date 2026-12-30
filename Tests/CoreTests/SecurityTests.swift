@@ -1,0 +1,146 @@
+import Foundation
+import Testing
+@testable import Domain
+import Application
+@testable import Infrastructure
+@testable import SettingsFeature
+@testable import Session
+
+/// 「目印」 stands for a secret. It is followed through everything that is kept, as
+/// one test for all of it: a new feature that keeps something is found here even if
+/// nobody thought of a test of its own. See docs/security.md.
+private let mark = "目印XQZ", reading = "めじるし", keys = "mejirushi"
+private struct Engine: ConversionEngine {
+    func candidates(reading asked: String, limit: Int) throws -> [Candidate] {
+        try (asked == reading ? [mark, "別の" + mark] : [asked]).enumerated().map { Candidate(key: try CandidateKey(reading: asked, surface: $1), span: TextSpan(count: asked.count), engineRank: $0) }
+    }
+}
+@MainActor private final class Copied: ClipboardSource {
+    var changeCount = 0, readsFreely = true, text = ""
+    func content() async -> ClipboardContent { .text(text) }
+}
+enum Shelter: CaseIterable, Sendable { case none, protected, privately, privateApplication }
+
+@MainActor private final class Desk {
+    let store: SQLiteStore, directory: URL, preferences: UserDefaults, name = "security-\(UUID().uuidString)"
+    let client = TestClient(), presenter = TestPresenter(), copied = Copied(), snippet = Snippet(name: "普通", command: "sig", text: "普通の文")
+    private(set) var clipboard: ClipboardModel!, session: InputSession!
+    init(_ store: SQLiteStore, _ directory: URL, _ shelter: Shelter) {
+        self.store = store; self.directory = directory; preferences = UserDefaults(suiteName: name)!
+        client.applicationIdentifier = "bank"; client.secureInput = shelter == .protected
+        preferences.set(shelter == .privately, forKey: PrivateInput.enabledKey)
+        if shelter == .privateApplication { preferences.set("bank", forKey: PrivateInput.applicationsKey) }
+        clipboard = ClipboardModel(source: copied, preferences: preferences, isPrivate: { [unowned self] in client.secureInput || PrivateInput(preferences: preferences).applies(to: client.applicationIdentifier) })
+        clipboard.setCollects(true)
+        session = InputSession(composer: RomanComposer(), engine: Engine(), store: store, presenter: presenter, liveConversion: { .always }, liveDelay: .milliseconds(1), correctsMistakes: { true },
+                               snippets: { [snippet] in SnippetLibrary(keeping: [snippet]) }, privacy: { [unowned self] in PrivateInput(preferences: preferences) }, clipboard: clipboard,
+                               snippetUses: SnippetUsePreference(preferences: preferences))
+        session.activate(client)
+    }
+    func press(_ code: UInt16, text: String? = nil, _ modifiers: KeyModifiers = []) async { _ = session.handle(InputKey(code, text: text, modifiers: modifiers), client: client); await session.waitForIdle() }
+    func type(_ text: String) async { for key in text { await press(0, text: String(key)) } }
+    /// Everything that a user may do with a word.
+    func work() async {
+        await type(keys); await press(49); await press(36)
+        await type(keys); await press(36)
+        await type(keys); await press(49); await press(125); await press(36); await press(51, .control); await press(36)
+        for rule in [InputKey(35, modifiers: [.control, .option]), InputKey(CandidateShortcuts.defaults.block.code, modifiers: CandidateShortcuts.defaults.block.modifiers)] {
+            await type(keys); await press(49); await press(rule.code, rule.modifiers); await press(53); await press(53); await press(53)
+        }
+        await type(";sig"); await press(49); await press(36)
+        copied.text = mark; copied.changeCount += 1; await clipboard.look()
+        await type(keys); session.deactivate(); session.activate(client)
+    }
+    /// The files as they are on the disk, the preferences, a backup and the clipboard history.
+    func kept() async throws -> [String] {
+        var found: [String] = []
+        for file in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
+            let data = try Data(contentsOf: file)
+            if data.range(of: Data(mark.utf8)) != nil || data.range(of: Data(reading.utf8)) != nil { found.append("file " + file.pathExtension) }
+        }
+        let settings = await store.settingsSnapshot(), backup = try Backup.encode(settings, preferences: preferences, includingLearning: true)
+        if [mark, reading].contains(where: String(decoding: backup, as: UTF8.self).contains) { found.append("backup") }
+        if [mark, reading].contains(where: "\(preferences.persistentDomain(forName: name) ?? [:])".contains) { found.append("preferences") }
+        if preferences.object(forKey: SnippetUses.preferenceKey) != nil { found.append("snippet uses") }
+        if !clipboard.history.items.isEmpty { found.append("clipboard history") }
+        if settings.policy.contexts.count > 0 { found.append("contexts") }
+        return found
+    }
+    func close() { clipboard.setCollects(false); preferences.removePersistentDomain(forName: name) }
+}
+
+@Suite("秘密が残らないこと", .timeLimit(.minutes(1))) @MainActor struct SecurityTests {
+    @Test(arguments: Shelter.allCases) func aSecretIsKeptNowhere(shelter: Shelter) async throws {
+        try await withTestStore { store, url in
+            let desk = Desk(store, url.deletingLastPathComponent(), shelter); defer { desk.close() }
+            await desk.work(); let found = try await desk.kept()
+            // Without shelter it has to be found, or looking for it would prove nothing.
+            if shelter == .none { for place in ["backup", "snippet uses", "clipboard history"] { #expect(found.contains(place)) }; #expect(found.contains { $0.hasPrefix("file") }) }
+            else { #expect(found.isEmpty, "\(found)") }
+            #expect(desk.client.inserted.contains { $0.contains(mark) })
+        }
+    }
+    @Test func nothingIsRememberedForLaterInTheOpen() async throws {
+        for shelter in [Shelter.protected, .privately] {
+            try await withTestStore { store, url in
+                let desk = Desk(store, url.deletingLastPathComponent(), shelter); defer { desk.close() }
+                await desk.work(); desk.session.deactivate(); desk.client.secureInput = false; desk.preferences.set(false, forKey: PrivateInput.enabledKey)
+                desk.client.inserted = []; desk.client.marked = []; desk.session.activate(desk.client)
+                // The keys that bring back what was there before.
+                await desk.press(51, .control); #expect(desk.client.inserted.isEmpty && desk.client.marked.allSatisfy { $0.text.isEmpty })
+                await desk.type(";cp"); #expect(desk.presenter.candidates.count <= 1); await desk.press(53); await desk.press(53)
+                #expect(await store.snapshot().contexts.count == 0)
+            }
+        }
+    }
+    @Test func sessionsDoNotSeeEachOther() async throws {
+        try await withTestStore { store, url in
+            let hidden = Desk(store, url.deletingLastPathComponent(), .privately), open = Desk(store, url.deletingLastPathComponent(), .none); defer { hidden.close(); open.close() }
+            await hidden.type(keys); await open.type("ka"); await hidden.press(49); await open.press(49); await hidden.press(36); await open.press(36)
+            #expect(hidden.client.inserted == [mark] && open.client.inserted == ["か"])
+            #expect(!open.presenter.candidates.contains { $0.key.surface.contains(mark) } && !open.client.marked.contains { $0.text.contains(mark) })
+            #expect(await !store.snapshot().statistics.keys.contains { $0.reading == reading })
+        }
+    }
+
+    @Test func anEngineCannotPutControlCharactersIn() throws {
+        let request = try WorkerRequest.candidates(reading: "あ", limit: 10)
+        func decode(_ surfaces: [String], costs: [Double]? = nil) throws -> WorkerResponse {
+            try WorkerResponse.decoded(try JSONSerialization.data(withJSONObject: ["surfaces": surfaces, "costs": costs as Any? ?? NSNull()]), for: request)
+        }
+        let found = try decode(["亜", "\u{1B}[2J", "行\n行", "a\u{7F}", String(repeating: "あ", count: 2_001), "👨‍👩‍👧"]).candidates(reading: "あ")
+        #expect(found.map(\.key.surface) == ["亜", "👨‍👩‍👧"] && found.map(\.engineRank) == [0, 5])
+        #expect(throws: EngineError.invalidResponse) { try decode(["亜", "\r"], costs: [1, 2]).comparison(of: ["あ", "い"]) }
+        for broken in ["", "[]", "{}", "null", #"{"surfaces":[1]}"#, #"{"surfaces":[""]}"#, #"{"surfaces":"あ"}"#] { #expect(throws: EngineError.invalidResponse) { try WorkerResponse.decoded(Data(broken.utf8), for: request) } }
+    }
+    /// It opens or is refused, but never crashes, and a refusal leaves the file alone.
+    @Test func aDamagedDatabaseIsSurvived() async throws {
+        try await withTestStore { store, url in
+            for index in 0..<40 { try await store.recordConfirmation(CandidateKey(reading: "よみ\(index)", surface: "語\(index)"), application: "a", secure: false) }
+            await store.close(); let whole = try Data(contentsOf: url), key = try CandidateKey(reading: "あ", surface: "亜")
+            var random = SystemRandomNumberGenerator(), opened = 0, refused = 0
+            for round in 0..<60 {
+                var data = whole
+                switch round % 3 {
+                case 0: data = data.prefix(Int.random(in: 1..<whole.count, using: &random))
+                case 1: for _ in 0..<20 { data[Int.random(in: 0..<data.count, using: &random)] = UInt8.random(in: 0...255, using: &random) }
+                default: let start = Int.random(in: 0..<(data.count - 512), using: &random); data.replaceSubrange(start..<(start + 512), with: Data(count: 512))
+                }
+                let copy = url.deletingLastPathComponent().appendingPathComponent("damaged-\(round)/test.sqlite3")
+                try FileManager.default.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true); try data.write(to: copy)
+                if let damaged = try? SQLiteStore(url: copy) { opened += 1; try? await damaged.recordConfirmation(key, application: "a", secure: false); _ = await damaged.snapshot(); await damaged.close() }
+                else { refused += 1; #expect(FileManager.default.fileExists(atPath: copy.path)) }
+            }
+            #expect(opened + refused == 60 && refused > 0)
+        }
+    }
+    @Test func absurdNumbersInTheDatabaseDoNoHarm() async throws {
+        try await withTestStore { store, url in
+            let key = try CandidateKey(reading: "あ", surface: "亜"); try await store.recordConfirmation(key, application: "a", secure: false); await store.close()
+            let tool = Process(); tool.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3"); tool.arguments = [url.path, "UPDATE candidate_statistics SET positive_count=9223372036854775807"]
+            try tool.run(); tool.waitUntilExit(); try #require(tool.terminationStatus == 0)
+            let again = try SQLiteStore(url: url); #expect(await again.snapshot().statistics[key]?.positiveCount == 1_000_000)
+            try? await again.recordConfirmation(key, application: "a", secure: false); _ = await again.snapshot(); await again.close()
+        }
+    }
+}
