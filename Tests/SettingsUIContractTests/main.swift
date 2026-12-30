@@ -7,6 +7,13 @@ import Infrastructure
 import SettingsFeature
 import SettingsUI
 
+@MainActor final class TestClipboard: ClipboardSource {
+    private(set) var changeCount = 0
+    private var text = ""
+    var readsFreely = true
+    func copy(_ value: String) { text = value; changeCount += 1 }
+    func content() async -> ClipboardContent { text.isEmpty ? .empty : .text(text) }
+}
 struct Check: Codable { let id: String; let appearance: String; let passed: Bool; let detail: String }
 @MainActor final class SettingsUpdateDriver: UpdateDriving {
     var onEvent: ((UpdateEvent) -> Void)?
@@ -88,10 +95,13 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
                 try? FileHandle.standardOutput.write(contentsOf: Data("\(passed ? "PASS" : "FAIL") \(id) [\(appearance.rawValue)]: \(detail)\n".utf8))
             }
         }
+        let clipboardKeys = [ClipboardHistory.collectsKey, ClipboardHistory.hidesPreviewKey], oldClipboard = clipboardKeys.map { UserDefaults.standard.object(forKey: $0) }
+        for key in clipboardKeys { UserDefaults.standard.removeObject(forKey: key) }
+        let copied = TestClipboard(), clipboard = ClipboardModel(source: copied, isPrivate: { false })
         func present(_ section: SettingsSection, model: SettingsModel, updates: UpdateModel? = nil) -> NSWindow {
             let window = NSWindow(contentRect: NSRect(x: 150, y: 150, width: 900, height: 760), styleMask: [.titled, .closable], backing: .buffered, defer: false)
             window.title = "OreoreIME settings UI tests"; window.isReleasedWhenClosed = false
-            window.contentView = NSHostingView(rootView: SettingsView(model: model, resources: SettingsResources(storageURL: dir.appendingPathComponent("test.sqlite3"), licensesURL: nil, versionLabel: "Test", selectApplications: { ["test.selected-app"] }, selectDictionary: { dictionarySelections += 1; return selectedDictionaryURL }, selectBackup: { backupURL }, selectBackupDestination: { backupURL }), initialSection: section, updates: updates))
+            window.contentView = NSHostingView(rootView: SettingsView(model: model, resources: SettingsResources(storageURL: dir.appendingPathComponent("test.sqlite3"), licensesURL: nil, versionLabel: "Test", selectApplications: { ["test.selected-app"] }, selectDictionary: { dictionarySelections += 1; return selectedDictionaryURL }, selectBackup: { backupURL }, selectBackupDestination: { backupURL }, clipboard: clipboard), initialSection: section, updates: updates))
             window.makeKeyAndOrderFront(nil); NSApp.activate(); window.contentView?.layoutSubtreeIfNeeded(); window.displayIfNeeded()
             // Query only this test process. This initializes SwiftUI's lazy AX
             // bridge without requesting permissions or accessing another app.
@@ -383,6 +393,16 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
             try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: CommandLine.arguments[outputIndex + 1]).deletingLastPathComponent()
                 .appendingPathComponent("settings-ui-tests/snippets-\(appearance.rawValue).png"))
         }
+        let collectsNothing = !clipboard.collects && node("settings.clipboard.clear") == nil
+        copied.readsFreely = false; let turnedOn = press("settings.clipboard.enabled"); let warned = await wait { clipboard.collects && node("settings.clipboard.blocked") != nil }
+        copied.readsFreely = true; copied.copy("一つ目"); let first = await wait { clipboard.history.items.count == 1 }
+        copied.copy("二つ目"); let second = await wait { clipboard.history.items.count == 2 && node("settings.clipboard.remove.1") != nil }
+        _ = press("settings.clipboard.remove.0"); let removedCopy = await wait { clipboard.history.items.map(\.text) == ["一つ目"] }
+        _ = press("settings.clipboard.clear"); let emptied = await wait { clipboard.history.items.isEmpty && node("settings.clipboard.clear") == nil }
+        copied.copy("三つ目"); let third = await wait { clipboard.history.items.count == 1 }
+        _ = press("settings.clipboard.enabled"); let forgotten = await wait { !clipboard.collects && clipboard.history.items.isEmpty }
+        check("SETUI70", collectsNothing && turnedOn && warned && first && second && removedCopy && emptied && third && forgotten, "Copies are kept only when asked for, can be deleted, and are gone when it is turned off")
+        for (key, old) in zip(clipboardKeys, oldClipboard) { if let old { UserDefaults.standard.set(old, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) } }
         let editsSnippet = press("settings.snippet.edit.レビュー依頼"); await settle()
         _ = fill("settings.snippet.name", "確認依頼"); await settle(); _ = press("settings.snippet.save")
         let changedSnippet = await wait { snippets().map(\.name) == ["確認依頼"] && node("settings.snippet.delete.確認依頼") != nil }

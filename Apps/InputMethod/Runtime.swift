@@ -9,6 +9,7 @@ import SettingsFeature
 import Session
 import Updating
 import ApplicationServices
+import Carbon
 
 /// Switches shared by the input menu, the input session and the settings window.
 enum InputPreference: String {
@@ -65,10 +66,14 @@ enum InputPreference: String {
     }
     private let romanTable = RomanTablePreference()
     private let snippets = SnippetPreference()
+    private lazy var clipboard = ClipboardModel(source: SystemClipboard(), isPrivate: {
+        IsSecureEventInputEnabled() || PrivateInput(preferences: .standard).applies(to: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
+    })
+    func watchClipboard() { clipboard.watch() }
     private let addresses = Bundle.main.url(forResource: "postal-codes", withExtension: "tsv").flatMap(PostalCodeTable.init(url:))
     private let loanwords = Bundle.main.url(forResource: "loanwords", withExtension: "tsv").flatMap(LoanwordTable.init(url:))
     func makeInputSession(presenter: any CandidatePresenting) -> InputSession {
-        let session = InputSession(composer: RomanComposer(table: romanTable.current), engine: engine, store: store, presenter: presenter, automaticSuggestionsEnabled: { InputPreference.automaticSuggestions.isOn }, liveConversion: { LiveConversionMode(preferences: .standard) }, shortcutSettings: { [weak self] in self?.configuredShortcuts() ?? .defaults }, addresses: addresses, loanwords: loanwords, correctsMistakes: { InputPreference.correctionCandidates.isOn }, snippets: { [snippets] in snippets.current() }, privacy: { PrivateInput(preferences: .standard) })
+        let session = InputSession(composer: RomanComposer(table: romanTable.current), engine: engine, store: store, presenter: presenter, automaticSuggestionsEnabled: { InputPreference.automaticSuggestions.isOn }, liveConversion: { LiveConversionMode(preferences: .standard) }, shortcutSettings: { [weak self] in self?.configuredShortcuts() ?? .defaults }, addresses: addresses, loanwords: loanwords, correctsMistakes: { InputPreference.correctionCandidates.isOn }, snippets: { [snippets] in snippets.current() }, privacy: { PrivateInput(preferences: .standard) }, clipboard: clipboard)
         session.onTogglePrivateInput = { [weak self] in self?.togglePrivateInput() }
         sessions.append(WeakSession(session))
         session.onActivityChanged = { [weak self] in self?.updates.activityChanged() }
@@ -121,7 +126,7 @@ enum InputPreference: String {
                 },positionPermissionGranted:{
                     guard let target=self.positionPermissionTarget else{return false}
                     return AccessibleCaret.isGranted(for:target)
-                })
+                }, clipboard: clipboard)
             window.contentView = NSHostingView(rootView: SettingsView(model: SettingsModel(store: store), resources: resources, navigation: settingsNavigation, updates: updates))
             window.isReleasedWhenClosed = false; window.center(); settings = window
         }

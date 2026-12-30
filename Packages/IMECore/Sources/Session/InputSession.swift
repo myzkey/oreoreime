@@ -121,6 +121,12 @@ public extension CandidatePresenting {
     private let correctsMistakes: @MainActor () -> Bool
     private let snippets: @MainActor () -> SnippetLibrary
     private let privacy: @MainActor () -> PrivateInput
+    private let clipboard: (any ClipboardReading)?
+    /// While a command is typed: the copies once they are read, the request for
+    /// them until then, and the snippet that one of them goes into.
+    private var copies: ClipboardResult?
+    private var copying: (revision: UInt64, selecting: Bool)?
+    private var template: Snippet?
     /// The key chosen for it was pressed. The host keeps the setting.
     public var onTogglePrivateInput: (() -> Void)?
     private var correctionTask: Task<Void, Never>?
@@ -205,6 +211,7 @@ public extension CandidatePresenting {
         protected ? .none : isPrivateInput ? .withoutHistory(dictionary: privacy().usesDictionary) : .all
     }
     private var offersSnippets: Bool { !protected && (!isPrivateInput || privacy().usesSnippets) }
+    private var offersClipboard: Bool { clipboard != nil && !protected && !isPrivateInput }
     /// What was found or remembered before the switch belongs to the other side.
     private func noticePrivacy() {
         let now = privateNow
@@ -228,7 +235,8 @@ public extension CandidatePresenting {
     public var cursorUTF16: Int { composer.cursorUTF16 }
     var confirmationPending: Bool { confirmationToken != nil }
 
-    public init(composer: any CompositionEditing, engine: any ConversionEngine, store: (any SessionPolicyStore)?, presenter: any CandidatePresenting, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { true }, liveConversion: @escaping @MainActor () -> LiveConversionMode = { .off }, liveDelay: Duration = .milliseconds(100), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil, correctsMistakes: @escaping @MainActor () -> Bool = { false }, snippets: @escaping @MainActor () -> SnippetLibrary = { SnippetLibrary() }, privacy: @escaping @MainActor () -> PrivateInput = { PrivateInput() }) {
+    public init(composer: any CompositionEditing, engine: any ConversionEngine, store: (any SessionPolicyStore)?, presenter: any CandidatePresenting, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { true }, liveConversion: @escaping @MainActor () -> LiveConversionMode = { .off }, liveDelay: Duration = .milliseconds(100), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil, correctsMistakes: @escaping @MainActor () -> Bool = { false }, snippets: @escaping @MainActor () -> SnippetLibrary = { SnippetLibrary() }, privacy: @escaping @MainActor () -> PrivateInput = { PrivateInput() }, clipboard: (any ClipboardReading)? = nil) {
+        self.clipboard = clipboard
         self.privacy = privacy
         self.snippets = snippets
         self.clock = clock; self.addresses = addresses; self.loanwords = loanwords; self.correctsMistakes = correctsMistakes
@@ -481,8 +489,8 @@ public extension CandidatePresenting {
             }
             composer.insert(text); updateMarked(client); return true
         }
-        if text == ";" || text == "；", composer.text.isEmpty, offersSnippets, mode == .hiragana, !snippets().snippets.isEmpty, composer.beginCommand() {
-            updateMarked(client); showSnippets(); return true
+        if text == ";" || text == "；", composer.text.isEmpty, mode == .hiragana, offersClipboard || offersSnippets && !snippets().snippets.isEmpty, composer.beginCommand() {
+            updateMarked(client); showCommand(); return true
         }
         if selecting, let number = Int(text), (1...8).contains(number), !candidates.isEmpty {
             if let index = panel.selectLineIndex(number - 1), candidates.indices.contains(index) {
@@ -513,7 +521,7 @@ public extension CandidatePresenting {
     /// key then goes to. A snippet is only ever put in by choosing it.
     private func handleCommand(_ event: InputKey, key: UInt16, modifiers: KeyModifiers, shortcuts: CandidateShortcuts, client: any SessionClient) -> Bool? {
         func leave() -> Bool? { composer.leaveCommand(); leaveSelection(); updateMarked(client); return nil }
-        guard offersSnippets else { return leave() }
+        guard offersSnippets || offersClipboard else { return leave() }
         if [shortcuts.block, shortcuts.undo].contains(where: { $0.code == event.code && $0.modifiers == event.modifiers }) { return true }
         if selecting {
             if modifiers == .control, key == 9 || key == 15 { panel.scrollPage(key == 9 ? 1 : -1); return true }
@@ -524,23 +532,27 @@ public extension CandidatePresenting {
             if modifiers == [.control, .option] || event.code == Self.reconvert.code && event.modifiers == Self.reconvert.modifiers { return true }
             return false
         }
+        // Without any snippets the mark alone is nothing special.
+        if composer.command == ";", snippets().snippets.isEmpty || !offersSnippets, event.text.map(SnippetLibrary.continues) != true { return leave() }
         switch key {
         case 36, 76:
-            if selecting { insertSnippet(client) } else { commitLiteral(client) }
+            // It was asked for, but is not there yet.
+            if copying?.selecting == true { return true }
+            if selecting, !candidates.isEmpty { insertSnippet(client) } else { commitLiteral(client) }
             return true
         case 53:
-            if selecting { showSnippets() } else { _ = leave(); suggestionsSuppressed = true; liveSuppressed = true }
+            if selecting || template != nil { template = nil; showCommand() } else { _ = leave(); suggestionsSuppressed = true; liveSuppressed = true }
             return true
         case 49, 48, 125, 126:
-            if selecting { moveSelection(key == 126 || modifiers.contains(.shift) ? -1 : 1) }
-            else {
-                if candidates.isEmpty { showSnippets() }
-                if !candidates.isEmpty { activity = .selecting; selected = 0; render() }
-            }
-            return true
+            if copying != nil { copying?.selecting = true; return true }
+            if selecting { moveSelection(key == 126 || modifiers.contains(.shift) ? -1 : 1); return true }
+            if candidates.isEmpty { showCommand(selecting: true) }
+            guard copying == nil else { return true }
+            guard !candidates.isEmpty else { return message == nil ? leave() : true }
+            activity = .selecting; selected = 0; render(); return true
         case 51:
-            composer.deleteBackward()
-            if composer.command == nil { reset(); updateMarked(client) } else { updateMarked(client); showSnippets() }
+            template = nil; composer.deleteBackward()
+            if composer.command == nil { reset(); updateMarked(client) } else { updateMarked(client); showCommand() }
             return true
         case 123, 124: return leave()
         default: break
@@ -550,25 +562,76 @@ public extension CandidatePresenting {
             if let index = panel.selectLineIndex(number - 1), candidates.indices.contains(index) { selected = index; insertSnippet(client) }
             return true
         }
-        guard SnippetLibrary.continues(text), let keys = composer.command,
-              snippets().matches(keys.dropFirst() + text, kana: composer.spelled) != nil else { return leave() }
-        composer.insert(text); updateMarked(client); showSnippets(); return true
+        guard SnippetLibrary.continues(text), let keys = composer.command, isCommand(keys.dropFirst() + text) else { return leave() }
+        template = nil; composer.insert(text); updateMarked(client); showCommand(); return true
+    }
+    private func isCommand(_ typed: String) -> Bool {
+        let word = SnippetLibrary.clipboardCommand, typed = typed.lowercased()
+        return offersClipboard && (word.hasPrefix(typed) || typed.hasPrefix(word)) || offersSnippets && snippets().matches(typed, kana: composer.spelled) != nil
     }
     /// What the keys so far may mean. Nothing here is asked of the engine.
-    private func showSnippets() {
-        guard !noticeProtection(), let keys = composer.command, let found = snippets().matches(String(keys.dropFirst()), kana: composer.spelled) else { return }
-        candidates = found.compactMap { snippet in
-            (try? CandidateKey(reading: snippet.id.uuidString, surface: snippet.name)).map { Candidate(key: $0, span: TextSpan(count: 1), engineRank: 0, snippet: snippet) }
-        }
-        selected = 0; phrases = nil; message = found.isEmpty ? "一致する定型文がありません" : nil
+    private func showCommand(selecting asked: Bool = false) {
+        guard !noticeProtection(), let keys = composer.command?.dropFirst().lowercased() else { return }
+        if offersClipboard, keys.hasPrefix(SnippetLibrary.clipboardCommand) { showCopies(selecting: asked); return }
+        let found = offersSnippets ? snippets().matches(keys, kana: composer.spelled) : nil
+        candidates = (found ?? []).compactMap { Self.candidate($0) }
+        selected = 0; phrases = nil; message = found?.isEmpty == true ? "一致する定型文がありません" : nil
+        // Part of a command that has nothing to list yet.
+        guard found != nil else { activity = .editing; panel.hide(); return }
         activity = .suggesting; render()
+    }
+    private static func candidate(_ snippet: Snippet, detail: String? = nil) -> Candidate? {
+        (try? CandidateKey(reading: snippet.id.uuidString, surface: snippet.name)).map { Candidate(key: $0, span: TextSpan(count: 1), engineRank: 0, snippet: snippet, detail: detail) }
+    }
+    /// Copies are read once for each command, and only when they will be shown.
+    private func showCopies(selecting asked: Bool) {
+        guard let clipboard else { return }
+        if let copies { present(copies, selecting: asked); return }
+        candidates = []; selected = 0; phrases = nil; message = nil
+        guard asked || canSuggest else { activity = .editing; panel.hide(); return }
+        let revision = gate.invalidate(); copying = (revision, asked)
+        perform { session in
+            let found = await clipboard.read()
+            guard session.copying?.revision == revision, session.gate.accepts(revision) else { return }
+            let selecting = session.copying?.selecting == true
+            session.copying = nil
+            guard !session.noticeProtection(), session.offersClipboard, session.active, session.composer.command != nil else { return }
+            session.copies = found; session.present(found, selecting: selecting)
+        }
+    }
+    private func present(_ copies: ClipboardResult, selecting asked: Bool) {
+        var items = copies.items
+        if let template {
+            // Without a choice it is always what is there now, never something older.
+            if !template.choosesCopy { if case .text = copies.current { items = Array(items.prefix(1)) } else { items = [] } }
+        } else if let query = composer.command?.dropFirst(1 + SnippetLibrary.clipboardCommand.count).lowercased(), !query.isEmpty {
+            var sound = composer.spelled(query) ?? ""
+            while let last = sound.last, last.isASCII { sound.removeLast() }
+            items = items.filter { $0.text.lowercased().contains(query) || !sound.isEmpty && $0.text.contains(sound) }
+        }
+        let hidden = clipboard?.hidesPreview == true, now = Date()
+        candidates = items.compactMap { item in
+            var copy = Snippet(id: item.id, name: "", command: SnippetLibrary.clipboardCommand, text: item.text)
+            copy.name = hidden ? "コピーした内容（\(item.text.count)文字）" : copy.preview()
+            return Self.candidate(copy, detail: item.age(at: now))
+        }
+        selected = 0; phrases = nil
+        message = !candidates.isEmpty ? template.map { "「\($0.name)」に入れるコピーを選び、Returnで確定" }
+            : copies.items.isEmpty || template != nil ? copies.current.explanation : "一致するコピーがありません"
+        activity = asked ? .selecting : .suggesting; render()
     }
     private func insertSnippet(_ client: any SessionClient) {
         guard candidates.indices.contains(selected), let snippet = candidates[selected].snippet, panel.selectionMatches(selected) else { render(); return }
         // It is asked at the last moment, as the list may have been open for long.
-        guard !noticeProtection(), offersSnippets, selecting else { return }
+        guard !noticeProtection(), snippet.isCopy ? offersClipboard : offersSnippets, selecting else { return }
+        if snippet.usesClipboard {
+            // Seen before it goes in: what is copied may not be what one thinks.
+            guard offersClipboard else { message = "今はコピーした内容を使えません"; render(); return }
+            template = snippet; copies = nil; showCopies(selecting: true); return
+        }
+        let text = template?.filled(with: snippet.text) ?? snippet.text
         panel.finish(); reset(); previous = nil
-        client.insertText(snippet.text)
+        client.insertText(text)
     }
     private static let shapes: [UInt16: Mode] = [97: .hiragana, 98: .katakana, 100: .halfKatakana, 101: .fullLatin, 109: .halfLatin]
     private var resized: Bool { [.halfKatakana, .fullLatin, .halfLatin].contains(mode) }
@@ -806,7 +869,7 @@ public extension CandidatePresenting {
     private func leaveSelection(keepPreview: Bool = false, keepPanel: Bool = false, asking: Bool = false) {
         liveTask?.cancel(); liveTask = nil
         if !keepPreview { liveCandidate = nil }
-        declined = nil
+        declined = nil; copies = nil; copying = nil; template = nil
         correctionTask?.cancel(); correctionTask = nil; correctionWaits = false
         if asking { gate.invalidate() } else { outdate() }
         pending = nil; confirmationToken = nil; continuationInput = nil
