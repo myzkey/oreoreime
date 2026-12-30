@@ -77,3 +77,27 @@ Tools/IMEQuality/ime-quality explain でーた デー多
 `made of`は、作れる組み合わせのうち辞書の費用が一番低いものです。探索が実際に選ぶ道とは限りません。かっこ内の番号は、その読みの同音語の中で探索が取る順番です。同音語の数を絞っている設定では、絞らなければ作れるかどうかも示します。
 
 探索のプログラムには、トレースを付けた要求に`"explain": "表記"`を加えたときだけ、この調べを頼めます。通常の変換では何もしません。
+
+## 日常の文をまとめて測る
+
+```sh
+build/data/wiki-tools/bin/python Tools/IMEQuality/ime-quality sentence-sets
+Tools/IMEQuality/ime-quality sentences build/quality/sentences/development.json
+```
+
+`sentence-sets`は、モデルの学習から外したTatoebaの20分の1（`add_sentences.py`と同じ決め方）から、読みが4〜16字で漢字を含む文を選び、2つに分けて`build/quality/sentences/`に書きます。
+
+- `development.json`（1,500文）：原因の分析と改善の方針を決めるのに、すでに使った文です。
+- `holdout.json`（残り）：まだ誰も見ていない文です。変更を採用するかどうかを最後に決めるときだけ使い、外れた文を見て直すことはしません。
+
+`sentences`は、各文を読みのまま一度に入力し、変換で出た候補を3通りに数えます。Top1、Recall@8、Recall@100です。
+
+| 数え方 | 正解とするもの |
+|---|---|
+| `exact` | Tatoebaの表記そのものだけ。これまでの数え方と同じです |
+| `approved` | それに加えて、`Data/orthographic-variants.tsv`で承認された書き換えをした表記 |
+| `proposed` | 提案中の書き換えも含めたもの。参考で、結果としては使いません |
+
+`Data/orthographic-variants.tsv`の1行は、どちらも正しい2通りの書き方です（`下さい`と`ください`など）。書き換えは両向きに、何か所でも組み合わせて行います。`guard`が`not-after-kanji`の行は、漢字の直後では書き換えません（`自分から`の`分から`を`わから`にしないため）。各行に根拠（`basis`）を書き、`status`は人が見て`approved`か`rejected`にします。それまでは`proposed`のままで、`approved`の数には入りません。提案した行のうち、どれが何文の1位を変えるかも示すので、影響の大きい行から見られます。
+
+かなにすると別の語とも読める組は加えません。たとえば`着いた`と`ついた`は、`付いた`とも読めます。同音語の取り違えを、表記の違いとして数えてしまうためです。
