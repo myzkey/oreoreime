@@ -99,9 +99,18 @@ public extension CandidatePresenting {
     private let store: (any SessionPolicyStore)?
     private let panel: any CandidatePresenting
     private var pending: (reading: String, revision: UInt64, live: Bool)?
-    private let automaticSuggestionsEnabled: @MainActor () -> Bool
+    private let suggestsEverywhere: @MainActor () -> Bool
+    private let profiles: @MainActor () -> ApplicationProfiles
+    /// The settings for all hold unless the application has its own.
+    private var profile: ApplicationProfile? {
+        let profiles = profiles()
+        return profiles.profiles.isEmpty ? nil : profiles[currentClient?.applicationIdentifier]
+    }
+    private func automaticSuggestionsEnabled() -> Bool { profile?.suggestions ?? suggestsEverywhere() }
+    private func liveConversion() -> LiveConversionMode { profile?.liveConversion ?? convertsEverywhere() }
+    private func correctsMistakes() -> Bool { profile?.corrections ?? correctsEverywhere() }
     private var suggestionsSuppressed = false
-    private let liveConversion: @MainActor () -> LiveConversionMode
+    private let convertsEverywhere: @MainActor () -> LiveConversionMode
     private let liveDelay: Duration
     private let clock: LocalClock
     private let addresses: (any AddressLookup)?
@@ -118,7 +127,8 @@ public extension CandidatePresenting {
     private var conversionTask: Task<Void, Never>?
     /// What is being converted, for whichever request.
     private var converting: String?
-    private let correctsMistakes: @MainActor () -> Bool
+    private let correctsEverywhere: @MainActor () -> Bool
+    private let snippetUses: SnippetUsePreference?
     private let snippets: @MainActor () -> SnippetLibrary
     private let privacy: @MainActor () -> PrivateInput
     private let clipboard: (any ClipboardReading)?
@@ -235,14 +245,15 @@ public extension CandidatePresenting {
     public var cursorUTF16: Int { composer.cursorUTF16 }
     var confirmationPending: Bool { confirmationToken != nil }
 
-    public init(composer: any CompositionEditing, engine: any ConversionEngine, store: (any SessionPolicyStore)?, presenter: any CandidatePresenting, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { true }, liveConversion: @escaping @MainActor () -> LiveConversionMode = { .off }, liveDelay: Duration = .milliseconds(100), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil, correctsMistakes: @escaping @MainActor () -> Bool = { false }, snippets: @escaping @MainActor () -> SnippetLibrary = { SnippetLibrary() }, privacy: @escaping @MainActor () -> PrivateInput = { PrivateInput() }, clipboard: (any ClipboardReading)? = nil) {
+    public init(composer: any CompositionEditing, engine: any ConversionEngine, store: (any SessionPolicyStore)?, presenter: any CandidatePresenting, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { true }, liveConversion: @escaping @MainActor () -> LiveConversionMode = { .off }, liveDelay: Duration = .milliseconds(100), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil, correctsMistakes: @escaping @MainActor () -> Bool = { false }, snippets: @escaping @MainActor () -> SnippetLibrary = { SnippetLibrary() }, privacy: @escaping @MainActor () -> PrivateInput = { PrivateInput() }, clipboard: (any ClipboardReading)? = nil, profiles: @escaping @MainActor () -> ApplicationProfiles = { ApplicationProfiles() }, snippetUses: SnippetUsePreference? = nil) {
+        self.profiles = profiles; self.snippetUses = snippetUses
         self.clipboard = clipboard
         self.privacy = privacy
         self.snippets = snippets
-        self.clock = clock; self.addresses = addresses; self.loanwords = loanwords; self.correctsMistakes = correctsMistakes
+        self.clock = clock; self.addresses = addresses; self.loanwords = loanwords; correctsEverywhere = correctsMistakes
         self.composer = SessionComposition(kana: composer); self.engine = engine; self.store = store; self.panel = presenter
-        self.automaticSuggestionsEnabled = automaticSuggestionsEnabled
-        self.liveConversion = liveConversion; self.liveDelay = liveDelay
+        suggestsEverywhere = automaticSuggestionsEnabled
+        convertsEverywhere = liveConversion; self.liveDelay = liveDelay
         self.shortcutSettings = shortcutSettings
         panel.onChoose = { [weak self] index in self?.choose(index) }
         panel.onPage = { [weak self] delta in self?.page(delta) }
@@ -573,7 +584,7 @@ public extension CandidatePresenting {
     private func showCommand(selecting asked: Bool = false) {
         guard !noticeProtection(), let keys = composer.command?.dropFirst().lowercased() else { return }
         if offersClipboard, keys.hasPrefix(SnippetLibrary.clipboardCommand) { showCopies(selecting: asked); return }
-        let found = offersSnippets ? snippets().matches(keys, kana: composer.spelled) : nil
+        let found = offersSnippets ? snippets().matches(keys, kana: composer.spelled, uses: isPrivateInput ? SnippetUses() : snippetUses?.current() ?? SnippetUses()) : nil
         candidates = (found ?? []).compactMap { Self.candidate($0) }
         selected = 0; phrases = nil; message = found?.isEmpty == true ? "一致する定型文がありません" : nil
         // Part of a command that has nothing to list yet.
@@ -630,8 +641,14 @@ public extension CandidatePresenting {
             template = snippet; copies = nil; showCopies(selecting: true); return
         }
         let text = template?.filled(with: snippet.text) ?? snippet.text
+        let used = template ?? snippet, counts = !used.isCopy && !isPrivateInput
         panel.finish(); reset(); previous = nil
         client.insertText(text)
+        guard counts, let snippetUses, let store else { return }
+        let application = client.applicationIdentifier, library = snippets()
+        perform { _ in
+            if (try? await store.learns(from: application)) == true { snippetUses.record(used.id, in: library) }
+        }
     }
     private static let shapes: [UInt16: Mode] = [97: .hiragana, 98: .katakana, 100: .halfKatakana, 101: .fullLatin, 109: .halfLatin]
     private var resized: Bool { [.halfKatakana, .fullLatin, .halfLatin].contains(mode) }

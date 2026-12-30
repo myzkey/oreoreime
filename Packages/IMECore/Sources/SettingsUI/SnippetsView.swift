@@ -5,6 +5,7 @@ import SettingsFeature
 struct SnippetsView: View {
     let clipboard: ClipboardModel?
     @AppStorage(SnippetLibrary.preferenceKey) private var preference = ""
+    @AppStorage(SnippetUses.ordersKey) private var ordersByUse = true
     @State private var editing: UUID?
     @State private var name = ""
     @State private var command = ""
@@ -33,6 +34,11 @@ struct SnippetsView: View {
                         Button(role: .destructive) { remove(snippet) } label: { Image(systemName: "trash") }
                             .help("定型文を削除").accessibilityLabel("\(snippet.name)を削除").accessibilityIdentifier("settings.snippet.delete.\(snippet.name)")
                     }.buttonStyle(.borderless)
+                }
+                if snippets.count > 1 {
+                    Divider()
+                    SettingsToggleRow(title: "よく使う順に候補を出す", detail: "オフにすると登録した順に出し、使った回数を消します。学習しないアプリとプライベート入力では、回数を数えません。", identifier: "settings.snippet.by-use",
+                        value: Binding(get: { ordersByUse }, set: { ordersByUse = $0; if !$0 { UserDefaults.standard.removeObject(forKey: SnippetUses.preferenceKey) } }))
                 }
             }
             SettingsCard(title: editing == nil ? "定型文を追加" : "定型文を編集") {
