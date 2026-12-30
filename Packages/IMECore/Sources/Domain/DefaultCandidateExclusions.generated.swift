@@ -2,350 +2,350 @@
 // Edit Data/default-candidate-exclusions.tsv, then regenerate.
 extension DefaultCandidateExclusions {
     static let table = #"""
-data-deeta	でーた	デー他	contains	外来語「データ」の不自然な分割表記	user-report:2026-12-28
-audit-v1-loan-001-3	でーた	デー多	exact	一般的な外来語・用例「データ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-001:rank3
-audit-v1-loan-003-5	さーばー	サー馬ー	exact	一般的な外来語・用例「サーバー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-003:rank5
-audit-v1-loan-003-7	さーばー	サー場ー	exact	一般的な外来語・用例「サーバー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-003:rank7
-audit-v1-loan-004-2	さーば	サー馬	exact	一般的な外来語・用例「サーバー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-004:rank2
-audit-v1-loan-004-7	さーば	サー場	exact	一般的な外来語・用例「サーバー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-004:rank7
-audit-v1-loan-005-6	ぶらうざー	ブラ雨座ー	exact	一般的な外来語・用例「ブラウザー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-005:rank6
-audit-v1-loan-005-7	ぶらうざー	無ラウ座ー	exact	一般的な外来語・用例「ブラウザー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-005:rank7
-audit-v1-loan-006-6	ぶらうざ	ブラ雨座	exact	一般的な外来語・用例「ブラウザー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-006:rank6
-audit-v1-loan-006-7	ぶらうざ	無ラウ座	exact	一般的な外来語・用例「ブラウザー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-006:rank7
-audit-v1-loan-006-9	ぶらうざ	不ラウ座	exact	一般的な外来語・用例「ブラウザー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-006:rank9
-audit-v1-loan-006-8	ぶらうざ	ぶら雨座	exact	一般的な外来語・用例「ブラウザー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-006:rank8
-audit-v1-loan-006-10	ぶらうざ	ブラう座	exact	一般的な外来語・用例「ブラウザー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-006:rank10
-audit-v1-loan-007-5	あぷり	アプ理	exact	一般的な外来語・用例「アプリ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-007:rank5
-audit-v1-loan-007-8	あぷり	アプ里	exact	一般的な外来語・用例「アプリ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-007:rank8
-audit-v1-loan-008-3	あぷりけーしょん	アプリケー書ん	exact	一般的な外来語・用例「アプリケーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-008:rank3
-audit-v1-loan-008-5	あぷりけーしょん	アプリケー所ん	exact	一般的な外来語・用例「アプリケーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-008:rank5
-audit-v1-loan-010-4	はーどうぇあ	ハー度ウェア	exact	一般的な外来語・用例「ハードウェア」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-010:rank4
-audit-v1-loan-010-5	はーどうぇあ	Her度ウェア	exact	一般的な外来語・用例「ハードウェア」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-010:rank5
-audit-v1-loan-011-2	しすてむ	始ステム	exact	一般的な外来語・用例「システム」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-011:rank2
-audit-v1-loan-011-3	しすてむ	史ステム	exact	一般的な外来語・用例「システム」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-011:rank3
-audit-v1-loan-011-5	しすてむ	シスて無	exact	一般的な外来語・用例「システム」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-011:rank5
-audit-v1-loan-012-6	ねっとわーく	ネットわー句	exact	一般的な外来語・用例「ネットワーク」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-012:rank6
-audit-v1-loan-012-7	ねっとわーく	ネット羽ーく	exact	一般的な外来語・用例「ネットワーク」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-012:rank7
-audit-v1-loan-012-8	ねっとわーく	ネットわー苦	exact	一般的な外来語・用例「ネットワーク」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-012:rank8
-audit-v1-loan-017-9	ぱすわーど	パスわー度	exact	一般的な外来語・用例「パスワード」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-017:rank9
-audit-v1-loan-017-10	ぱすわーど	PASわー度	exact	一般的な外来語・用例「パスワード」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-017:rank10
-audit-v1-loan-021-4	ふぉるだー	不ォるだー	exact	一般的な外来語・用例「フォルダー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-021:rank4
-audit-v1-loan-021-5	ふぉるだー	不ォルだー	exact	一般的な外来語・用例「フォルダー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-021:rank5
-audit-v1-loan-021-6	ふぉるだー	負ォるだー	exact	一般的な外来語・用例「フォルダー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-021:rank6
-audit-v1-loan-021-7	ふぉるだー	フォる打ー	exact	一般的な外来語・用例「フォルダー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-021:rank7
-audit-v1-loan-022-4	ふぉるだ	不ォるだ	exact	一般的な外来語・用例「フォルダー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-022:rank4
-audit-v1-loan-022-5	ふぉるだ	不ォルだ	exact	一般的な外来語・用例「フォルダー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-022:rank5
-audit-v1-loan-022-7	ふぉるだ	負ォるだ	exact	一般的な外来語・用例「フォルダー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-022:rank7
-audit-v1-loan-022-6	ふぉるだ	フォる打	exact	一般的な外来語・用例「フォルダー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-022:rank6
-audit-v1-loan-022-8	ふぉるだ	フォる駄	exact	一般的な外来語・用例「フォルダー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-022:rank8
-audit-v1-loan-022-9	ふぉるだ	不ォる打	exact	一般的な外来語・用例「フォルダー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-022:rank9
-audit-v1-loan-022-10	ふぉるだ	不ォる駄	exact	一般的な外来語・用例「フォルダー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-022:rank10
-audit-v1-loan-023-8	ふぁいる	不ァいる	exact	一般的な外来語・用例「ファイル」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-023:rank8
-audit-v1-loan-023-7	ふぁいる	ファ居る	exact	一般的な外来語・用例「ファイル」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-023:rank7
-audit-v1-loan-023-10	ふぁいる	ファ位る	exact	一般的な外来語・用例「ファイル」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-023:rank10
-audit-v1-loan-023-9	ふぁいる	ふぁ位る	exact	一般的な外来語・用例「ファイル」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-023:rank9
-audit-v1-loan-026-4	きーぼーど	機ーボード	exact	一般的な外来語・用例「キーボード」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-026:rank4
-audit-v1-loan-026-5	きーぼーど	キーボー度	exact	一般的な外来語・用例「キーボード」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-026:rank5
-audit-v1-loan-026-6	きーぼーど	Keyボー度	exact	一般的な外来語・用例「キーボード」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-026:rank6
-audit-v1-loan-026-7	きーぼーど	キーボー土	exact	一般的な外来語・用例「キーボード」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-026:rank7
-audit-v1-loan-026-8	きーぼーど	Keyボー土	exact	一般的な外来語・用例「キーボード」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-026:rank8
-audit-v1-loan-026-10	きーぼーど	キー簿ーど	exact	一般的な外来語・用例「キーボード」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-026:rank10
-audit-v1-loan-028-4	でぃすぷれい	ディスプ例	exact	一般的な外来語・用例「ディスプレイ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-028:rank4
-audit-v1-loan-029-6	もにたー	モに他ー	exact	一般的な外来語・用例「モニター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-029:rank6
-audit-v1-loan-030-3	もにた	モに他	exact	一般的な外来語・用例「モニター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-030:rank3
-audit-v1-loan-030-4	もにた	モに多	exact	一般的な外来語・用例「モニター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-030:rank4
-audit-v1-loan-030-5	もにた	モニ多	exact	一般的な外来語・用例「モニター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-030:rank5
-audit-v1-loan-031-4	ぷりんたー	プリン多ー	exact	一般的な外来語・用例「プリンター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-031:rank4
-audit-v1-loan-031-7	ぷりんたー	プ林たー	exact	一般的な外来語・用例「プリンター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-031:rank7
-audit-v1-loan-031-8	ぷりんたー	プ輪たー	exact	一般的な外来語・用例「プリンター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-031:rank8
-audit-v1-loan-031-9	ぷりんたー	プ厘たー	exact	一般的な外来語・用例「プリンター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-031:rank9
-audit-v1-loan-032-3	ぷりんた	プリン多	exact	一般的な外来語・用例「プリンター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-032:rank3
-audit-v1-loan-032-7	ぷりんた	プ林た	exact	一般的な外来語・用例「プリンター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-032:rank7
-audit-v1-loan-032-8	ぷりんた	プ輪た	exact	一般的な外来語・用例「プリンター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-032:rank8
-audit-v1-loan-032-9	ぷりんた	プ厘た	exact	一般的な外来語・用例「プリンター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-032:rank9
-audit-v1-loan-034-7	すきゃな	スキャ無	exact	一般的な外来語・用例「スキャナー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-034:rank7
-audit-v1-loan-042-2	ぷろぐらみんぐ	プロ具ラミング	exact	一般的な外来語・用例「プログラミング」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-042:rank2
-audit-v1-loan-042-3	ぷろぐらみんぐ	ぷろ具ラミング	exact	一般的な外来語・用例「プログラミング」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-042:rank3
-audit-v1-loan-042-5	ぷろぐらみんぐ	プログラ民具	exact	一般的な外来語・用例「プログラミング」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-042:rank5
-audit-v1-loan-042-6	ぷろぐらみんぐ	プロ具ら民具	exact	一般的な外来語・用例「プログラミング」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-042:rank6
-audit-v1-loan-042-7	ぷろぐらみんぐ	ぷろ具ら民具	exact	一般的な外来語・用例「プログラミング」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-042:rank7
-audit-v1-loan-046-5	ふれーむわーく	フレー無ワーク	exact	一般的な外来語・用例「フレームワーク」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-046:rank5
-audit-v1-loan-046-6	ふれーむわーく	フレームわー句	exact	一般的な外来語・用例「フレームワーク」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-046:rank6
-audit-v1-loan-046-7	ふれーむわーく	フレーム羽ーく	exact	一般的な外来語・用例「フレームワーク」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-046:rank7
-audit-v1-loan-046-8	ふれーむわーく	フレームわー苦	exact	一般的な外来語・用例「フレームワーク」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-046:rank8
-audit-v1-loan-046-10	ふれーむわーく	フレームわー狗	exact	一般的な外来語・用例「フレームワーク」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-046:rank10
-audit-v1-loan-048-2	ぱっけーじ	パッケー時	exact	一般的な外来語・用例「パッケージ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-048:rank2
-audit-v1-loan-048-3	ぱっけーじ	パッケー次	exact	一般的な外来語・用例「パッケージ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-048:rank3
-audit-v1-loan-048-4	ぱっけーじ	パッケー児	exact	一般的な外来語・用例「パッケージ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-048:rank4
-audit-v1-loan-048-5	ぱっけーじ	パッケー寺	exact	一般的な外来語・用例「パッケージ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-048:rank5
-audit-v1-loan-048-7	ぱっけーじ	パッケー路	exact	一般的な外来語・用例「パッケージ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-048:rank7
-audit-v1-loan-048-8	ぱっけーじ	パッケー字	exact	一般的な外来語・用例「パッケージ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-048:rank8
-audit-v1-loan-050-3	りぽじとりー	リポ自トリー	exact	一般的な外来語・用例「リポジトリー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-050:rank3
-audit-v1-loan-050-4	りぽじとりー	リポ時トリー	exact	一般的な外来語・用例「リポジトリー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-050:rank4
-audit-v1-loan-050-5	りぽじとりー	リポ次トリー	exact	一般的な外来語・用例「リポジトリー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-050:rank5
-audit-v1-loan-055-3	きゃっしゅ	キャッ主	exact	一般的な外来語・用例「キャッシュ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-055:rank3
-audit-v1-loan-055-4	きゃっしゅ	キャッ手	exact	一般的な外来語・用例「キャッシュ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-055:rank4
-audit-v1-loan-055-5	きゃっしゅ	キャッ種	exact	一般的な外来語・用例「キャッシュ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-055:rank5
-audit-v1-loan-055-6	きゃっしゅ	キャッ酒	exact	一般的な外来語・用例「キャッシュ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-055:rank6
-audit-v1-loan-055-7	きゃっしゅ	キャッ腫	exact	一般的な外来語・用例「キャッシュ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-055:rank7
-audit-v1-loan-055-8	きゃっしゅ	キャッ首	exact	一般的な外来語・用例「キャッシュ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-055:rank8
-audit-v1-loan-067-6	ばーじょん	バー女ん	exact	一般的な外来語・用例「バージョン」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-067:rank6
-audit-v1-loan-067-7	ばーじょん	ばー女ん	exact	一般的な外来語・用例「バージョン」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-067:rank7
-audit-v1-loan-067-8	ばーじょん	バー女ン	exact	一般的な外来語・用例「バージョン」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-067:rank8
-audit-v1-loan-067-9	ばーじょん	ばー女ン	exact	一般的な外来語・用例「バージョン」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-067:rank9
-audit-v1-loan-068-6	こんぱいらー	コンパ位らー	exact	一般的な外来語・用例「コンパイラー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-068:rank6
-audit-v1-loan-069-6	こんぱいら	コンパ位ら	exact	一般的な外来語・用例「コンパイラー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-069:rank6
-audit-v1-loan-079-5	めっせーじ	メッセー次	exact	一般的な外来語・用例「メッセージ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-079:rank5
-audit-v1-loan-079-6	めっせーじ	メッセー時	exact	一般的な外来語・用例「メッセージ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-079:rank6
-audit-v1-loan-079-7	めっせーじ	メッセー字	exact	一般的な外来語・用例「メッセージ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-079:rank7
-audit-v1-loan-079-8	めっせーじ	メッセー児	exact	一般的な外来語・用例「メッセージ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-079:rank8
-audit-v1-loan-079-9	めっせーじ	メッセー寺	exact	一般的な外来語・用例「メッセージ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-079:rank9
-audit-v1-loan-079-10	めっせーじ	メッセー路	exact	一般的な外来語・用例「メッセージ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-079:rank10
-audit-v1-loan-080-6	ぷろとこる	プロト子る	exact	一般的な外来語・用例「プロトコル」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-080:rank6
-audit-v1-loan-080-7	ぷろとこる	プロト庫る	exact	一般的な外来語・用例「プロトコル」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-080:rank7
-audit-v1-loan-080-8	ぷろとこる	プロト粉る	exact	一般的な外来語・用例「プロトコル」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-080:rank8
-audit-v1-loan-080-9	ぷろとこる	プロト個る	exact	一般的な外来語・用例「プロトコル」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-080:rank9
-audit-v1-loan-080-10	ぷろとこる	プロト戸る	exact	一般的な外来語・用例「プロトコル」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-080:rank10
-audit-v1-loan-082-2	おぷしょん	オプ所ん	exact	一般的な外来語・用例「オプション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-082:rank2
-audit-v1-loan-082-3	おぷしょん	オプ書ん	exact	一般的な外来語・用例「オプション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-082:rank3
-audit-v1-loan-082-5	おぷしょん	オプ署ん	exact	一般的な外来語・用例「オプション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-082:rank5
-audit-v1-loan-082-8	おぷしょん	オプ所ン	exact	一般的な外来語・用例「オプション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-082:rank8
-audit-v1-loan-082-10	おぷしょん	オプ書ン	exact	一般的な外来語・用例「オプション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-082:rank10
-audit-v1-loan-084-8	だうんろーど	ダウン路ー度	exact	一般的な外来語・用例「ダウンロード」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-084:rank8
-audit-v1-loan-084-9	だうんろーど	ダウン炉ー度	exact	一般的な外来語・用例「ダウンロード」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-084:rank9
-audit-v1-loan-084-10	だうんろーど	ダウン路ー°C	exact	一般的な外来語・用例「ダウンロード」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-084:rank10
-audit-v1-loan-085-7	あっぷろーど	アップ炉ーど	exact	一般的な外来語・用例「アップロード」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-085:rank7
-audit-v1-loan-085-8	あっぷろーど	アップ路ー度	exact	一般的な外来語・用例「アップロード」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-085:rank8
-audit-v1-loan-085-10	あっぷろーど	アップ炉ー度	exact	一般的な外来語・用例「アップロード」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-085:rank10
-audit-v1-loan-086-7	あっぷでーと	アップデー都	exact	一般的な外来語・用例「アップデート」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-086:rank7
-audit-v1-loan-086-9	あっぷでーと	アップデー斗	exact	一般的な外来語・用例「アップデート」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-086:rank9
-audit-v1-loan-093-2	いんたふぇーす	イン多フェース	exact	一般的な外来語・用例「インターフェース」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-093:rank2
-audit-v1-loan-093-5	いんたふぇーす	イン他フェース	exact	一般的な外来語・用例「インターフェース」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-093:rank5
-audit-v1-loan-094-5	こんぴゅーたー	今ピュー多ー	exact	一般的な外来語・用例「コンピューター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-094:rank5
-audit-v1-loan-095-2	こんぴゅーた	今ピュー多	exact	一般的な外来語・用例「コンピューター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-095:rank2
-audit-v1-loan-095-4	こんぴゅーた	今ピュー他	exact	一般的な外来語・用例「コンピューター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-095:rank4
-audit-v1-loan-098-6	こーひー	コー費ー	exact	一般的な外来語・用例「コーヒー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-098:rank6
-audit-v1-loan-098-7	こーひー	コー比ー	exact	一般的な外来語・用例「コーヒー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-098:rank7
-audit-v1-loan-098-8	こーひー	コー日ー	exact	一般的な外来語・用例「コーヒー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-098:rank8
-audit-v1-loan-098-10	こーひー	コー碑ー	exact	一般的な外来語・用例「コーヒー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-098:rank10
-audit-v1-loan-100-6	らーめん	ラー目ん	exact	一般的な外来語・用例「ラーメン」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-100:rank6
-audit-v1-loan-100-7	らーめん	らー目ん	exact	一般的な外来語・用例「ラーメン」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-100:rank7
-audit-v1-loan-100-9	らーめん	ラー目ン	exact	一般的な外来語・用例「ラーメン」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-100:rank9
-audit-v1-loan-100-10	らーめん	らー目ン	exact	一般的な外来語・用例「ラーメン」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-100:rank10
-audit-v1-loan-107-8	ちょこれーと	チョコれー斗	exact	一般的な外来語・用例「チョコレート」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-107:rank8
-audit-v1-loan-107-9	ちょこれーと	ちょこれー斗	exact	一般的な外来語・用例「チョコレート」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-107:rank9
-audit-v1-loan-107-10	ちょこれーと	猪口れー斗	exact	一般的な外来語・用例「チョコレート」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-107:rank10
-audit-v1-loan-111-3	よーぐると	ヨーグル都	exact	一般的な外来語・用例「ヨーグルト」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-111:rank3
-audit-v1-loan-111-4	よーぐると	ヨーグル斗	exact	一般的な外来語・用例「ヨーグルト」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-111:rank4
-audit-v1-loan-111-8	よーぐると	ヨー具ると	exact	一般的な外来語・用例「ヨーグルト」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-111:rank8
-audit-v1-loan-111-9	よーぐると	よー具ると	exact	一般的な外来語・用例「ヨーグルト」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-111:rank9
-audit-v1-loan-146-3	みーてぃんぐ	ミーティん具	exact	一般的な外来語・用例「ミーティング」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-146:rank3
-audit-v1-loan-146-4	みーてぃんぐ	MIティン具	exact	一般的な外来語・用例「ミーティング」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-146:rank4
-audit-v1-loan-146-5	みーてぃんぐ	meティン具	exact	一般的な外来語・用例「ミーティング」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-146:rank5
-audit-v1-loan-146-6	みーてぃんぐ	ミーティン具	exact	一般的な外来語・用例「ミーティング」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-146:rank6
-audit-v1-loan-149-4	ぷれぜんと	プレゼン都	exact	一般的な外来語・用例「プレゼント」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-149:rank4
-audit-v1-loan-149-5	ぷれぜんと	プレゼン取	exact	一般的な外来語・用例「プレゼント」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-149:rank5
-audit-v1-loan-149-6	ぷれぜんと	プレゼン斗	exact	一般的な外来語・用例「プレゼント」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-149:rank6
-audit-v1-loan-149-10	ぷれぜんと	プレゼん都	exact	一般的な外来語・用例「プレゼント」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-149:rank10
-audit-v1-loan-153-2	こみゅにけーしょん	コミュニケー書ん	exact	一般的な外来語・用例「コミュニケーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-153:rank2
-audit-v1-loan-153-3	こみゅにけーしょん	コミュニケー所ん	exact	一般的な外来語・用例「コミュニケーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-153:rank3
-audit-v1-loan-153-4	こみゅにけーしょん	コミュニケー署ん	exact	一般的な外来語・用例「コミュニケーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-153:rank4
-audit-v1-loan-153-5	こみゅにけーしょん	コミュニケー諸ン	exact	一般的な外来語・用例「コミュニケーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-153:rank5
-audit-v1-loan-153-6	こみゅにけーしょん	コミュニケー所ン	exact	一般的な外来語・用例「コミュニケーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-153:rank6
-audit-v1-loan-153-7	こみゅにけーしょん	コミュニケー書ン	exact	一般的な外来語・用例「コミュニケーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-153:rank7
-audit-v1-loan-153-8	こみゅにけーしょん	コミュニケー署ン	exact	一般的な外来語・用例「コミュニケーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-153:rank8
-audit-v1-loan-164-2	あにめーしょん	アニメー書ん	exact	一般的な外来語・用例「アニメーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-164:rank2
-audit-v1-loan-164-3	あにめーしょん	兄めー所ん	exact	一般的な外来語・用例「アニメーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-164:rank3
-audit-v1-loan-164-4	あにめーしょん	兄めー書ん	exact	一般的な外来語・用例「アニメーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-164:rank4
-audit-v1-loan-164-6	あにめーしょん	兄めー署ん	exact	一般的な外来語・用例「アニメーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-164:rank6
-audit-v1-loan-164-7	あにめーしょん	アニめー所ん	exact	一般的な外来語・用例「アニメーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-164:rank7
-audit-v1-loan-164-8	あにめーしょん	兄めー所ン	exact	一般的な外来語・用例「アニメーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-164:rank8
-audit-v1-loan-164-9	あにめーしょん	兄めー書ン	exact	一般的な外来語・用例「アニメーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-164:rank9
-audit-v1-loan-164-10	あにめーしょん	兄めー署ン	exact	一般的な外来語・用例「アニメーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-164:rank10
-audit-v1-loan-172-2	せっしょん	セッ所ん	exact	一般的な外来語・用例「セッション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-172:rank2
-audit-v1-loan-172-3	せっしょん	セッ書ん	exact	一般的な外来語・用例「セッション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-172:rank3
-audit-v1-loan-172-4	せっしょん	接所ん	exact	一般的な外来語・用例「セッション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-172:rank4
-audit-v1-loan-172-5	せっしょん	接書ん	exact	一般的な外来語・用例「セッション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-172:rank5
-audit-v1-loan-172-9	せっしょん	セッ署ん	exact	一般的な外来語・用例「セッション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-172:rank9
-audit-v1-loan-172-10	せっしょん	接署ん	exact	一般的な外来語・用例「セッション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-172:rank10
-audit-v1-loan-174-4	とらんざくしょん	トランザク所ん	exact	一般的な外来語・用例「トランザクション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-174:rank4
-audit-v1-loan-174-5	とらんざくしょん	トランザク書ん	exact	一般的な外来語・用例「トランザクション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-174:rank5
-audit-v1-loan-178-3	ふぃるたー	フィル多ー	exact	一般的な外来語・用例「フィルター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-178:rank3
-audit-v1-loan-178-4	ふぃるたー	フィル他ー	exact	一般的な外来語・用例「フィルター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-178:rank4
-audit-v1-loan-178-6	ふぃるたー	不ィるたー	exact	一般的な外来語・用例「フィルター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-178:rank6
-audit-v1-loan-178-7	ふぃるたー	負ィるたー	exact	一般的な外来語・用例「フィルター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-178:rank7
-audit-v1-loan-179-7	ふぃるた	不ィるた	exact	一般的な外来語・用例「フィルター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-179:rank7
-audit-v1-loan-179-8	ふぃるた	負ィるた	exact	一般的な外来語・用例「フィルター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-179:rank8
-audit-v1-loan-179-9	ふぃるた	富ィるた	exact	一般的な外来語・用例「フィルター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-179:rank9
-audit-v1-loan-181-6	ぽいんたー	ポ員たー	exact	一般的な外来語・用例「ポインター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-181:rank6
-audit-v1-loan-181-7	ぽいんたー	ポ院たー	exact	一般的な外来語・用例「ポインター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-181:rank7
-audit-v1-loan-181-8	ぽいんたー	ぽ員たー	exact	一般的な外来語・用例「ポインター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-181:rank8
-audit-v1-loan-181-10	ぽいんたー	ぽ院たー	exact	一般的な外来語・用例「ポインター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-181:rank10
-audit-v1-loan-182-7	ぽいんた	ポ員た	exact	一般的な外来語・用例「ポインター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-182:rank7
-audit-v1-loan-182-8	ぽいんた	ポ院た	exact	一般的な外来語・用例「ポインター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-182:rank8
-audit-v1-loan-182-9	ぽいんた	ぽ員た	exact	一般的な外来語・用例「ポインター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-182:rank9
-audit-v1-loan-183-9	まーかー	マー家ー	exact	一般的な外来語・用例「マーカー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-183:rank9
-audit-v1-loan-183-10	まーかー	マー下ー	exact	一般的な外来語・用例「マーカー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-183:rank10
-audit-v1-phrase-001-5	でーたをほぞんする	デー多を保存する	exact	一般的な外来語・用例「データを保存する」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:PHRASE-001:rank5
-audit-v1-phrase-008-5	しすてむをかくにんする	始ステムを確認する	exact	一般的な外来語・用例「システムを確認する」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:PHRASE-008:rank5
-audit-v1-phrase-033-6	ばーじょんをかくにんする	バー女んを確認する	exact	一般的な外来語・用例「バージョンを確認する」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:PHRASE-033:rank6
-audit-v1-phrase-040-7	こーひーをのむ	珈琲をの無	exact	一般的な外来語・用例「コーヒーを飲む」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:PHRASE-040:rank7
-audit-v1-phrase-040-10	こーひーをのむ	珈琲ヲの無	exact	一般的な外来語・用例「コーヒーを飲む」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:PHRASE-040:rank10
-audit-v1-phrase-042-7	らーめんをたべる	ラー目んを食べる	exact	一般的な外来語・用例「ラーメンを食べる」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:PHRASE-042:rank7
-audit-v1-phrase-042-8	らーめんをたべる	らー目んを食べる	exact	一般的な外来語・用例「ラーメンを食べる」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:PHRASE-042:rank8
-quality-d5138da7a6b5caff	あくせす	アクセ巣	exact	外来語「アクセス」を割った表記。人が確認。完全一致のみ	ime-quality:review-f096b30a0c4a9c1830e4cb3a
-quality-448ef3593934219b	あくせす	アクセ洲	exact	外来語「アクセス」を割った表記。人が確認。完全一致のみ	ime-quality:review-7d94487fb750131d21cf0d4f
-quality-60f72ac972d0f1f6	あくせす	アクセ酢	exact	外来語「アクセス」を割った表記。人が確認。完全一致のみ	ime-quality:review-6ffb613bc6d965fbf2803184
-quality-7bdbf402c4c1aafd	あしたぶらんちをさがすまえに	あしたブラン値を探す前に	exact	外来語「ブランチ」を割った表記。人が確認。完全一致のみ	ime-quality:review-060610b509de8ddff4779d46
-quality-2e4b26e025bf8a52	あしたぶらんちをさがすまえに	あしたブラン地を探す前に	exact	外来語「ブランチ」を割った表記。人が確認。完全一致のみ	ime-quality:review-ef4cb6b55c94292d96e74eae
-quality-11726e0a8487dd6f	あしたまいくをせっていします	あしたマイ区を設定します	exact	外来語「マイク」を割った表記。人が確認。完全一致のみ	ime-quality:review-a2892b1033837edba45ffdf9
-quality-aebb242d99d268cf	あっぷろーど	アップロー度	exact	外来語「アップロード」を割った表記。人が確認。完全一致のみ	ime-quality:review-b49757cdda5aa99c1c772d37
-quality-f76565247d575294	あるごりずむ	ある5リズム	exact	外来語「アルゴリズム」を割った表記。人が確認。完全一致のみ	ime-quality:review-a9a54a2523def7b3157722e5
-quality-6bcb98f9df2a3fa8	あるごりずむ	ある五リズム	exact	外来語「アルゴリズム」を割った表記。人が確認。完全一致のみ	ime-quality:review-6e9e931a7d7e971bab3698f7
-quality-c9d7b79b012812b5	あるごりずむ	ある後リズム	exact	外来語「アルゴリズム」を割った表記。人が確認。完全一致のみ	ime-quality:review-ca0925cadfa668775436e9de
-quality-ae623fb298b9950f	あるごりずむ	ある御リズム	exact	外来語「アルゴリズム」を割った表記。人が確認。完全一致のみ	ime-quality:review-fd037d33fdd1bf0d897a3193
-quality-8d481f68461d9c87	あるごりずむ	アルゴリズ夢	exact	外来語「アルゴリズム」を割った表記。人が確認。完全一致のみ	ime-quality:review-b2a260fa9afd87b65d02f299
-quality-7cf8800494ca6703	あるごりずむ	アルゴリズ無	exact	外来語「アルゴリズム」を割った表記。人が確認。完全一致のみ	ime-quality:review-ff04aa565103a94522809b93
-quality-c2011bd7ba722b2d	いっしょにくえりをさくせいしますか	一緒にクエ理を作成しますか	exact	外来語「クエリ」を割った表記。人が確認。完全一致のみ	ime-quality:review-105ebe05787e917ece4370a2
-quality-e02449c232f00d2d	いんたふぇーす	インタフェー巣	exact	外来語「インタフェース」を割った表記。人が確認。完全一致のみ	ime-quality:review-ea693ef99183961c127f2784
-quality-900827ac36e041d1	いんたふぇーす	インタフェー洲	exact	外来語「インタフェース」を割った表記。人が確認。完全一致のみ	ime-quality:review-405c4c91aba27cf6480406b0
-quality-14eba9576c825a68	いんたふぇーす	インタフェー酢	exact	外来語「インタフェース」を割った表記。人が確認。完全一致のみ	ime-quality:review-5563ffcbec0a3994dfd1ac51
-quality-c466be8cebbc51e1	えねるぎー	得ネルギー	exact	外来語「エネルギー」を割った表記。人が確認。完全一致のみ	ime-quality:review-1d819c2abd18eb1e16e68617
-quality-ac42fc0c49197100	えねるぎー	絵ネルギー	exact	外来語「エネルギー」を割った表記。人が確認。完全一致のみ	ime-quality:review-4bb3bffa9f3043fa0da51880
-quality-a10e32ee326f2845	えらー	得ラー	exact	外来語「エラー」を割った表記。人が確認。完全一致のみ	ime-quality:review-34cfaa099fbb0b3b4c540312
-quality-f6708f633f208d47	えらー	絵ラー	exact	外来語「エラー」を割った表記。人が確認。完全一致のみ	ime-quality:review-2fd56b74e3587a68ce5f6582
-quality-1375fe95f870eaf7	えらー	重ラー	exact	外来語「エラー」を割った表記。人が確認。完全一致のみ	ime-quality:review-6e1caf553c42c446ee40122f
-quality-c250eb9863debd99	えらー	鰓ー	exact	外来語「エラー」を割った表記。人が確認。完全一致のみ	ime-quality:review-764d2a8470c88d4b7fdc31c9
-quality-c8650de34e0c646e	えらーをかくにんする	得ラーを確認する	exact	外来語「エラー」を割った表記。人が確認。完全一致のみ	ime-quality:review-2bdc5038399b322005160b09
-quality-258a32e97e8898e8	えらーをかくにんする	絵ラーを確認する	exact	外来語「エラー」を割った表記。人が確認。完全一致のみ	ime-quality:review-ebcdde4fdc6eabc4783cbd69
-quality-8862b2486e5b6e25	おふぃす	尾フィス	exact	外来語「オフィス」を割った表記。人が確認。完全一致のみ	ime-quality:review-d63febf29824dfdc859bf378
-quality-144057bf1ee6b0d9	おふぃす	御フィス	exact	外来語「オフィス」を割った表記。人が確認。完全一致のみ	ime-quality:review-c1fa6536fec34fc14b6cff66
-quality-7c067d101a1d00b3	おふぃす	汚フィス	exact	外来語「オフィス」を割った表記。人が確認。完全一致のみ	ime-quality:review-d6125af64d3e19e331e161aa
-quality-7f8c8720133aa36c	おふぃす	緒フィス	exact	外来語「オフィス」を割った表記。人が確認。完全一致のみ	ime-quality:review-ac4d45132dba2a6cbf65eeaa
-quality-3dde40333cbded9a	かーてん	かー.	exact	外来語「カーテン」を割った表記。人が確認。完全一致のみ	ime-quality:review-642f5876f51a84ab2c60a913
-quality-5d9831229d8a2065	かーてん	かー店	exact	外来語「カーテン」を割った表記。人が確認。完全一致のみ	ime-quality:review-0c027175685f283e66c014e4
-quality-18e90dec18416931	くらうど	クラウ土	exact	外来語「クラウド」を割った表記。人が確認。完全一致のみ	ime-quality:review-f563845de6dedd2ca472d43a
-quality-fa12130dc25acfe4	くらうど	クラウ度	exact	外来語「クラウド」を割った表記。人が確認。完全一致のみ	ime-quality:review-a6913005b22c61dedbaf6c8b
-quality-144f3d46971d37bb	くらうど	区ラウド	exact	外来語「クラウド」を割った表記。人が確認。完全一致のみ	ime-quality:review-cf0c955b2c8e0c28b438ebe4
-quality-8d80afb13b5a0b40	こーひー	個ーヒー	exact	外来語「コーヒー」を割った表記。人が確認。完全一致のみ	ime-quality:review-34f6aebf5b07bca853554f72
-quality-4d012a84b3dfe2c6	こーひー	古ーヒー	exact	外来語「コーヒー」を割った表記。人が確認。完全一致のみ	ime-quality:review-decb1bc11bfdf24346b1967e
-quality-22191f1d61b3cda0	こーひー	子ーヒー	exact	外来語「コーヒー」を割った表記。人が確認。完全一致のみ	ime-quality:review-cf01b3aaf9fef8a856d96788
-quality-6b40cd921681bbfa	こーひー	粉ーヒー	exact	外来語「コーヒー」を割った表記。人が確認。完全一致のみ	ime-quality:review-5b462aac3cad2afb51cb033e
-quality-f0c65adb1e0984b4	さんどいっち	3度イッチ	exact	外来語「サンドイッチ」を割った表記。人が確認。完全一致のみ	ime-quality:review-0c7f6502babf71d450af4a11
-quality-ef6916c68fe0e8a9	さーばー	さーBAR	exact	外来語「サーバー」を割った表記。人が確認。完全一致のみ	ime-quality:review-878feaa3151d273942f68d5d
-quality-72613cce3726e7d2	さーばー	さーBar	exact	外来語「サーバー」を割った表記。人が確認。完全一致のみ	ime-quality:review-fe394fdac7cb43db4f8e93b1
-quality-9e196730fd6a786c	さーばー	差ーバー	exact	外来語「サーバー」を割った表記。人が確認。完全一致のみ	ime-quality:review-4428ce3e1bfa00209438cb31
-quality-6e15bf410d4c3908	さーびす	サービ巣	exact	外来語「サービス」を割った表記。人が確認。完全一致のみ	ime-quality:review-6d1485ac639b7af105e4475e
-quality-c8841ed4f1271e9c	さーびす	サー美す	exact	外来語「サービス」を割った表記。人が確認。完全一致のみ	ime-quality:review-9b7e34dcc54e04fc4bdcfb27
-quality-9895ec0ffb3710dd	さーびす	サー美ス	exact	外来語「サービス」を割った表記。人が確認。完全一致のみ	ime-quality:review-44bc95c20c919d3a6616536d
-quality-ff342d7065abe30a	さーびす	差ービス	exact	外来語「サービス」を割った表記。人が確認。完全一致のみ	ime-quality:review-3bd532f41f4d2620a43fb816
-quality-89d85d60237f4f6d	せみなー	せ見なー	exact	外来語「セミナー」を割った表記。人が確認。完全一致のみ	ime-quality:review-ed6c2e9f79faa577df9e98e3
-quality-356b4ede715ce232	せみなー	瀬見なー	exact	外来語「セミナー」を割った表記。人が確認。完全一致のみ	ime-quality:review-4db6d520f31626285110fb5b
-quality-02d001e160c01833	せみなー	蝉なー	exact	外来語「セミナー」を割った表記。人が確認。完全一致のみ	ime-quality:review-5a9fb26f3bbe2112432b6312
-quality-ae4283928c6e8ef9	せみなー	蟬なー	exact	外来語「セミナー」を割った表記。人が確認。完全一致のみ	ime-quality:review-03965fb33c5e981ce1434607
-quality-aa39894e427b4893	たのしいちょこ	楽しいチョ子	exact	外来語「チョコ」を割った表記。人が確認。完全一致のみ	ime-quality:review-dd87a2b7de636bfba8e9914f
-quality-240127ac0f6f0fc1	たのしいちょこ	楽しいチョ湖	exact	外来語「チョコ」を割った表記。人が確認。完全一致のみ	ime-quality:review-e3477a52bf7f11bc00c7f9bf
-quality-896a457c4a5b7020	たのしいちょこr	楽しいチョ子r	exact	外来語「チョコ」を割った表記。人が確認。完全一致のみ	ime-quality:review-81c6964f2ddfccbcbbbb134c
-quality-330dd8c797bdba5f	たのしいちょこr	楽しいチョ湖r	exact	外来語「チョコ」を割った表記。人が確認。完全一致のみ	ime-quality:review-a007728fef3163c1fb5b0a1a
-quality-07060c5e99fc6a5d	たんま	タン間	exact	外来語「タンマ」を割った表記。人が確認。完全一致のみ	ime-quality:review-fa40cfeb01790048891a85b8
-quality-698d42eb186a126c	たんまt	タン間t	exact	外来語「タンマ」を割った表記。人が確認。完全一致のみ	ime-quality:review-86830581d82243c03ad0d57a
-quality-20ed8237dd306297	ちいさいえでぃた	小さいエディ他	exact	外来語「エディタ」を割った表記。人が確認。完全一致のみ	ime-quality:review-d37f4358e1ac5c96af32382f
-quality-d6d597439a6f5e64	ちけっと	地ケット	exact	外来語「チケット」を割った表記。人が確認。完全一致のみ	ime-quality:review-3015986efb7ca0ca3aeae664
-quality-e4d1530d606a7260	ちけっと	智ケット	exact	外来語「チケット」を割った表記。人が確認。完全一致のみ	ime-quality:review-c31515cfcb595b981d943321
-quality-2f80a7eac92508ee	ちけっと	知ケット	exact	外来語「チケット」を割った表記。人が確認。完全一致のみ	ime-quality:review-3f7802e629c8ebac6a11879e
-quality-14868c5dc4b87e00	ちけっと	血ケット	exact	外来語「チケット」を割った表記。人が確認。完全一致のみ	ime-quality:review-a3ebd9a1603cf56ca56fbd17
-quality-e3f486efda35ee3f	ちゃんす	チャン巣	exact	外来語「チャンス」を割った表記。人が確認。完全一致のみ	ime-quality:review-402de791c0c6d4a9999241ad
-quality-b74bef4212fb2f16	ちーず	チー図	exact	外来語「チーズ」を割った表記。人が確認。完全一致のみ	ime-quality:review-213f4522acb732c247ab302a
-quality-7c3cd87e1e1de78c	ちーず	チー酢	exact	外来語「チーズ」を割った表記。人が確認。完全一致のみ	ime-quality:review-e8b47a79129be702ff349a1c
-quality-757aa61104bdfe75	ちーず	チー頭	exact	外来語「チーズ」を割った表記。人が確認。完全一致のみ	ime-quality:review-af62e4cbc0624767bb501a3c
-quality-16a32e8f59f322b8	ちーず	地ーず	exact	外来語「チーズ」を割った表記。人が確認。完全一致のみ	ime-quality:review-62ebcf8e892e14630d7367f9
-quality-4db6cdf3ee35cb32	ちーむ	チー6	exact	外来語「チーム」を割った表記。人が確認。完全一致のみ	ime-quality:review-26b89c92feefc859ae6b54d1
-quality-5894771b63204321	ちーむ	チー六	exact	外来語「チーム」を割った表記。人が確認。完全一致のみ	ime-quality:review-4cf7855e43631871794165fe
-quality-425caab04873626a	ちーむ	チー夢	exact	外来語「チーム」を割った表記。人が確認。完全一致のみ	ime-quality:review-d337c593462fbc96dbbbf6f3
-quality-e0a6732baa8a7392	ちーむ	チー無	exact	外来語「チーム」を割った表記。人が確認。完全一致のみ	ime-quality:review-fe4af2621069f5f3b89107b3
-quality-5c1942391c95e63a	ちーむ	チー牟	exact	外来語「チーム」を割った表記。人が確認。完全一致のみ	ime-quality:review-31883f25f17ca926f6cb1281
-quality-b103a86e0635bfd6	ちーむ	チー生	exact	外来語「チーム」を割った表記。人が確認。完全一致のみ	ime-quality:review-89e3ded1644715342ea8c913
-quality-17c5b9be2212258c	つよいこーひー	強い子ーヒー	exact	外来語「コーヒー」を割った表記。人が確認。完全一致のみ	ime-quality:review-7bf27da7dd77be2af15da5b1
-quality-a236417401d272b8	つよいぱすた	強いパス他	exact	外来語「パスタ」を割った表記。人が確認。完全一致のみ	ime-quality:review-6ac51074bea587cd05a4aa0a
-quality-3ef575d31457994a	てすと	テス徒	exact	外来語「テスト」を割った表記。人が確認。完全一致のみ	ime-quality:review-3ebb7e54a273aa9582262b58
-quality-60c414102b00bc1e	てすと	テス戸	exact	外来語「テスト」を割った表記。人が確認。完全一致のみ	ime-quality:review-8ff25d58e3bd2dbf98668b78
-quality-90fff2a5e7b03b12	てすと	テス都	exact	外来語「テスト」を割った表記。人が確認。完全一致のみ	ime-quality:review-ab2ad6e25fd32b58292bc43a
-quality-bd1894a20f2643ca	てにす	テニ巣	exact	外来語「テニス」を割った表記。人が確認。完全一致のみ	ime-quality:review-a3487f12f23e33aebd496c41
-quality-7ab1dc614d2f94c4	てにす	テニ洲	exact	外来語「テニス」を割った表記。人が確認。完全一致のみ	ime-quality:review-ccd343f8fed4885d1c0f1829
-quality-3c0cd003211adb60	てにす	テニ酢	exact	外来語「テニス」を割った表記。人が確認。完全一致のみ	ime-quality:review-bd613cf34c4b0ae61cfa1057
-quality-6fc7c3503663bbc7	てにす	手ニス	exact	外来語「テニス」を割った表記。人が確認。完全一致のみ	ime-quality:review-54332d2ff8bd05e496786cff
-quality-a70fc7b1a835a93b	てーぶる	テー部る	exact	外来語「テーブル」を割った表記。人が確認。完全一致のみ	ime-quality:review-37223505f89c8fb5c7786f79
-quality-b3a73a50ef7788e2	てーぶる	テー部ル	exact	外来語「テーブル」を割った表記。人が確認。完全一致のみ	ime-quality:review-24088c1caade927729a73a97
-quality-324f77b2cd004d94	てーま	てー間	exact	外来語「テーマ」を割った表記。人が確認。完全一致のみ	ime-quality:review-235237f11928e09ff644c033
-quality-1100609b7de6d8f2	てーま	テー真	exact	外来語「テーマ」を割った表記。人が確認。完全一致のみ	ime-quality:review-d532b638153ac0f366bc2f5f
-quality-f3e35023e8aa9dca	てーま	テー間	exact	外来語「テーマ」を割った表記。人が確認。完全一致のみ	ime-quality:review-d9abe35117f6f04506442687
-quality-2244b43952662ae0	てーま	テー馬	exact	外来語「テーマ」を割った表記。人が確認。完全一致のみ	ime-quality:review-404c95cff83053b4adcba2ca
-quality-86d75db7a6ba228b	てーま	テー魔	exact	外来語「テーマ」を割った表記。人が確認。完全一致のみ	ime-quality:review-7f533474f76c3bfee9e508bb
-quality-7d00e694aa0a5daa	でばっぐ	でバッ具	exact	外来語「デバッグ」を割った表記。人が確認。完全一致のみ	ime-quality:review-e295e8b8205f270581754c9d
-quality-0d33aed5569cfc32	でばっぐ	デバッ具	exact	外来語「デバッグ」を割った表記。人が確認。完全一致のみ	ime-quality:review-55b85f5d27bb7aee7fecca40
-quality-a4a288a089997364	でばっぐ	出バッグ	exact	外来語「デバッグ」を割った表記。人が確認。完全一致のみ	ime-quality:review-4d06ec83a880090b39419b7e
-quality-20a3c3d374853d70	でぱーと	deパート	exact	外来語「デパート」を割った表記。人が確認。完全一致のみ	ime-quality:review-d2409b3e5f64bd87e36bf152
-quality-8a839f3f72c87dce	でぱーと	出パート	exact	外来語「デパート」を割った表記。人が確認。完全一致のみ	ime-quality:review-34a7f2f8c1a31cf4a133f13e
-quality-364e55b7d880377e	とらっく	都ラック	exact	外来語「トラック」を割った表記。人が確認。完全一致のみ	ime-quality:review-29c6c081b972a413650e9eb1
-quality-acec1f1d823dc4bf	ばっふぁー	馬ッファー	exact	外来語「バッファー」を割った表記。人が確認。完全一致のみ	ime-quality:review-98cd283ff6549f25d864fd64
-quality-d0fef63aef92971a	ぱすた	パス他	exact	外来語「パスタ」を割った表記。人が確認。完全一致のみ	ime-quality:review-3e5ebdc7fe6ede9a3f925780
-quality-608dde78a2041379	ぱーてぃ	パー手ぃ	exact	外来語「パーティ」を割った表記。人が確認。完全一致のみ	ime-quality:review-66dcfe60f33a4dd2a1ff3cf8
-quality-56e432d81056b550	ぱーてぃ	パー手ィ	exact	外来語「パーティ」を割った表記。人が確認。完全一致のみ	ime-quality:review-11d3a3f80f51af3f28e35afc
-quality-fd2eb4024d9623ee	ぱーてぃ	把ーティ	exact	外来語「パーティ」を割った表記。人が確認。完全一致のみ	ime-quality:review-91cd39054a9149f476b8cb41
-quality-ed0cff66869a4ea8	ぴくにっく	ピクニッ九	exact	外来語「ピクニック」を割った表記。人が確認。完全一致のみ	ime-quality:review-09a1aa97482d97d916ab7857
-quality-53c17bef1ad6e198	ぴくにっく	ピクニッ区	exact	外来語「ピクニック」を割った表記。人が確認。完全一致のみ	ime-quality:review-4230f9c73624d874f13f78fb
-quality-046617296d9633d6	ぴくにっく	ピ区ニック	exact	外来語「ピクニック」を割った表記。人が確認。完全一致のみ	ime-quality:review-7f9eb1237a566f862d500af8
-quality-4463e9d3e852e9a8	ぴくにっくをかいさいするまえに	ピクニッ区を開催する前に	exact	外来語「ピクニック」を割った表記。人が確認。完全一致のみ	ime-quality:review-f2767d77d58ee5dfc305f4b1
-quality-f372e9c230145723	ふぃるたー	不ィルター	exact	外来語「フィルター」を割った表記。人が確認。完全一致のみ	ime-quality:review-3a8558a55367a333fca1cc4e
-quality-f2e6a1ef64845af2	ふぃるたー	富ィルター	exact	外来語「フィルター」を割った表記。人が確認。完全一致のみ	ime-quality:review-66a5bebe0dfee78196d1a700
-quality-fcf2a9b8a2c951d5	ふぃるたー	府ィルター	exact	外来語「フィルター」を割った表記。人が確認。完全一致のみ	ime-quality:review-b404ce53db1b8b9e0c6be8d4
-quality-72dc816159212452	ふぃるたー	腐ィルター	exact	外来語「フィルター」を割った表記。人が確認。完全一致のみ	ime-quality:review-85d134d0587b05a9aa22c1ee
-quality-14b7e457ff2a8e56	ふるいえでぃた	古いエディ他	exact	外来語「エディタ」を割った表記。人が確認。完全一致のみ	ime-quality:review-bd7cd7819f99cb833492e568
-quality-c49dce1a790fe292	ふれーむわーく	フレームワー区	exact	外来語「フレームワーク」を割った表記。人が確認。完全一致のみ	ime-quality:review-0fa79e705f86287e01dcd810
-quality-df66b37aacccdeb6	ふれーむわーく	不レームワーク	exact	外来語「フレームワーク」を割った表記。人が確認。完全一致のみ	ime-quality:review-996adad13743f3efca0e1ffa
-quality-8552b34f86defd4b	ぶらうざー	部ラウザー	exact	外来語「ブラウザー」を割った表記。人が確認。完全一致のみ	ime-quality:review-e2255f68d789078aa6aa7655
-quality-0b55d772b76b8c79	ぷりんた	プリン他	exact	外来語「プリンタ」を割った表記。人が確認。完全一致のみ	ime-quality:review-1ae85b158d29c199953ca8b9
-quality-89ad9e7642b65f54	ぷりんた	プリン田	exact	外来語「プリンタ」を割った表記。人が確認。完全一致のみ	ime-quality:review-efa3c1d11ae3a95e85bbbfe1
-quality-c961f4d350dcde1f	ぷりんたーでいんさつする	譜リンターで印刷する	exact	外来語「プリンター」を割った表記。人が確認。完全一致のみ	ime-quality:review-6e434dbe9de11bdec1903271
-quality-8dd525f2e3606df3	ぷろぐらむ	プログラ夢	exact	外来語「プログラム」を割った表記。人が確認。完全一致のみ	ime-quality:review-8fd708df8d01116826c48672
-quality-26970800df6b83bc	ぷろぐらむ	譜ログラム	exact	外来語「プログラム」を割った表記。人が確認。完全一致のみ	ime-quality:review-5b10fedbdfff8129631ca02d
-quality-11d544664a0db469	ぷろせす	プロセ巣	exact	外来語「プロセス」を割った表記。人が確認。完全一致のみ	ime-quality:review-26283f142106ac4c2939d25f
-quality-b05e4ee8900b1944	ぷろせす	プロセ酢	exact	外来語「プロセス」を割った表記。人が確認。完全一致のみ	ime-quality:review-3c7efae623a80d60d6a29b1c
-quality-679242c01564f21a	ぷーる	プーle	exact	外来語「プール」を割った表記。人が確認。完全一致のみ	ime-quality:review-b97271ce4484d2ba45808a94
-quality-7a6403bd83f498c9	ぷーる	プー縷	exact	外来語「プール」を割った表記。人が確認。完全一致のみ	ime-quality:review-65d4ad2351ad48dd7ffefa8e
-quality-b0286911974e55e4	ほてるを	補テルを	exact	外来語「ホテル」を割った表記。人が確認。完全一致のみ	ime-quality:review-a84961eb0e75a303a41b1f12
-quality-26e5d32d0e4b3275	ほーむぺーじ	ホームペー児	exact	外来語「ページ」を割った表記。人が確認。完全一致のみ	ime-quality:review-dac46ae917710aa8a44c5b87
-quality-189549f4af35fc04	ほーむぺーじ	ホームペー寺	exact	外来語「ページ」を割った表記。人が確認。完全一致のみ	ime-quality:review-7e7b35e0a143c4c2e9a633dc
-quality-4478501739a337e9	ほーむぺーじ	ホームペー時	exact	外来語「ページ」を割った表記。人が確認。完全一致のみ	ime-quality:review-97281055fef7c3115d0517d7
-quality-00cc79135162477f	ぼらんてぃあ	ボランティ亜	exact	外来語「ボランティア」を割った表記。人が確認。完全一致のみ	ime-quality:review-21d14d50ed030b1d24878819
-quality-d47d8b017f6b6529	ぼらんてぃあ	ボランティ有	exact	外来語「ボランティア」を割った表記。人が確認。完全一致のみ	ime-quality:review-2d1572c1f920cd19efc5a8a0
-quality-d0f704fe98878b27	ぼらんてぃあ	母ランティア	exact	外来語「ボランティア」を割った表記。人が確認。完全一致のみ	ime-quality:review-98183957d38339cae04c5ab8
-quality-c4dcc447d37e141d	ぼらんてぃあ	簿ランティア	exact	外来語「ボランティア」を割った表記。人が確認。完全一致のみ	ime-quality:review-84e32c5d95a12df6dafee6c1
-quality-9602f2bf0503a60d	ぼーなす	ぼー茄子	exact	外来語「ボーナス」を割った表記。人が確認。完全一致のみ	ime-quality:review-76de089094edcbad77a2e795
-quality-889828a38d72dc24	ぼーなす	ぼー那須	exact	外来語「ボーナス」を割った表記。人が確認。完全一致のみ	ime-quality:review-6c3cd7a253467230b91c2688
-quality-2586994331fa1cd0	ぽいんたー	歩インター	exact	外来語「ポインター」を割った表記。人が確認。完全一致のみ	ime-quality:review-111d75b94d0782ae8b116fc2
-quality-eb157ba117c9b5ea	ぽいんたー	浦インター	exact	外来語「ポインター」を割った表記。人が確認。完全一致のみ	ime-quality:review-49ba878524a5b273ab4e54a8
-quality-88dd717baa56986f	まいく	マイ区	exact	外来語「マイク」を割った表記。人が確認。完全一致のみ	ime-quality:review-50684d1157f323a82c5b77b1
-quality-76e51aaafa3403c9	まっく	マッ区	exact	外来語「マック」を割った表記。人が確認。完全一致のみ	ime-quality:review-48a52ed119b5ff23cfa9b79c
-quality-417ec79c5ea27722	むずかしいさんどいっち	難しい3度イッチ	exact	外来語「サンドイッチ」を割った表記。人が確認。完全一致のみ	ime-quality:review-3c2f50e2bc01a347b87a1ddc
-quality-44f4af8198c3c298	めもりー	目モリー	exact	外来語「メモリー」を割った表記。人が確認。完全一致のみ	ime-quality:review-624e7489843dc84fca23d958
-quality-cca0ef2acfeab8ca	めもりー	目森ー	exact	外来語「メモリー」を割った表記。人が確認。完全一致のみ	ime-quality:review-bfa29f2eb4b6abaf6d7c48d2
-quality-6b3af1fca1251cf0	めもりー	眼モリー	exact	外来語「メモリー」を割った表記。人が確認。完全一致のみ	ime-quality:review-59c7dd3a49f42673732f0268
-quality-e3561831b2b4e969	めもりー	芽モリー	exact	外来語「メモリー」を割った表記。人が確認。完全一致のみ	ime-quality:review-eb4c9838a4437d3a6fbf0094
-quality-c5c218429827eb1e	らいしゅうでばっぐをて	来週でバッ具をて	exact	外来語「デバッグ」を割った表記。人が確認。完全一致のみ	ime-quality:review-e9eb1bf4761fb0e64e68eadf
-quality-ae5e0464d433cc77	りぽじとりをへんこうするよてい	リポジト裏を変更する予定	exact	外来語「リポジトリ」を割った表記。人が確認。完全一致のみ	ime-quality:review-463d0a5f4fac83fe7cd9e24e
-quality-4ac62965cbecf8c5	りぽじとりをへんこうするよてい	リポ時取りを変更する予定	exact	外来語「リポジトリ」を割った表記。人が確認。完全一致のみ	ime-quality:review-36e6979d45fb779853734e15
-quality-3bc598acf0b39641	りりーす	リリー巣	exact	外来語「リリース」を割った表記。人が確認。完全一致のみ	ime-quality:review-2af850271d3d4d476ad37a8f
-quality-559fa33a10c80724	りりーす	リリー酢	exact	外来語「リリース」を割った表記。人が確認。完全一致のみ	ime-quality:review-8c337a9f6258952d32f7c323
-quality-508e86aa646b17e1	りりーす	利リース	exact	外来語「リリース」を割った表記。人が確認。完全一致のみ	ime-quality:review-e0edd16b24401ac70c74dd9a
-quality-3eec79a5fee93d8d	りりーす	李リース	exact	外来語「リリース」を割った表記。人が確認。完全一致のみ	ime-quality:review-cc25a837823e103dd90feb99
-quality-346e37d7fb8ae9fa	りりーす	理リース	exact	外来語「リリース」を割った表記。人が確認。完全一致のみ	ime-quality:review-22c13e58de50f7d59854670c
-quality-0cc6adebd728af5b	りりーす	里リース	exact	外来語「リリース」を割った表記。人が確認。完全一致のみ	ime-quality:review-bbda205d599719760f6568b6
-quality-3b78934565de58c7	りりーすけっか	理リース結果	exact	外来語「リリース」を割った表記。人が確認。完全一致のみ	ime-quality:review-88d54f7f05e058b946b4587e
-quality-aa88ec75eb1f368f	りんく	リン区	exact	外来語「リンク」を割った表記。人が確認。完全一致のみ	ime-quality:review-75f5f353bb527c71cf6ef88b
-quality-21346e0a2adb48e5	りんくを	リン区を	exact	外来語「リンク」を割った表記。人が確認。完全一致のみ	ime-quality:review-a107bb9f1f3c53d73096596a
-quality-a856419c6486a74a	りんくをs	リン区をs	exact	外来語「リンク」を割った表記。人が確認。完全一致のみ	ime-quality:review-06d69b3968878fad308c32ec
-quality-00364622efef2403	りんくをさくじょしますか	リン区を削除しますか	exact	外来語「リンク」を割った表記。人が確認。完全一致のみ	ime-quality:review-24a6fab0118d946eb74021da
-quality-4f9a7f6ec0749dca	れびゅー	LESビュー	exact	外来語「レビュー」を割った表記。人が確認。完全一致のみ	ime-quality:review-0bac3a1463594c6c384c2204
+data-deeta	でーた	デー他	contains	外来語「データ」の不自然な分割表記	user-report:2026-12-28	everywhere
+audit-v1-loan-001-3	でーた	デー多	exact	一般的な外来語・用例「データ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-001:rank3	everywhere
+audit-v1-loan-003-5	さーばー	サー馬ー	exact	一般的な外来語・用例「サーバー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-003:rank5	everywhere
+audit-v1-loan-003-7	さーばー	サー場ー	exact	一般的な外来語・用例「サーバー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-003:rank7	everywhere
+audit-v1-loan-004-2	さーば	サー馬	exact	一般的な外来語・用例「サーバー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-004:rank2	everywhere
+audit-v1-loan-004-7	さーば	サー場	exact	一般的な外来語・用例「サーバー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-004:rank7	everywhere
+audit-v1-loan-005-6	ぶらうざー	ブラ雨座ー	exact	一般的な外来語・用例「ブラウザー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-005:rank6	everywhere
+audit-v1-loan-005-7	ぶらうざー	無ラウ座ー	exact	一般的な外来語・用例「ブラウザー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-005:rank7	everywhere
+audit-v1-loan-006-6	ぶらうざ	ブラ雨座	exact	一般的な外来語・用例「ブラウザー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-006:rank6	everywhere
+audit-v1-loan-006-7	ぶらうざ	無ラウ座	exact	一般的な外来語・用例「ブラウザー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-006:rank7	everywhere
+audit-v1-loan-006-9	ぶらうざ	不ラウ座	exact	一般的な外来語・用例「ブラウザー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-006:rank9	everywhere
+audit-v1-loan-006-8	ぶらうざ	ぶら雨座	exact	一般的な外来語・用例「ブラウザー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-006:rank8	everywhere
+audit-v1-loan-006-10	ぶらうざ	ブラう座	exact	一般的な外来語・用例「ブラウザー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-006:rank10	everywhere
+audit-v1-loan-007-5	あぷり	アプ理	exact	一般的な外来語・用例「アプリ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-007:rank5	everywhere
+audit-v1-loan-007-8	あぷり	アプ里	exact	一般的な外来語・用例「アプリ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-007:rank8	everywhere
+audit-v1-loan-008-3	あぷりけーしょん	アプリケー書ん	exact	一般的な外来語・用例「アプリケーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-008:rank3	everywhere
+audit-v1-loan-008-5	あぷりけーしょん	アプリケー所ん	exact	一般的な外来語・用例「アプリケーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-008:rank5	everywhere
+audit-v1-loan-010-4	はーどうぇあ	ハー度ウェア	exact	一般的な外来語・用例「ハードウェア」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-010:rank4	everywhere
+audit-v1-loan-010-5	はーどうぇあ	Her度ウェア	exact	一般的な外来語・用例「ハードウェア」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-010:rank5	everywhere
+audit-v1-loan-011-2	しすてむ	始ステム	exact	一般的な外来語・用例「システム」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-011:rank2	everywhere
+audit-v1-loan-011-3	しすてむ	史ステム	exact	一般的な外来語・用例「システム」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-011:rank3	everywhere
+audit-v1-loan-011-5	しすてむ	シスて無	exact	一般的な外来語・用例「システム」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-011:rank5	everywhere
+audit-v1-loan-012-6	ねっとわーく	ネットわー句	exact	一般的な外来語・用例「ネットワーク」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-012:rank6	everywhere
+audit-v1-loan-012-7	ねっとわーく	ネット羽ーく	exact	一般的な外来語・用例「ネットワーク」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-012:rank7	everywhere
+audit-v1-loan-012-8	ねっとわーく	ネットわー苦	exact	一般的な外来語・用例「ネットワーク」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-012:rank8	everywhere
+audit-v1-loan-017-9	ぱすわーど	パスわー度	exact	一般的な外来語・用例「パスワード」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-017:rank9	everywhere
+audit-v1-loan-017-10	ぱすわーど	PASわー度	exact	一般的な外来語・用例「パスワード」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-017:rank10	everywhere
+audit-v1-loan-021-4	ふぉるだー	不ォるだー	exact	一般的な外来語・用例「フォルダー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-021:rank4	everywhere
+audit-v1-loan-021-5	ふぉるだー	不ォルだー	exact	一般的な外来語・用例「フォルダー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-021:rank5	everywhere
+audit-v1-loan-021-6	ふぉるだー	負ォるだー	exact	一般的な外来語・用例「フォルダー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-021:rank6	everywhere
+audit-v1-loan-021-7	ふぉるだー	フォる打ー	exact	一般的な外来語・用例「フォルダー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-021:rank7	everywhere
+audit-v1-loan-022-4	ふぉるだ	不ォるだ	exact	一般的な外来語・用例「フォルダー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-022:rank4	everywhere
+audit-v1-loan-022-5	ふぉるだ	不ォルだ	exact	一般的な外来語・用例「フォルダー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-022:rank5	everywhere
+audit-v1-loan-022-7	ふぉるだ	負ォるだ	exact	一般的な外来語・用例「フォルダー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-022:rank7	everywhere
+audit-v1-loan-022-6	ふぉるだ	フォる打	exact	一般的な外来語・用例「フォルダー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-022:rank6	everywhere
+audit-v1-loan-022-8	ふぉるだ	フォる駄	exact	一般的な外来語・用例「フォルダー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-022:rank8	everywhere
+audit-v1-loan-022-9	ふぉるだ	不ォる打	exact	一般的な外来語・用例「フォルダー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-022:rank9	everywhere
+audit-v1-loan-022-10	ふぉるだ	不ォる駄	exact	一般的な外来語・用例「フォルダー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-022:rank10	everywhere
+audit-v1-loan-023-8	ふぁいる	不ァいる	exact	一般的な外来語・用例「ファイル」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-023:rank8	everywhere
+audit-v1-loan-023-7	ふぁいる	ファ居る	exact	一般的な外来語・用例「ファイル」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-023:rank7	everywhere
+audit-v1-loan-023-10	ふぁいる	ファ位る	exact	一般的な外来語・用例「ファイル」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-023:rank10	everywhere
+audit-v1-loan-023-9	ふぁいる	ふぁ位る	exact	一般的な外来語・用例「ファイル」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-023:rank9	everywhere
+audit-v1-loan-026-4	きーぼーど	機ーボード	exact	一般的な外来語・用例「キーボード」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-026:rank4	everywhere
+audit-v1-loan-026-5	きーぼーど	キーボー度	exact	一般的な外来語・用例「キーボード」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-026:rank5	everywhere
+audit-v1-loan-026-6	きーぼーど	Keyボー度	exact	一般的な外来語・用例「キーボード」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-026:rank6	everywhere
+audit-v1-loan-026-7	きーぼーど	キーボー土	exact	一般的な外来語・用例「キーボード」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-026:rank7	everywhere
+audit-v1-loan-026-8	きーぼーど	Keyボー土	exact	一般的な外来語・用例「キーボード」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-026:rank8	everywhere
+audit-v1-loan-026-10	きーぼーど	キー簿ーど	exact	一般的な外来語・用例「キーボード」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-026:rank10	everywhere
+audit-v1-loan-028-4	でぃすぷれい	ディスプ例	exact	一般的な外来語・用例「ディスプレイ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-028:rank4	everywhere
+audit-v1-loan-029-6	もにたー	モに他ー	exact	一般的な外来語・用例「モニター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-029:rank6	everywhere
+audit-v1-loan-030-3	もにた	モに他	exact	一般的な外来語・用例「モニター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-030:rank3	everywhere
+audit-v1-loan-030-4	もにた	モに多	exact	一般的な外来語・用例「モニター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-030:rank4	everywhere
+audit-v1-loan-030-5	もにた	モニ多	exact	一般的な外来語・用例「モニター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-030:rank5	everywhere
+audit-v1-loan-031-4	ぷりんたー	プリン多ー	exact	一般的な外来語・用例「プリンター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-031:rank4	everywhere
+audit-v1-loan-031-7	ぷりんたー	プ林たー	exact	一般的な外来語・用例「プリンター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-031:rank7	everywhere
+audit-v1-loan-031-8	ぷりんたー	プ輪たー	exact	一般的な外来語・用例「プリンター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-031:rank8	everywhere
+audit-v1-loan-031-9	ぷりんたー	プ厘たー	exact	一般的な外来語・用例「プリンター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-031:rank9	everywhere
+audit-v1-loan-032-3	ぷりんた	プリン多	exact	一般的な外来語・用例「プリンター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-032:rank3	everywhere
+audit-v1-loan-032-7	ぷりんた	プ林た	exact	一般的な外来語・用例「プリンター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-032:rank7	everywhere
+audit-v1-loan-032-8	ぷりんた	プ輪た	exact	一般的な外来語・用例「プリンター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-032:rank8	everywhere
+audit-v1-loan-032-9	ぷりんた	プ厘た	exact	一般的な外来語・用例「プリンター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-032:rank9	everywhere
+audit-v1-loan-034-7	すきゃな	スキャ無	exact	一般的な外来語・用例「スキャナー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-034:rank7	everywhere
+audit-v1-loan-042-2	ぷろぐらみんぐ	プロ具ラミング	exact	一般的な外来語・用例「プログラミング」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-042:rank2	everywhere
+audit-v1-loan-042-3	ぷろぐらみんぐ	ぷろ具ラミング	exact	一般的な外来語・用例「プログラミング」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-042:rank3	everywhere
+audit-v1-loan-042-5	ぷろぐらみんぐ	プログラ民具	exact	一般的な外来語・用例「プログラミング」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-042:rank5	everywhere
+audit-v1-loan-042-6	ぷろぐらみんぐ	プロ具ら民具	exact	一般的な外来語・用例「プログラミング」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-042:rank6	everywhere
+audit-v1-loan-042-7	ぷろぐらみんぐ	ぷろ具ら民具	exact	一般的な外来語・用例「プログラミング」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-042:rank7	everywhere
+audit-v1-loan-046-5	ふれーむわーく	フレー無ワーク	exact	一般的な外来語・用例「フレームワーク」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-046:rank5	everywhere
+audit-v1-loan-046-6	ふれーむわーく	フレームわー句	exact	一般的な外来語・用例「フレームワーク」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-046:rank6	everywhere
+audit-v1-loan-046-7	ふれーむわーく	フレーム羽ーく	exact	一般的な外来語・用例「フレームワーク」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-046:rank7	everywhere
+audit-v1-loan-046-8	ふれーむわーく	フレームわー苦	exact	一般的な外来語・用例「フレームワーク」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-046:rank8	everywhere
+audit-v1-loan-046-10	ふれーむわーく	フレームわー狗	exact	一般的な外来語・用例「フレームワーク」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-046:rank10	everywhere
+audit-v1-loan-048-2	ぱっけーじ	パッケー時	exact	一般的な外来語・用例「パッケージ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-048:rank2	everywhere
+audit-v1-loan-048-3	ぱっけーじ	パッケー次	exact	一般的な外来語・用例「パッケージ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-048:rank3	everywhere
+audit-v1-loan-048-4	ぱっけーじ	パッケー児	exact	一般的な外来語・用例「パッケージ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-048:rank4	everywhere
+audit-v1-loan-048-5	ぱっけーじ	パッケー寺	exact	一般的な外来語・用例「パッケージ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-048:rank5	everywhere
+audit-v1-loan-048-7	ぱっけーじ	パッケー路	exact	一般的な外来語・用例「パッケージ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-048:rank7	everywhere
+audit-v1-loan-048-8	ぱっけーじ	パッケー字	exact	一般的な外来語・用例「パッケージ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-048:rank8	everywhere
+audit-v1-loan-050-3	りぽじとりー	リポ自トリー	exact	一般的な外来語・用例「リポジトリー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-050:rank3	everywhere
+audit-v1-loan-050-4	りぽじとりー	リポ時トリー	exact	一般的な外来語・用例「リポジトリー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-050:rank4	everywhere
+audit-v1-loan-050-5	りぽじとりー	リポ次トリー	exact	一般的な外来語・用例「リポジトリー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-050:rank5	everywhere
+audit-v1-loan-055-3	きゃっしゅ	キャッ主	exact	一般的な外来語・用例「キャッシュ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-055:rank3	everywhere
+audit-v1-loan-055-4	きゃっしゅ	キャッ手	exact	一般的な外来語・用例「キャッシュ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-055:rank4	everywhere
+audit-v1-loan-055-5	きゃっしゅ	キャッ種	exact	一般的な外来語・用例「キャッシュ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-055:rank5	everywhere
+audit-v1-loan-055-6	きゃっしゅ	キャッ酒	exact	一般的な外来語・用例「キャッシュ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-055:rank6	everywhere
+audit-v1-loan-055-7	きゃっしゅ	キャッ腫	exact	一般的な外来語・用例「キャッシュ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-055:rank7	everywhere
+audit-v1-loan-055-8	きゃっしゅ	キャッ首	exact	一般的な外来語・用例「キャッシュ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-055:rank8	everywhere
+audit-v1-loan-067-6	ばーじょん	バー女ん	exact	一般的な外来語・用例「バージョン」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-067:rank6	everywhere
+audit-v1-loan-067-7	ばーじょん	ばー女ん	exact	一般的な外来語・用例「バージョン」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-067:rank7	everywhere
+audit-v1-loan-067-8	ばーじょん	バー女ン	exact	一般的な外来語・用例「バージョン」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-067:rank8	everywhere
+audit-v1-loan-067-9	ばーじょん	ばー女ン	exact	一般的な外来語・用例「バージョン」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-067:rank9	everywhere
+audit-v1-loan-068-6	こんぱいらー	コンパ位らー	exact	一般的な外来語・用例「コンパイラー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-068:rank6	everywhere
+audit-v1-loan-069-6	こんぱいら	コンパ位ら	exact	一般的な外来語・用例「コンパイラー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-069:rank6	everywhere
+audit-v1-loan-079-5	めっせーじ	メッセー次	exact	一般的な外来語・用例「メッセージ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-079:rank5	everywhere
+audit-v1-loan-079-6	めっせーじ	メッセー時	exact	一般的な外来語・用例「メッセージ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-079:rank6	everywhere
+audit-v1-loan-079-7	めっせーじ	メッセー字	exact	一般的な外来語・用例「メッセージ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-079:rank7	everywhere
+audit-v1-loan-079-8	めっせーじ	メッセー児	exact	一般的な外来語・用例「メッセージ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-079:rank8	everywhere
+audit-v1-loan-079-9	めっせーじ	メッセー寺	exact	一般的な外来語・用例「メッセージ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-079:rank9	everywhere
+audit-v1-loan-079-10	めっせーじ	メッセー路	exact	一般的な外来語・用例「メッセージ」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-079:rank10	everywhere
+audit-v1-loan-080-6	ぷろとこる	プロト子る	exact	一般的な外来語・用例「プロトコル」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-080:rank6	everywhere
+audit-v1-loan-080-7	ぷろとこる	プロト庫る	exact	一般的な外来語・用例「プロトコル」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-080:rank7	everywhere
+audit-v1-loan-080-8	ぷろとこる	プロト粉る	exact	一般的な外来語・用例「プロトコル」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-080:rank8	everywhere
+audit-v1-loan-080-9	ぷろとこる	プロト個る	exact	一般的な外来語・用例「プロトコル」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-080:rank9	everywhere
+audit-v1-loan-080-10	ぷろとこる	プロト戸る	exact	一般的な外来語・用例「プロトコル」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-080:rank10	everywhere
+audit-v1-loan-082-2	おぷしょん	オプ所ん	exact	一般的な外来語・用例「オプション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-082:rank2	everywhere
+audit-v1-loan-082-3	おぷしょん	オプ書ん	exact	一般的な外来語・用例「オプション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-082:rank3	everywhere
+audit-v1-loan-082-5	おぷしょん	オプ署ん	exact	一般的な外来語・用例「オプション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-082:rank5	everywhere
+audit-v1-loan-082-8	おぷしょん	オプ所ン	exact	一般的な外来語・用例「オプション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-082:rank8	everywhere
+audit-v1-loan-082-10	おぷしょん	オプ書ン	exact	一般的な外来語・用例「オプション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-082:rank10	everywhere
+audit-v1-loan-084-8	だうんろーど	ダウン路ー度	exact	一般的な外来語・用例「ダウンロード」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-084:rank8	everywhere
+audit-v1-loan-084-9	だうんろーど	ダウン炉ー度	exact	一般的な外来語・用例「ダウンロード」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-084:rank9	everywhere
+audit-v1-loan-084-10	だうんろーど	ダウン路ー°C	exact	一般的な外来語・用例「ダウンロード」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-084:rank10	everywhere
+audit-v1-loan-085-7	あっぷろーど	アップ炉ーど	exact	一般的な外来語・用例「アップロード」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-085:rank7	everywhere
+audit-v1-loan-085-8	あっぷろーど	アップ路ー度	exact	一般的な外来語・用例「アップロード」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-085:rank8	everywhere
+audit-v1-loan-085-10	あっぷろーど	アップ炉ー度	exact	一般的な外来語・用例「アップロード」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-085:rank10	everywhere
+audit-v1-loan-086-7	あっぷでーと	アップデー都	exact	一般的な外来語・用例「アップデート」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-086:rank7	everywhere
+audit-v1-loan-086-9	あっぷでーと	アップデー斗	exact	一般的な外来語・用例「アップデート」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-086:rank9	everywhere
+audit-v1-loan-093-2	いんたふぇーす	イン多フェース	exact	一般的な外来語・用例「インターフェース」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-093:rank2	everywhere
+audit-v1-loan-093-5	いんたふぇーす	イン他フェース	exact	一般的な外来語・用例「インターフェース」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-093:rank5	everywhere
+audit-v1-loan-094-5	こんぴゅーたー	今ピュー多ー	exact	一般的な外来語・用例「コンピューター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-094:rank5	everywhere
+audit-v1-loan-095-2	こんぴゅーた	今ピュー多	exact	一般的な外来語・用例「コンピューター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-095:rank2	everywhere
+audit-v1-loan-095-4	こんぴゅーた	今ピュー他	exact	一般的な外来語・用例「コンピューター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-095:rank4	everywhere
+audit-v1-loan-098-6	こーひー	コー費ー	exact	一般的な外来語・用例「コーヒー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-098:rank6	everywhere
+audit-v1-loan-098-7	こーひー	コー比ー	exact	一般的な外来語・用例「コーヒー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-098:rank7	everywhere
+audit-v1-loan-098-8	こーひー	コー日ー	exact	一般的な外来語・用例「コーヒー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-098:rank8	everywhere
+audit-v1-loan-098-10	こーひー	コー碑ー	exact	一般的な外来語・用例「コーヒー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-098:rank10	everywhere
+audit-v1-loan-100-6	らーめん	ラー目ん	exact	一般的な外来語・用例「ラーメン」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-100:rank6	everywhere
+audit-v1-loan-100-7	らーめん	らー目ん	exact	一般的な外来語・用例「ラーメン」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-100:rank7	everywhere
+audit-v1-loan-100-9	らーめん	ラー目ン	exact	一般的な外来語・用例「ラーメン」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-100:rank9	everywhere
+audit-v1-loan-100-10	らーめん	らー目ン	exact	一般的な外来語・用例「ラーメン」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-100:rank10	everywhere
+audit-v1-loan-107-8	ちょこれーと	チョコれー斗	exact	一般的な外来語・用例「チョコレート」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-107:rank8	everywhere
+audit-v1-loan-107-9	ちょこれーと	ちょこれー斗	exact	一般的な外来語・用例「チョコレート」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-107:rank9	everywhere
+audit-v1-loan-107-10	ちょこれーと	猪口れー斗	exact	一般的な外来語・用例「チョコレート」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-107:rank10	everywhere
+audit-v1-loan-111-3	よーぐると	ヨーグル都	exact	一般的な外来語・用例「ヨーグルト」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-111:rank3	everywhere
+audit-v1-loan-111-4	よーぐると	ヨーグル斗	exact	一般的な外来語・用例「ヨーグルト」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-111:rank4	everywhere
+audit-v1-loan-111-8	よーぐると	ヨー具ると	exact	一般的な外来語・用例「ヨーグルト」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-111:rank8	everywhere
+audit-v1-loan-111-9	よーぐると	よー具ると	exact	一般的な外来語・用例「ヨーグルト」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-111:rank9	everywhere
+audit-v1-loan-146-3	みーてぃんぐ	ミーティん具	exact	一般的な外来語・用例「ミーティング」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-146:rank3	everywhere
+audit-v1-loan-146-4	みーてぃんぐ	MIティン具	exact	一般的な外来語・用例「ミーティング」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-146:rank4	everywhere
+audit-v1-loan-146-5	みーてぃんぐ	meティン具	exact	一般的な外来語・用例「ミーティング」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-146:rank5	everywhere
+audit-v1-loan-146-6	みーてぃんぐ	ミーティン具	exact	一般的な外来語・用例「ミーティング」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-146:rank6	everywhere
+audit-v1-loan-149-4	ぷれぜんと	プレゼン都	exact	一般的な外来語・用例「プレゼント」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-149:rank4	everywhere
+audit-v1-loan-149-5	ぷれぜんと	プレゼン取	exact	一般的な外来語・用例「プレゼント」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-149:rank5	everywhere
+audit-v1-loan-149-6	ぷれぜんと	プレゼン斗	exact	一般的な外来語・用例「プレゼント」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-149:rank6	everywhere
+audit-v1-loan-149-10	ぷれぜんと	プレゼん都	exact	一般的な外来語・用例「プレゼント」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-149:rank10	everywhere
+audit-v1-loan-153-2	こみゅにけーしょん	コミュニケー書ん	exact	一般的な外来語・用例「コミュニケーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-153:rank2	everywhere
+audit-v1-loan-153-3	こみゅにけーしょん	コミュニケー所ん	exact	一般的な外来語・用例「コミュニケーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-153:rank3	everywhere
+audit-v1-loan-153-4	こみゅにけーしょん	コミュニケー署ん	exact	一般的な外来語・用例「コミュニケーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-153:rank4	everywhere
+audit-v1-loan-153-5	こみゅにけーしょん	コミュニケー諸ン	exact	一般的な外来語・用例「コミュニケーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-153:rank5	everywhere
+audit-v1-loan-153-6	こみゅにけーしょん	コミュニケー所ン	exact	一般的な外来語・用例「コミュニケーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-153:rank6	everywhere
+audit-v1-loan-153-7	こみゅにけーしょん	コミュニケー書ン	exact	一般的な外来語・用例「コミュニケーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-153:rank7	everywhere
+audit-v1-loan-153-8	こみゅにけーしょん	コミュニケー署ン	exact	一般的な外来語・用例「コミュニケーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-153:rank8	everywhere
+audit-v1-loan-164-2	あにめーしょん	アニメー書ん	exact	一般的な外来語・用例「アニメーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-164:rank2	everywhere
+audit-v1-loan-164-3	あにめーしょん	兄めー所ん	exact	一般的な外来語・用例「アニメーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-164:rank3	everywhere
+audit-v1-loan-164-4	あにめーしょん	兄めー書ん	exact	一般的な外来語・用例「アニメーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-164:rank4	everywhere
+audit-v1-loan-164-6	あにめーしょん	兄めー署ん	exact	一般的な外来語・用例「アニメーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-164:rank6	everywhere
+audit-v1-loan-164-7	あにめーしょん	アニめー所ん	exact	一般的な外来語・用例「アニメーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-164:rank7	everywhere
+audit-v1-loan-164-8	あにめーしょん	兄めー所ン	exact	一般的な外来語・用例「アニメーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-164:rank8	everywhere
+audit-v1-loan-164-9	あにめーしょん	兄めー書ン	exact	一般的な外来語・用例「アニメーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-164:rank9	everywhere
+audit-v1-loan-164-10	あにめーしょん	兄めー署ン	exact	一般的な外来語・用例「アニメーション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-164:rank10	everywhere
+audit-v1-loan-172-2	せっしょん	セッ所ん	exact	一般的な外来語・用例「セッション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-172:rank2	everywhere
+audit-v1-loan-172-3	せっしょん	セッ書ん	exact	一般的な外来語・用例「セッション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-172:rank3	everywhere
+audit-v1-loan-172-4	せっしょん	接所ん	exact	一般的な外来語・用例「セッション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-172:rank4	everywhere
+audit-v1-loan-172-5	せっしょん	接書ん	exact	一般的な外来語・用例「セッション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-172:rank5	everywhere
+audit-v1-loan-172-9	せっしょん	セッ署ん	exact	一般的な外来語・用例「セッション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-172:rank9	everywhere
+audit-v1-loan-172-10	せっしょん	接署ん	exact	一般的な外来語・用例「セッション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-172:rank10	everywhere
+audit-v1-loan-174-4	とらんざくしょん	トランザク所ん	exact	一般的な外来語・用例「トランザクション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-174:rank4	everywhere
+audit-v1-loan-174-5	とらんざくしょん	トランザク書ん	exact	一般的な外来語・用例「トランザクション」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-174:rank5	everywhere
+audit-v1-loan-178-3	ふぃるたー	フィル多ー	exact	一般的な外来語・用例「フィルター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-178:rank3	everywhere
+audit-v1-loan-178-4	ふぃるたー	フィル他ー	exact	一般的な外来語・用例「フィルター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-178:rank4	everywhere
+audit-v1-loan-178-6	ふぃるたー	不ィるたー	exact	一般的な外来語・用例「フィルター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-178:rank6	everywhere
+audit-v1-loan-178-7	ふぃるたー	負ィるたー	exact	一般的な外来語・用例「フィルター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-178:rank7	everywhere
+audit-v1-loan-179-7	ふぃるた	不ィるた	exact	一般的な外来語・用例「フィルター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-179:rank7	everywhere
+audit-v1-loan-179-8	ふぃるた	負ィるた	exact	一般的な外来語・用例「フィルター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-179:rank8	everywhere
+audit-v1-loan-179-9	ふぃるた	富ィるた	exact	一般的な外来語・用例「フィルター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-179:rank9	everywhere
+audit-v1-loan-181-6	ぽいんたー	ポ員たー	exact	一般的な外来語・用例「ポインター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-181:rank6	everywhere
+audit-v1-loan-181-7	ぽいんたー	ポ院たー	exact	一般的な外来語・用例「ポインター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-181:rank7	everywhere
+audit-v1-loan-181-8	ぽいんたー	ぽ員たー	exact	一般的な外来語・用例「ポインター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-181:rank8	everywhere
+audit-v1-loan-181-10	ぽいんたー	ぽ院たー	exact	一般的な外来語・用例「ポインター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-181:rank10	everywhere
+audit-v1-loan-182-7	ぽいんた	ポ員た	exact	一般的な外来語・用例「ポインター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-182:rank7	everywhere
+audit-v1-loan-182-8	ぽいんた	ポ院た	exact	一般的な外来語・用例「ポインター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-182:rank8	everywhere
+audit-v1-loan-182-9	ぽいんた	ぽ員た	exact	一般的な外来語・用例「ポインター」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-182:rank9	everywhere
+audit-v1-loan-183-9	まーかー	マー家ー	exact	一般的な外来語・用例「マーカー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-183:rank9	everywhere
+audit-v1-loan-183-10	まーかー	マー下ー	exact	一般的な外来語・用例「マーカー」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:LOAN-183:rank10	everywhere
+audit-v1-phrase-001-5	でーたをほぞんする	デー多を保存する	exact	一般的な外来語・用例「データを保存する」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:PHRASE-001:rank5	everywhere
+audit-v1-phrase-008-5	しすてむをかくにんする	始ステムを確認する	exact	一般的な外来語・用例「システムを確認する」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:PHRASE-008:rank5	everywhere
+audit-v1-phrase-033-6	ばーじょんをかくにんする	バー女んを確認する	exact	一般的な外来語・用例「バージョンを確認する」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:PHRASE-033:rank6	everywhere
+audit-v1-phrase-040-7	こーひーをのむ	珈琲をの無	exact	一般的な外来語・用例「コーヒーを飲む」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:PHRASE-040:rank7	everywhere
+audit-v1-phrase-040-10	こーひーをのむ	珈琲ヲの無	exact	一般的な外来語・用例「コーヒーを飲む」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:PHRASE-040:rank10	everywhere
+audit-v1-phrase-042-7	らーめんをたべる	ラー目んを食べる	exact	一般的な外来語・用例「ラーメンを食べる」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:PHRASE-042:rank7	everywhere
+audit-v1-phrase-042-8	らーめんをたべる	らー目んを食べる	exact	一般的な外来語・用例「ラーメンを食べる」の機械的な断片合成を一次審査。完全一致のみ	suggestion-audit-v1:PHRASE-042:rank8	everywhere
+quality-d5138da7a6b5caff	あくせす	アクセ巣	exact	外来語「アクセス」を割った表記。人が確認。完全一致のみ	ime-quality:review-f096b30a0c4a9c1830e4cb3a	everywhere
+quality-448ef3593934219b	あくせす	アクセ洲	exact	外来語「アクセス」を割った表記。人が確認。完全一致のみ	ime-quality:review-7d94487fb750131d21cf0d4f	everywhere
+quality-60f72ac972d0f1f6	あくせす	アクセ酢	exact	外来語「アクセス」を割った表記。人が確認。完全一致のみ	ime-quality:review-6ffb613bc6d965fbf2803184	everywhere
+quality-7bdbf402c4c1aafd	あしたぶらんちをさがすまえに	あしたブラン値を探す前に	exact	外来語「ブランチ」を割った表記。人が確認。完全一致のみ	ime-quality:review-060610b509de8ddff4779d46	everywhere
+quality-2e4b26e025bf8a52	あしたぶらんちをさがすまえに	あしたブラン地を探す前に	exact	外来語「ブランチ」を割った表記。人が確認。完全一致のみ	ime-quality:review-ef4cb6b55c94292d96e74eae	everywhere
+quality-11726e0a8487dd6f	あしたまいくをせっていします	あしたマイ区を設定します	exact	外来語「マイク」を割った表記。人が確認。完全一致のみ	ime-quality:review-a2892b1033837edba45ffdf9	everywhere
+quality-aebb242d99d268cf	あっぷろーど	アップロー度	exact	外来語「アップロード」を割った表記。人が確認。完全一致のみ	ime-quality:review-b49757cdda5aa99c1c772d37	everywhere
+quality-f76565247d575294	あるごりずむ	ある5リズム	exact	外来語「アルゴリズム」を割った表記。人が確認。完全一致のみ	ime-quality:review-a9a54a2523def7b3157722e5	everywhere
+quality-6bcb98f9df2a3fa8	あるごりずむ	ある五リズム	exact	外来語「アルゴリズム」を割った表記。人が確認。完全一致のみ	ime-quality:review-6e9e931a7d7e971bab3698f7	everywhere
+quality-c9d7b79b012812b5	あるごりずむ	ある後リズム	exact	外来語「アルゴリズム」を割った表記。人が確認。完全一致のみ	ime-quality:review-ca0925cadfa668775436e9de	everywhere
+quality-ae623fb298b9950f	あるごりずむ	ある御リズム	exact	外来語「アルゴリズム」を割った表記。人が確認。完全一致のみ	ime-quality:review-fd037d33fdd1bf0d897a3193	everywhere
+quality-8d481f68461d9c87	あるごりずむ	アルゴリズ夢	exact	外来語「アルゴリズム」を割った表記。人が確認。完全一致のみ	ime-quality:review-b2a260fa9afd87b65d02f299	everywhere
+quality-7cf8800494ca6703	あるごりずむ	アルゴリズ無	exact	外来語「アルゴリズム」を割った表記。人が確認。完全一致のみ	ime-quality:review-ff04aa565103a94522809b93	everywhere
+quality-c2011bd7ba722b2d	いっしょにくえりをさくせいしますか	一緒にクエ理を作成しますか	exact	外来語「クエリ」を割った表記。人が確認。完全一致のみ	ime-quality:review-105ebe05787e917ece4370a2	everywhere
+quality-e02449c232f00d2d	いんたふぇーす	インタフェー巣	exact	外来語「インタフェース」を割った表記。人が確認。完全一致のみ	ime-quality:review-ea693ef99183961c127f2784	everywhere
+quality-900827ac36e041d1	いんたふぇーす	インタフェー洲	exact	外来語「インタフェース」を割った表記。人が確認。完全一致のみ	ime-quality:review-405c4c91aba27cf6480406b0	everywhere
+quality-14eba9576c825a68	いんたふぇーす	インタフェー酢	exact	外来語「インタフェース」を割った表記。人が確認。完全一致のみ	ime-quality:review-5563ffcbec0a3994dfd1ac51	everywhere
+quality-c466be8cebbc51e1	えねるぎー	得ネルギー	exact	外来語「エネルギー」を割った表記。人が確認。完全一致のみ	ime-quality:review-1d819c2abd18eb1e16e68617	everywhere
+quality-ac42fc0c49197100	えねるぎー	絵ネルギー	exact	外来語「エネルギー」を割った表記。人が確認。完全一致のみ	ime-quality:review-4bb3bffa9f3043fa0da51880	everywhere
+quality-a10e32ee326f2845	えらー	得ラー	exact	外来語「エラー」を割った表記。人が確認。完全一致のみ	ime-quality:review-34cfaa099fbb0b3b4c540312	everywhere
+quality-f6708f633f208d47	えらー	絵ラー	exact	外来語「エラー」を割った表記。人が確認。完全一致のみ	ime-quality:review-2fd56b74e3587a68ce5f6582	everywhere
+quality-1375fe95f870eaf7	えらー	重ラー	exact	外来語「エラー」を割った表記。人が確認。完全一致のみ	ime-quality:review-6e1caf553c42c446ee40122f	everywhere
+quality-c250eb9863debd99	えらー	鰓ー	exact	外来語「エラー」を割った表記。人が確認。完全一致のみ	ime-quality:review-764d2a8470c88d4b7fdc31c9	everywhere
+quality-c8650de34e0c646e	えらーをかくにんする	得ラーを確認する	exact	外来語「エラー」を割った表記。人が確認。完全一致のみ	ime-quality:review-2bdc5038399b322005160b09	everywhere
+quality-258a32e97e8898e8	えらーをかくにんする	絵ラーを確認する	exact	外来語「エラー」を割った表記。人が確認。完全一致のみ	ime-quality:review-ebcdde4fdc6eabc4783cbd69	everywhere
+quality-8862b2486e5b6e25	おふぃす	尾フィス	exact	外来語「オフィス」を割った表記。人が確認。完全一致のみ	ime-quality:review-d63febf29824dfdc859bf378	everywhere
+quality-144057bf1ee6b0d9	おふぃす	御フィス	exact	外来語「オフィス」を割った表記。人が確認。完全一致のみ	ime-quality:review-c1fa6536fec34fc14b6cff66	everywhere
+quality-7c067d101a1d00b3	おふぃす	汚フィス	exact	外来語「オフィス」を割った表記。人が確認。完全一致のみ	ime-quality:review-d6125af64d3e19e331e161aa	everywhere
+quality-7f8c8720133aa36c	おふぃす	緒フィス	exact	外来語「オフィス」を割った表記。人が確認。完全一致のみ	ime-quality:review-ac4d45132dba2a6cbf65eeaa	everywhere
+quality-3dde40333cbded9a	かーてん	かー.	exact	外来語「カーテン」を割った表記。人が確認。完全一致のみ	ime-quality:review-642f5876f51a84ab2c60a913	everywhere
+quality-5d9831229d8a2065	かーてん	かー店	exact	外来語「カーテン」を割った表記。人が確認。完全一致のみ	ime-quality:review-0c027175685f283e66c014e4	everywhere
+quality-18e90dec18416931	くらうど	クラウ土	exact	外来語「クラウド」を割った表記。人が確認。完全一致のみ	ime-quality:review-f563845de6dedd2ca472d43a	everywhere
+quality-fa12130dc25acfe4	くらうど	クラウ度	exact	外来語「クラウド」を割った表記。人が確認。完全一致のみ	ime-quality:review-a6913005b22c61dedbaf6c8b	everywhere
+quality-144f3d46971d37bb	くらうど	区ラウド	exact	外来語「クラウド」を割った表記。人が確認。完全一致のみ	ime-quality:review-cf0c955b2c8e0c28b438ebe4	everywhere
+quality-8d80afb13b5a0b40	こーひー	個ーヒー	exact	外来語「コーヒー」を割った表記。人が確認。完全一致のみ	ime-quality:review-34f6aebf5b07bca853554f72	everywhere
+quality-4d012a84b3dfe2c6	こーひー	古ーヒー	exact	外来語「コーヒー」を割った表記。人が確認。完全一致のみ	ime-quality:review-decb1bc11bfdf24346b1967e	everywhere
+quality-22191f1d61b3cda0	こーひー	子ーヒー	exact	外来語「コーヒー」を割った表記。人が確認。完全一致のみ	ime-quality:review-cf01b3aaf9fef8a856d96788	everywhere
+quality-6b40cd921681bbfa	こーひー	粉ーヒー	exact	外来語「コーヒー」を割った表記。人が確認。完全一致のみ	ime-quality:review-5b462aac3cad2afb51cb033e	everywhere
+quality-f0c65adb1e0984b4	さんどいっち	3度イッチ	exact	外来語「サンドイッチ」を割った表記。人が確認。完全一致のみ	ime-quality:review-0c7f6502babf71d450af4a11	everywhere
+quality-ef6916c68fe0e8a9	さーばー	さーBAR	exact	外来語「サーバー」を割った表記。人が確認。完全一致のみ	ime-quality:review-878feaa3151d273942f68d5d	everywhere
+quality-72613cce3726e7d2	さーばー	さーBar	exact	外来語「サーバー」を割った表記。人が確認。完全一致のみ	ime-quality:review-fe394fdac7cb43db4f8e93b1	everywhere
+quality-9e196730fd6a786c	さーばー	差ーバー	exact	外来語「サーバー」を割った表記。人が確認。完全一致のみ	ime-quality:review-4428ce3e1bfa00209438cb31	everywhere
+quality-6e15bf410d4c3908	さーびす	サービ巣	exact	外来語「サービス」を割った表記。人が確認。完全一致のみ	ime-quality:review-6d1485ac639b7af105e4475e	everywhere
+quality-c8841ed4f1271e9c	さーびす	サー美す	exact	外来語「サービス」を割った表記。人が確認。完全一致のみ	ime-quality:review-9b7e34dcc54e04fc4bdcfb27	everywhere
+quality-9895ec0ffb3710dd	さーびす	サー美ス	exact	外来語「サービス」を割った表記。人が確認。完全一致のみ	ime-quality:review-44bc95c20c919d3a6616536d	everywhere
+quality-ff342d7065abe30a	さーびす	差ービス	exact	外来語「サービス」を割った表記。人が確認。完全一致のみ	ime-quality:review-3bd532f41f4d2620a43fb816	everywhere
+quality-89d85d60237f4f6d	せみなー	せ見なー	exact	外来語「セミナー」を割った表記。人が確認。完全一致のみ	ime-quality:review-ed6c2e9f79faa577df9e98e3	everywhere
+quality-356b4ede715ce232	せみなー	瀬見なー	exact	外来語「セミナー」を割った表記。人が確認。完全一致のみ	ime-quality:review-4db6d520f31626285110fb5b	everywhere
+quality-02d001e160c01833	せみなー	蝉なー	exact	外来語「セミナー」を割った表記。人が確認。完全一致のみ	ime-quality:review-5a9fb26f3bbe2112432b6312	everywhere
+quality-ae4283928c6e8ef9	せみなー	蟬なー	exact	外来語「セミナー」を割った表記。人が確認。完全一致のみ	ime-quality:review-03965fb33c5e981ce1434607	everywhere
+quality-aa39894e427b4893	たのしいちょこ	楽しいチョ子	exact	外来語「チョコ」を割った表記。人が確認。完全一致のみ	ime-quality:review-dd87a2b7de636bfba8e9914f	everywhere
+quality-240127ac0f6f0fc1	たのしいちょこ	楽しいチョ湖	exact	外来語「チョコ」を割った表記。人が確認。完全一致のみ	ime-quality:review-e3477a52bf7f11bc00c7f9bf	everywhere
+quality-896a457c4a5b7020	たのしいちょこr	楽しいチョ子r	exact	外来語「チョコ」を割った表記。人が確認。完全一致のみ	ime-quality:review-81c6964f2ddfccbcbbbb134c	everywhere
+quality-330dd8c797bdba5f	たのしいちょこr	楽しいチョ湖r	exact	外来語「チョコ」を割った表記。人が確認。完全一致のみ	ime-quality:review-a007728fef3163c1fb5b0a1a	everywhere
+quality-07060c5e99fc6a5d	たんま	タン間	exact	外来語「タンマ」を割った表記。人が確認。完全一致のみ	ime-quality:review-fa40cfeb01790048891a85b8	everywhere
+quality-698d42eb186a126c	たんまt	タン間t	exact	外来語「タンマ」を割った表記。人が確認。完全一致のみ	ime-quality:review-86830581d82243c03ad0d57a	everywhere
+quality-20ed8237dd306297	ちいさいえでぃた	小さいエディ他	exact	外来語「エディタ」を割った表記。人が確認。完全一致のみ	ime-quality:review-d37f4358e1ac5c96af32382f	everywhere
+quality-d6d597439a6f5e64	ちけっと	地ケット	exact	外来語「チケット」を割った表記。人が確認。完全一致のみ	ime-quality:review-3015986efb7ca0ca3aeae664	everywhere
+quality-e4d1530d606a7260	ちけっと	智ケット	exact	外来語「チケット」を割った表記。人が確認。完全一致のみ	ime-quality:review-c31515cfcb595b981d943321	everywhere
+quality-2f80a7eac92508ee	ちけっと	知ケット	exact	外来語「チケット」を割った表記。人が確認。完全一致のみ	ime-quality:review-3f7802e629c8ebac6a11879e	everywhere
+quality-14868c5dc4b87e00	ちけっと	血ケット	exact	外来語「チケット」を割った表記。人が確認。完全一致のみ	ime-quality:review-a3ebd9a1603cf56ca56fbd17	everywhere
+quality-e3f486efda35ee3f	ちゃんす	チャン巣	exact	外来語「チャンス」を割った表記。人が確認。完全一致のみ	ime-quality:review-402de791c0c6d4a9999241ad	everywhere
+quality-b74bef4212fb2f16	ちーず	チー図	exact	外来語「チーズ」を割った表記。人が確認。完全一致のみ	ime-quality:review-213f4522acb732c247ab302a	everywhere
+quality-7c3cd87e1e1de78c	ちーず	チー酢	exact	外来語「チーズ」を割った表記。人が確認。完全一致のみ	ime-quality:review-e8b47a79129be702ff349a1c	everywhere
+quality-757aa61104bdfe75	ちーず	チー頭	exact	外来語「チーズ」を割った表記。人が確認。完全一致のみ	ime-quality:review-af62e4cbc0624767bb501a3c	everywhere
+quality-16a32e8f59f322b8	ちーず	地ーず	exact	外来語「チーズ」を割った表記。人が確認。完全一致のみ	ime-quality:review-62ebcf8e892e14630d7367f9	everywhere
+quality-4db6cdf3ee35cb32	ちーむ	チー6	exact	外来語「チーム」を割った表記。人が確認。完全一致のみ	ime-quality:review-26b89c92feefc859ae6b54d1	everywhere
+quality-5894771b63204321	ちーむ	チー六	exact	外来語「チーム」を割った表記。人が確認。完全一致のみ	ime-quality:review-4cf7855e43631871794165fe	everywhere
+quality-425caab04873626a	ちーむ	チー夢	exact	外来語「チーム」を割った表記。人が確認。完全一致のみ	ime-quality:review-d337c593462fbc96dbbbf6f3	everywhere
+quality-e0a6732baa8a7392	ちーむ	チー無	exact	外来語「チーム」を割った表記。人が確認。完全一致のみ	ime-quality:review-fe4af2621069f5f3b89107b3	everywhere
+quality-5c1942391c95e63a	ちーむ	チー牟	exact	外来語「チーム」を割った表記。人が確認。完全一致のみ	ime-quality:review-31883f25f17ca926f6cb1281	everywhere
+quality-b103a86e0635bfd6	ちーむ	チー生	exact	外来語「チーム」を割った表記。人が確認。完全一致のみ	ime-quality:review-89e3ded1644715342ea8c913	everywhere
+quality-17c5b9be2212258c	つよいこーひー	強い子ーヒー	exact	外来語「コーヒー」を割った表記。人が確認。完全一致のみ	ime-quality:review-7bf27da7dd77be2af15da5b1	everywhere
+quality-a236417401d272b8	つよいぱすた	強いパス他	exact	外来語「パスタ」を割った表記。人が確認。完全一致のみ	ime-quality:review-6ac51074bea587cd05a4aa0a	everywhere
+quality-3ef575d31457994a	てすと	テス徒	exact	外来語「テスト」を割った表記。人が確認。完全一致のみ	ime-quality:review-3ebb7e54a273aa9582262b58	everywhere
+quality-60c414102b00bc1e	てすと	テス戸	exact	外来語「テスト」を割った表記。人が確認。完全一致のみ	ime-quality:review-8ff25d58e3bd2dbf98668b78	everywhere
+quality-90fff2a5e7b03b12	てすと	テス都	exact	外来語「テスト」を割った表記。人が確認。完全一致のみ	ime-quality:review-ab2ad6e25fd32b58292bc43a	everywhere
+quality-bd1894a20f2643ca	てにす	テニ巣	exact	外来語「テニス」を割った表記。人が確認。完全一致のみ	ime-quality:review-a3487f12f23e33aebd496c41	everywhere
+quality-7ab1dc614d2f94c4	てにす	テニ洲	exact	外来語「テニス」を割った表記。人が確認。完全一致のみ	ime-quality:review-ccd343f8fed4885d1c0f1829	everywhere
+quality-3c0cd003211adb60	てにす	テニ酢	exact	外来語「テニス」を割った表記。人が確認。完全一致のみ	ime-quality:review-bd613cf34c4b0ae61cfa1057	everywhere
+quality-6fc7c3503663bbc7	てにす	手ニス	exact	外来語「テニス」を割った表記。人が確認。完全一致のみ	ime-quality:review-54332d2ff8bd05e496786cff	everywhere
+quality-a70fc7b1a835a93b	てーぶる	テー部る	exact	外来語「テーブル」を割った表記。人が確認。完全一致のみ	ime-quality:review-37223505f89c8fb5c7786f79	everywhere
+quality-b3a73a50ef7788e2	てーぶる	テー部ル	exact	外来語「テーブル」を割った表記。人が確認。完全一致のみ	ime-quality:review-24088c1caade927729a73a97	everywhere
+quality-324f77b2cd004d94	てーま	てー間	exact	外来語「テーマ」を割った表記。人が確認。完全一致のみ	ime-quality:review-235237f11928e09ff644c033	everywhere
+quality-1100609b7de6d8f2	てーま	テー真	exact	外来語「テーマ」を割った表記。人が確認。完全一致のみ	ime-quality:review-d532b638153ac0f366bc2f5f	everywhere
+quality-f3e35023e8aa9dca	てーま	テー間	exact	外来語「テーマ」を割った表記。人が確認。完全一致のみ	ime-quality:review-d9abe35117f6f04506442687	everywhere
+quality-2244b43952662ae0	てーま	テー馬	exact	外来語「テーマ」を割った表記。人が確認。完全一致のみ	ime-quality:review-404c95cff83053b4adcba2ca	everywhere
+quality-86d75db7a6ba228b	てーま	テー魔	exact	外来語「テーマ」を割った表記。人が確認。完全一致のみ	ime-quality:review-7f533474f76c3bfee9e508bb	everywhere
+quality-7d00e694aa0a5daa	でばっぐ	でバッ具	exact	外来語「デバッグ」を割った表記。人が確認。完全一致のみ	ime-quality:review-e295e8b8205f270581754c9d	everywhere
+quality-0d33aed5569cfc32	でばっぐ	デバッ具	exact	外来語「デバッグ」を割った表記。人が確認。完全一致のみ	ime-quality:review-55b85f5d27bb7aee7fecca40	everywhere
+quality-a4a288a089997364	でばっぐ	出バッグ	exact	外来語「デバッグ」を割った表記。人が確認。完全一致のみ	ime-quality:review-4d06ec83a880090b39419b7e	everywhere
+quality-20a3c3d374853d70	でぱーと	deパート	exact	外来語「デパート」を割った表記。人が確認。完全一致のみ	ime-quality:review-d2409b3e5f64bd87e36bf152	everywhere
+quality-8a839f3f72c87dce	でぱーと	出パート	exact	外来語「デパート」を割った表記。人が確認。完全一致のみ	ime-quality:review-34a7f2f8c1a31cf4a133f13e	everywhere
+quality-364e55b7d880377e	とらっく	都ラック	exact	外来語「トラック」を割った表記。人が確認。完全一致のみ	ime-quality:review-29c6c081b972a413650e9eb1	everywhere
+quality-acec1f1d823dc4bf	ばっふぁー	馬ッファー	exact	外来語「バッファー」を割った表記。人が確認。完全一致のみ	ime-quality:review-98cd283ff6549f25d864fd64	everywhere
+quality-d0fef63aef92971a	ぱすた	パス他	exact	外来語「パスタ」を割った表記。人が確認。完全一致のみ	ime-quality:review-3e5ebdc7fe6ede9a3f925780	everywhere
+quality-608dde78a2041379	ぱーてぃ	パー手ぃ	exact	外来語「パーティ」を割った表記。人が確認。完全一致のみ	ime-quality:review-66dcfe60f33a4dd2a1ff3cf8	everywhere
+quality-56e432d81056b550	ぱーてぃ	パー手ィ	exact	外来語「パーティ」を割った表記。人が確認。完全一致のみ	ime-quality:review-11d3a3f80f51af3f28e35afc	everywhere
+quality-fd2eb4024d9623ee	ぱーてぃ	把ーティ	exact	外来語「パーティ」を割った表記。人が確認。完全一致のみ	ime-quality:review-91cd39054a9149f476b8cb41	everywhere
+quality-ed0cff66869a4ea8	ぴくにっく	ピクニッ九	exact	外来語「ピクニック」を割った表記。人が確認。完全一致のみ	ime-quality:review-09a1aa97482d97d916ab7857	everywhere
+quality-53c17bef1ad6e198	ぴくにっく	ピクニッ区	exact	外来語「ピクニック」を割った表記。人が確認。完全一致のみ	ime-quality:review-4230f9c73624d874f13f78fb	everywhere
+quality-046617296d9633d6	ぴくにっく	ピ区ニック	exact	外来語「ピクニック」を割った表記。人が確認。完全一致のみ	ime-quality:review-7f9eb1237a566f862d500af8	everywhere
+quality-4463e9d3e852e9a8	ぴくにっくをかいさいするまえに	ピクニッ区を開催する前に	exact	外来語「ピクニック」を割った表記。人が確認。完全一致のみ	ime-quality:review-f2767d77d58ee5dfc305f4b1	everywhere
+quality-f372e9c230145723	ふぃるたー	不ィルター	exact	外来語「フィルター」を割った表記。人が確認。完全一致のみ	ime-quality:review-3a8558a55367a333fca1cc4e	everywhere
+quality-f2e6a1ef64845af2	ふぃるたー	富ィルター	exact	外来語「フィルター」を割った表記。人が確認。完全一致のみ	ime-quality:review-66a5bebe0dfee78196d1a700	everywhere
+quality-fcf2a9b8a2c951d5	ふぃるたー	府ィルター	exact	外来語「フィルター」を割った表記。人が確認。完全一致のみ	ime-quality:review-b404ce53db1b8b9e0c6be8d4	everywhere
+quality-72dc816159212452	ふぃるたー	腐ィルター	exact	外来語「フィルター」を割った表記。人が確認。完全一致のみ	ime-quality:review-85d134d0587b05a9aa22c1ee	everywhere
+quality-14b7e457ff2a8e56	ふるいえでぃた	古いエディ他	exact	外来語「エディタ」を割った表記。人が確認。完全一致のみ	ime-quality:review-bd7cd7819f99cb833492e568	everywhere
+quality-c49dce1a790fe292	ふれーむわーく	フレームワー区	exact	外来語「フレームワーク」を割った表記。人が確認。完全一致のみ	ime-quality:review-0fa79e705f86287e01dcd810	everywhere
+quality-df66b37aacccdeb6	ふれーむわーく	不レームワーク	exact	外来語「フレームワーク」を割った表記。人が確認。完全一致のみ	ime-quality:review-996adad13743f3efca0e1ffa	everywhere
+quality-8552b34f86defd4b	ぶらうざー	部ラウザー	exact	外来語「ブラウザー」を割った表記。人が確認。完全一致のみ	ime-quality:review-e2255f68d789078aa6aa7655	everywhere
+quality-0b55d772b76b8c79	ぷりんた	プリン他	exact	外来語「プリンタ」を割った表記。人が確認。完全一致のみ	ime-quality:review-1ae85b158d29c199953ca8b9	everywhere
+quality-89ad9e7642b65f54	ぷりんた	プリン田	exact	外来語「プリンタ」を割った表記。人が確認。完全一致のみ	ime-quality:review-efa3c1d11ae3a95e85bbbfe1	everywhere
+quality-c961f4d350dcde1f	ぷりんたーでいんさつする	譜リンターで印刷する	exact	外来語「プリンター」を割った表記。人が確認。完全一致のみ	ime-quality:review-6e434dbe9de11bdec1903271	everywhere
+quality-8dd525f2e3606df3	ぷろぐらむ	プログラ夢	exact	外来語「プログラム」を割った表記。人が確認。完全一致のみ	ime-quality:review-8fd708df8d01116826c48672	everywhere
+quality-26970800df6b83bc	ぷろぐらむ	譜ログラム	exact	外来語「プログラム」を割った表記。人が確認。完全一致のみ	ime-quality:review-5b10fedbdfff8129631ca02d	everywhere
+quality-11d544664a0db469	ぷろせす	プロセ巣	exact	外来語「プロセス」を割った表記。人が確認。完全一致のみ	ime-quality:review-26283f142106ac4c2939d25f	everywhere
+quality-b05e4ee8900b1944	ぷろせす	プロセ酢	exact	外来語「プロセス」を割った表記。人が確認。完全一致のみ	ime-quality:review-3c7efae623a80d60d6a29b1c	everywhere
+quality-679242c01564f21a	ぷーる	プーle	exact	外来語「プール」を割った表記。人が確認。完全一致のみ	ime-quality:review-b97271ce4484d2ba45808a94	everywhere
+quality-7a6403bd83f498c9	ぷーる	プー縷	exact	外来語「プール」を割った表記。人が確認。完全一致のみ	ime-quality:review-65d4ad2351ad48dd7ffefa8e	everywhere
+quality-b0286911974e55e4	ほてるを	補テルを	exact	外来語「ホテル」を割った表記。人が確認。完全一致のみ	ime-quality:review-a84961eb0e75a303a41b1f12	everywhere
+quality-26e5d32d0e4b3275	ほーむぺーじ	ホームペー児	exact	外来語「ページ」を割った表記。人が確認。完全一致のみ	ime-quality:review-dac46ae917710aa8a44c5b87	everywhere
+quality-189549f4af35fc04	ほーむぺーじ	ホームペー寺	exact	外来語「ページ」を割った表記。人が確認。完全一致のみ	ime-quality:review-7e7b35e0a143c4c2e9a633dc	everywhere
+quality-4478501739a337e9	ほーむぺーじ	ホームペー時	exact	外来語「ページ」を割った表記。人が確認。完全一致のみ	ime-quality:review-97281055fef7c3115d0517d7	everywhere
+quality-00cc79135162477f	ぼらんてぃあ	ボランティ亜	exact	外来語「ボランティア」を割った表記。人が確認。完全一致のみ	ime-quality:review-21d14d50ed030b1d24878819	everywhere
+quality-d47d8b017f6b6529	ぼらんてぃあ	ボランティ有	exact	外来語「ボランティア」を割った表記。人が確認。完全一致のみ	ime-quality:review-2d1572c1f920cd19efc5a8a0	everywhere
+quality-d0f704fe98878b27	ぼらんてぃあ	母ランティア	exact	外来語「ボランティア」を割った表記。人が確認。完全一致のみ	ime-quality:review-98183957d38339cae04c5ab8	everywhere
+quality-c4dcc447d37e141d	ぼらんてぃあ	簿ランティア	exact	外来語「ボランティア」を割った表記。人が確認。完全一致のみ	ime-quality:review-84e32c5d95a12df6dafee6c1	everywhere
+quality-9602f2bf0503a60d	ぼーなす	ぼー茄子	exact	外来語「ボーナス」を割った表記。人が確認。完全一致のみ	ime-quality:review-76de089094edcbad77a2e795	everywhere
+quality-889828a38d72dc24	ぼーなす	ぼー那須	exact	外来語「ボーナス」を割った表記。人が確認。完全一致のみ	ime-quality:review-6c3cd7a253467230b91c2688	everywhere
+quality-2586994331fa1cd0	ぽいんたー	歩インター	exact	外来語「ポインター」を割った表記。人が確認。完全一致のみ	ime-quality:review-111d75b94d0782ae8b116fc2	everywhere
+quality-eb157ba117c9b5ea	ぽいんたー	浦インター	exact	外来語「ポインター」を割った表記。人が確認。完全一致のみ	ime-quality:review-49ba878524a5b273ab4e54a8	everywhere
+quality-88dd717baa56986f	まいく	マイ区	exact	外来語「マイク」を割った表記。人が確認。完全一致のみ	ime-quality:review-50684d1157f323a82c5b77b1	everywhere
+quality-76e51aaafa3403c9	まっく	マッ区	exact	外来語「マック」を割った表記。人が確認。完全一致のみ	ime-quality:review-48a52ed119b5ff23cfa9b79c	everywhere
+quality-417ec79c5ea27722	むずかしいさんどいっち	難しい3度イッチ	exact	外来語「サンドイッチ」を割った表記。人が確認。完全一致のみ	ime-quality:review-3c2f50e2bc01a347b87a1ddc	everywhere
+quality-44f4af8198c3c298	めもりー	目モリー	exact	外来語「メモリー」を割った表記。人が確認。完全一致のみ	ime-quality:review-624e7489843dc84fca23d958	everywhere
+quality-cca0ef2acfeab8ca	めもりー	目森ー	exact	外来語「メモリー」を割った表記。人が確認。完全一致のみ	ime-quality:review-bfa29f2eb4b6abaf6d7c48d2	everywhere
+quality-6b3af1fca1251cf0	めもりー	眼モリー	exact	外来語「メモリー」を割った表記。人が確認。完全一致のみ	ime-quality:review-59c7dd3a49f42673732f0268	everywhere
+quality-e3561831b2b4e969	めもりー	芽モリー	exact	外来語「メモリー」を割った表記。人が確認。完全一致のみ	ime-quality:review-eb4c9838a4437d3a6fbf0094	everywhere
+quality-c5c218429827eb1e	らいしゅうでばっぐをて	来週でバッ具をて	exact	外来語「デバッグ」を割った表記。人が確認。完全一致のみ	ime-quality:review-e9eb1bf4761fb0e64e68eadf	everywhere
+quality-ae5e0464d433cc77	りぽじとりをへんこうするよてい	リポジト裏を変更する予定	exact	外来語「リポジトリ」を割った表記。人が確認。完全一致のみ	ime-quality:review-463d0a5f4fac83fe7cd9e24e	everywhere
+quality-4ac62965cbecf8c5	りぽじとりをへんこうするよてい	リポ時取りを変更する予定	exact	外来語「リポジトリ」を割った表記。人が確認。完全一致のみ	ime-quality:review-36e6979d45fb779853734e15	everywhere
+quality-3bc598acf0b39641	りりーす	リリー巣	exact	外来語「リリース」を割った表記。人が確認。完全一致のみ	ime-quality:review-2af850271d3d4d476ad37a8f	everywhere
+quality-559fa33a10c80724	りりーす	リリー酢	exact	外来語「リリース」を割った表記。人が確認。完全一致のみ	ime-quality:review-8c337a9f6258952d32f7c323	everywhere
+quality-508e86aa646b17e1	りりーす	利リース	exact	外来語「リリース」を割った表記。人が確認。完全一致のみ	ime-quality:review-e0edd16b24401ac70c74dd9a	everywhere
+quality-3eec79a5fee93d8d	りりーす	李リース	exact	外来語「リリース」を割った表記。人が確認。完全一致のみ	ime-quality:review-cc25a837823e103dd90feb99	everywhere
+quality-346e37d7fb8ae9fa	りりーす	理リース	exact	外来語「リリース」を割った表記。人が確認。完全一致のみ	ime-quality:review-22c13e58de50f7d59854670c	everywhere
+quality-0cc6adebd728af5b	りりーす	里リース	exact	外来語「リリース」を割った表記。人が確認。完全一致のみ	ime-quality:review-bbda205d599719760f6568b6	everywhere
+quality-3b78934565de58c7	りりーすけっか	理リース結果	exact	外来語「リリース」を割った表記。人が確認。完全一致のみ	ime-quality:review-88d54f7f05e058b946b4587e	everywhere
+quality-aa88ec75eb1f368f	りんく	リン区	exact	外来語「リンク」を割った表記。人が確認。完全一致のみ	ime-quality:review-75f5f353bb527c71cf6ef88b	everywhere
+quality-21346e0a2adb48e5	りんくを	リン区を	exact	外来語「リンク」を割った表記。人が確認。完全一致のみ	ime-quality:review-a107bb9f1f3c53d73096596a	everywhere
+quality-a856419c6486a74a	りんくをs	リン区をs	exact	外来語「リンク」を割った表記。人が確認。完全一致のみ	ime-quality:review-06d69b3968878fad308c32ec	everywhere
+quality-00364622efef2403	りんくをさくじょしますか	リン区を削除しますか	exact	外来語「リンク」を割った表記。人が確認。完全一致のみ	ime-quality:review-24a6fab0118d946eb74021da	everywhere
+quality-4f9a7f6ec0749dca	れびゅー	LESビュー	exact	外来語「レビュー」を割った表記。人が確認。完全一致のみ	ime-quality:review-0bac3a1463594c6c384c2204	everywhere
 """#
 }

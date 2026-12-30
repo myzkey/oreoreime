@@ -109,7 +109,7 @@ import Infrastructure
     @Test func theListIsTheReviewedTable() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let rows = try String(contentsOf: root.appendingPathComponent("Data/default-candidate-exclusions.tsv"), encoding: .utf8).split(separator: "\n").dropFirst()
-        #expect(DefaultCandidateExclusions.entries.map { [$0.id, $0.key.reading, $0.key.surface, $0.match == .exact ? "exact" : "contains", $0.reason, $0.source].joined(separator: "\t") } == rows.map(String.init))
+        #expect(DefaultCandidateExclusions.entries.map { [$0.id, $0.key.reading, $0.key.surface, $0.match == .exact ? "exact" : "contains", $0.reason, $0.source, $0.scope.rawValue].joined(separator: "\t") } == rows.map(String.init))
         #expect(Set(DefaultCandidateExclusions.entries.map(\.key)).count == rows.count)
     }
 

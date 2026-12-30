@@ -245,15 +245,15 @@ class ImportTests(Folder):
         store, terms = self.store(), {'license': 'MIT', 'origin': 'test'}
         current = lambda: [row[0] for row in store.db.execute('SELECT surface FROM current_records')]
         for surface in ('一', '二', '一'):
-            importers.import_file(store, 'exclusions', self.exclusions(('a', 'あ', surface, 'exact', 'r', 's')), **terms)
+            importers.import_file(store, 'exclusions', self.exclusions(('a', 'あ', surface, 'exact', 'r', 's', 'everywhere')), **terms)
             self.assertEqual(current(), [surface])
         self.assertEqual(store.counts()['source_records'], 2)
 
     def test_damaged_files_change_nothing(self):
         store, terms = self.store(), {'license': 'MIT', 'origin': 'test'}
-        good = ('a', 'あ', '亜', 'exact', 'r', 's')
-        files = [self.exclusions(good, good, name='twice.tsv'), self.exclusions(good, ('b', 'あ', '亜', 'some', 'r', 's'), name='match.tsv'),
-                 self.exclusions(good, ('b', 'あ'), name='short.tsv'), self.exclusions(good, ('b', 'あ', '"亜\n"', 'exact', 'r', 's'), name='break.tsv')]
+        good = ('a', 'あ', '亜', 'exact', 'r', 's', 'everywhere')
+        files = [self.exclusions(good, good, name='twice.tsv'), self.exclusions(good, ('b', 'あ', '亜', 'some', 'r', 's', 'everywhere'), name='match.tsv'),
+                 self.exclusions(good, ('b', 'あ'), name='short.tsv'), self.exclusions(good, ('b', 'あ', '"亜\n"', 'exact', 'r', 's', 'everywhere'), name='break.tsv')]
         for path in files:
             with self.assertRaises(RefusedData, msg=path.name):
                 importers.import_file(store, 'exclusions', path, **terms)
@@ -264,8 +264,16 @@ class ImportTests(Folder):
             with self.assertRaises(RefusedData, msg=content[:60]):
                 importers.import_file(store, 'positive', path, **terms)
         with self.assertRaises(RefusedData):
+            importers.import_file(store, 'exclusions', self.exclusions(good, ('b', 'い', '居', 'exact', 'r', 's', 'somewhere'), name='scope.tsv'), **terms)
+        with self.assertRaises(RefusedData):
             importers.import_file(store, 'exclusions', self.exclusions(good))
         self.assertEqual(store.counts()['sources'], 0)
+
+    def test_what_is_hidden_only_while_typing_is_not_known_as_wrong(self):
+        store = self.store()
+        importers.import_file(store, 'exclusions', self.exclusions(('a', 'あ', '亜', 'exact', 'r', 's', 'everywhere'), ('b', 'い', '居', 'exact', 'r', 's', 'suggestions')),
+                              license='MIT', origin='test')
+        self.assertEqual([tuple(row) for row in store.db.execute('SELECT reading,surface FROM current_records')], [('あ', '亜')])
 
 
 class ValidateTests(Folder):

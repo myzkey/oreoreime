@@ -93,6 +93,8 @@ public struct PolicySnapshot: Sendable {
     public var statistics: [CandidateKey: CandidateStatistics]
     public var contexts = PhraseContexts()
     public var useLearning: Bool
+    /// Right when asked for, but not offered while the user types.
+    public var typingOnly = DefaultCandidateExclusions.typingOnly
     public init(revision: UInt64 = 0, rules: [CandidateKey: CandidateRule] = [:], dictionary: [DictionaryEntry] = [],
                 statistics: [CandidateKey: CandidateStatistics] = [:], useLearning: Bool = true) {
         self.revision = revision; self.rules = rules; self.dictionary = dictionary
@@ -119,6 +121,14 @@ public struct PolicySnapshot: Sendable {
             }
             return dictionary.contains { $0.key == base }
         })
+    }
+    /// Right when asked for, but not offered while the user types. What the user
+    /// chose, registered or kept by a rule of their own is offered all the same.
+    public func hidesWhileTyping(_ key: CandidateKey) -> Bool {
+        guard typingOnly.contains(key), !isBlocked(key) else { return false }
+        if let rule = rules[key], rule.enabled ? rule.kind != .block && rule.kind != .demote : rule.kind == .block { return false }
+        if dictionary.contains(where: { $0.key == key }) { return false }
+        return !(useLearning && (statistics[key]?.positiveCount ?? 0) > 0)
     }
 }
 

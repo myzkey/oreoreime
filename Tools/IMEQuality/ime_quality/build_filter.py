@@ -23,6 +23,8 @@ MARK = 'ime-quality:'
 #: Spellings that the tests of the app expect, whatever the database knows.
 FIXTURES = ('quality-corpus.json', 'context-regression.json', 'native-scenarios-development.json', 'native-scenarios-validation.json', 'anthy-corpus-1.json',
             'suggestion-positive-v1.json', 'suggestion-accepted-variants-v1.json')
+#: What a label says, and where: the scope of the row that it becomes.
+WHERE = {('invalid', 'everywhere'): 'everywhere', ('invalid', 'suggestions'): 'suggestions', ('low_quality', 'suggestions'): 'suggestions'}
 _WHY = {'split-loanword': '外来語「{word}」を割った表記', 'split-loanword-into-words': '外来語「{word}」を別の語に割った表記', 'number-changed': '打った数が変わる表記', 'mixed-kana': '「{word}」のかなが混ざった表記'}
 
 
@@ -64,13 +66,13 @@ def protected(labels: dict[str, list[dict[str, object]]]) -> dict[tuple[str, str
     return found
 
 
-def _row(label: dict[str, object]) -> dict[str, str]:
+def _row(label: dict[str, object], scope: str) -> dict[str, str]:
     proposal, review = label['proposal'], label['review']
     why = str(review['reason'])
     if proposal and why.startswith('as proposed: ') and proposal['reason'] in _WHY:
         why = _WHY[proposal['reason']].format_map({'word': proposal['evidence'].get('word', '')})
     return {'id': 'quality-' + digest([label['reading'], label['surface']])[:16], 'reading': str(label['reading']), 'surface': str(label['surface']), 'match': 'exact',
-            'reason': f'{why}。人が確認。完全一致のみ', 'source': MARK + str(review['id'])}
+            'reason': f'{why}。人が確認。完全一致のみ' + ('。入力中の候補だけ' if scope == 'suggestions' else ''), 'source': MARK + str(review['id']), 'scope': scope}
 
 
 def plan(labels: dict[str, list[dict[str, object]]], store: Store | None, table: Path) -> Plan:
@@ -87,15 +89,16 @@ def plan(labels: dict[str, list[dict[str, object]]], store: Store | None, table:
         else:
             keep.append(row)
     stay = protected(labels)
-    rules = [(row['reading'], row['surface'], row['match']) for row in keep]
+    rules = [(row['reading'], row['surface'], row['match'], row['scope']) for row in keep]
     passed: Counter[str] = Counter()
     added = []
     for name in FILES[:-1]:
         for label in labels[name]:
             key = (str(label['reading']), str(label['surface']))
-            if label['label'] != 'invalid':
+            scope = WHERE.get((label['label'], label['scope']))
+            if label['label'] not in ('invalid', 'low_quality') or label['label'] == 'low_quality' and label['scope'] is None:
                 passed['another_label'] += 1
-            elif label['scope'] != 'everywhere':
+            elif scope is None:
                 passed['scope_undecided' if label['scope'] is None else 'narrower_scope'] += 1
             elif label['split'] == 'holdout':
                 passed['held_out'] += 1
@@ -103,10 +106,10 @@ def plan(labels: dict[str, list[dict[str, object]]], store: Store | None, table:
                 raise RefusedData(f'{key[0]} → {key[1]}: approved as invalid, but {stay[key]}')
             elif key[0] == normalized_reading(key[1]):
                 raise RefusedData(f'{key[0]} → {key[1]}: only the reading itself, which always has to stay')
-            elif any(excluded(rule, *key) for rule in rules):
+            elif any(excluded(rule[:3], *key) and (rule[3] == 'everywhere' or scope == 'suggestions') for rule in rules):
                 passed['excluded_already'] += 1
             else:
-                added.append(_row(label))
+                added.append(_row(label, scope))
     # Those written by hand stay where they are, word for word.
     mine = sorted([*(row for row in keep if row['source'].startswith(MARK)), *added], key=lambda row: (row['reading'], row['surface']))
     final = [*(row for row in keep if not row['source'].startswith(MARK)), *mine]
@@ -135,7 +138,7 @@ def _taken_back(store: Store, row: dict[str, str]) -> bool:
     if not store.db.execute('SELECT 1 FROM reviews WHERE id=?', (row['source'].removeprefix(MARK),)).fetchone():
         return False
     now = store.db.execute('SELECT label,scope FROM approved_labels WHERE key_reading=? AND key_surface=?', (row['reading'], row['surface'])).fetchone()
-    return now is None or tuple(now) != ('invalid', 'everywhere')
+    return now is None or WHERE.get(tuple(now)) != row['scope']
 
 
 def labels_of(store: Store) -> dict[str, list[dict[str, object]]]:

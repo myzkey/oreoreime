@@ -16,7 +16,7 @@ KINDS = ('exclusions', 'positive', 'variants')
 REPOSITORY = (('exclusions', 'Data/default-candidate-exclusions.tsv'),
               ('positive', 'Tests/Fixtures/suggestion-positive-v1.json'),
               ('variants', 'Tests/Fixtures/suggestion-accepted-variants-v1.json'))
-_COLUMNS = ['id', 'reading', 'surface', 'match', 'reason', 'source']
+_COLUMNS = ['id', 'reading', 'surface', 'match', 'reason', 'source', 'scope']
 #: Set aside until someone decides; neither right nor wrong.
 _HELD = 'deferred-do-not-delete'
 
@@ -47,6 +47,10 @@ def _exclusions(data: bytes) -> list[dict[str, object]]:
             raise RefusedData(f'line {line}: {len(row)} columns')
         item = {name: text(value, f'line {line}, {name}') for name, value in zip(_COLUMNS, row)}
         choice(item['match'], f'line {line}, match', ('exact', 'contains'))
+        # Right when asked for, so neither right nor wrong here: the review that
+        # led to it says so already.
+        if choice(item['scope'], f'line {line}, scope', ('everywhere', 'suggestions')) == 'suggestions':
+            continue
         result.append({'record': item['id'], 'item': 0, 'kind': 'excluded', 'category': 'default-exclusion', 'reading': item['reading'],
                        'surface': item['surface'], 'match': item['match'], 'original': '\t'.join(row)})
     return result
