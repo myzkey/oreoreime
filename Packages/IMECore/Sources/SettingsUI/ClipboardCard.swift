@@ -1,0 +1,46 @@
+import SwiftUI
+import AppKit
+import Domain
+import SettingsFeature
+
+struct ClipboardCard: View {
+    @ObservedObject var clipboard: ClipboardModel
+    @AppStorage(ClipboardHistory.hidesPreviewKey) private var hidesPreview = false
+    var body: some View {
+        SettingsCard(title: "コピーした内容") {
+            Text("ひらがな入力で「;cp」と打つと、今コピーしている文字を入れられます。定型文に「{{clipboard}}」と書くと、呼び出したときにその位置へ入ります。「{{clipboard:select}}」なら、履歴から選んで入れます。")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Divider()
+            SettingsToggleRow(title: "コピーの履歴を使う", detail: "オンの間にコピーした文字を、新しい順に\(ClipboardHistory.maximumCount)件、24時間まで覚えます。メモリだけに置き、オフにするかOreoreIMEが終わると消えます。",
+                identifier: "settings.clipboard.enabled", value: Binding(get: { clipboard.collects }, set: { clipboard.setCollects($0) }))
+            Text("機密の印が付いたコピー、パスワード欄やプライベート入力中のコピーは覚えません。印のないパスワードは見分けられません。")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if clipboard.collects, !clipboard.readsFreely {
+                Label("今は履歴を集められません。「;cp」を一度使ってから、システム設定の「プライバシーとセキュリティ」で、OreoreIMEのペーストを「許可」にしてください。", systemImage: "exclamationmark.triangle")
+                    .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("settings.clipboard.blocked")
+            }
+            SettingsToggleRow(title: "候補に中身を出さない", detail: "画面を見られる場所では、文字数とコピーした時刻だけを出します。", identifier: "settings.clipboard.hides", value: $hidesPreview)
+            if !clipboard.history.items.isEmpty {
+                Divider()
+                HStack {
+                    Text("履歴（\(clipboard.history.items.count)件）").font(.callout.weight(.semibold))
+                    Spacer()
+                    Button("すべて消す", role: .destructive) { clipboard.clear() }.accessibilityIdentifier("settings.clipboard.clear")
+                }
+                ScrollView {
+                    LazyVStack(spacing: 8) {
+                        ForEach(Array(clipboard.history.items.enumerated()), id: \.element.id) { index, item in
+                            HStack {
+                                Text(hidesPreview ? "\(item.text.count)文字" : Snippet(name: "", text: item.text).preview(40)).lineLimit(1)
+                                Spacer()
+                                Text(item.age(at: Date())).font(.caption).foregroundStyle(.secondary)
+                                Button(role: .destructive) { clipboard.remove(item.id) } label: { Image(systemName: "trash") }
+                                    .buttonStyle(.borderless).help("履歴から消す").accessibilityLabel("\(index + 1)件目を消す").accessibilityIdentifier("settings.clipboard.remove.\(index)")
+                            }
+                        }
+                    }
+                }.frame(maxHeight: 180)
+            }
+        }
+    }
+}

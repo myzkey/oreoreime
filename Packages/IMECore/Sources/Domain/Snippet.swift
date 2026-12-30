@@ -27,8 +27,10 @@ public struct SnippetLibrary: Codable, Equatable, Sendable {
     public static let maximumCount = 100, maximumText = 10_000, maximumTotal = 200_000
     /// Lists every snippet, and looks through them with what follows it.
     public static let listCommand = "sn"
-    /// Kept for the clipboard, so that nobody's own command changes its meaning.
-    static let reserved: Set<String> = [listCommand, "cp"]
+    /// Lists what was copied.
+    public static let clipboardCommand = "cp"
+    /// Nobody's own command changes the meaning of these.
+    static let reserved: Set<String> = [listCommand, clipboardCommand]
     public private(set) var version = 1
     public private(set) var snippets: [Snippet]
     public init() { snippets = [] }
@@ -77,6 +79,7 @@ public struct SnippetLibrary: Codable, Equatable, Sendable {
     /// The snippets meant by what follows the semicolon, or nil when it is not a
     /// command at all. `kana` spells keys, for finding a Japanese name by its sound.
     public func matches(_ typed: String, kana: (String) -> String?) -> [Snippet]? {
+        guard !snippets.isEmpty else { return nil }
         let typed = typed.lowercased()
         guard !typed.isEmpty else { return snippets }
         var found = snippets.filter { $0.command.hasPrefix(typed) }.sorted { ($0.command.count, $0.command) < ($1.command.count, $1.command) }

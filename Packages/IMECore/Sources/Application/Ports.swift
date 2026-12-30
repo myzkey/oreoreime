@@ -138,3 +138,16 @@ public extension SettingsStore {
         try await setLearning(enabled: enabled, applications: applications, everywhere: false, useSaved: useSaved)
     }
 }
+
+/// The copied text that is there now comes first in `items`.
+public struct ClipboardResult: Equatable, Sendable {
+    public let current: ClipboardContent
+    public let items: [ClipboardItem]
+    public init(current: ClipboardContent, items: [ClipboardItem]) { self.current = current; self.items = items }
+}
+/// Asked only when the user calls for it. The system may ask the user first, so
+/// the answer can take any time.
+@MainActor public protocol ClipboardReading: AnyObject {
+    func read() async -> ClipboardResult
+    var hidesPreview: Bool { get }
+}
