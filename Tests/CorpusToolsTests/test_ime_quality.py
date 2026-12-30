@@ -39,7 +39,7 @@ class Folder(unittest.TestCase):
     def filled(self):
         store = self.store()
         source, _ = store.add_source('made-up', 'x', kind='synthetic', license='MIT', origin='test', publishable=True)
-        store.add_inputs(source, [{'id': 'i1', 'reading': 'でーた', 'category': 'loanword', 'family': 'f', 'seed': 42}])
+        store.add_inputs(source, [{'id': 'i1', 'reading': 'でーた', 'category': 'loanword', 'family': 'f', 'seed': 42, 'split': 'train'}])
         store.start_run('r1', PRINTS, seed=42)
         return store
 
@@ -125,7 +125,7 @@ class StoreTests(Folder):
         with self.assertRaises(sqlite3.IntegrityError):
             store.add_retrieval('r1', 'unknown', 'ranked', 'suggestion', 30, candidates=candidates('データ'))
         with self.assertRaises(RefusedData):
-            store.add_inputs(1, [{'id': 'i2', 'reading': 'あ', 'category': 'c', 'family': 'f'}, {'id': 'i1', 'reading': 'い', 'category': 'c', 'family': 'f'}])
+            store.add_inputs(1, [{'id': 'i2', 'reading': 'あ', 'category': 'c', 'family': 'f', 'split': 'train'}, {'id': 'i1', 'reading': 'い', 'category': 'c', 'family': 'f', 'split': 'train'}])
         self.assertEqual((store.counts()['retrievals'], store.counts()['inputs']), (0, 1))
 
     def test_a_proposal_is_not_a_decision_and_decisions_are_kept(self):

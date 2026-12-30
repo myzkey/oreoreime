@@ -13,6 +13,7 @@ NEGATIVE = ('invalid', 'low_quality')
 # As in Tools/QualityProbe/Observation/Messages.swift.
 STAGES = ('decoder', 'ranked', 'presented', 'corrected')
 MODES = ('diagnostic', 'suggestion', 'conversion', 'handover')
+SPLITS = ('train', 'development', 'holdout')
 STATUSES = ('ok', 'empty', 'error')
 DECISIONS = ('approved', 'rejected', 'withdrawn')
 FINGERPRINTS = ('engine', 'model', 'dictionary', 'profile', 'commit', 'input', 'config')

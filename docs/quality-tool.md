@@ -2,7 +2,7 @@
 
 候補の品質を測り、不自然な候補を集めて直すための、開発者用のコマンドです。Pythonの標準ライブラリだけで動きます。アプリには入りません。
 
-今あるのは、データベースと、[変換の途中の観測](quality-probe.md)です。入力の生成、候補の収集、分類、レビュー、評価は、[#59](https://github.com/myzkey/oreoreime/issues/59)の順に足していきます。
+今あるのは、データベース、入力の生成、[変換の途中の観測](quality-probe.md)です。候補の収集、分類、レビュー、評価は、[#59](https://github.com/myzkey/oreoreime/issues/59)の順に足していきます。
 
 ## 使い方
 
@@ -19,6 +19,30 @@ Tools/IMEQuality/ime-quality schema                # 表の定義
 ```
 
 どのコマンドでも`--database`、`--config`、`--json`が使えます。設定ファイルはJSONで、今は`{"database": "…"}`だけを書けます。終了コードは`--help`にあります。
+
+## 入力を作る
+
+```sh
+Tools/IMEQuality/ime-quality generate --count 1000 --seed 42 --include-prefixes   # 小さな確認用
+Tools/IMEQuality/ime-quality generate --count 10000 --seed 42 --include-prefixes --output build/quality/inputs-10000.jsonl
+Tools/IMEQuality/ime-quality import inputs build/quality/inputs.jsonl
+```
+
+- `Tools/IMEQuality/vocabulary.tsv`の、このプロジェクトのために書いた語を組み合わせます。既存の正例と許容表記も使います。保留中の表記は答えに入れません。
+- 種類は、一般語、外来語、IT・業務用語、固有の英字名、地名と人名、同音異義、会話、複合語、文、打ち間違い、数・日付・計算、記号です。内訳は`….manifest.json`に残ります。
+- `--include-prefixes`を付けると、3割が入力の途中になります。途中のものには答えを付けません。かなになっていない英字は`unfinished`に分けます。
+- `accepted`は「正しいとわかっている表記」です。ここにない候補が誤りとは限りません。打ち間違いでは、打とうとした語が入ります。
+- 機械的に組み合わせるので、不自然な文もあります。日本語としての自然さを測る材料には向きません。
+- 同じ版・`--seed`・`--count`なら、いつも同じ内容です。確認用の1,000件は`Tests/Fixtures/quality-inputs-smoke.manifest.json`と比べてテストします。
+- 取り込むときは、もう一度作って1文字ずつ比べます。書き足したファイルは断ります。
+
+### 学習・開発・holdout
+
+語のまとまり（表記ゆれ、同じ読み、ほかの語を含む語）ごとに、`train`、`development`、`holdout`のどれかに分けます。文は、同じ側の語だけで作ります。`--seed`を変えても、語の属する側は変わりません。
+
+**`holdout`は最後の比較にだけ使います。** 分類、除外リスト選び、学習には使いません。今の除外リストは既存の正例を見ながら選んだので、それに関わる語はすべて`train`です。
+
+作った後に、同じ読み・表記・語・途中の入力が2つの側にまたがっていないかを別に調べ、見つかれば出力しません。3文字未満の短い語が、たまたまほかの読みに含まれる場合は調べません。
 
 ## 使ってよいデータ
 

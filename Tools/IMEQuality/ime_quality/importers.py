@@ -7,8 +7,9 @@ import json
 from pathlib import Path
 
 from .errors import RefusedData
+from . import generate
 from .model import MAX_RECORDS, choice, digest, text
-from .paths import ROOT, read_limited, readable
+from .paths import ROOT, read_limited, readable, writable
 from .store import Store
 
 KINDS = ('exclusions', 'positive', 'variants')
@@ -95,6 +96,41 @@ def import_file(store: Store, kind: str, path: Path, *, license: str | None = No
     except RefusedData as error:
         raise RefusedData(f'{name}: {error}') from error
     return {'name': name, 'records': len(rows), 'added': len(rows) if added else 0}
+
+
+def manifest_of(path: Path) -> Path:
+    return path.with_name(path.name + '.manifest.json')
+
+
+def write_inputs(path: Path, records: list[dict[str, object]], manifest: dict[str, object]) -> None:
+    path, beside = writable(path, new=True), writable(manifest_of(path), new=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(generate.encode(records))
+    beside.write_text(json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + '\n')
+
+
+def import_inputs(store: Store, path: Path) -> dict[str, object]:
+    """Only what this version of the generator makes: it is made again and compared,
+    so that nothing else, such as what somebody typed, gets in by mistake."""
+    data = read_limited(path)
+    try:
+        manifest = json.loads(read_limited(manifest_of(Path(path)), 1 << 20), object_pairs_hook=_unique)
+        records, expected = generate.generate(manifest['count'], manifest['seed'], manifest['include_prefixes'])
+    except (ValueError, RecursionError, KeyError, TypeError) as error:
+        raise RefusedData(f'{path}: its manifest is damaged') from error
+    if expected != manifest or generate.encode(records) != data:
+        raise RefusedData(f'{path}: not what the generator makes now; generate it again')
+    name = f'inputs/{generate.VERSION}/{manifest["seed"]}/{manifest["count"]}' + ('/prefixes' if manifest['include_prefixes'] else '')
+    fields = ('id', 'reading', 'category', 'family', 'mode', 'typed_keys', 'seed', 'unfinished', 'prefix_of', 'split', 'roots')
+    with store.transaction():
+        store.add_manifest('inputs', manifest)
+        source, added = store.add_source(name, digest(data), kind='synthetic', license=str(manifest['license']), origin=str(manifest['origin']), publishable=True)
+        count = store.add_inputs(source, ({field: record[field] for field in fields} for record in records))
+        if added:
+            for record in records:
+                for index, surface in enumerate(record['accepted']):
+                    store.add_record(source, record['id'], index, kind='accepted', category=record['category'], reading=record['reading'], surface=surface, original=json.dumps(record, ensure_ascii=False))
+    return {'name': name, 'records': len(records), 'added': count}
 
 
 def import_repository(store: Store) -> list[dict[str, object]]:
