@@ -1,0 +1,24 @@
+name: Dependency audit
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths: ['**/Cargo.lock', '**/requirements.txt', 'Package.resolved', 'Configuration/audit-exceptions.json', 'Scripts/supply-chain.py', '.github/workflows/**']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.14'
+      - name: Check what is pinned
+        run: Scripts/supply-chain.py check
+      - name: Look for known vulnerabilities
+        run: Scripts/supply-chain.py audit

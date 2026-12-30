@@ -4,6 +4,13 @@ cd "${0:A:h:h}"
 python3 Scripts/generate-default-exclusions.py --check
 cargo build --locked --release --manifest-path Packages/CorpusIME/Cargo.toml
 python3 Scripts/configure-engine.py "$@"
+python3 Scripts/supply-chain.py check
+task_sbom_flags=()
+if (( ${@[(I)--lattice]} )); then task_sbom_flags+=(--lattice)
+elif ! python3 Scripts/supply-chain.py assets; then
+    if [[ "${RELEASE_BUILD:-0}" == "1" ]]; then print -u2 'Release builds use only the recorded dictionaries and models'; exit 1; fi
+    print -u2 'Continuing with other dictionaries or models than recorded'
+fi
 swift build -c release --product OreoreIME
 task_bin_dir=$(swift build -c release --show-bin-path)
 task_app="$PWD/build/OreoreIME.app"
@@ -37,6 +44,7 @@ PYCONFIG
 codesign --force --sign "${SIGNING_IDENTITY:--}" "$task_app/Contents/Resources/Engine/oreoreime-corpus"
 python3 Scripts/collect-licenses.py
 ditto Licenses "$task_app/Contents/Resources/Licenses"
+python3 Scripts/supply-chain.py sbom "$task_app/Contents/Resources/SBOM.cdx.json" "${task_sbom_flags[@]}"
 swift Scripts/make-icon.swift "$task_app/Contents/Resources/InputSource.png"
 plutil -lint "$task_app/Contents/Info.plist"
 task_sign_flags=()
