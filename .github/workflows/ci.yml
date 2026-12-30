@@ -60,9 +60,8 @@ jobs:
       - if: needs.changes.outputs.only-site != 'true'
         name: Check update signing with throwaway keys
         run: python3 Scripts/test-update-packaging.py
-      - if: needs.changes.outputs.only-site != 'true'
+      - if: always() && needs.changes.outputs.only-site != 'true'
         name: Upload source test reports
-        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: source-test-reports-${{ matrix.os }}
