@@ -114,11 +114,7 @@ public struct Backup: Sendable {
     }
 
     public static func read(_ url: URL) throws -> Backup {
-        let access = url.startAccessingSecurityScopedResource()
-        defer { if access { url.stopAccessingSecurityScopedResource() } }
-        let file = try FileHandle(forReadingFrom: url)
-        defer { try? file.close() }
-        return try Backup(try file.read(upToCount: maximumBytes + 1) ?? Data())
+        try Backup(SelectedFile.read(url, limit: maximumBytes))
     }
 
     public init(_ data: Data) throws {
