@@ -50,8 +50,9 @@ public struct ConversionService: Sendable {
         var seen = Set<String>()
         return (own + known).filter { seen.insert($0).inserted }
     }
-    /// `typed` are the keys behind the reading, offered as they are.
-    public func convert(_ reading: String, typed: String? = nil) async throws -> ConversionResult {
+    /// `typed` are the keys behind the reading, offered as they are, and `previous`
+    /// is the phrase that it follows.
+    public func convert(_ reading: String, typed: String? = nil, after previous: String? = nil) async throws -> ConversionResult {
         let normalized = try CandidateKey(reading: reading, surface: reading).reading
         let snapshot = try await policy()
         // Personal confirmations remain useful when a replacement engine no
@@ -83,7 +84,7 @@ public struct ConversionService: Sendable {
                 Candidate(key: $0.key, span: TextSpan(count: normalized.count), engineRank: 100, isDictionary: true)
             }
             pool += remembered
-            let ranked = RankingPolicy.rank(pool, snapshot: snapshot)
+            let ranked = RankingPolicy.rank(pool, snapshot: snapshot, after: previous)
             if ranked.count >= 9 || limit == 100 {
                 var shown = Self.offering(faces, at: Kaomoji.place(for: normalized), in: ranked, snapshot: snapshot)
                 if !english.isEmpty {

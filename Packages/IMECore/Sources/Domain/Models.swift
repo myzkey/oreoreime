@@ -85,6 +85,7 @@ public struct PolicySnapshot: Sendable {
     public var rules: [CandidateKey: CandidateRule]
     public var dictionary: [DictionaryEntry]
     public var statistics: [CandidateKey: CandidateStatistics]
+    public var contexts = PhraseContexts()
     public var useLearning: Bool
     public init(revision: UInt64 = 0, rules: [CandidateKey: CandidateRule] = [:], dictionary: [DictionaryEntry] = [],
                 statistics: [CandidateKey: CandidateStatistics] = [:], useLearning: Bool = true) {
@@ -116,7 +117,7 @@ public struct PolicySnapshot: Sendable {
 }
 
 public enum RankingPolicy {
-    public static func rank(_ candidates: [Candidate], snapshot: PolicySnapshot) -> [Candidate] {
+    public static func rank(_ candidates: [Candidate], snapshot: PolicySnapshot, after previous: String? = nil) -> [Candidate] {
         var unique: [Candidate.ID: Candidate] = [:]
         for candidate in candidates where !snapshot.isBlocked(candidate.key) {
             if let existing = unique[candidate.id] {
@@ -137,10 +138,12 @@ public enum RankingPolicy {
             // A repeatedly confirmed spelling can outrank the engine even if
             // it was originally far below the head or restored from history.
             let base = (stat?.positiveCount ?? 0) > 0 && !c.isDictionary ? 0.9 : engineBase
-            return (rule?.kind == .pin, base + learned + manual)
+            let context = snapshot.useLearning ? snapshot.contexts.bonus(c, after: previous) : 0
+            return (rule?.kind == .pin, base + learned + context + manual)
         }
+        let scores = unique.mapValues(score)
         return unique.values.sorted {
-            let a = score($0), b = score($1)
+            let a = scores[$0.id]!, b = scores[$1.id]!
             if a.0 != b.0 { return a.0 }
             if a.1 != b.1 { return a.1 > b.1 }
             if snapshot.useLearning {
