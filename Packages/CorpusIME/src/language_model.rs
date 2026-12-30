@@ -109,9 +109,11 @@ mod tests {
         // Keys have to rise.
         let rows = bytes.len() - 24;
         bytes[rows..].rotate_left(12);
-        std::fs::write(&path, &bytes[..rows + 24]).unwrap();
-        assert!(LanguageModel::open(&path).is_err());
-        std::fs::remove_file(&path).unwrap();
+        // Beside the first file: Windows lets nobody change one that is mapped.
+        let broken = path.with_extension("broken");
+        std::fs::write(&broken, &bytes[..rows + 24]).unwrap();
+        assert!(LanguageModel::open(&broken).is_err());
+        std::fs::remove_file(&broken).unwrap();
         let costs = model.costs("あ");
         let b = -(0.4f64).ln();
         assert!((costs[0] - (3.0 + 2.0 * b)).abs() < 1e-8);
@@ -121,5 +123,7 @@ mod tests {
         assert!((a + model.next(h, 0) - costs[1]).abs() < 1e-8);
         let (h, b) = model.advance(h, "😀");
         assert!((a + b + model.next(h, 0) - model.costs("あ😀")[1]).abs() < 1e-8);
+        drop(model);
+        std::fs::remove_file(&path).unwrap();
     }
 }
