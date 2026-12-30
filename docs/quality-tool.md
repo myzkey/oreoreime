@@ -236,6 +236,20 @@ Tools/IMEQuality/ime-quality report build/quality/measurement-….json.gz --base
 
 基準は`build/quality/baselines/`に置かれます。`baseline`でしか作れず、同じ名前には上書きできません。環境変数`CI`があるとき、失敗した入力が残る測定、途中で止めた収集からは作れません。測定ファイルは、書いた後に変わっていれば読みません。
 
+## 表示される不正な候補を見積もる
+
+評価に使う負例は、アプリの除外リストと同じです。そのため、表示された候補は、それで判定すると不正なものが必ず0件になります。除外リストに入っていない不正な候補が、どれだけ表示されているかを見積もるには、まだ判定されていない候補を無作為に選び、人が判定します。
+
+```sh
+Tools/IMEQuality/ime-quality sample MEASUREMENT --output build/quality/evaluation-labels/v1-conversion.tsv
+# labelの列に valid、invalid、unsure のどれかを書く。空の行は判定していないものとして扱う
+Tools/IMEQuality/ime-quality estimate MEASUREMENT --labels build/quality/evaluation-labels/v1-conversion.tsv
+```
+
+`sample`は、表示された先頭8件のうち判定されていない場所から、どの場所も同じ確率で選びます。同じ候補は1回だけ出します（既定は300件）。`estimate`は、既知の不正な候補に、標本で見つかった不正の割合を判定されていない場所の数に掛けたものを足し、Invalid@8の推定値とその95%の範囲（Wilsonの方法）を出します。`unsure`は割合の計算から外し、件数だけを示します。
+
+この判定は測るためだけに使います。`build/quality/evaluation-labels/`のファイルは、除外リストを作る処理（`build-filter`、`export`、`review`、`import`）のどれも読みません。ここで不正と分かった候補を除外したいときは、通常の手順で別に確認します。そうしないと、測ったものを消すことになり、また見積もりが0に近づいてしまいます。
+
 ## 変更のたびに調べること
 
 | 何を | どこで | 何が分かるか |
