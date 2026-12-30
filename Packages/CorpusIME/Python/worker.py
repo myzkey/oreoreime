@@ -212,6 +212,10 @@ def main():
         if json.loads((directory / 'manifest.json').read_text())['external_engine_assets_used'] is not False:
             raise ValueError('Independent morphology dictionary required')
         orthography = Orthography(directory, config['orthography_mode'])
+    doubts = None
+    if config.get('validity'):
+        from validity import Validity
+        doubts = Validity(config['validity'])
     cache = OrderedDict()
     worker = subprocess.Popen([str(args.worker), *options, '--trace'], stdin=subprocess.PIPE,
                               stdout=subprocess.PIPE, stderr=sys.stderr, text=True, bufsize=1)
@@ -256,6 +260,8 @@ def main():
             check()
             result = ranked(alternatives, costs, active, key, orthography, config['orthography_temperature'],
                             None if payload.get('symbolCandidates') else config.get('consensus'))
+            if doubts is not None:
+                result = doubts.reorder(result, key)
             result = order_names(result, payload.get('nameSpellings', []))
             result = everyday_first(result, payload.get('everydaySpelling'))
             result = merge_symbols(result, key, payload.get('symbolCandidates', []), payload.get('symbolWordPriority', 0))
