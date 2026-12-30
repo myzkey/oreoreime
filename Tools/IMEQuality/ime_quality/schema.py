@@ -61,7 +61,9 @@ CREATE INDEX observations_key ON observations(key_reading, key_surface);
 CREATE TABLE proposals(
     id TEXT PRIMARY KEY, key_reading TEXT NOT NULL, key_surface TEXT NOT NULL,
     label TEXT NOT NULL CHECK(label IN ('valid','valid_variant','invalid','low_quality','context_dependent','unknown')),
-    proposer TEXT NOT NULL, proposer_version TEXT NOT NULL, reason TEXT NOT NULL, confidence REAL CHECK(confidence BETWEEN 0 AND 1),
+    proposer TEXT NOT NULL, proposer_version TEXT NOT NULL,
+    reason TEXT NOT NULL, -- One word; what it rests on is in `evidence`, and where the candidate came from in `origins`.
+    evidence TEXT NOT NULL CHECK(json_valid(evidence)), origins TEXT NOT NULL, confidence REAL CHECK(confidence BETWEEN 0 AND 1),
     created TEXT NOT NULL) STRICT;
 CREATE INDEX proposals_key ON proposals(key_reading, key_surface);
 
@@ -76,6 +78,9 @@ CREATE INDEX reviews_key ON reviews(key_reading, key_surface);
 CREATE TRIGGER reviews_stay_as_they_are BEFORE UPDATE ON reviews BEGIN SELECT RAISE(ABORT, 'reviews are only added to'); END;
 CREATE TRIGGER reviews_are_kept BEFORE DELETE ON reviews BEGIN SELECT RAISE(ABORT, 'reviews are only added to'); END;
 
+-- Older proposals stay; the newest of each proposer counts.
+CREATE VIEW current_proposals AS
+    SELECT * FROM proposals AS newest WHERE rowid=(SELECT max(rowid) FROM proposals WHERE key_reading=newest.key_reading AND key_surface=newest.key_surface AND proposer=newest.proposer);
 CREATE VIEW approved_labels AS
     SELECT key_reading, key_surface, label, reviewer, reason, created FROM reviews AS newest
     WHERE decision='approved' AND sequence=(SELECT max(sequence) FROM reviews WHERE key_reading=newest.key_reading AND key_surface=newest.key_surface AND decision<>'rejected');

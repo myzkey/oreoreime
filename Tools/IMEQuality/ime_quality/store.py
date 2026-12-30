@@ -313,12 +313,12 @@ class Store:
 
     # Labels -------------------------------------------------------------
 
-    def add_proposal(self, reading: str, surface: str, label: str, *, proposer: str, version: str, reason: str, confidence: float | None = None) -> str:
+    def add_proposal(self, reading: str, surface: str, label: str, *, proposer: str, version: str, reason: str, evidence: dict[str, object] | None = None, origins: str = '', confidence: float | None = None) -> str:
         key = candidate_key(reading, surface)
         if confidence is not None and (isinstance(confidence, bool) or not isinstance(confidence, (int, float)) or not 0 <= confidence <= 1):
             raise RefusedData('confidence: not from 0 to 1')
         row = {'key_reading': key[0], 'key_surface': key[1], 'label': choice(label, 'label', LABELS), 'proposer': text(proposer, 'proposer'),
-               'proposer_version': text(version, 'version'), 'reason': text(reason, 'reason'), 'confidence': confidence}
+               'proposer_version': text(version, 'version'), 'reason': text(reason, 'reason'), 'evidence': canonical(evidence or {}), 'origins': text(origins, 'origins', empty=True), 'confidence': confidence}
         identity = digest(row)
         with self.transaction():
             self._add('proposals', 'id', {'id': identity, **row, 'created': _now()}, ('created',))

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import signal
 from pathlib import Path
@@ -9,9 +10,10 @@ import sqlite3
 import sys
 
 from .errors import QualityError, RefusedData
-from . import collect, fingerprints, generate
+from . import classify, collect, fingerprints, generate
 from .importers import KINDS, import_file, import_inputs, import_repository, manifest_of, write_inputs
-from .model import MODES, SPLITS, STAGES, digest
+from .lexicon import Lexicon, configured
+from .model import LABELS, MODES, SPLITS, STAGES, digest
 from .paths import DEFAULT_DATABASE, read_limited
 from .probe import Probe
 from .schema import MIGRATIONS
@@ -159,6 +161,31 @@ def _runs(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
     return {'runs': runs}, '\n'.join(f'{row["id"]}  {row["created"]}  {row["status"]:10}{row["inputs"]:>7} inputs' for row in runs) or 'No runs yet'
 
 
+def _run(store: Store, name: str | None) -> str:
+    row = store.db.execute('SELECT id FROM runs WHERE id=coalesce(?,id) ORDER BY rowid DESC LIMIT 1', (name,)).fetchone()
+    if row is None:
+        raise RefusedData(f'run {name}: unknown' if name else 'no run yet; use collect first')
+    return row['id']
+
+
+def _classify(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
+    path = configured()
+    lexicon = Lexicon.open(path)
+    with contextlib.closing(lexicon), Store.open(arguments.database) as store:
+        result = classify.classify(store, _run(store, arguments.run), lexicon, fingerprints._file(path))
+    lines = [f'{result["run"]} ({result["status"]}), rules {result["version"]}: {result["added"]} proposals added, {result["known"]} known, {result["reviewed"]} decided by people, {result["held_out"]} held out',
+             f'  {"":18}{"":27}{"candidates":>11}{"presented":>11}{"1-8":>7}']
+    lines += [f'  {row["label"]:18}{row["reason"]:27}{row["candidates"]:>11}{row["presented"]:>11}{row["first_page"] or 0:>7}' for row in result['proposals']]
+    return result, '\n'.join([*lines, 'Only proposals: no label and no exclusion was changed'])
+
+
+def _proposals(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
+    with Store.open(arguments.database, reading=True) as store:
+        run = _run(store, arguments.run)
+        rows = classify.queue(store, run, label=arguments.label, reason=arguments.reason, limit=arguments.limit)
+    return {'run': run, 'proposals': rows}, '\n'.join(f'{row["rank"] or "-":>3} {row["inputs"]:>4}  {row["label"]:18}{row["reason"]:27}{row["reading"]} → {row["surface"]}  {row["evidence"]}' for row in rows) or 'Nothing to look at'
+
+
 def _probe(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
     with Probe() as probe:
         greeting = probe.greeting
@@ -220,6 +247,14 @@ def parser() -> argparse.ArgumentParser:
     item.add_argument('--retries', type=int, default=2, help='for each input that fails (default: 2)')
     item.add_argument('--timeout', type=float, default=60, help='seconds for one input (default: 60)')
     command('runs', _runs, 'list the runs, or show what one of them found').add_argument('run', nargs='?')
+    item = command('classify', _classify, 'propose what the candidates of a run are; decides nothing')
+    item.add_argument('--run', help='default: the newest')
+    item.add_argument('--strategy', choices=('rules',), default='rules', help='default: rules')
+    item = command('proposals', _proposals, 'list proposals, the most important to look at first')
+    item.add_argument('--run', help='default: the newest')
+    item.add_argument('--label', choices=LABELS)
+    item.add_argument('--reason', help='such as split-loanword or conflict')
+    item.add_argument('--limit', type=int, default=50, help='default: 50')
     item = command('probe', _probe, 'show the candidates of one made-up input at each stage; keeps nothing')
     which = item.add_mutually_exclusive_group(required=True)
     which.add_argument('--reading', help='text to convert')

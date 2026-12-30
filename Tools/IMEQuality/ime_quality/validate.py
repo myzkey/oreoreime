@@ -41,7 +41,7 @@ def problems(store: Store) -> Iterator[Problem]:
 
 def _texts(store: Store) -> Iterator[Problem]:
     fields = {'sources': ('name', 'license', 'origin'), 'inputs': ('id', 'reading', 'category', 'family', 'typed_keys'), 'runs': ('id',),
-              'proposals': ('key_reading', 'key_surface', 'reason'), 'reviews': ('id', 'key_reading', 'key_surface', 'reviewer', 'reason')}
+              'proposals': ('key_reading', 'key_surface', 'reason', 'origins'), 'reviews': ('id', 'key_reading', 'key_surface', 'reviewer', 'reason')}
     for table, names in fields.items():
         for row in store.db.execute(f'SELECT rowid AS number,{",".join(names)} FROM {table}'):
             for name in names:
