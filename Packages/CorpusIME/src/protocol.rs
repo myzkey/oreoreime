@@ -29,6 +29,9 @@ pub struct Request {
     /// With a trace only: how this spelling is made, and where it is lost.
     #[serde(default)]
     explain: Option<String>,
+    /// With `explain`: the most milliseconds it may take.
+    #[serde(default)]
+    budget: Option<u64>,
 }
 /// Giving up a request arrives while it is being answered.
 #[derive(Deserialize)]
@@ -95,7 +98,12 @@ fn answer(engine: &mut Engine, request: Request, trace: bool) -> Result<serde_js
     }
     let reading = normalize(&request.reading);
     let explanation = match &request.explain {
-        Some(surface) => explain::explain(engine, &request.reading, surface)?,
+        Some(surface) => explain::explain(
+            engine,
+            &request.reading,
+            surface,
+            request.budget.map(std::time::Duration::from_millis),
+        )?,
         None => serde_json::Value::Null,
     };
     Ok(serde_json::json!({
