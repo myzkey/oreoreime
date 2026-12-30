@@ -2,7 +2,7 @@
 
 候補の品質を測り、不自然な候補を集めて直すための、開発者用のコマンドです。Pythonの標準ライブラリだけで動きます。アプリには入りません。
 
-今あるのは、データベース、入力の生成、[変換の途中の観測](quality-probe.md)、候補の収集です。分類、レビュー、評価は、[#59](https://github.com/myzkey/oreoreime/issues/59)の順に足していきます。
+今あるのは、データベース、入力の生成、[変換の途中の観測](quality-probe.md)、候補の収集、規則による分類です。レビュー、評価は、[#59](https://github.com/myzkey/oreoreime/issues/59)の順に足していきます。
 
 ## 使い方
 
@@ -63,6 +63,38 @@ Tools/IMEQuality/ime-quality runs                  # これまでの収集の一
 - `--stage`、`--mode`、`--split`で範囲を絞れます。`--jobs`はエンジンを同時にいくつ動かすかで、1つごとにモデルをメモリに読み込みます。
 - 開発に使っているMacでは、1,000件で約1分、データベースは約80 MBでした。10,000件は、その10倍ほどを見込んでください（未計測）。空き容量を確かめてから始めます。
 - 終了コードは、失敗した入力が残れば1、途中で止めたときは130です。
+
+## 候補を分類する
+
+```sh
+Tools/IMEQuality/ime-quality classify                          # 最後に集めた候補に、分類の提案を付ける
+Tools/IMEQuality/ime-quality proposals --label invalid          # 先に見るべき順に一覧にする
+Tools/IMEQuality/ime-quality proposals --reason conflict        # 正例と食い違うもの
+```
+
+**付けるのは提案だけです。** 人が承認したラベル、除外リスト、アプリの動作は変わりません。承認済みの候補には提案を付けません。
+
+| 理由 | 提案 | 意味 |
+| --- | --- | --- |
+| `accepted`、`accepted-variant`、`listed` | `valid`など | 正例、許容表記、アプリの外来語・人名・絵文字の一覧にある |
+| `excluded` | `invalid` | 今の除外リストに当てはまる |
+| `conflict` | `unknown` | 正しいとされているのに、除外リストや下の規則に当たる。人が見る |
+| `held` | `unknown` | 保留中 |
+| `split-loanword` | `invalid` | 1語の外来語を漢字などで割り、語にならないかなが残る（でーた → デー多、さーばー → サー馬ー） |
+| `split-loanword-into-words` | `low_quality` | 1語の外来語を、別の語の並びに割っている |
+| `number-changed` | `invalid` | かなが数字になり、打った数が変わる（1がつ10にち → 1月102血） |
+| `mixed-kana` | `low_quality` | 1語の中で、ひらがなとカタカナが混ざる（せみなー → セミなー） |
+| `loanword`、`dictionary-word`、`dictionary-spelling`、`as-typed` | `valid`など | エンジンの辞書にある1語、または打ったままのかな |
+| `same-reading`、`other-word-in-place` | `context_dependent` | 同じ読みの別の語（円陣と猿人）、または正しい文の一部を別の語にしたもの |
+| `made-by-…` | `context_dependent` | 計算、日付、住所、絵文字、記号、訂正など、アプリが作った候補。否定はしない |
+| `composed`、`rare-word`、`not-in-dictionary`、`typed-letters` | `unknown` | 規則では決められない |
+
+- 辞書にない、めったに使わない、文字種が混ざっている、というだけでは`invalid`にしません。
+- 根拠（割れた語、分け方など）は`evidence`に残ります。確からしさの数値は、測っていないので付けません。
+- 規則、辞書、正例などから版を決めます。同じ版でやり直しても、何も増えません。版が変わると新しい提案を足し、前の提案も残します。
+- `holdout`の読みは、分類にも根拠にも使いません。
+- 並び順は、正例との食い違い、除くかもしれない候補、表示される位置、出てきた入力の数の順です。
+- 正例・許容表記・外来語・人名の一覧を1つも否定しないことを、エンジンがある環境のテストで確かめています。
 
 ## 使ってよいデータ
 
