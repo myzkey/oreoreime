@@ -53,12 +53,16 @@ class MetricTests(unittest.TestCase):
         self.assertEqual((*part('invalid@8'), rates['invalid@8']['unknown']), (2, 6, 14))
         self.assertEqual(part('invalid_hit@8'), (2, 4))
         self.assertEqual(part('coverage@8'), (6, 20))
+        # Beyond the panel, the right one at 9 is known as well.
+        self.assertEqual((*part('invalid@100'), rates['invalid@100']['unknown']), (2, 7, 14))
+        self.assertEqual(part('invalid_hit@100'), (2, 4))
+        self.assertEqual(part('coverage@100'), (7, 21))
         self.assertEqual(part('short'), (2, 4))
         self.assertAlmostEqual(rates['coverage@8']['rate'], .3)
 
     def test_of_nothing_there_is_no_rate(self):
         rates = shown(measurement(item('1', [], answers=())))
-        for name in ('top1', 'recall@8', 'invalid@1', 'invalid@8', 'invalid_hit@8', 'coverage@8'):
+        for name in ('top1', 'recall@8', 'invalid@1', 'invalid@8', 'invalid_hit@8', 'coverage@8', 'invalid@100', 'invalid_hit@100', 'coverage@100'):
             self.assertEqual((rates[name]['of'], rates[name]['rate']), (0, None), name)
         self.assertEqual(rates['empty'], {'part': 1, 'of': 1, 'rate': 1.0})
         self.assertNotIn('false_rejection', rates)

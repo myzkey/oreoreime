@@ -11,6 +11,7 @@ from .paths import writable
 
 NAMES = {'top1': 'Right answer first', 'recall@8': f'Right answer in the first {PAGE}', 'recall@100': f'Right answer in the list (at most {DEEP})', 'invalid@1': 'First one wrong, of those known',
          'invalid@8': f'Wrong in the first {PAGE}, of those known', 'invalid_hit@8': f'Inputs with a wrong one in the first {PAGE}', 'coverage@8': f'Known in the first {PAGE}',
+         'invalid@100': f'Wrong in the first {DEEP}, of those known', 'invalid_hit@100': f'Inputs with a wrong one in the first {DEEP}', 'coverage@100': f'Known in the first {DEEP}',
          'false_rejection': 'Right ones taken away by the app', 'empty': 'No candidates', 'short': f'Fewer than {PAGE} candidates', 'errors': 'Errors'}
 DIFFERENCES = {'wrong_again': f'Known to be wrong, and now in the first {PAGE}', 'right_lost': 'Right, and not in the list any more', 'no_candidates': 'No candidates any more', 'right_lower': 'Right answer further down',
                'right_higher': 'Right answer further up', 'wrong_gone': f'Known to be wrong, and gone from the first {PAGE}', 'moved_up': 'Moved up in place of a wrong one', 'unknown_new': f'New in the first {PAGE}, and nobody has judged it'}
@@ -117,7 +118,7 @@ def _measured(value: dict[str, object], side: str, title: str) -> str:
              _table(['', *names], ([escape(words), *(_cell(part['places'][place]['all'].get(name)) for place in places)] for name, words in NAMES.items()))]
     main = f'conversion/{SHOWN}' if f'conversion/{SHOWN}' in part['places'] else next(iter(places), None)
     if main:
-        chosen = ('top1', 'recall@8', 'invalid@8', 'invalid_hit@8', 'coverage@8', 'false_rejection', 'empty', 'short')
+        chosen = ('top1', 'recall@8', 'invalid@8', 'invalid_hit@8', 'coverage@8', 'invalid@100', 'invalid_hit@100', 'false_rejection', 'empty', 'short')
         parts += [f'<h3>By category: {escape(MODE_NAMES[main.split("/")[0]])}</h3>',
                   _table(['', 'Inputs', *(NAMES[name] for name in chosen)], ([escape(group), str(rates['requests']), *(_cell(rates.get(name)) for name in chosen)] for group, rates in part['places'][main].items()))]
     times = part['milliseconds']
