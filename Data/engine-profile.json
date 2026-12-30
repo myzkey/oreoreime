@@ -43,7 +43,7 @@
     "--weights",
     "[1,1.5,4,2,2,2,-1,0,0]",
     "--unknown-threshold",
-    "14",
+    "22",
     "--short-weights",
     "[1,1.5,4,2,2,2,-1,0,0]",
     "--short-length",
