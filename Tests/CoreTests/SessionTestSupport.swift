@@ -183,7 +183,10 @@ func sessionCandidates(_ count: Int = 20, reading: String = "そしき", prefix:
         return selection
     }
     var markedRange: NSRange? { tellsMarked ? marked : nil }
-    func text(in range: NSRange) -> String? { NSMaxRange(range) <= document.length ? document.substring(with: range) : nil }
+    /// What was read out of the document, and whether it may be read at all.
+    private(set) var reads: [NSRange] = []
+    var tellsText = true
+    func text(in range: NSRange) -> String? { reads.append(range); return tellsText && NSMaxRange(range) <= document.length ? document.substring(with: range) : nil }
     private func put(_ text: String, _ target: NSRange) -> NSRange {
         stale = (selection, plain, lag)
         document.replaceCharacters(in: target, with: text)

@@ -759,8 +759,8 @@ public struct SettingsView: View {
             }
             if let openPositionPermission=resources.openPositionPermission {
                 SettingsCard(title: "候補の位置追従") {
-                    Text("スクロールや画面移動に追従するには、OreoreIMEへのアクセシビリティ許可が必要です。")
-                    Text("入力中の欄の選択位置と現在行の一部を参照します。この参照内容を保存・送信することはありません。")
+                    Text("許可しなくても、入力・変換・確定はすべて使えます。許可すると、スクロールや画面移動に候補ウインドウが付いていきます。")
+                    Text("読むのは、入力中の欄の位置と、打っている文字のある1行（512文字まで）だけです。パスワード欄では読みません。保存も送信もしません。")
                         .font(.callout).foregroundStyle(.secondary)
                     LabeledContent("許可状況",value:positionGranted ? "有効" : "未許可")
                         .accessibilityIdentifier("settings.position-access-status")

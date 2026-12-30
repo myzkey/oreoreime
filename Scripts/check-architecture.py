@@ -58,6 +58,21 @@ for name, allowed in expected.items():
             if module not in allowed | system[name]:
                 issues.append(f'{source.relative_to(root)}: forbidden import {module}')
     records.append(dict(target=name, dependencies=sorted(allowed), imports=sorted(imports)))
+# What reaches other applications, the clipboard, the network or a log stays in
+# one place each, where its limits are. See docs/access.md.
+guarded = {
+    r'\bAXUIElement': {'AccessibleCaret.swift'},
+    r'\.attributedSubstring\(|firstRect\(forCharacterRange': {'Controller.swift'},
+    r'\bNSPasteboard\b': {'SystemClipboard.swift'},
+    r'\b(?:Logger\(|os_log|NSLog|OSLog\b)': {'IMKDiagnostics.swift'},
+    r'\b(?:CGEvent\w*|CGWindowList\w*|IOHID\w*|SCStream|SCShareableContent|NSAppleScript|NSAppleEventDescriptor)\b|add(?:Global|Local)MonitorForEvents': set(),
+    r'\b(?:URLSession|URLRequest|NWConnection|NWListener|CFSocket\w*|CFStreamCreatePair\w*)\b': set(),
+}
+for source in [*(root / 'Apps').rglob('*.swift'), *{path for targets in (app, core) for path, _ in targets.values() if path.is_dir() for path in path.rglob('*.swift') if 'Tests' not in path.parts}]:
+    text = source.read_text()
+    for api, places in guarded.items():
+        if source.name not in places and (use := re.search(api, text)):
+            issues.append(f'{source.relative_to(root)}: {use.group()} may not be used here')
 report = {'passed': not issues, 'layers': records, 'issues': issues}
 output = root / 'build/qa/architecture-check.json'
 output.parent.mkdir(parents=True, exist_ok=True)

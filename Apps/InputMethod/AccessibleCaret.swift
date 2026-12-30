@@ -3,8 +3,9 @@ import ApplicationServices
 import Carbon
 import Darwin
 
-/// Geometry for the active composing field. Strings are consulted only when
-/// reconciling the owned preedit with a text-marker selection; never persisted.
+/// Geometry for the active composing field, only where the user has allowed it.
+/// Strings are consulted only when reconciling the owned preedit with a
+/// text-marker selection; never persisted. See docs/access.md.
 @MainActor enum AccessibleCaret {
     // Spell out the public dictionary key so SDKs predating macOS 27.3 can
     // compile this file. Its use still requires the runtime availability check.
@@ -74,7 +75,7 @@ import Darwin
         let root = AXUIElementCreateApplication(app.processIdentifier)
         AXUIElementSetMessagingTimeout(root, 0.05)
         _ = attribute(root, kAXRoleAttribute)
-        guard let raw = attribute(root, kAXFocusedUIElementAttribute) else { return nil }
+        guard let raw = attribute(root, kAXFocusedUIElementAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else { return nil }
         let field = raw as! AXUIElement
         AXUIElementSetMessagingTimeout(field, 0.05)
         guard
@@ -176,7 +177,7 @@ import Darwin
             // Chromium can expose visual-order AX text with logical-order
             // selection indices in bidi fields. Reconcile only this line,
             // with a hard UTF-16 cap and an unambiguous owned-preedit match.
-            if let line = parameter(field, "AXLineTextMarkerRangeForTextMarker", selectedStart),
+            if !IsSecureEventInputEnabled(), let line = parameter(field, "AXLineTextMarkerRangeForTextMarker", selectedStart),
                 let length = parameter(field, "AXLengthForTextMarkerRange", line) as? NSNumber, length.intValue >= 0,
                 length.intValue <= 512,
                 let text = parameter(field, "AXStringForTextMarkerRange", line) as? String, text.utf16.count <= 512,
