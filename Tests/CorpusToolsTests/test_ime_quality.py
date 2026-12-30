@@ -279,7 +279,9 @@ class ValidateTests(Folder):
         self.assertEqual(self.codes(store), ['conflict'])
         with self.assertRaises(RefusedData):
             store.add_review('1', 'でーた', 'データ', 'approved', 'invalid', reviewer='me', reason='x')
-        store.add_review('2', 'でーた', 'デー他', 'approved', 'valid', reviewer='me', reason='x')
+        with self.assertRaises(RefusedData):
+            store.add_review('2', 'でーた', 'デー他', 'approved', 'valid', reviewer='me', reason='x')
+        store.db.execute("INSERT INTO reviews(id,key_reading,key_surface,decision,label,reviewer,reason,created) VALUES('2','でーた','デー他','approved','valid','me','x','2026-01-01')")
         self.assertEqual(sorted(self.codes(store)), ['conflict', 'label'])
 
     def test_changes_from_outside_are_noticed(self):

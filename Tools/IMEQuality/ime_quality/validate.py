@@ -41,7 +41,7 @@ def problems(store: Store) -> Iterator[Problem]:
 
 def _texts(store: Store) -> Iterator[Problem]:
     fields = {'sources': ('name', 'license', 'origin'), 'inputs': ('id', 'reading', 'category', 'family', 'typed_keys'), 'runs': ('id',),
-              'proposals': ('key_reading', 'key_surface', 'reason', 'origins'), 'reviews': ('id', 'key_reading', 'key_surface', 'reviewer', 'reason')}
+              'proposals': ('key_reading', 'key_surface', 'reason', 'origins'), 'reviews': ('id', 'scope', 'key_reading', 'key_surface', 'reviewer', 'reason')}
     for table, names in fields.items():
         for row in store.db.execute(f'SELECT rowid AS number,{",".join(names)} FROM {table}'):
             for name in names:
@@ -86,6 +86,10 @@ def _runs(store: Store) -> Iterator[Problem]:
 
 
 def _collected(store: Store) -> Iterator[Problem]:
+    # Otherwise nobody could say whether it is held out.
+    for row in store.db.execute('''SELECT DISTINCT input,key_reading FROM observations JOIN retrievals ON id=retrieval
+                                   WHERE (input,key_reading) NOT IN (SELECT input,key_reading FROM input_readings)'''):
+        yield Problem('error', 'reading', f'{row["input"]}: brought up {row["key_reading"]}, which is not its reading')
     for row in store.db.execute('''SELECT runs.id,json_extract(content,'$.inputs') AS wanted,(SELECT count(*) FROM collected WHERE run=runs.id) AS found
                                    FROM runs JOIN manifests ON hash=manifest WHERE status='finished' AND manifests.kind='run' '''):
         if row['wanted'] != row['found']:

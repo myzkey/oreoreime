@@ -135,6 +135,15 @@ class StoreTests(unittest.TestCase):
         self.assertFalse([key for key in self.labels() if key[0] == 'かーてん'])
         self.assertNotIn(('かーてん', 'カーテン'), Known.load(self.store, classify.held_out(self.store)).accepted)
 
+    def test_letters_after_a_held_out_reading_are_held_out_too(self):
+        self.store.add_inputs(self.source, [{'id': 'i4', 'reading': 'かーて', 'unfinished': 'n', 'category': 'c', 'family': 'i3', 'split': 'holdout'},
+                                            {'id': 'i5', 'reading': 'か', 'unfinished': 'tt', 'category': 'c', 'family': 'i3', 'split': 'holdout'}])
+        self.collect('t', {'i4': ('かーてn', ['カーテn']), 'i5': ('かっt', ['カッt'])})
+        self.assertEqual((self.classify('t')['held_out'], self.labels(), classify.queue(self.store, 't')), (2, {}, []))
+        self.assertEqual([item for item in problems(self.store) if item.severity == 'error'], [])
+        self.store.add_retrieval('t', 'i4', 'ranked', 'conversion', 30, candidates=[{'reading': 'べつ', 'surface': '別', 'origin': 'search'}])
+        self.assertEqual([item.code for item in problems(self.store) if item.severity == 'error'], ['reading'])
+
     def test_decisions_of_people_stay(self):
         self.store.add_review('1', 'でーた', 'デー多', 'approved', 'context_dependent', reviewer='someone', reason='a day')
         result = self.classify()

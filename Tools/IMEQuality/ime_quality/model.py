@@ -15,7 +15,9 @@ STAGES = ('decoder', 'ranked', 'presented', 'corrected')
 MODES = ('diagnostic', 'suggestion', 'conversion', 'handover')
 SPLITS = ('train', 'development', 'holdout')
 STATUSES = ('ok', 'empty', 'error')
-DECISIONS = ('approved', 'rejected', 'withdrawn')
+DECISIONS = ('approved', 'rejected', 'abstained', 'withdrawn')
+#: How far a negative label reaches. None: not decided, so it is applied nowhere.
+SCOPES = ('everywhere', 'suggestions', 'ranking')
 FINGERPRINTS = ('engine', 'model', 'dictionary', 'profile', 'commit', 'input', 'config')
 
 MAX_TEXT = 1_000

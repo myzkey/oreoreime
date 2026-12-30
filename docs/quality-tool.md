@@ -2,7 +2,7 @@
 
 候補の品質を測り、不自然な候補を集めて直すための、開発者用のコマンドです。Pythonの標準ライブラリだけで動きます。アプリには入りません。
 
-今あるのは、データベース、入力の生成、[変換の途中の観測](quality-probe.md)、候補の収集、規則による分類です。レビュー、評価は、[#59](https://github.com/myzkey/oreoreime/issues/59)の順に足していきます。
+今あるのは、データベース、入力の生成、[変換の途中の観測](quality-probe.md)、候補の収集、規則による分類、レビューと書き出しです。評価は、[#59](https://github.com/myzkey/oreoreime/issues/59)の順に足していきます。
 
 ## 使い方
 
@@ -92,9 +92,50 @@ Tools/IMEQuality/ime-quality proposals --reason conflict        # 正例と食�
 - 辞書にない、めったに使わない、文字種が混ざっている、というだけでは`invalid`にしません。
 - 根拠（割れた語、分け方など）は`evidence`に残ります。確からしさの数値は、測っていないので付けません。
 - 規則、辞書、正例などから版を決めます。同じ版でやり直しても、何も増えません。版が変わると新しい提案を足し、前の提案も残します。
-- `holdout`の読みは、分類にも根拠にも使いません。
+- `holdout`の読みは、分類にも根拠にも使いません。打ちかけの英字が付いた読み（あさからs）も同じです。
 - 並び順は、正例との食い違い、除くかもしれない候補、表示される位置、出てきた入力の数の順です。
 - 正例・許容表記・外来語・人名の一覧を1つも否定しないことを、エンジンがある環境のテストで確かめています。
+
+## 人が確認する
+
+```sh
+# 表で確認する。件数が多いときに向く
+Tools/IMEQuality/ime-quality review --write build/quality/review.tsv --label invalid --sort reading --limit 500
+Tools/IMEQuality/ime-quality review --read build/quality/review.tsv --reviewer NAME
+# 端末で1件ずつ確認する
+Tools/IMEQuality/ime-quality review --reviewer NAME --label invalid
+# これまでの判断を見る、取り消す
+Tools/IMEQuality/ime-quality history でーた
+Tools/IMEQuality/ime-quality history --withdraw ID --reviewer NAME --reason 理由
+```
+
+表では、左の4列だけを書き込みます。UTF-8のタブ区切りのまま保存してください。
+
+| 列 | 書くもの |
+| --- | --- |
+| `decision` | `approve`（提案どおり）、`relabel`（別のラベルにする）、`reject`（提案は誤り）、`abstain`（決められない）。空なら後回し |
+| `label` | `relabel`のときの新しいラベル |
+| `scope` | `invalid`と`low_quality`を、どこで効かせるか。`everywhere`（すべての変換）、`suggestions`（入力中の候補だけ）、`ranking`（順位を下げるだけ）。空なら未決定で、**どこにも使いません** |
+| `reason` | 理由。`approve`では省けます |
+
+- 1行でも誤りがあれば、表の全体を取り込みません。同じ表を2回読んでも、二重にはなりません。
+- 表を書き出した後に、その候補の判断や提案が変わっていたら断ります。
+- 正例、許容表記、保留中の候補は、`invalid`や`low_quality`として承認できません。除外リストにある候補は、`valid`として承認できません。
+- 判断は追記だけで、書き換えも削除もしません。取り消しも、1つの記録として残ります。
+- `--reviewer`には、メールアドレスではなく短い呼び名を使います。書き出したファイルにも載ります。
+
+## 承認したものを書き出す
+
+```sh
+Tools/IMEQuality/ime-quality export --output build/quality/export     # 新しいフォルダに書き出す
+Tools/IMEQuality/ime-quality import labels build/quality/export       # 別のデータベースに取り込む
+```
+
+- `labels.train.jsonl`、`labels.development.jsonl`、`labels.holdout.jsonl`に、承認したラベルだけが入ります。提案だけのもの、却下、未決は入りません。
+- `protected.jsonl`は、除いてはいけない候補（正例、許容表記、保留中）です。
+- `manifest.json`に、件数、ハッシュ、出典とライセンス、分類に使った規則の版が入ります。同じ判断からは、いつも同じ内容ができます。
+- 公開できない出典の候補は書き出さず、件数だけを`left_out`に残します。
+- 取り込むときはハッシュを照合し、取り込み先に違う判断があれば、全体を断ります。取り消しなどの履歴は書き出しません。履歴ごと移すには`backup`を使います。
 
 ## 使ってよいデータ
 

@@ -12,7 +12,7 @@ import tempfile
 
 from . import schema
 from .errors import RefusedData, UnsafePath, WrongVersion
-from .model import (DECISIONS, FINGERPRINTS, LABELS, MAX_RECORDS, MODES, NEGATIVE, SPLITS, STAGES, STATUSES, candidate_key, canonical, choice, digest, number, text)
+from .model import (DECISIONS, FINGERPRINTS, LABELS, MAX_RECORDS, MODES, NEGATIVE, SCOPES, SPLITS, STAGES, STATUSES, candidate_key, canonical, choice, digest, excluded, number, text)
 from .paths import readable, writable
 
 SEEDS = (0, (1 << 63) - 1)
@@ -324,12 +324,15 @@ class Store:
             self._add('proposals', 'id', {'id': identity, **row, 'created': _now()}, ('created',))
         return identity
 
-    def add_review(self, review: str, reading: str, surface: str, decision: str, label: str | None, *, reviewer: str, reason: str, proposal: str | None = None) -> bool:
+    def add_review(self, review: str, reading: str, surface: str, decision: str, label: str | None, *, reviewer: str, reason: str, proposal: str | None = None,
+                   scope: str | None = None, created: str | None = None) -> bool:
         """`review` is chosen by the caller, so that sending it twice adds it once."""
         key = candidate_key(reading, surface)
         choice(decision, 'decision', DECISIONS)
-        if (decision == 'withdrawn') != (label is None):
-            raise RefusedData('a label is needed, except to withdraw one')
+        if (decision in ('withdrawn', 'abstained')) != (label is None):
+            raise RefusedData('a label is needed, except to withdraw or to abstain')
+        if scope is not None and (choice(scope, 'scope', SCOPES), decision, label in NEGATIVE)[1:] != ('approved', True):
+            raise RefusedData('a scope is only for a negative label that is approved')
         if label is not None:
             choice(label, 'label', LABELS)
         if '@' in text(reviewer, 'reviewer'):
@@ -340,11 +343,21 @@ class Store:
                 if row is None or tuple(row) != key:
                     raise RefusedData('the proposal is unknown or about another candidate')
             if decision == 'approved' and label in NEGATIVE:
-                accepted = self.db.execute("SELECT name,record FROM current_records WHERE key_reading=? AND key_surface=? AND kind IN ('accepted','variant')", key).fetchone()
-                if accepted:
-                    raise RefusedData(f'{key[0]} → {key[1]}: accepted by {accepted["name"]}, {accepted["record"]}')
-            return self._add('reviews', 'id', {'id': text(review, 'id'), 'key_reading': key[0], 'key_surface': key[1], 'decision': decision, 'label': label,
-                                               'proposal': proposal, 'reviewer': reviewer, 'reason': text(reason, 'reason'), 'created': _now()}, ('created',))
+                if against := self.protection(*key):
+                    raise RefusedData(f'{key[0]} → {key[1]}: {against}')
+            if decision == 'approved' and label in ('valid', 'valid_variant'):
+                for rule in self.db.execute("SELECT key_reading,key_surface,match,record FROM current_records WHERE kind='excluded'"):
+                    if excluded(tuple(rule)[:3], *key):
+                        raise RefusedData(f'{key[0]} → {key[1]}: excluded by {rule["record"]}; change that first')
+            if decision == 'abstained' and self.approved(*key):
+                raise RefusedData(f'{key[0]} → {key[1]}: approved already; withdraw that first')
+            return self._add('reviews', 'id', {'id': text(review, 'id'), 'key_reading': key[0], 'key_surface': key[1], 'decision': decision, 'label': label, 'scope': scope,
+                                               'proposal': proposal, 'reviewer': reviewer, 'reason': text(reason, 'reason'), 'created': text(created, 'created') if created else _now()}, ('created',))
+
+    def protection(self, reading: str, surface: str) -> str | None:
+        """Why a candidate may not be taken away."""
+        row = self.db.execute("SELECT kind,name,record FROM current_records WHERE key_reading=? AND key_surface=? AND kind<>'excluded' ORDER BY kind LIMIT 1", (reading, surface)).fetchone()
+        return row and f'{"set aside" if row["kind"] == "held" else "accepted"} by {row["name"]}, {row["record"]}'
 
     def approved(self, reading: str, surface: str) -> str | None:
         row = self.db.execute('SELECT label FROM approved_labels WHERE key_reading=? AND key_surface=?', candidate_key(reading, surface)).fetchone()
