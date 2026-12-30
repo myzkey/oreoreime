@@ -56,6 +56,8 @@ package struct WorkerResponse: Codable {
     package var phrases: [[Phrase]?]? = nil
     package var decoder: [String]? = nil
     package var origins: [String]? = nil
+    /// Places that the list shown while typing leaves out, as the ranking doubts them.
+    package var doubted: [Int]? = nil
     /// Phrases that do not add up to the candidate are ignored: they only help editing.
     package func phrases(at index: Int, reading: String) -> [CandidateKey] {
         guard let phrases, phrases.indices.contains(index), let found = phrases[index], found.count > 1,
@@ -81,10 +83,12 @@ package struct WorkerResponse: Codable {
         surface.unicodeScalars.count <= 2_000 && !surface.unicodeScalars.contains { $0.properties.generalCategory == .control }
     }
     package func candidates(reading: String) throws -> [Domain.Candidate] {
-        try surfaces.enumerated().compactMap { rank, surface in
+        // The first is never left out.
+        let doubted = Set(doubted ?? []).subtracting([0])
+        return try surfaces.enumerated().compactMap { rank, surface in
             guard Self.usable(surface) else { return nil }
             return Domain.Candidate(key: try CandidateKey(reading: reading, surface: surface), span: TextSpan(count: reading.count),
-                             engineRank: rank, phrases: phrases(at: rank, reading: reading))
+                             engineRank: rank, phrases: phrases(at: rank, reading: reading), doubted: doubted.contains(rank))
         }
     }
     package func comparison(of readings: [String]) throws -> [ReadingCost] {

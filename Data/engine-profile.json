@@ -67,6 +67,7 @@
     "morphology": "build/data/engine/orthography",
     "lexicon": "build/data/engine/validity/lexicon.npz",
     "threshold": 0.9,
+    "automatic_threshold": 0.85,
     "window": 20
   }
 }

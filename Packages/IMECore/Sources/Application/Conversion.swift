@@ -104,6 +104,20 @@ public struct ConversionService: Sendable {
         }
         return ConversionResult(candidates: [], policyRevision: snapshot.revision)
     }
+    /// What is offered while typing: the first page, without the candidates that
+    /// the engine doubts. Nothing comes up in their place, so the page may be
+    /// shorter; conversion shows them all again. The first candidate, the reading
+    /// in kana, and what the user registered, chose or gave a rule are kept.
+    public static func suggestions(_ candidates: [Candidate], snapshot: PolicySnapshot, page: Int = 8) -> [Candidate] {
+        func hidden(_ index: Int, _ candidate: Candidate) -> Bool {
+            guard index > 0, index < page, candidate.doubted, candidate.corrected == nil, candidate.snippet == nil else { return false }
+            let reading = candidate.key.reading
+            if candidate.key.surface == reading || candidate.key.surface == reading.applyingTransform(.hiraganaToKatakana, reverse: false) { return false }
+            return !snapshot.vouches(for: candidate.key)
+        }
+        let kept = candidates.enumerated().filter { !hidden($0.offset, $0.element) }.map(\.element)
+        return kept.count == candidates.count ? candidates : Array(kept.prefix(page - (candidates.count - kept.count)))
+    }
     /// What was probably meant, when the reading as typed makes much less sense.
     /// Nothing for a reading that the user has registered or chosen a word for.
     public func corrections(of reading: String, among likely: [Misreading.Correction]) async throws -> [Candidate] {
