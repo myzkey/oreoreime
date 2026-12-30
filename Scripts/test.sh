@@ -20,6 +20,9 @@ cargo fmt --manifest-path Packages/CorpusIME/Cargo.toml --check
 cargo clippy --locked --manifest-path Packages/CorpusIME/Cargo.toml --all-targets -- -D warnings
 cargo test --locked --manifest-path Packages/CorpusIME/Cargo.toml
 swift test -c release 2>&1 | tee build/qa/core-tests.log
+# Right after the tests: what follows is built without them, and going back and
+# forth between the two builds the app anew each time.
+Scripts/test-security.sh --built
 swift run -c release EngineContractTests --benchmark --without-engine --output build/qa/benchmark-without-engine.json
 Scripts/compare-benchmarks.py build/qa/benchmark-without-engine.json --budgets Tests/Fixtures/performance-budgets.json --set ci
 if $task_engine; then

@@ -25,14 +25,15 @@ jobs:
         run: |
           base=$(git merge-base "$BEFORE" HEAD || echo "$BEFORE")
           echo "only-site=$(Scripts/only-site-changed.sh "$base" HEAD)" | tee -a "$GITHUB_OUTPUT"
-  # main asks for these by name. So they also answer when only the site
+  # main asks for the one on macOS 26 by name. So it also answers when only the site
   # changed, but from a machine that is free at once and without the app.
   source-tests:
     needs: changes
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel, macos-26-intel]
+        # Few of these machines may run at a time. macOS 15 follows on main.
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["macos-26-intel"]' || '["macos-15-intel", "macos-26-intel"]') }}
     runs-on: ${{ needs.changes.outputs.only-site == 'true' && 'ubuntu-24.04' || matrix.os }}
     steps:
       - if: needs.changes.outputs.only-site != 'true'
@@ -49,11 +50,8 @@ jobs:
           toolchain: '1.91.0'
           components: rustfmt, clippy
       - if: needs.changes.outputs.only-site != 'true'
-        name: Check source contracts and Rust lint
+        name: Check source contracts, Rust lint, and that secrets stay where they are typed
         run: Scripts/test.sh
-      - if: needs.changes.outputs.only-site != 'true'
-        name: Check that secrets stay where they are typed
-        run: Scripts/test-security.sh
       - if: needs.changes.outputs.only-site != 'true'
         name: Build input method
         run: swift build -c release --product OreoreIME
