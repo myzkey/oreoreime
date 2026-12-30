@@ -8,8 +8,8 @@ OreoreIMEは、このMacで打つ文字をすべて受け取ります。その�
 | --- | --- | --- | --- |
 | 入力先のアプリ ⇔ OreoreIME | キー、確定した文字、カーソルの位置 | しない | [読む範囲の制限](access.md)、[保護された入力](protected-input.md) |
 | OreoreIME ⇔ 変換エンジン（別プロセス） | 読みと候補 | 応答は信用しない | 時間・件数・大きさの上限。制御文字を含む候補は捨てる |
-| OreoreIME ⇔ 学習データ（SQLite） | 選んだ語、辞書、ルール | 壊れている前提で読む | 本人だけが読める権限。[プライベート入力](private-input.md)では書かない |
-| 選んだファイル → OreoreIME | 辞書、バックアップ | しない | [取り込みの制限](importing.md) |
+| OreoreIME ⇔ 学習データ（SQLite） | 選んだ語、辞書、ルール | 壊れている前提で読む | 本人だけが読める権限。消した行は上書き。[プライベート入力](private-input.md)では書かない（[詳細](storage-protection.md)） |
+| 選んだファイル → OreoreIME | 辞書、バックアップ | しない | [取り込みの制限](importing.md)、[暗号化したバックアップ](storage-protection.md#暗号化したバックアップ) |
 | クリップボード → OreoreIME | コピーした文字 | しない | [頼まれたときだけ読む。履歴はメモリだけ](clipboard.md) |
 | 更新の配布元 → OreoreIME | アプリ | 署名を確かめる | Sparkleの署名、[依存するものの固定](supply-chain.md) |
 
@@ -36,6 +36,7 @@ OreoreIMEは、このMacで打つ文字をすべて受け取ります。その�
 | 入力先から読む範囲、何も読めない入力先 | `ClientAccessTests` |
 | クリップボードを読むとき、機密の印、履歴の期限 | `ClipboardTests` |
 | 壊れたデータベース、極端な数 | `SecurityTests` |
+| データベースと一時ファイル・バックアップの権限、消した語がファイルと順位に残らないこと、暗号化したバックアップの改ざん・違うパスフレーズ | `StorageProtectionTests` |
 | 壊れた・大きすぎる・細工したファイル | `ImportHardeningTests` |
 | エンジンの停止、壊れた応答、制御文字、返らない応答 | `EngineTransportTests`、`SecurityTests` |
 | 通信・ログ・画面の取得などの機能が、決めた場所の外で使われていない | `Scripts/check-architecture.py` |
