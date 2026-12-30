@@ -1,0 +1,69 @@
+# 変換候補の品質ツール（ime-quality）
+
+候補の品質を測り、不自然な候補を集めて直すための、開発者用のコマンドです。Pythonの標準ライブラリだけで動きます。アプリには入りません。
+
+今あるのは土台だけです。入力の生成、候補の収集、分類、レビュー、評価は、[#59](https://github.com/myzkey/oreoreime/issues/59)の順に足していきます。
+
+## 使い方
+
+```sh
+Tools/IMEQuality/ime-quality init                  # 作業用データベースを作る（build/quality/quality.sqlite3）
+Tools/IMEQuality/ime-quality import --repository   # 今の除外リスト、正例、許容表記を取り込む
+Tools/IMEQuality/ime-quality validate              # 誤りと矛盾を探す（何も変えない）
+Tools/IMEQuality/ime-quality validate --repository # データベースなしで、リポジトリのファイルだけを調べる
+Tools/IMEQuality/ime-quality status                # 件数
+Tools/IMEQuality/ime-quality backup FILE           # 新しいファイルに写す
+Tools/IMEQuality/ime-quality restore FILE          # 写しに戻す。今のデータベースは別の名前で残る
+Tools/IMEQuality/ime-quality migrate               # 前の版のデータベースを新しくする。元のファイルは残る
+Tools/IMEQuality/ime-quality schema                # 表の定義
+```
+
+どのコマンドでも`--database`、`--config`、`--json`が使えます。設定ファイルはJSONで、今は`{"database": "…"}`だけを書けます。終了コードは`--help`にあります。
+
+## 使ってよいデータ
+
+- 自作の入力と、利用条件を確かめたデータだけを使います。**実際に打った文字、学習履歴、ほかのIMEの出力は使いません。**
+- `~/Library`（Windowsでは`AppData`）の中は、読み書きを断ります。OreoreIMEのユーザ辞書や学習履歴もここにあります。
+- 自分が作ったデータベースかどうかを、開く前にファイルの先頭で確かめます。
+- リポジトリの中で書き込めるのは`build/`だけです。Gitには入りません。
+- リポジトリの外のファイルを取り込むときは、`--license`と`--origin`が要ります。
+
+これらは間違いを防ぐためのものです。別の場所へ写した個人のデータまでは見分けられません。
+
+## 保存するもの
+
+| 表 | 中身 |
+| --- | --- |
+| `sources` | データの出典、利用条件、公開してよいか、ファイルのSHA-256 |
+| `source_records` | 出典に書いてあるとおりの内容。原文も残す |
+| `inputs` | 変換に使う入力 |
+| `runs` | 1回の実行と、エンジン・モデル・辞書・設定・コード・入力のハッシュ |
+| `retrievals` | 1回の問い合わせと結果。行がない＝まだ聞いていない、`empty`＝候補なし、`error`＝失敗 |
+| `observations` | 返ってきた候補。順位は1から |
+| `proposals` | ルールやモデルによる分類の提案 |
+| `reviews` | 人の判断。足すだけで、書き換えも削除もできない |
+| `manifests` | 実行などの条件の記録 |
+
+- 候補は「読み×表記」で数えます。読みのそろえ方はアプリの`CandidateKey`と同じで、`Tests/Fixtures/reading-normalization.json`を使って両方をテストします。表記はNFCにそろえるだけで、`Ａ`と`A`は別のものとして扱います。
+- 段階は`decoder`（デコーダーの出力）、`ranked`（モデルで並べた後）、`presented`（実際に見せる候補）です。使い方は`suggestion`（入力中）と`conversion`（変換キー）を分けます。
+- 同じ結果をもう一度入れても増えません。同じ条件で違う結果は断ります。失敗だけは、後から成功した結果に置き換えられます。
+
+## ラベル
+
+`valid`（正しい）、`valid_variant`（許容する表記）、`invalid`（誤り）、`low_quality`（不自然）、`context_dependent`（文脈による）、`unknown`（わからない）の6つです。
+
+**提案は、人が承認するまで何にも使いません。** 正例や許容表記にある候補は、`invalid`や`low_quality`として承認できません。
+
+取り込んだファイルはラベルにしません。正例は`accepted`、許容表記は`variant`、判断を保留しているもの（`deferred-do-not-delete`）は`held`、除外リストは`excluded`として、そのまま置きます。
+
+## 検査の内容
+
+ファイルの破損、表の定義、参照先のない行、改行や制御文字、読みのそろえ方、順位の抜け、重複した除外、正例・許容表記・保留と除外の衝突、承認したラベルとの矛盾を調べます。誤りがあれば終了コード1、警告だけなら0です。
+
+## 上限
+
+ファイルは64MiB、1つのファイルの記録は100万件、1つの文字列は1,000文字までです。
+
+## 表を変えるとき
+
+`schema.py`の`MIGRATIONS`の末尾に足します。前の項目は変えません。知らない版のデータベースは、開かずに断ります。

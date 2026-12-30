@@ -75,7 +75,7 @@ CSV・TSVファイル（UTF-8）と、Appleのユーザ辞書から書き出し�
 
 元データ・生成辞書・学習済みモデルはリポジトリに含めていません。現在のアプリは開発環境に構築したデータを参照するため、アプリだけを別のMacへコピーして使う配布形態には対応していません。
 
-速さとメモリの測り方は[docs/performance.md](docs/performance.md)にあります。ほかのOSと共有する部分は[docs/portable-core.md](docs/portable-core.md)にまとめています。
+速さとメモリの測り方は[docs/performance.md](docs/performance.md)にあります。変換候補の品質を調べるツールは[docs/quality-tool.md](docs/quality-tool.md)で説明しています。ほかのOSと共有する部分は[docs/portable-core.md](docs/portable-core.md)にまとめています。
 
 ## ライセンス
 
