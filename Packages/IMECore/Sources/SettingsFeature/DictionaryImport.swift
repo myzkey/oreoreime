@@ -2,7 +2,7 @@ import Foundation
 import Domain
 
 public enum DictionaryImportError: Error, LocalizedError {
-    case tooLarge, tooManyEntries, invalidFormat, notUTF8, unclosedQuote(line: Int), tooFewColumns
+    case tooLarge, tooManyEntries, invalidFormat, notUTF8, unclosedQuote(line: Int), tooFewColumns, tooManyColumns, notAFile
     public var errorDescription: String? {
         switch self {
         case .tooLarge: "ファイルは8MB以下にしてください。必要な単語だけを書き出し直してください。"
@@ -10,6 +10,8 @@ public enum DictionaryImportError: Error, LocalizedError {
         case .invalidFormat: "Appleのユーザ辞書から書き出した.plistファイルを選んでください。"
         case .notUTF8: "文字コードを読み取れません。UTF-8で保存し直したCSV・TSVファイルを選んでください。"
         case .unclosedQuote(let line): "\(line)行目から始まる引用符（\"）が閉じられていません。ファイルを直してから選び直してください。"
+        case .tooManyColumns: "列が多すぎるか、1つの項目が長すぎます。読みと表記の列だけを書き出し直してください。"
+        case .notAFile: "通常のファイルを選んでください。"
         case .tooFewColumns: "読みと表記の列が見つかりません。カンマかタブで区切ったファイルを選んでください。"
         }
     }
@@ -28,6 +30,8 @@ public struct DictionaryImportPreview: Identifiable, Sendable {
     public let entries: [DictionaryEntry]
     public let duplicateCount: Int
     public let issues: [DictionaryImportIssue]
+    /// Words that will be added but do more than can be seen.
+    public let cautions: [DictionaryImportIssue]
     /// The rows of a text file, whose columns can be assigned again.
     public let table: DictionaryTable?
 }
@@ -44,7 +48,7 @@ public enum DictionaryImporter {
 
     struct Record { let position: Int; let reading: String?; let surface: String?; var annotation = "" }
     static func preview(_ records: [Record], fileName: String, id: UUID = UUID(), table: DictionaryTable? = nil) throws -> DictionaryImportPreview {
-        var entries: [DictionaryEntry] = [], issues: [DictionaryImportIssue] = []
+        var entries: [DictionaryEntry] = [], issues: [DictionaryImportIssue] = [], cautions: [DictionaryImportIssue] = []
         var seen: Set<CandidateKey> = [], duplicates = 0
         for record in records {
             func skip(_ reason: String) { issues.append(.init(id: record.position, reason: reason)) }
@@ -53,15 +57,14 @@ public enum DictionaryImporter {
                 .folding(options: .widthInsensitive, locale: Locale(identifier: "ja_JP"))
             guard !reading.isEmpty else { skip("読みがありません"); continue }
             guard !surface.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { skip("表記がありません"); continue }
-            guard reading.count <= 256 else { skip("読みが256文字を超えています"); continue }
-            guard !reading.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }),
-                  !surface.contains("\0"), !record.annotation.contains("\0") else { skip("使用できない制御文字が含まれています"); continue }
+            if let problem = ImportLimits.problem(reading: reading, surface: surface, annotation: record.annotation) { skip(problem); continue }
             let key = try CandidateKey(reading: reading, surface: surface)
             guard seen.insert(key).inserted else { duplicates += 1; continue }
+            if let caution = ImportLimits.caution(surface) { cautions.append(.init(id: record.position, reason: caution)) }
             entries.append(DictionaryEntry(key: key, annotation: record.annotation.trimmingCharacters(in: .whitespacesAndNewlines)))
         }
         return DictionaryImportPreview(id: id, fileName: fileName, totalCount: records.count,
-            entries: entries, duplicateCount: duplicates, issues: issues, table: table)
+            entries: entries, duplicateCount: duplicates, issues: issues, cautions: cautions, table: table)
     }
 }
 

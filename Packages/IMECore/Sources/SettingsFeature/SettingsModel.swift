@@ -108,14 +108,16 @@ public struct LearningHistoryEntry: Identifiable {
         do { dictionaryImport = try await Task.detached(priority: .userInitiated) { try changed.preview() }.value }
         catch { status = error.localizedDescription; statusIsError = true }
     }
-    public var exportedDictionary: Data {
-        DictionaryTable.csv(snapshot.dictionary.sorted { ($0.key.reading, $0.key.surface) < ($1.key.reading, $1.key.surface) })
+    /// Words that a spreadsheet would take for a formula.
+    public var formulaCount: Int { DictionaryTable.formulaCount(snapshot.dictionary) }
+    public func exportedDictionary(forSpreadsheets: Bool = false) -> Data {
+        DictionaryTable.csv(snapshot.dictionary.sorted { ($0.key.reading, $0.key.surface) < ($1.key.reading, $1.key.surface) }, forSpreadsheets: forSpreadsheets)
     }
-    public func exportDictionary(to url: URL) async {
+    public func exportDictionary(to url: URL, forSpreadsheets: Bool = false) async {
         guard available, !busy else { return }
         busy = true
         defer { busy = false }
-        let data = exportedDictionary, count = snapshot.dictionary.count
+        let data = exportedDictionary(forSpreadsheets: forSpreadsheets), count = snapshot.dictionary.count
         do {
             try await Task.detached(priority: .userInitiated) { try data.write(to: url, options: .atomic) }.value
             status = "\(count)件を書き出しました"; statusIsError = false
@@ -143,6 +145,10 @@ public struct LearningHistoryEntry: Identifiable {
     }
     @discardableResult public func importDictionary() async -> Bool {
         guard let preview = dictionaryImport, canImportDictionary else { return false }
+        guard snapshot.dictionary.count + dictionaryImportNewCount <= ImportLimits.dictionaryWords else {
+            status = "ユーザ辞書に登録できるのは\(ImportLimits.dictionaryWords.formatted())件までです。使わない単語を減らしてから取り込んでください。"; statusIsError = true
+            return false
+        }
         let replacing = importReplacesAnnotations
         var imported: DictionaryImportResult?
         let saved = await perform { imported = try await $0.importEntries(preview.entries, replacingAnnotations: replacing) }
@@ -199,6 +205,10 @@ public struct LearningHistoryEntry: Identifiable {
         guard let backup = backupPreview?.backup else { return false }
         let options = restoreOptions
         guard !options.replacing || confirmed else { return false }
+        guard options.replacing || snapshot.dictionary.count + restoreCounts.entries.added <= ImportLimits.dictionaryWords else {
+            status = "ユーザ辞書に登録できるのは\(ImportLimits.dictionaryWords.formatted())件までです。使わない単語を減らしてから復元してください。"; statusIsError = true
+            return false
+        }
         let restored = await perform { store in
             let learning = options.settings ? backup.settings.learning(over: try await store.settingsSnapshot()) : nil
             try await store.restore(RestoreRequest(entries: backup.entries, rules: backup.rules, statistics: options.learning ? backup.statistics : nil,
@@ -271,6 +281,9 @@ public struct LearningHistoryEntry: Identifiable {
     }
     @discardableResult public func saveEntry() async -> Bool {
         let id = editingEntry, draftReading = dictionaryReading, draftSurface = dictionarySurface, draftAnnotation = annotation
+        if let problem = ImportLimits.problem(reading: draftReading, surface: draftSurface, annotation: draftAnnotation) {
+            status = problem + "。"; statusIsError = true; return false
+        }
         let succeeded = await perform { store in
             let key = try CandidateKey(reading: draftReading, surface: draftSurface)
             try await store.saveEntry(DictionaryEntry(id: id ?? UUID(), key: key, annotation: draftAnnotation))

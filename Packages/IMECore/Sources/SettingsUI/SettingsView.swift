@@ -324,6 +324,16 @@ public struct SettingsView: View {
                         Task { @MainActor in if let url = await chooseExport() { await model.exportDictionary(to: url) } }
                     }.accessibilityIdentifier("settings.dictionary.export").disabled(!model.available || model.snapshot.dictionary.isEmpty)
                 }
+                if model.formulaCount > 0 {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("「=」や「@」などで始まる語が\(model.formulaCount)件あり、表計算ソフトでは数式として扱われます。表計算ソフトで開くときは、先頭に「'」を付けた専用のファイルを使ってください（取り込み直しには使えません）。")
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        Spacer()
+                        Button("表計算ソフト用に書き出す…") {
+                            Task { @MainActor in if let url = await chooseExport(forSpreadsheets: true) { await model.exportDictionary(to: url, forSpreadsheets: true) } }
+                        }.accessibilityIdentifier("settings.dictionary.export-spreadsheet").disabled(!model.available)
+                    }
+                }
             }
             SettingsSearch(label: "ユーザ辞書を検索", text: $model.dictionarySearch)
             VStack(alignment: .leading, spacing: 0) {
@@ -415,6 +425,10 @@ public struct SettingsView: View {
                 }.accessibilityIdentifier("settings.dictionary.import-issues")
                     .accessibilityAction { showImportIssues.toggle() }
             }
+            if let first = preview.cautions.first {
+                Label("注意が必要な単語が\(preview.cautions.count)件あります。\(first.id)\(preview.table == nil ? "番目" : "行目")：\(first.reason)。出どころのわからないファイルなら、取り込まないでください。", systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.orange).font(.callout).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("settings.dictionary.import-cautions")
+            }
             Text("登録済みの単語は保持します。変換の除外ルールも引き続き適用されます。英字ショートカットの自動置換やiCloudとの自動同期は行いません。")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if model.statusIsError {
@@ -457,10 +471,10 @@ public struct SettingsView: View {
             }.toggleStyle(.checkbox)
         }
     }
-    private func chooseExport() async -> URL? {
+    private func chooseExport(forSpreadsheets: Bool = false) async -> URL? {
         let picker = NSSavePanel()
         picker.title = "ユーザ辞書を書き出す"; picker.prompt = "書き出す"
-        picker.allowedContentTypes = [.commaSeparatedText]; picker.nameFieldStringValue = "OreoreIMEユーザ辞書.csv"
+        picker.allowedContentTypes = [.commaSeparatedText]; picker.nameFieldStringValue = forSpreadsheets ? "OreoreIMEユーザ辞書（表計算用）.csv" : "OreoreIMEユーザ辞書.csv"
         let response: NSApplication.ModalResponse = await withCheckedContinuation { continuation in
             picker.begin { continuation.resume(returning: $0) }
         }

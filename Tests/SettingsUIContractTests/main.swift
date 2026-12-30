@@ -197,7 +197,7 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         let closedImportError = press("settings.dictionary.import-error-close"); await settle()
         check("SETUI53", closedImportError && model.dictionaryImportError.isEmpty, "Import error alert can be dismissed")
         let csvFile = dir.appendingPathComponent("words.csv")
-        try Data("組織,そしき,社内での呼び方\n変換,へんかん,\n".utf8).write(to: csvFile)
+        try Data("組織,そしき,社内での呼び方\n\"@変換\n\",へんかん,\n".utf8).write(to: csvFile)
         selectedDictionaryURL = csvFile
         _ = press("settings.dictionary.import")
         let columnsVisible = await wait { !model.busy && node("settings.dictionary.import-column.reading") != nil && node("settings.dictionary.import-replace") != nil }
@@ -210,6 +210,7 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
             try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: CommandLine.arguments[outputIndex + 1])
                 .deletingLastPathComponent().appendingPathComponent("settings-ui-tests/csv-import-\(appearance.rawValue).png"))
         }
+        check("SETUI64", model.dictionaryImport?.cautions.count == 1 && node("settings.dictionary.import-cautions") != nil, "A word with a line break is pointed out before it is added")
         let replacing = press("settings.dictionary.import-replace"); await settle()
         let counted = model.importReplacesAnnotations && model.dictionaryImportUpdatedKeys == [existingAppleWord.key]
         _ = press("settings.dictionary.import-confirm")
@@ -217,6 +218,7 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         check("SETUI59", replacing && counted && csvImported && model.snapshot.dictionary.contains { $0.id == existingAppleWord.id && $0.annotation == "社内での呼び方" },
               "The annotation of a registered word is replaced only when asked")
         check("SETUI60", node("settings.dictionary.export")?.isAccessibilityEnabled() == true, "The dictionary can be written out")
+        check("SETUI65", await wait { model.formulaCount == 1 && node("settings.dictionary.export-spreadsheet") != nil }, "A file for spreadsheets is offered when a word looks like a formula")
         dismiss(importWindow)
         for entry in model.snapshot.dictionary { try await store.removeEntry(entry.id) }
         await model.reload()
