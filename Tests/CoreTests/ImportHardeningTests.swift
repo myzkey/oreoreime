@@ -36,7 +36,8 @@ private func backup(_ words: String, rules: String = "", learning: String = "") 
             let large = String(repeating: filler, count: DictionaryImporter.maximumBytes / filler.utf8.count)
             let start = ContinuousClock.now
             _ = try? table(large).preview()
-            #expect(ContinuousClock.now - start < .seconds(10))
+            // Takes less than a second; a busy CI machine once needed twelve.
+            #expect(ContinuousClock.now - start < .seconds(30))
         }
     }
     @Test func charactersThatWorkATerminalAreRefused() throws {
