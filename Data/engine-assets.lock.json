@@ -1,8 +1,4 @@
 {
- "build/data/engine/content/wordlm.bin": {
-  "bytes": 18066884,
-  "sha256": "765cbd4686f69ac7d4259708ff44f2e1802456291d3f8978dc723ef1b347ec63"
- },
  "build/data/engine/context/context.bin": {
   "bytes": 25992784,
   "sha256": "346726ddc01d03ae5a2067ad59a5f1bcb503e8d7a65fe0b62a12b3c9205cc23d"
@@ -30,6 +26,14 @@
  "build/data/engine/dictionary/vocabulary.json": {
   "bytes": 13089436,
   "sha256": "405874e5e11f07fe275f0b2ae5dbe7b66602c6f008434fb08a22e24fb222a8d9"
+ },
+ "build/data/engine/everyday/content/wordlm.bin": {
+  "bytes": 21860516,
+  "sha256": "d471bafc6b7580f598597bc93166d93c1307ff260ab8cd39b268bd02470c3459"
+ },
+ "build/data/engine/everyday/word/wordlm.bin": {
+  "bytes": 17284052,
+  "sha256": "d90ecdf406389a4ccaebbf754b13b37546bcdfa75526aeb22af497517911358e"
  },
  "build/data/engine/frequency/frequency.bin": {
   "bytes": 814345,
@@ -74,9 +78,5 @@
  "build/data/engine/orthography/unk.dic": {
   "bytes": 5815,
   "sha256": "dbb46a63b728e6cc2dfe38503faa3357567c00ada5656ba6941b322a9f70dfc7"
- },
- "build/data/engine/word/wordlm.bin": {
-  "bytes": 15529376,
-  "sha256": "86e33eab27f27a4eb3330322770cb20966825d260b12cad0ed750274a32c2016"
  }
 }
