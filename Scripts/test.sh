@@ -14,6 +14,7 @@ mkdir -p build/qa
 python3 Scripts/check-architecture.py
 python3 Scripts/generate-default-exclusions.py --check
 python3 Scripts/supply-chain.py check
+Tools/IMEQuality/ime-quality validate --repository
 python3 -m unittest discover -s Tests/CorpusToolsTests
 python3 -m unittest discover -s Tests/NeuralToolsTests
 cargo fmt --manifest-path Packages/CorpusIME/Cargo.toml --check
@@ -25,6 +26,11 @@ swift test -c release 2>&1 | tee build/qa/core-tests.log
 Scripts/test-security.sh --built
 swift run -c release EngineContractTests --benchmark --without-engine --output build/qa/benchmark-without-engine.json
 Scripts/compare-benchmarks.py build/qa/benchmark-without-engine.json --budgets Tests/Fixtures/performance-budgets.json --set ci
+# What the app makes of answers that the engine gave earlier. The engine itself is
+# measured by Scripts/test-quality.sh, where there is one.
+swift build -c release --product QualityProbe
+rm -f build/qa/quality-gate.html
+Tools/IMEQuality/ime-quality gate --output build/qa/quality-gate.html
 if $task_engine; then
   : "${OREOREIME_ENGINE_CONFIG:?Run Scripts/configure-engine.py and set OREOREIME_ENGINE_CONFIG}"
   swift run -c release EngineContractTests --corpus Tests/Fixtures/conversion-corpus.json --output build/qa/engine-contract-tests.json
