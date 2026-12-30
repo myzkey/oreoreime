@@ -69,8 +69,6 @@ class ModelTests(unittest.TestCase):
         for value in ('', 'a\nb', 'a\tb', 'a\u2028b', '\x7f', '\ud800', 'あ' * 1001, None, 3):
             with self.assertRaises(RefusedData, msg=repr(value)):
                 model.candidate_key('あ', value)
-        with self.assertRaises(RefusedData):
-            model.candidate_key('ﾃﾞｰﾀ', 'データ')
         self.assertEqual(model.candidate_key('かぞく', '👨\u200d👩')[1], '👨\u200d👩')
 
     def test_exclusions_match_as_in_the_app(self):

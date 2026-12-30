@@ -70,10 +70,7 @@ def normalized_reading(value: str) -> str:
 
 def candidate_key(reading: object, surface: object) -> tuple[str, str]:
     """The basic unit. NFC only: NFKC would make different spellings the same."""
-    if 'ｰ' in text(reading, 'reading'):
-        # The app turns this one into a vowel (ﾃﾞｰﾀ → でえた).
-        raise RefusedData('reading: contains the half-width ｰ; write ー')
-    return (normalized_reading(reading), unicodedata.normalize('NFC', text(surface, 'surface')))
+    return (normalized_reading(text(reading, 'reading')), unicodedata.normalize('NFC', text(surface, 'surface')))
 
 
 def canonical(value: object) -> str:
