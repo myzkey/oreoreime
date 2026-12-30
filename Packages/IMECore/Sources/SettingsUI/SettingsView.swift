@@ -325,7 +325,7 @@ public struct SettingsView: View {
     private var dictionary: some View {
         SettingsPage {
             SettingsCard(title: "単語をまとめて取り込む・書き出す") {
-                Text("ほかの日本語入力や表計算ソフトのCSV・TSVファイル（UTF-8）と、Appleのユーザ辞書の.plistを読み込めます。Appleの辞書は「システム設定 → キーボード → ユーザ辞書」で単語を選び、デスクトップへドラッグすると書き出せます。")
+                Text("ほかの日本語入力や表計算ソフトのCSV・TSVファイル（UTF-8）、SKK辞書（UTF-8かEUC-JP）、Appleのユーザ辞書の.plistを読み込めます。Appleの辞書は「システム設定 → キーボード → ユーザ辞書」で単語を選び、デスクトップへドラッグすると書き出せます。")
                     .font(.callout).foregroundStyle(.secondary)
                 HStack {
                     Button("ファイルを選択…", systemImage: "doc.badge.plus") {
@@ -351,6 +351,7 @@ public struct SettingsView: View {
                     }
                 }
             }
+            if !model.dictionarySources.isEmpty { importedSources }
             SettingsSearch(label: "ユーザ辞書を検索", text: $model.dictionarySearch)
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
@@ -429,11 +430,15 @@ public struct SettingsView: View {
                 TableColumn("処理") { Text(updated.contains($0.key) ? "注釈を更新" : existing.contains($0.key) ? "登録済み" : "追加") }.width(80)
             }.frame(minHeight: 180, idealHeight: 240, maxHeight: 300)
             if !preview.issues.isEmpty {
+                Text(preview.issueSummary.prefix(4).map { "\($0.reason)：\($0.count)件" }.joined(separator: "、"))
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("settings.dictionary.import-issue-summary")
                 DisclosureGroup("取り込めない項目の理由（\(preview.issues.count)件）", isExpanded: $showImportIssues) {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 6) {
-                            ForEach(preview.issues) { issue in
-                                Text("\(issue.id)\(preview.table == nil ? "番目" : "行目")：\(issue.reason)").frame(maxWidth: .infinity, alignment: .leading)
+                            // One line of an SKK dictionary can leave out more than one candidate.
+                            ForEach(Array(preview.issues.enumerated()), id: \.offset) { _, issue in
+                                Text("\(issue.id)\(preview.format.countsLines ? "行目" : "番目")：\(issue.reason)").frame(maxWidth: .infinity, alignment: .leading)
                                     .accessibilityIdentifier("settings.dictionary.import-issue.\(issue.id)")
                             }
                         }.font(.callout).textSelection(.enabled)
@@ -442,10 +447,11 @@ public struct SettingsView: View {
                     .accessibilityAction { showImportIssues.toggle() }
             }
             if let first = preview.cautions.first {
-                Label("注意が必要な単語が\(preview.cautions.count)件あります。\(first.id)\(preview.table == nil ? "番目" : "行目")：\(first.reason)。出どころのわからないファイルなら、取り込まないでください。", systemImage: "exclamationmark.triangle")
+                Label("注意が必要な単語が\(preview.cautions.count)件あります。\(first.id)\(preview.format.countsLines ? "行目" : "番目")：\(first.reason)。出どころのわからないファイルなら、取り込まないでください。", systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.orange).font(.callout).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("settings.dictionary.import-cautions")
             }
-            Text("登録済みの単語は保持します。変換の除外ルールも引き続き適用されます。英字ショートカットの自動置換やiCloudとの自動同期は行いません。")
+            importSourceFields
+                        Text("登録済みの単語は保持します。変換の除外ルールも引き続き適用されます。英字ショートカットの自動置換やiCloudとの自動同期は行いません。")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if model.statusIsError {
                 Label(model.status, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
@@ -461,6 +467,49 @@ public struct SettingsView: View {
             }
         }.padding(24).frame(width: 660).background(Color(nsColor: .windowBackgroundColor))
             .disabled(model.busy).interactiveDismissDisabled(model.busy)
+    }
+    /// Where the words came from, kept with them. Nothing here is opened.
+    private var importSourceFields: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("出典の記録").font(.callout.weight(.semibold))
+            Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 6) {
+                GridRow {
+                    TextField("出典URL", text: $model.importSource.url, prompt: Text("https://…")).accessibilityIdentifier("settings.dictionary.import-source-url")
+                    TextField("版", text: $model.importSource.version, prompt: Text("版・日付・コミット")).frame(width: 160)
+                        .accessibilityIdentifier("settings.dictionary.import-source-version")
+                }
+                GridRow {
+                    TextField("ライセンス", text: $model.importSource.license, prompt: Text("ライセンス")).accessibilityIdentifier("settings.dictionary.import-source-license")
+                        .gridCellColumns(2)
+                }
+                GridRow {
+                    TextField("著作権表示", text: $model.importSource.notice, prompt: Text("著作権表示"), axis: .vertical).lineLimit(1...3)
+                        .accessibilityIdentifier("settings.dictionary.import-source-notice").gridCellColumns(2)
+                }
+            }.labelsHidden().textFieldStyle(.roundedBorder)
+            Text("ファイルに書かれていた分は入力済みです。利用条件は配布元で確かめてください。")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+    private var importedSources: some View {
+        SettingsCard(title: "取り込んだ辞書") {
+            ForEach(model.dictionarySources) { source in
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Text(source.fileName).lineLimit(1).truncationMode(.middle)
+                        Spacer()
+                        Text("\(source.format)・\(source.added)件追加・\(source.importedAt.formatted(date: .numeric, time: .omitted))")
+                            .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                    Text([source.license.isEmpty ? "ライセンス未記録" : source.license, source.version, source.url].filter { !$0.isEmpty }.joined(separator: "・"))
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(2).textSelection(.enabled)
+                    if !source.notice.isEmpty {
+                        Text(source.notice).font(.caption2).foregroundStyle(.secondary).lineLimit(3).textSelection(.enabled)
+                    }
+                }.accessibilityElement(children: .combine).accessibilityIdentifier("settings.dictionary.source.\(source.id)")
+                if source.id != model.dictionarySources.last?.id { Divider() }
+            }
+        }
     }
     private func importColumns(_ table: DictionaryTable) -> some View {
         func choose(_ change: (inout DictionaryTable.Columns) -> Void) {
@@ -499,7 +548,8 @@ public struct SettingsView: View {
     private func chooseDictionary() async -> URL? {
         let picker = NSOpenPanel()
         picker.title = "単語を取り込む"; picker.prompt = "内容を確認"
-        picker.allowedContentTypes = [.propertyList, .commaSeparatedText, .tabSeparatedText, .plainText]
+        // SKK dictionaries are named like 「SKK-JISYO.L」. Whatever is chosen is only read as text.
+        picker.allowedContentTypes = [.propertyList, .commaSeparatedText, .tabSeparatedText, .plainText, .data]
         picker.allowsMultipleSelection = false; picker.canChooseDirectories = false
         let response: NSApplication.ModalResponse = await withCheckedContinuation { continuation in
             picker.begin { continuation.resume(returning: $0) }

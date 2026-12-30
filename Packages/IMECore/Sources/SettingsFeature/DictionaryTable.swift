@@ -17,6 +17,10 @@ public struct DictionaryTable: Sendable {
     public var columns: Columns
     /// The first row names the columns and is not a word.
     public var hasHeader: Bool
+    /// What the comment lines at the beginning say about the file.
+    public let source: DictionarySourceDraft
+    public let sha256: String
+    public let format: DictionaryFormat
 
     public init(_ data: Data, fileName: String) throws {
         guard data.count <= DictionaryImporter.maximumBytes else { throw DictionaryImportError.tooLarge }
@@ -48,6 +52,9 @@ public struct DictionaryTable: Sendable {
         }
         rows = parsed; self.fileName = fileName; columnCount = width
         guard rows.count - (hasHeader ? 1 : 0) <= DictionaryImporter.maximumEntries else { throw DictionaryImportError.tooManyEntries }
+        format = tab ? .tsv : .csv; sha256 = SHA256Digest.hex(data)
+        source = DictionarySourceDraft(header: SKKDictionaryImporter.lines(text).prefix(200).prefix { $0.hasPrefix("#") || $0.hasPrefix("!") }
+            .map { String($0.drop { $0 == "#" || $0 == "!" }).trimmingCharacters(in: .whitespaces) })
     }
 
     public func preview() throws -> DictionaryImportPreview {
@@ -57,7 +64,7 @@ public struct DictionaryTable: Sendable {
             func field(_ index: Int) -> String? { row.fields.indices.contains(index) ? row.fields[index] : nil }
             return .init(position: row.line, reading: field(columns.reading), surface: field(columns.surface),
                          annotation: columns.annotation.flatMap(field) ?? "")
-        }, fileName: fileName, id: id, table: self)
+        }, fileName: fileName, id: id, table: self, format: format, source: source, sha256: sha256)
     }
 
     /// What to call a column when choosing one.

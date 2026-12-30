@@ -98,6 +98,31 @@ public struct DictionaryImportResult: Sendable {
     public let skipped: Int
     public init(added: Int, updated: Int = 0, skipped: Int) { self.added = added; self.updated = updated; self.skipped = skipped }
 }
+/// Where a file of words came from, kept with the words it added. Only text:
+/// nothing here is opened or followed.
+public struct DictionarySource: Equatable, Sendable, Identifiable {
+    public let id: UUID
+    public var fileName: String
+    /// SKK, TSV, CSV or plist.
+    public var format: String
+    public var url: String
+    public var version: String
+    public var license: String
+    /// The copyright notice that has to go with the words.
+    public var notice: String
+    /// Of the file as it was read.
+    public var sha256: String
+    public var importedAt: Date
+    /// Written by the store: words that were new.
+    public var added: Int
+    /// Records of the file that were left out.
+    public var excluded: Int
+    public init(id: UUID = UUID(), fileName: String, format: String, url: String = "", version: String = "", license: String = "", notice: String = "",
+                sha256: String = "", importedAt: Date = Date(), added: Int = 0, excluded: Int = 0) {
+        self.id = id; self.fileName = fileName; self.format = format; self.url = url; self.version = version; self.license = license
+        self.notice = notice; self.sha256 = sha256; self.importedAt = importedAt; self.added = added; self.excluded = excluded
+    }
+}
 public struct LearningPreferences: Equatable, Sendable {
     public let enabled: Bool
     public let applications: Set<String>
@@ -128,14 +153,20 @@ public protocol SettingsStore: PolicyStore {
     func saveEntry(_ entry: DictionaryEntry) async throws
     /// Atomic append. Existing entries keep their ID, and their annotation too
     /// unless a new one is given and `replacingAnnotations` is set.
-    func importEntries(_ entries: [DictionaryEntry], replacingAnnotations: Bool) async throws -> DictionaryImportResult
+    /// `source`, when given, is recorded in the same transaction.
+    func importEntries(_ entries: [DictionaryEntry], replacingAnnotations: Bool, source: DictionarySource?) async throws -> DictionaryImportResult
+    /// The files imported so far, the latest first.
+    func dictionarySources() async throws -> [DictionarySource]
     func removeEntry(_ id: UUID) async throws
     func setLearning(enabled: Bool, applications: Set<String>, everywhere: Bool, useSaved: Bool) async throws
     func resetStatistics(key: CandidateKey?) async throws
 }
 public extension SettingsStore {
     func importEntries(_ entries: [DictionaryEntry]) async throws -> DictionaryImportResult {
-        try await importEntries(entries, replacingAnnotations: false)
+        try await importEntries(entries, replacingAnnotations: false, source: nil)
+    }
+    func importEntries(_ entries: [DictionaryEntry], replacingAnnotations: Bool) async throws -> DictionaryImportResult {
+        try await importEntries(entries, replacingAnnotations: replacingAnnotations, source: nil)
     }
     func setLearning(enabled: Bool, applications: Set<String>, useSaved: Bool) async throws {
         try await setLearning(enabled: enabled, applications: applications, everywhere: false, useSaved: useSaved)

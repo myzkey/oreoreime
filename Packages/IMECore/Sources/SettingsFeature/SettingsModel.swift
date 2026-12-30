@@ -36,6 +36,10 @@ public struct LearningHistoryEntry: Identifiable {
     @Published public private(set) var dictionaryImportError = ""
     /// Off by default: what is registered already stays as it is.
     @Published public var importReplacesAnnotations = false
+    /// Where the file being imported came from, as the user confirms it.
+    @Published public var importSource = DictionarySourceDraft()
+    /// The files imported so far, the latest first.
+    @Published public private(set) var dictionarySources: [DictionarySource] = []
     @Published public var historySearch = ""
     @Published public var historySort: LearningHistorySort = .count
     @Published public var reading = ""
@@ -136,6 +140,7 @@ public struct LearningHistoryEntry: Identifiable {
                 dictionaryImportError = "保存済みの辞書を確認できませんでした。もう一度お試しください。"; return
             }
             status = ""; statusIsError = false; importReplacesAnnotations = false
+            importSource = preview.source
             dictionaryImport = preview
         } catch let error as DictionaryImportError {
             dictionaryImportError = error.localizedDescription
@@ -149,13 +154,20 @@ public struct LearningHistoryEntry: Identifiable {
             status = "ユーザ辞書に登録できるのは\(ImportLimits.dictionaryWords.formatted())件までです。使わない単語を減らしてから取り込んでください。"; statusIsError = true
             return false
         }
+        var draft = importSource
+        for field in [\DictionarySourceDraft.url, \.version, \.license, \.notice] { draft[keyPath: field] = draft[keyPath: field].trimmingCharacters(in: .whitespacesAndNewlines) }
+        if let problem = draft.problem { status = problem; statusIsError = true; return false }
+        let source = DictionarySource(fileName: preview.fileName, format: preview.format.rawValue, url: draft.url, version: draft.version,
+            license: draft.license, notice: draft.notice, sha256: preview.sha256, excluded: preview.issues.count)
         let replacing = importReplacesAnnotations
         var imported: DictionaryImportResult?
-        let saved = await perform { imported = try await $0.importEntries(preview.entries, replacingAnnotations: replacing) }
+        let saved = await perform { imported = try await $0.importEntries(preview.entries, replacingAnnotations: replacing, source: source) }
         if saved, let imported {
+            await loadDictionarySources()
             dictionaryImport = nil; dictionarySearch = ""
             let updated = imported.updated > 0 ? "・注釈を更新\(imported.updated)件" : ""
-            status = "\(imported.added)件を取り込みました（登録済み\(imported.skipped)件をスキップ\(updated)）"
+            let left = preview.issues.count + preview.duplicateCount > 0 ? "・取り込み対象外\(preview.issues.count)件・ファイル内の重複\(preview.duplicateCount)件" : ""
+            status = "\(imported.added)件を取り込みました（登録済み\(imported.skipped)件をスキップ\(updated)\(left)）"
         }
         return saved
     }
@@ -233,7 +245,13 @@ public struct LearningHistoryEntry: Identifiable {
         }.map { LearningHistoryEntry(key: $0.key, positiveCount: $0.positiveCount, negativeCount: $0.negativeCount) }
     }
     @discardableResult public func reload() async -> Bool {
-        await refresh() == .applied
+        let applied = await refresh() == .applied
+        if applied { await loadDictionarySources() }
+        return applied
+    }
+    /// A record that cannot be read leaves the list as it was.
+    private func loadDictionarySources() async {
+        if let sources = try? await store?.dictionarySources() { dictionarySources = sources }
     }
     private var learningDraft: LearningDraft {
         LearningDraft(enabled: learning, useSaved: useLearning, everywhere: learnsEverywhere, applications: applications)
