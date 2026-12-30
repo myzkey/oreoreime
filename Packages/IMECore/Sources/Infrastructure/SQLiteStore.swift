@@ -3,7 +3,11 @@ import CSQLite
 import Domain
 import Application
 
-public enum StorageError: Error { case unavailable, queryFailed, unsupportedSchema, nothingToUndo }
+public enum StorageError: Error {
+    case unavailable, queryFailed, unsupportedSchema, nothingToUndo
+    /// The files could not be made readable by their owner alone.
+    case unprotected
+}
 
 // All SQLite handles and statements belong to this actor. No input text is logged.
 public actor SQLiteStore: SessionPolicyStore, SettingsStore {
@@ -31,6 +35,12 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
         let directory = url.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
                                                attributes: [.posixPermissions: 0o700])
+        try Self.protect(directory, mode: 0o700)
+        // Created for the owner alone before SQLite opens it: the -wal and -shm
+        // files that SQLite makes later take the same permissions.
+        if !FileManager.default.fileExists(atPath: url.path),
+           !FileManager.default.createFile(atPath: url.path, contents: nil, attributes: [.posixPermissions: 0o600]) { throw StorageError.unavailable }
+        try Self.protect(url, mode: 0o600)
         var handle: OpaquePointer?
         guard url.withUnsafeFileSystemRepresentation({ sqlite3_open_v2($0, &handle, SQLITE_OPEN_CREATE | SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX, nil) }) == SQLITE_OK,
               let handle else {
@@ -40,6 +50,9 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
             sqlite3_busy_timeout(handle, 1000)
             let version = try Self.rows(handle, "PRAGMA user_version").first?.first ?? "0"
             guard version == "0" || version == "1" else { throw StorageError.unsupportedSchema }
+            // What is deleted is overwritten with zeros, and nothing goes to a temporary file.
+            try Self.execute(handle, "PRAGMA secure_delete=ON")
+            try Self.execute(handle, "PRAGMA temp_store=MEMORY")
             try Self.execute(handle, "PRAGMA journal_mode=WAL")
             try Self.execute(handle, "BEGIN IMMEDIATE")
             try Self.execute(handle, "CREATE TABLE IF NOT EXISTS candidate_rules(id TEXT PRIMARY KEY, reading TEXT NOT NULL CHECK(length(reading)>0), surface TEXT NOT NULL CHECK(length(surface)>0), kind TEXT NOT NULL CHECK(kind IN ('block','pin','boost','demote')), weight INTEGER NOT NULL CHECK(weight BETWEEN 0 AND 3), enabled INTEGER NOT NULL CHECK(enabled IN (0,1)), UNIQUE(reading,surface), CHECK((kind IN ('block','pin') AND weight=0) OR (kind IN ('boost','demote') AND weight BETWEEN 1 AND 3)))")
@@ -62,8 +75,29 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
             self.learnsEverywhere = everywhere.map { $0 == "1" } ?? (saved == nil)
             let apps = try Self.rows(handle, "SELECT value FROM preferences WHERE key='allowedApplications'").first?.first ?? ""
             self.allowedApplications = Set(apps.split(separator: "\n").map(String.init))
-            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+            for suffix in ["", "-wal", "-shm"] where FileManager.default.fileExists(atPath: url.path + suffix) {
+                try Self.protect(URL(fileURLWithPath: url.path + suffix), mode: 0o600)
+            }
         } catch { sqlite3_close(handle); throw error }
+    }
+    /// Sets the permissions and reads them back, so that a failure is not passed over.
+    static func protect(_ url: URL, mode: Int) throws {
+        #if os(Windows)
+        // Windows has no such bits; the folder of the user is closed to others by its ACL.
+        guard FileManager.default.fileExists(atPath: url.path) else { throw StorageError.unprotected }
+        #else
+        do {
+            try FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: url.path)
+            let found = try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? NSNumber
+            guard let found, found.intValue & 0o077 == 0 else { throw StorageError.unprotected }
+        } catch let error as StorageError { throw error } catch { throw StorageError.unprotected }
+        #endif
+    }
+    /// Moves what the write-ahead log holds into the file and empties the log, so
+    /// that deleted rows do not stay there. Busy readers only make it wait for the
+    /// next time; the deletion itself is already saved.
+    @discardableResult private func checkpoint() -> Bool {
+        (try? Self.rows(db, "PRAGMA wal_checkpoint(TRUNCATE)").first?.first) == "0"
     }
     // Actor lives for the application lifetime. Test stores can explicitly close their connection.
     public func close() {
@@ -115,6 +149,7 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
         }
         if let learning = request.learning { adopt(learning) }
         undo = nil; journal = []
+        if request.replacing { checkpoint() }
     }
     public func setRule(_ rule: CandidateRule) throws {
         let previous = Array(cache.rules.values)
@@ -129,6 +164,7 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
         let previous = Array(cache.rules.values)
         try transaction { try Self.execute(db, "DELETE FROM candidate_rules WHERE id=?", [id.uuidString]) }
         undo = previous
+        checkpoint()
     }
     public func undoRule() throws {
         guard let action = undo else { throw StorageError.nothingToUndo }
@@ -151,6 +187,7 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
     }
     public func removeEntry(_ id: Foundation.UUID) throws {
         try transaction { try Self.execute(db, "DELETE FROM user_dictionary WHERE id=?", [id.uuidString]) }
+        checkpoint()
     }
     public func importEntries(_ entries: [DictionaryEntry], replacingAnnotations: Bool, source: DictionarySource?) throws -> DictionaryImportResult {
         guard !entries.isEmpty else { return DictionaryImportResult(added: 0, skipped: 0) }
@@ -259,6 +296,7 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
             if let key { try Self.execute(db, "DELETE FROM candidate_context WHERE reading=? AND surface=? OR previous=? OR instr(?,previous||surface)>0", [key.reading, key.surface, key.surface, key.surface]) }
             else { try Self.execute(db, "DELETE FROM candidate_context") }
         }
+        checkpoint()
     }
     private func writeRule(_ rule: CandidateRule) throws {
         _ = try CandidateRule(id: rule.id, key: rule.key, kind: rule.kind, weight: rule.weight, enabled: rule.enabled)

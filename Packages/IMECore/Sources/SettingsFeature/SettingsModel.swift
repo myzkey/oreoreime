@@ -63,6 +63,13 @@ public struct LearningHistoryEntry: Identifiable {
     @Published public private(set) var backupPreview: BackupPreview?
     @Published public private(set) var backupError = ""
     @Published public var restoreOptions = RestoreOptions()
+    /// On unless the user turns it off; a plain file can be read by anyone who has it.
+    @Published public var backupEncrypts = BackupSeal.available
+    @Published public var backupPassphrase = ""
+    @Published public var backupPassphraseAgain = ""
+    /// A locked backup that waits for its passphrase.
+    @Published public private(set) var lockedBackup: LockedBackup?
+    @Published public private(set) var unlockError = ""
     private let preferences: UserDefaults
     public init(store: (any SettingsStore)?, preferences: UserDefaults = .standard) { self.store = store; self.preferences = preferences }
     public var available: Bool { store != nil }
@@ -171,19 +178,47 @@ public struct LearningHistoryEntry: Identifiable {
         }
         return saved
     }
+    /// Why the backup cannot be written yet, or nil when it can.
+    public var exportProblem: String? {
+        guard backupEncrypts else { return nil }
+        if backupPassphrase.count < BackupSeal.minimumPassphrase { return BackupError.shortPassphrase.localizedDescription }
+        if backupPassphrase != backupPassphraseAgain { return "確認のパスフレーズが一致しません。" }
+        return nil
+    }
     public func exportBackup(to url: URL, includingLearning: Bool) async {
         guard let store, !busy else { return }
+        if let exportProblem { status = exportProblem; statusIsError = true; return }
         busy = true
         defer { busy = false }
+        let passphrase = backupEncrypts ? backupPassphrase : nil
         do {
             let data = try Backup.encode(try await store.settingsSnapshot(), preferences: preferences, includingLearning: includingLearning)
             try await Task.detached(priority: .userInitiated) {
-                try data.write(to: url, options: .atomic)
                 // Personal words: only for the owner, like the database itself.
-                try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+                try PrivateFile.write(passphrase.map { try BackupSeal.seal(data, passphrase: $0) } ?? data, to: url)
             }.value
-            status = "バックアップを書き出しました"; statusIsError = false
-        } catch { status = "書き出せませんでした。別の保存先を選んでください。"; statusIsError = true }
+            backupPassphrase = ""; backupPassphraseAgain = ""
+            status = passphrase == nil ? "バックアップを書き出しました（暗号化なし）" : "暗号化したバックアップを書き出しました"; statusIsError = false
+        } catch let error as BackupError { status = error.localizedDescription; statusIsError = true }
+        catch { status = "書き出せませんでした。別の保存先を選んでください。"; statusIsError = true }
+    }
+    public func cancelUnlock() { if !busy { lockedBackup = nil; unlockError = "" } }
+    /// Opens the locked backup chosen last; nothing is changed until it is restored.
+    @discardableResult public func unlockBackup(passphrase: String) async -> Bool {
+        guard let locked = lockedBackup, !busy else { return false }
+        busy = true
+        defer { busy = false }
+        unlockError = ""
+        do {
+            let backup = try await Task.detached(priority: .userInitiated) { try Backup(locked.data, passphrase: passphrase) }.value
+            guard await refresh() == .applied else { unlockError = "保存済みのデータを確認できませんでした。もう一度お試しください。"; return false }
+            status = ""; statusIsError = false; restoreOptions = RestoreOptions()
+            lockedBackup = nil
+            backupPreview = BackupPreview(fileName: locked.fileName, backup: backup)
+            return true
+        } catch let error as BackupError { unlockError = error.localizedDescription }
+        catch { unlockError = BackupError.notABackup.localizedDescription }
+        return false
     }
     public func dismissBackupError() { backupError = "" }
     public func cancelRestore() { if !busy { backupPreview = nil } }
@@ -191,9 +226,11 @@ public struct LearningHistoryEntry: Identifiable {
         guard available, !busy else { return }
         busy = true
         defer { busy = false }
-        backupError = ""; backupPreview = nil
+        backupError = ""; backupPreview = nil; lockedBackup = nil; unlockError = ""
         do {
-            let backup = try await Task.detached(priority: .userInitiated) { try Backup.read(url) }.value
+            let data = try await Task.detached(priority: .userInitiated) { try Backup.readFile(url) }.value
+            if BackupSeal.isSealed(data) { lockedBackup = LockedBackup(fileName: url.lastPathComponent, data: data); return }
+            let backup = try await Task.detached(priority: .userInitiated) { try Backup(data) }.value
             guard await refresh() == .applied else { backupError = "保存済みのデータを確認できませんでした。もう一度お試しください。"; return }
             status = ""; statusIsError = false; restoreOptions = RestoreOptions()
             backupPreview = BackupPreview(fileName: url.lastPathComponent, backup: backup)

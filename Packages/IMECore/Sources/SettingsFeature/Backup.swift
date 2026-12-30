@@ -4,8 +4,12 @@ import Application
 
 public enum BackupError: Error, LocalizedError {
     case tooLarge, notABackup, newerVersion, tooManyRecords
+    case wrongPassphrase, shortPassphrase, encryptionUnavailable
     public var errorDescription: String? {
         switch self {
+        case .wrongPassphrase: "パスフレーズが違うか、ファイルが壊れています。"
+        case .shortPassphrase: "パスフレーズは\(BackupSeal.minimumPassphrase)文字以上にしてください。"
+        case .encryptionUnavailable: "このシステムでは、暗号化したバックアップを扱えません。"
         case .tooLarge: "ファイルが大きすぎます。OreoreIMEで書き出したバックアップを選んでください。"
         case .tooManyRecords: "登録できる件数を超えています。OreoreIMEで書き出したバックアップを選んでください。"
         case .notABackup: "OreoreIMEのバックアップとして読み取れません。壊れているか、別の種類のファイルです。"
@@ -127,6 +131,8 @@ public struct Backup: Sendable {
     public let statistics: [CandidateStatistics]?
     /// Records that repeat an earlier one, and records and settings that cannot be used.
     public let duplicateCount: Int, invalidCount: Int
+    /// Whether the file was locked with a passphrase. A plain one can be read by anyone who has it.
+    public let encrypted: Bool
 
     private struct Word: Codable { let reading: String, surface: String, annotation: String? }
     private struct Rule: Codable { let reading: String, surface: String, kind: String, weight: Int, enabled: Bool }
@@ -161,8 +167,23 @@ public struct Backup: Sendable {
     public static func read(_ url: URL) throws -> Backup {
         try Backup(SelectedFile.read(url, limit: maximumBytes))
     }
+    /// The file as it is, which may be locked: base64 makes a locked file larger.
+    static func readFile(_ url: URL) throws -> Data {
+        let data = try SelectedFile.read(url, limit: maximumBytes * 2)
+        guard data.count <= maximumBytes * 2 else { throw BackupError.tooLarge }
+        return data
+    }
+    /// The backup, unlocked with the passphrase when it was locked with one.
+    public init(_ data: Data, passphrase: String?) throws {
+        if BackupSeal.isSealed(data) {
+            guard let passphrase else { throw BackupError.wrongPassphrase }
+            try self.init(plain: BackupSeal.open(data, passphrase: passphrase), encrypted: true)
+        } else { try self.init(plain: data, encrypted: false) }
+    }
+    public init(_ data: Data) throws { try self.init(data, passphrase: nil) }
 
-    public init(_ data: Data) throws {
+    private init(plain data: Data, encrypted: Bool) throws {
+        self.encrypted = encrypted
         guard data.count <= Self.maximumBytes else { throw BackupError.tooLarge }
         let decoder = JSONDecoder()
         guard let header = try? decoder.decode(Header.self, from: data), header.format == Self.format else { throw BackupError.notABackup }
@@ -214,6 +235,12 @@ public struct BackupPreview: Identifiable, Sendable {
     public let id = UUID()
     public let fileName: String
     public let backup: Backup
+}
+/// A backup that has to be unlocked before it can be shown.
+public struct LockedBackup: Identifiable, Sendable {
+    public let id = UUID()
+    public let fileName: String
+    let data: Data
 }
 public struct RestoreOptions: Equatable, Sendable {
     /// Remove what is here now instead of adding to it.

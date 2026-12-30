@@ -26,7 +26,7 @@ only_shared = {'EmbeddedEngine', 'PortableHost'}
 system = {
     'Updating': {'Foundation'},
     'Domain': {'Foundation'}, 'Application': {'Foundation'}, 'Session': {'Foundation'},
-    'SettingsFeature': {'Foundation', 'Combine'}, 'SettingsUI': {'Foundation', 'SwiftUI', 'AppKit', 'UniformTypeIdentifiers'},
+    'SettingsFeature': {'Foundation', 'Combine', 'CryptoKit', 'CommonCrypto'}, 'SettingsUI': {'Foundation', 'SwiftUI', 'AppKit', 'UniformTypeIdentifiers'},
     'Infrastructure': {'Foundation'}, 'ProcessEngine': {'Foundation', 'Darwin'},
     'EmbeddedEngine': {'Foundation'}, 'PortableHost': {'Foundation'},
 }
