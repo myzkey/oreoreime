@@ -4,16 +4,21 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from collections.abc import Iterable
+import contextlib
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 import unicodedata
 
+from . import llm
+from .errors import RefusedData
 from .lexicon import Lexicon, Piece, is_kana, script
 from .model import NEGATIVE, digest, excluded, normalized_reading
 from .paths import ROOT, read_limited
 from .store import Store
 
 PROPOSER = 'rules'
+STRATEGIES = ('rules', 'hybrid', 'llm')
 #: Changes with the rules below.
 VERSION = 1
 LISTS = {'emoji': 'Data/emoji.tsv', 'name': 'Data/names.tsv', 'loanword': 'Data/loanwords.tsv'}
@@ -232,27 +237,113 @@ def seen(store: Store, run: str) -> dict[tuple[str, str], list[str]]:
     return found
 
 
-def classify(store: Store, run: str, lexicon: Lexicon, fingerprint: str) -> dict[str, object]:
+def classify(store: Store, run: str, lexicon: Lexicon, fingerprint: str, *, strategy: str = 'rules', adapter: llm.Adapter | None = None,
+             settings: llm.Settings | None = None, dry_run: bool = False) -> dict[str, object]:
+    """`hybrid`: the model is asked about what the rules cannot tell; `llm`: also
+    about what the rules guessed. What people or the app said is never asked about."""
+    if strategy not in STRATEGIES:
+        raise RefusedData(f'strategy: none of {", ".join(STRATEGIES)}')
+    if strategy != 'rules' and adapter is None:
+        raise RefusedData(f'--strategy {strategy} needs --model-adapter')
     away = held_out(store)
     known = Known.load(store, away)
     rules, name = Rules(lexicon, known), version(fingerprint, known)
     reviewed = {tuple(row) for row in store.db.execute('SELECT key_reading,key_surface FROM approved_labels')}
-    before = {(row[0], row[1]): row[2] for row in store.db.execute('SELECT key_reading,key_surface,origins FROM proposals WHERE proposer=? AND proposer_version=? ORDER BY rowid', (PROPOSER, name))}
+    before = {(row[0], row[1]): (row[2], row[3], row[4]) for row in store.db.execute('SELECT key_reading,key_surface,origins,label,reason FROM proposals WHERE proposer=? AND proposer_version=? ORDER BY rowid', (PROPOSER, name))}
     counts: Counter[str] = Counter()
-    with store.transaction():
-        for key, origins in seen(store, run).items():
+    found = seen(store, run)
+    verdicts: dict[tuple[str, str], tuple[str, str]] = {}
+    with contextlib.nullcontext() if dry_run else store.transaction():
+        for key, origins in found.items():
             shown = ' '.join(origins)
             if key[0] in away:
                 counts['held_out'] += 1
             elif key in reviewed:
                 counts['reviewed'] += 1
-            elif before.get(key) == shown:
+            elif key in before and before[key][0] == shown:
                 counts['known'] += 1
+                verdicts[key] = before[key][1:]
             else:
                 label, reason, evidence = rules.judge(*key, origins)
-                store.add_proposal(*key, label, proposer=PROPOSER, version=name, reason=reason, evidence=evidence, origins=shown)
+                if not dry_run:
+                    store.add_proposal(*key, label, proposer=PROPOSER, version=name, reason=reason, evidence=evidence, origins=shown)
                 counts['added'] += 1
-    return {'run': run, 'status': store.db.execute('SELECT status FROM runs WHERE id=?', (run,)).fetchone()[0], 'version': name, **{part: counts[part] for part in ('added', 'known', 'reviewed', 'held_out')}, **summary(store, run)}
+                verdicts[key] = (label, reason)
+    result: dict[str, object] = {'run': run, 'status': store.db.execute('SELECT status FROM runs WHERE id=?', (run,)).fetchone()[0], 'version': name, 'strategy': strategy,
+                                 'dry_run': dry_run, **{part: counts[part] for part in ('added', 'known', 'reviewed', 'held_out')}}
+    if strategy != 'rules':
+        result['model'] = _ask_model(store, run, lexicon, rules, verdicts, found, strategy, adapter, settings or llm.Settings(), dry_run)
+    return {**result, **summary(store, run)}
+
+
+def _asked(strategy: str, label: str, reason: str) -> bool:
+    if strategy == 'hybrid':
+        return label == 'unknown' and reason in llm.UNSETTLED
+    return reason not in llm.SETTLED and not reason.startswith('made-by-')
+
+
+def _opposed(one: str, other: str) -> bool:
+    good = ('valid', 'valid_variant')
+    return one in good and other in NEGATIVE or one in NEGATIVE and other in good
+
+
+def _ask_model(store: Store, run: str, lexicon: Lexicon, rules: Rules, verdicts: dict[tuple[str, str], tuple[str, str]], found: dict[tuple[str, str], list[str]],
+               strategy: str, adapter: llm.Adapter, settings: llm.Settings, dry_run: bool) -> dict[str, object]:
+    identity = adapter.identity()
+    manifest = {**identity, 'prompt': llm.PROMPT_HASH, 'prompt_version': llm.PROMPT_VERSION, 'parameters': settings.parameters()}
+    name = f'{identity["adapter"]}:{identity["model"]}@{identity["version"]}:{llm.PROMPT_HASH[:12]}:{digest(settings.parameters())[:8]}'
+    places = {(row[0], row[1]): (row[2], row[3]) for row in store.db.execute(
+        "SELECT key_reading,key_surface,min(CASE WHEN stage IN ('presented','corrected') THEN rank END),count(DISTINCT input) FROM observations JOIN retrievals ON id=retrieval WHERE run=? GROUP BY 1,2", (run,))}
+    wanted = sorted((key for key, verdict in verdicts.items() if _asked(strategy, *verdict)),
+                    key=lambda key: (places[key][0] is None, places[key][0] or 0, -places[key][1], key))
+    failures = ','.join(f"'{reason}'" for reason in llm.FAILURES)
+    cached = {row['cache']: row for row in store.db.execute(f"SELECT *,json_extract(evidence,'$.cache') AS cache FROM proposals WHERE proposer=? AND reason NOT IN ({failures}) ORDER BY rowid", (llm.PROPOSER,))}
+    current = {(row['key_reading'], row['key_surface']): row for row in store.db.execute('SELECT * FROM current_proposals WHERE proposer=?', (llm.PROPOSER,))}
+    report = llm.Report()
+    pending, written = [], []
+    for key in wanted:
+        value = llm.item(*key, accepted=rules.answers.get(key[0], ()), origins=found[key], rules=verdicts[key], lexicon=lexicon)
+        cache = llm.cache_key(identity, settings, value)
+        if cache in cached:
+            report.cache_hits += 1
+            row = cached[cache]
+            written.append((key, row['label'], row['reason'], row['confidence'], {**json.loads(row['evidence']), 'rules': dict(zip(('label', 'reason'), verdicts[key]))}))
+        else:
+            pending.append((key, value, cache))
+    if len(pending) > settings.limit:
+        report.not_asked += len(pending) - settings.limit
+        pending = pending[:settings.limit]
+    result: dict[str, object] = {'manifest': manifest, 'proposer_version': name, 'candidates': len(wanted)}
+    if dry_run:
+        unclassified = len(pending) + report.not_asked + sum(label == 'unknown' for _, label, *_ in written)
+        return {**result, 'would_ask': len(pending), 'batches': -(-len(pending) // settings.batch), **report.as_dict(adapter), 'unclassified': unclassified}
+    answered = llm.ask_all(adapter, settings, [value for _, value, _ in pending], report)
+    report.not_asked += len(pending) - len(answered)
+    report.asked = len(answered)
+    for (key, _, cache), (_, answer) in zip(pending, answered):
+        evidence: dict[str, object] = {'cache': cache, 'rules': dict(zip(('label', 'reason'), verdicts[key]))}
+        if isinstance(answer, str):
+            report.failed += 1
+            written.append((key, 'unknown', answer, None, evidence))
+            continue
+        label, reason, confidence = llm.proposal(answer)
+        report.answered += 1
+        written.append((key, label, reason, confidence, {**evidence, 'said': answer['reason'], 'answer': answer['label'], 'abstain': answer['abstain']}))
+    with store.transaction():
+        evidence_of = store.add_manifest('model', manifest)
+        for key, label, reason, confidence, evidence in written:
+            report.abstained += reason in ('model-abstained', 'model-unsure')
+            report.labels[label] = report.labels.get(label, 0) + 1
+            evidence = {**evidence, 'manifest': evidence_of}
+            evidence.pop('earlier', None)
+            earlier = current.get(key)
+            if earlier is not None and earlier['reason'] not in llm.FAILURES and reason not in llm.FAILURES and earlier['label'] != label:
+                evidence['earlier'] = {'label': earlier['label'], 'version': earlier['proposer_version']}
+            if reason not in llm.FAILURES and _opposed(verdicts[key][0], label) or 'earlier' in evidence:
+                report.disagreements += 1
+            store.add_proposal(*key, label, proposer=llm.PROPOSER, version=name, reason=reason, evidence=evidence, origins=' '.join(found[key]), confidence=confidence)
+    unclassified = report.not_asked + sum(label == 'unknown' for _, label, *_ in written)
+    return {**result, **report.as_dict(adapter), 'unclassified': unclassified}
 
 
 _QUEUE = '''
@@ -260,7 +351,12 @@ _QUEUE = '''
                     FROM observations JOIN retrievals ON id=retrieval WHERE run=? GROUP BY key_reading,key_surface)
     SELECT key_reading AS reading,key_surface AS surface,proposals.label,proposals.reason,evidence,rank,inputs,proposals.id AS proposal
     FROM places JOIN current_proposals AS proposals USING(key_reading,key_surface) LEFT JOIN approved_labels AS done USING(key_reading,key_surface)
-    WHERE done.label IS NULL AND key_reading NOT IN (SELECT key_reading FROM input_readings WHERE split='holdout')'''
+    WHERE done.label IS NULL AND key_reading NOT IN (SELECT key_reading FROM input_readings WHERE split='holdout')
+      -- Where a model answered, its proposal stands in for that of the rules; where it failed, that of the rules counts.
+      AND NOT (proposals.proposer='model' AND proposals.reason IN ('model-failed','model-timeout','model-bad-answer'))
+      AND NOT (proposals.proposer='rules' AND EXISTS (SELECT 1 FROM current_proposals AS asked WHERE asked.key_reading=proposals.key_reading AND asked.key_surface=proposals.key_surface
+                                                        AND asked.proposer='model' AND asked.reason NOT IN ('model-failed','model-timeout','model-bad-answer')
+                                                        AND (proposals.label='unknown' OR asked.label=proposals.label)))'''
 
 
 def summary(store: Store, run: str) -> dict[str, object]:

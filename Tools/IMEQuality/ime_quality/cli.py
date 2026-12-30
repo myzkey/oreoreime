@@ -11,7 +11,7 @@ import sys
 
 from .errors import QualityError, RefusedData
 from .evaluate import SEEN_BY_PEOPLE
-from . import build_filter, classify, collect, evaluate, export, fingerprints, gate, generate, report, review
+from . import build_filter, classify, collect, evaluate, export, fingerprints, gate, generate, llm, report, review
 from .importers import KINDS, import_file, import_inputs, import_repository, manifest_of, write_inputs
 from .lexicon import Lexicon, configured
 from .model import LABELS, MODES, SCOPES, SPLITS, STAGES, digest
@@ -170,14 +170,31 @@ def _run(store: Store, name: str | None) -> str:
 
 
 def _classify(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
+    adapter = settings = None
+    if arguments.strategy != 'rules':
+        if not arguments.model_adapter:
+            raise RefusedData(f'--strategy {arguments.strategy} needs --model-adapter ({", ".join(llm.ADAPTERS)})')
+        adapter = llm.adapter(arguments.model_adapter, model=arguments.model, version=arguments.model_version, command=arguments.model_command, url=arguments.model_url)
+        settings = llm.Settings(batch=arguments.batch_size, limit=arguments.model_limit, seconds=arguments.model_seconds, timeout=arguments.timeout,
+                                retries=arguments.retries, temperature=arguments.temperature, seed=arguments.seed)
+    elif arguments.model_adapter:
+        raise RefusedData('--model-adapter goes with --strategy hybrid or llm')
     path = configured()
     lexicon = Lexicon.open(path)
-    with contextlib.closing(lexicon), Store.open(arguments.database) as store:
-        result = classify.classify(store, _run(store, arguments.run), lexicon, fingerprints._file(path))
-    lines = [f'{result["run"]} ({result["status"]}), rules {result["version"]}: {result["added"]} proposals added, {result["known"]} known, {result["reviewed"]} decided by people, {result["held_out"]} held out',
-             f'  {"":18}{"":27}{"candidates":>11}{"presented":>11}{"1-8":>7}']
+    with contextlib.closing(lexicon), Store.open(arguments.database, reading=arguments.dry_run) as store:
+        result = classify.classify(store, _run(store, arguments.run), lexicon, fingerprints._file(path), strategy=arguments.strategy, adapter=adapter, settings=settings, dry_run=arguments.dry_run)
+    would = 'would be added' if arguments.dry_run else 'proposals added'
+    lines = [f'{result["run"]} ({result["status"]}), rules {result["version"]}: {result["added"]} {would}, {result["known"]} known, {result["reviewed"]} decided by people, {result["held_out"]} held out']
+    if 'model' in result:
+        model = result['model']
+        lines.append(f'model {model["proposer_version"]}: {model["candidates"]} to ask about, {model["cache_hits"]} answered before, ' +
+                     (f'{model["would_ask"]} would be asked in {model["batches"]} batches, {model["not_asked"]} over the limits' if arguments.dry_run else
+                      f'{model["asked"]} asked, {model["abstained"]} abstained, {model["failed"]} failed, {model["not_asked"]} over the limits, {model["disagreements"]} disagreements'))
+        lines.append(f'  still unclassified: {model["unclassified"]}; {model["calls"]} calls, {model["retries"]} retries, {model["seconds"]} s, {model["characters"]} characters sent' +
+                     ''.join(f', {count} {name}' for name, count in model['tokens'].items()))
+    lines.append(f'  {"":18}{"":27}{"candidates":>11}{"presented":>11}{"1-8":>7}')
     lines += [f'  {row["label"]:18}{row["reason"]:27}{row["candidates"]:>11}{row["presented"]:>11}{row["first_page"] or 0:>7}' for row in result['proposals']]
-    return result, '\n'.join([*lines, 'Only proposals: no label and no exclusion was changed'])
+    return result, '\n'.join([*lines, 'Nothing was written' if arguments.dry_run else 'Only proposals: no label and no exclusion was changed'])
 
 
 def _proposals(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
@@ -398,7 +415,20 @@ def parser() -> argparse.ArgumentParser:
     command('runs', _runs, 'list the runs, or show what one of them found').add_argument('run', nargs='?')
     item = command('classify', _classify, 'propose what the candidates of a run are; decides nothing')
     item.add_argument('--run', help='default: the newest')
-    item.add_argument('--strategy', choices=('rules',), default='rules', help='default: rules')
+    item.add_argument('--strategy', choices=classify.STRATEGIES, default='rules', help='hybrid: also ask a model about what the rules cannot tell; llm: also about what they guessed (default: rules)')
+    item.add_argument('--dry-run', action='store_true', help='write nothing and ask no model; say what would be done')
+    item.add_argument('--model-adapter', choices=llm.ADAPTERS, help='mock: no model, for tests; command: a program on this machine; http: a server on this machine')
+    item.add_argument('--model', help='the name of the model, as the program or server knows it')
+    item.add_argument('--model-version', help='such as the file or quantization of the model; kept with each proposal')
+    item.add_argument('--model-command', metavar='COMMAND', help='with command: run this; the request is JSON on stdin, the answer JSON on stdout')
+    item.add_argument('--model-url', metavar='URL', help='with http: chat completions on localhost, such as http://127.0.0.1:8080/v1/chat/completions')
+    item.add_argument('--batch-size', type=int, default=20, help='candidates in one request (default: 20)')
+    item.add_argument('--model-limit', type=int, default=200, help='candidates to ask about at most (default: 200)')
+    item.add_argument('--model-seconds', type=float, default=600, help='for all requests together (default: 600)')
+    item.add_argument('--timeout', type=float, default=60, help='seconds for one request (default: 60)')
+    item.add_argument('--retries', type=int, default=1, help='for a request that fails (default: 1)')
+    item.add_argument('--temperature', type=float, default=0.0, help='default: 0')
+    item.add_argument('--seed', type=int, default=0, help='default: 0')
     item = command('proposals', _proposals, 'list proposals, the most important to look at first')
     item.add_argument('--run', help='default: the newest')
     item.add_argument('--label', choices=LABELS)
