@@ -18,6 +18,10 @@ import Infrastructure
     defer { preferences.removePersistentDomain(forName: name) }
     try await body(preferences)
 }
+/// Files in the older, plain form, which can still be written and read.
+@MainActor private func plainExporter(_ store: SQLiteStore, _ preferences: UserDefaults) -> SettingsModel {
+    let model = SettingsModel(store: store, preferences: preferences); model.backupEncrypts = false; return model
+}
 private func contents(_ policy: PolicySnapshot) -> [String] {
     (policy.dictionary.map { "辞書 \($0.key.reading) \($0.key.surface) \($0.annotation)" }
         + policy.rules.values.map { "規則 \($0.key.reading) \($0.key.surface) \($0.kind.rawValue) \($0.weight) \($0.enabled)" }
@@ -47,7 +51,7 @@ private func file(_ body: String, version: Int = 1) -> Data { Data(#"{"format":"
             try await withStore { old, oldURL in try await withStore { new, _ in
                 try await fill(old); try choose(source)
                 let url = oldURL.deletingLastPathComponent().appendingPathComponent("backup.json")
-                await SettingsModel(store: old, preferences: source).exportBackup(to: url, includingLearning: includingLearning)
+                await plainExporter(old, source).exportBackup(to: url, includingLearning: includingLearning)
                 let text = try String(contentsOf: url, encoding: .utf8)
                 #expect(!text.contains("秘密") && !text.contains("APIKey") && text.contains("宮崎") == includingLearning)
                 #expect(try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int == 0o600)
@@ -77,7 +81,7 @@ private func file(_ body: String, version: Int = 1) -> Data { Data(#"{"format":"
         try await withPreferences { preferences in try await withStore { old, url in try await withStore { new, _ in
             try await fill(old)
             let backup = url.deletingLastPathComponent().appendingPathComponent("backup.json")
-            await SettingsModel(store: old, preferences: preferences).exportBackup(to: backup, includingLearning: true)
+            await plainExporter(old, preferences).exportBackup(to: backup, includingLearning: true)
             try await new.saveEntry(DictionaryEntry(key: testKey("データ", reading: "でーた"), annotation: "手元"))
             try await new.saveEntry(DictionaryEntry(key: testKey("手元だけ", reading: "てもと")))
             try await new.setRule(CandidateRule(key: testKey("デー他", reading: "でーた"), kind: .pin))
@@ -98,7 +102,7 @@ private func file(_ body: String, version: Int = 1) -> Data { Data(#"{"format":"
         try await withPreferences { preferences in try await withStore { old, url in try await withStore { new, _ in
             try await fill(old)
             let backup = url.deletingLastPathComponent().appendingPathComponent("backup.json")
-            await SettingsModel(store: old, preferences: preferences).exportBackup(to: backup, includingLearning: false)
+            await plainExporter(old, preferences).exportBackup(to: backup, includingLearning: false)
             try await new.saveEntry(DictionaryEntry(key: testKey("手元だけ", reading: "てもと")))
             try await new.recordConfirmation(testKey("履歴", reading: "りれき"), application: "x", secure: false)
             preferences.set(0.9, forKey: CandidateAppearance.transparencyKey)
@@ -117,6 +121,7 @@ private func file(_ body: String, version: Int = 1) -> Data { Data(#"{"format":"
             try await fill(store)
             let backup = url.deletingLastPathComponent().appendingPathComponent("backup.json"), model = SettingsModel(store: store, preferences: preferences)
             preferences.set(0.3, forKey: CandidateAppearance.transparencyKey)
+            model.backupEncrypts = false
             await model.exportBackup(to: backup, includingLearning: true)
             preferences.set(0.9, forKey: CandidateAppearance.transparencyKey)
             var connection: OpaquePointer?

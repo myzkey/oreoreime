@@ -330,6 +330,7 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         dismiss(looksWindow)
         try await store.saveEntry(existingAppleWord); await model.reload()
         let backupWindow = present(.backup, model: model); await settle()
+        model.backupEncrypts = false; await settle()
         let exported = press("settings.backup.export"); let written = await wait { !model.busy && FileManager.default.fileExists(atPath: backupURL.path) }
         try await store.removeEntry(existingAppleWord.id); await model.reload()
         let chosen = press("settings.backup.restore"); let shown = await wait { !model.busy && model.backupPreview != nil && node("settings.backup.confirm") != nil }

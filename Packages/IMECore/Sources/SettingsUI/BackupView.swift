@@ -13,15 +13,26 @@ struct BackupView: View {
             SettingsCard(title: "バックアップを作る") {
                 Text("ユーザ辞書・変換ルール・設定を1つのファイルに書き出します。別のMacへの移行や、再インストールの前に使えます。")
                     .font(.callout).foregroundStyle(.secondary)
-                SettingsToggleRow(title: "学習履歴も含める", detail: "これまでに確定した言葉がファイルに入ります。ファイルは暗号化されません。",
+                SettingsToggleRow(title: "学習履歴も含める", detail: "これまでに確定した言葉がファイルに入ります。",
                     identifier: "settings.backup.learning", value: $includesLearning)
+                SettingsToggleRow(title: "パスフレーズで暗号化する", detail: "パスフレーズを忘れると復元できません。パスフレーズはどこにも保存しません。",
+                    identifier: "settings.backup.encrypt", value: $model.backupEncrypts)
+                if model.backupEncrypts {
+                    SecureField("パスフレーズ（\(BackupSeal.minimumPassphrase)文字以上）", text: $model.backupPassphrase)
+                        .textContentType(.newPassword).accessibilityIdentifier("settings.backup.passphrase")
+                    SecureField("もう一度", text: $model.backupPassphraseAgain)
+                        .textContentType(.newPassword).accessibilityIdentifier("settings.backup.passphrase-again")
+                } else {
+                    Label("暗号化しないファイルは、手に入れただれでも読めます。", systemImage: "exclamationmark.triangle")
+                        .font(.callout).foregroundStyle(.orange).accessibilityIdentifier("settings.backup.plain-warning")
+                }
                 Button("書き出す…", systemImage: "square.and.arrow.up") {
                     Task { @MainActor in
                         let url: URL?
                         if let select = resources.selectBackupDestination { url = await select() } else { url = await chooseDestination() }
                         if let url { await model.exportBackup(to: url, includingLearning: includesLearning) }
                     }
-                }.accessibilityIdentifier("settings.backup.export").disabled(!model.available)
+                }.accessibilityIdentifier("settings.backup.export").disabled(!model.available || model.exportProblem != nil)
             }
             SettingsCard(title: "バックアップから復元する") {
                 Text("ファイルの内容と、今のデータとの違いを確認してから復元します。")
@@ -36,6 +47,7 @@ struct BackupView: View {
             }
         }
         .sheet(item: Binding(get: { model.backupPreview }, set: { if $0 == nil { model.cancelRestore() } })) { preview($0) }
+        .sheet(item: Binding(get: { model.lockedBackup }, set: { if $0 == nil { model.cancelUnlock() } })) { UnlockView(model: model, locked: $0) }
         .alert("復元できませんでした", isPresented: Binding(get: { !model.backupError.isEmpty }, set: { if !$0 { model.dismissBackupError() } })) {
             Button("閉じる") { model.dismissBackupError() }.accessibilityIdentifier("settings.backup.error-close")
         } message: { Text(model.backupError) }
@@ -52,6 +64,10 @@ struct BackupView: View {
                 row("変換ルール", counts.rules)
                 if backup.statistics != nil { row("学習履歴", counts.history) }
             }.accessibilityElement(children: .contain).accessibilityIdentifier("settings.backup.counts")
+            if !backup.encrypted {
+                Text("このファイルは暗号化されていません。復元した後、いらなければ削除してください。").font(.callout).foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("settings.backup.plain-file")
+            }
             if backup.duplicateCount + backup.invalidCount > 0 {
                 Text("ファイル内の重複\(backup.duplicateCount)件と、読み取れない\(backup.invalidCount)件は復元しません。").font(.callout).foregroundStyle(.orange)
             }
@@ -114,5 +130,36 @@ struct BackupView: View {
     }
     private func response(_ panel: NSSavePanel) async -> NSApplication.ModalResponse {
         await withCheckedContinuation { continuation in panel.begin { continuation.resume(returning: $0) } }
+    }
+}
+
+/// Asks for the passphrase of a locked backup. It is kept only while this is open.
+private struct UnlockView: View {
+    @ObservedObject var model: SettingsModel
+    let locked: LockedBackup
+    @State private var passphrase = ""
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("パスフレーズを入力").font(.title2.bold())
+            Text("\(locked.fileName)は暗号化されています。書き出したときのパスフレーズを入力してください。")
+                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            SecureField("パスフレーズ", text: $passphrase).accessibilityIdentifier("settings.backup.unlock-passphrase")
+                .onSubmit { open() }
+            if !model.unlockError.isEmpty {
+                Label(model.unlockError, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).font(.callout)
+            }
+            HStack {
+                Spacer()
+                Button("キャンセル") { model.cancelUnlock() }.keyboardShortcut(.cancelAction).accessibilityIdentifier("settings.backup.unlock-cancel")
+                Button("開く") { open() }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                    .disabled(passphrase.isEmpty).accessibilityIdentifier("settings.backup.unlock")
+            }
+        }
+        .padding(24).frame(width: 420).background(Color(nsColor: .windowBackgroundColor))
+        .disabled(model.busy).interactiveDismissDisabled(model.busy)
+    }
+    private func open() {
+        let given = passphrase
+        Task { if await model.unlockBackup(passphrase: given) { passphrase = "" } }
     }
 }
