@@ -61,5 +61,12 @@
     "support": 16,
     "decision": 8,
     "same_pos": true
+  },
+  "validity": {
+    "weights": "Data/candidate-validity.json",
+    "morphology": "build/data/engine/orthography",
+    "lexicon": "build/data/engine/validity/lexicon.npz",
+    "threshold": 0.9,
+    "window": 20
   }
 }

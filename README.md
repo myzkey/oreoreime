@@ -74,6 +74,7 @@ CSV・TSVファイル（UTF-8）と、Appleのユーザ辞書から書き出し�
 | UniDicの外来語の語源表記 | カタカナ語の読みから英語の綴りへの変換（`Data/loanwords.tsv`）。生成手順は`Scripts/generate-loanwords.py`の冒頭にあります。 |
 | `Data/names.tsv`（独自に作成） | 有名な製品・サービス・会社名の表記。「すらっく」で「スラック」と「Slack」の両方を候補に出します。 |
 | `Data/everyday.tsv`（独自に作成） | 日常語の読みと、ふつう先頭に来る表記。「きのせい」で「気のせい」を最初に出します。 |
+| `Data/candidate-validity.json`（独自に学習） | 2番目以降の候補が壊れた日本語に見えるかの判定。疑わしい候補を1ページ目の後ろへ回します。[docs/candidate-validity.md](docs/candidate-validity.md) |
 
 元データ・生成辞書・学習済みモデルはリポジトリに含めていません。現在のアプリは開発環境に構築したデータを参照するため、アプリだけを別のMacへコピーして使う配布形態には対応していません。
 

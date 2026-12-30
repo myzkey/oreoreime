@@ -31,6 +31,9 @@ def main():
     else:
         for field in ['dictionary', 'model', 'orthography_model']:
             config[field] = artifact(config[field])
+        if 'validity' in config:
+            for field in ['weights', 'morphology', 'lexicon']:
+                config['validity'][field] = artifact(config['validity'][field])
         for index, value in enumerate(config['base_arguments']):
             if value.startswith('build/data/'):
                 config['base_arguments'][index] = artifact(value)
