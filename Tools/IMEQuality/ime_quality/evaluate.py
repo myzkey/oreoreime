@@ -73,9 +73,11 @@ def _labels(store: Store) -> dict[str, object]:
             'other': [[*key, label] for key, label in sorted(other.items()) if key not in right and key not in wrong]}
 
 
-def measure(store: Store, run: str, name: str) -> dict[str, object]:
-    """Everything of a run that belongs to the dataset, as one value."""
+def measure(store: Store, run: str, name: str, only: set[str] | None = None) -> dict[str, object]:
+    """Everything of a run that belongs to the dataset, or to a part of it, as one value."""
     records, described = dataset(name)
+    if only is not None:
+        records, described = [record for record in records if record['id'] in only], {**described, 'part': digest(sorted(only))}
     found = store.db.execute('SELECT * FROM runs WHERE id=?', (run,)).fetchone()
     if found is None:
         raise RefusedData(f'run {run}: unknown')
@@ -130,7 +132,9 @@ def save(value: dict[str, object], path: Path) -> Path:
 def load(path: Path) -> dict[str, object]:
     path = readable(path)
     try:
-        with gzip.open(path, 'rb') as stream:
+        with path.open('rb') as plain:
+            packed = plain.read(2) == b'\x1f\x8b'
+        with gzip.open(path, 'rb') if packed else path.open('rb') as stream:
             data = stream.read(_BOUND + 1)
         value = json.loads(data) if len(data) <= _BOUND else None
         same = isinstance(value, dict) and value.get('version') == VERSION and digest({name: part for name, part in value.items() if name != 'id'}) == value.get('id')
@@ -329,12 +333,12 @@ def _differences(old: dict[str, object], new: dict[str, object], judge: Judge) -
     return found
 
 
-def compare(old: dict[str, object], new: dict[str, object]) -> dict[str, object]:
-    """Both judged by the labels of the newer one."""
+def compare(old: dict[str, object], new: dict[str, object], labels: dict[str, object] | None = None) -> dict[str, object]:
+    """Both judged by the same labels: those of the newer one, unless told otherwise."""
     under = conditions(old, new)
     if under['impossible']:
         raise RefusedData(f'not comparable: another {", ".join(under["impossible"])}')
-    judge = Judge(new['labels'])
+    judge = Judge(labels or new['labels'])
     measured = metrics(old, judge), metrics(new, judge)
     found = _differences(old, new, judge)
     reasons = []

@@ -68,3 +68,5 @@ jobs:
             build/qa/security-tests.log
             build/qa/benchmark-without-engine.json
             build/qa/architecture-check.json
+            build/qa/quality-gate.html
+          retention-days: 30

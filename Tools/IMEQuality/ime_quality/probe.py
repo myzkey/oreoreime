@@ -28,14 +28,14 @@ class Probe:
     """One process for any number of inputs. After a failure it is gone: make a
     new one, so that no late answer is taken for another input's."""
 
-    def __init__(self, command: Sequence[str | Path] | None = None, *, engine: Path = ENGINE, timeout: float = 60):
+    def __init__(self, command: Sequence[str | Path] | None = None, *, engine: Path = ENGINE, timeout: float = 60, recorded: Path | None = None):
         if command is None:
             if not BINARY.is_file():
                 raise ProbeFailed(f'{BINARY}: not built; run "swift build -c release --product QualityProbe"')
-            if not engine.is_file():
+            if recorded is None and not engine.is_file():
                 raise ProbeFailed(f'{engine}: no engine is configured')
             # An answer of the engine that takes too long is noted as such by the probe.
-            command = [BINARY, '--data', ROOT / 'Data', '--timeout', str(max(1, timeout / 3))]
+            command = [BINARY, '--data', ROOT / 'Data', '--timeout', str(max(1, timeout / 3)), *(['--recorded', recorded] if recorded else [])]
         self.timeout = timeout
         self._lines: queue.Queue[bytes | None] = queue.Queue()
         try:
