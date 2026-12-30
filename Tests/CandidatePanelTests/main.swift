@@ -378,6 +378,16 @@ struct Check: Codable {
             check("NOTE\(sideways ? 2 : 1)", shown.count == 1 && shown[0].title.hasSuffix("うろ覚え  もしかして") && shown[0].accessibilityLabel() == "うろ覚え、もしかして"
                   && shown[0].attributedTitle.size().width <= shown[0].bounds.width && !descendants(content).contains { ($0 as? NSButton)?.title.hasSuffix("うるおぼえ  もしかして") == true },
                   "Only a correction is labelled, and the label fits")
+            let snippet = Snippet(name: "レビュー依頼", command: "review", text: "以下のコードを\nレビューしてください。" + String(repeating: "長い", count: 500))
+            panel.show(candidates: [Candidate(key: try CandidateKey(reading: snippet.id.uuidString, surface: snippet.name), span: TextSpan(count: 1), engineRank: 0, snippet: snippet)],
+                       selected: 0, reading: ";review", caret: NSRect(x: 300, y: 400, width: 1, height: 18), message: nil)
+            content.layoutSubtreeIfNeeded()
+            let buttons = descendants(content).compactMap { $0 as? NSButton }.filter { !$0.isHiddenOrHasHiddenAncestor }
+            let row = buttons.filter { $0.title.contains("レビュー依頼") }
+            check("NOTE\(sideways ? 4 : 3)", row.count == 1 && row[0].title.contains(";review") && row[0].title.contains("以下のコードを レビュー") && row[0].title.count < 60
+                  && row[0].attributedTitle.size().width <= row[0].bounds.width + 0.5 && !buttons.contains { $0.accessibilityIdentifier().hasPrefix("OreoreIME.candidate.block") }
+                  && panel.menuForRow(0)?.items.contains { $0.title == "この候補を除外" } == false,
+                  "A snippet shows its command and beginning, and offers no rules")
         }
         for horizontal in [false, true] {
             let pool = [wide] + candidates, visible = NSScreen.screens[0].visibleFrame

@@ -352,6 +352,31 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         check("SETUI57", symbolPickers && resetRoman && resetTable, "Symbols can be chosen and everything returns to the standard")
         if let oldTable { UserDefaults.standard.set(oldTable, forKey: RomanTable.preferenceKey) } else { UserDefaults.standard.removeObject(forKey: RomanTable.preferenceKey) }
         dismiss(typingWindow)
+        let oldSnippets = UserDefaults.standard.object(forKey: SnippetLibrary.preferenceKey)
+        UserDefaults.standard.removeObject(forKey: SnippetLibrary.preferenceKey)
+        func snippets() -> [Snippet] { SnippetLibrary.decode(UserDefaults.standard.string(forKey: SnippetLibrary.preferenceKey)).snippets }
+        let snippetWindow = present(.snippets, model: model); await settle()
+        let startsEmpty = node("settings.snippet.start") != nil
+        let filledSnippet = fill("settings.snippet.name", "レビュー依頼") && fill("settings.snippet.command", ";review") && fill("settings.snippet.text", "以下をレビューしてください。\n\n- 安全性"); await settle()
+        let savedSnippet = press("settings.snippet.save")
+        let listed = await wait { snippets().count == 1 && node("settings.snippet.edit.レビュー依頼") != nil }
+        check("SETUI66", startsEmpty && filledSnippet && savedSnippet && listed && snippets().first?.command == "review" && snippets().first?.text == "以下をレビューしてください。\n\n- 安全性", "A snippet is saved with its lines and command, and listed")
+        _ = fill("settings.snippet.name", "別の文"); _ = fill("settings.snippet.command", "review"); _ = fill("settings.snippet.text", "別"); await settle(); _ = press("settings.snippet.save")
+        let refusedSnippet = await wait { node("settings.snippet.error") != nil }
+        check("SETUI67", refusedSnippet && snippets().count == 1, "A command that is taken is refused with a reason and nothing is saved")
+        if let view = snippetWindow.contentView, let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            let outputIndex = CommandLine.arguments.firstIndex(of: "--output")!
+            try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: CommandLine.arguments[outputIndex + 1]).deletingLastPathComponent()
+                .appendingPathComponent("settings-ui-tests/snippets-\(appearance.rawValue).png"))
+        }
+        let editsSnippet = press("settings.snippet.edit.レビュー依頼"); await settle()
+        _ = fill("settings.snippet.name", "確認依頼"); await settle(); _ = press("settings.snippet.save")
+        let changedSnippet = await wait { snippets().map(\.name) == ["確認依頼"] && node("settings.snippet.delete.確認依頼") != nil }
+        _ = press("settings.snippet.delete.確認依頼"); let removedSnippet = await wait { snippets().isEmpty && node("settings.snippet.start") != nil }
+        check("SETUI68", editsSnippet && changedSnippet && removedSnippet, "A snippet can be changed and deleted")
+        if let oldSnippets { UserDefaults.standard.set(oldSnippets, forKey: SnippetLibrary.preferenceKey) } else { UserDefaults.standard.removeObject(forKey: SnippetLibrary.preferenceKey) }
+        dismiss(snippetWindow)
         let privacy = present(.privacy, model: model); await settle()
         let labels = elements().compactMap { $0.accessibilityLabel() }
         check("SETUI16", labels.contains { $0.contains("保存フォルダを開く") } && labels.contains { $0.contains("第三者ライセンスを開く") }, "Privacy/help links are accessible; tests do not open external apps")

@@ -116,6 +116,7 @@ public extension CandidatePresenting {
     /// What is being converted, for whichever request.
     private var converting: String?
     private let correctsMistakes: @MainActor () -> Bool
+    private let snippets: @MainActor () -> SnippetLibrary
     private var correctionTask: Task<Void, Never>?
     /// The correction task has not started to look yet: typing may go on.
     private var correctionWaits = false
@@ -198,7 +199,8 @@ public extension CandidatePresenting {
     public var cursorUTF16: Int { composer.cursorUTF16 }
     var confirmationPending: Bool { confirmationToken != nil }
 
-    public init(composer: any CompositionEditing, engine: any ConversionEngine, store: (any SessionPolicyStore)?, presenter: any CandidatePresenting, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { true }, liveConversion: @escaping @MainActor () -> LiveConversionMode = { .off }, liveDelay: Duration = .milliseconds(100), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil, correctsMistakes: @escaping @MainActor () -> Bool = { false }) {
+    public init(composer: any CompositionEditing, engine: any ConversionEngine, store: (any SessionPolicyStore)?, presenter: any CandidatePresenting, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { true }, liveConversion: @escaping @MainActor () -> LiveConversionMode = { .off }, liveDelay: Duration = .milliseconds(100), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil, correctsMistakes: @escaping @MainActor () -> Bool = { false }, snippets: @escaping @MainActor () -> SnippetLibrary = { SnippetLibrary() }) {
+        self.snippets = snippets
         self.clock = clock; self.addresses = addresses; self.loanwords = loanwords; self.correctsMistakes = correctsMistakes
         self.composer = SessionComposition(kana: composer); self.engine = engine; self.store = store; self.panel = presenter
         self.automaticSuggestionsEnabled = automaticSuggestionsEnabled
@@ -333,6 +335,7 @@ public extension CandidatePresenting {
                 continuationInput?.append(typed); return true
             }
         }
+        if composer.command != nil, let handled = handleCommand(event, key: key, modifiers: modifiers, shortcuts: shortcuts, client: client) { return handled }
         if (selecting || suggesting), event.code == shortcuts.undo.code, event.modifiers == shortcuts.undo.modifiers {
             guard !ruleChangePending else { return true }
             if let revision = ruleUndoRevision {
@@ -445,6 +448,9 @@ public extension CandidatePresenting {
             }
             composer.insert(text); updateMarked(client); return true
         }
+        if text == ";" || text == "；", composer.text.isEmpty, !protected, mode == .hiragana, !snippets().snippets.isEmpty, composer.beginCommand() {
+            updateMarked(client); showSnippets(); return true
+        }
         if selecting, let number = Int(text), (1...8).contains(number), !candidates.isEmpty {
             if let index = panel.selectLineIndex(number - 1), candidates.indices.contains(index) {
                 selected = index
@@ -469,6 +475,67 @@ public extension CandidatePresenting {
             continuationInput = nil
         }
         leaveSelection(keepPreview: liveConversion() == .always, keepPanel: automaticSuggestionsEnabled(), asking: true); composer.insert(text); suggestionsSuppressed = false; updateMarked(client); scheduleLive(); return true
+    }
+    /// Keys while a command is typed; nil when it became ordinary text, which the
+    /// key then goes to. A snippet is only ever put in by choosing it.
+    private func handleCommand(_ event: InputKey, key: UInt16, modifiers: KeyModifiers, shortcuts: CandidateShortcuts, client: any SessionClient) -> Bool? {
+        func leave() -> Bool? { composer.leaveCommand(); leaveSelection(); updateMarked(client); return nil }
+        guard !protected else { return leave() }
+        if [shortcuts.block, shortcuts.undo].contains(where: { $0.code == event.code && $0.modifiers == event.modifiers }) { return true }
+        if selecting {
+            if modifiers == .control, key == 9 || key == 15 { panel.scrollPage(key == 9 ? 1 : -1); return true }
+            if modifiers == .shift, key == 125 || key == 126 { panel.scrollPage(key == 125 ? 1 : -1); return true }
+            if modifiers.isEmpty, key == 121 || key == 116 { panel.scrollPage(key == 121 ? 1 : -1); return true }
+        }
+        if !modifiers.intersection([.command, .control, .option]).isEmpty {
+            if modifiers == [.control, .option] || event.code == Self.reconvert.code && event.modifiers == Self.reconvert.modifiers { return true }
+            return false
+        }
+        switch key {
+        case 36, 76:
+            if selecting { insertSnippet(client) } else { commitLiteral(client) }
+            return true
+        case 53:
+            if selecting { showSnippets() } else { _ = leave(); suggestionsSuppressed = true; liveSuppressed = true }
+            return true
+        case 49, 48, 125, 126:
+            if selecting { moveSelection(key == 126 || modifiers.contains(.shift) ? -1 : 1) }
+            else {
+                if candidates.isEmpty { showSnippets() }
+                if !candidates.isEmpty { activity = .selecting; selected = 0; render() }
+            }
+            return true
+        case 51:
+            composer.deleteBackward()
+            if composer.command == nil { reset(); updateMarked(client) } else { updateMarked(client); showSnippets() }
+            return true
+        case 123, 124: return leave()
+        default: break
+        }
+        guard let text = event.text, !text.isEmpty else { return leave() }
+        if selecting, let number = Int(text), (1...8).contains(number) {
+            if let index = panel.selectLineIndex(number - 1), candidates.indices.contains(index) { selected = index; insertSnippet(client) }
+            return true
+        }
+        guard SnippetLibrary.continues(text), let keys = composer.command,
+              snippets().matches(keys.dropFirst() + text, kana: composer.spelled) != nil else { return leave() }
+        composer.insert(text); updateMarked(client); showSnippets(); return true
+    }
+    /// What the keys so far may mean. Nothing here is asked of the engine.
+    private func showSnippets() {
+        guard !noticeProtection(), let keys = composer.command, let found = snippets().matches(String(keys.dropFirst()), kana: composer.spelled) else { return }
+        candidates = found.compactMap { snippet in
+            (try? CandidateKey(reading: snippet.id.uuidString, surface: snippet.name)).map { Candidate(key: $0, span: TextSpan(count: 1), engineRank: 0, snippet: snippet) }
+        }
+        selected = 0; phrases = nil; message = found.isEmpty ? "一致する定型文がありません" : nil
+        activity = .suggesting; render()
+    }
+    private func insertSnippet(_ client: any SessionClient) {
+        guard candidates.indices.contains(selected), let snippet = candidates[selected].snippet, panel.selectionMatches(selected) else { render(); return }
+        // It is asked at the last moment, as the list may have been open for long.
+        guard !noticeProtection() else { return }
+        panel.finish(); reset(); previous = nil
+        client.insertText(snippet.text)
     }
     private static let shapes: [UInt16: Mode] = [97: .hiragana, 98: .katakana, 100: .halfKatakana, 101: .fullLatin, 109: .halfLatin]
     private var resized: Bool { [.halfKatakana, .fullLatin, .halfLatin].contains(mode) }
@@ -505,7 +572,7 @@ public extension CandidatePresenting {
         return candidate.key.surface + String(composer.committedText.dropFirst(candidate.key.reading.count))
     }
     private var chosenText: String? {
-        guard selecting, candidates.indices.contains(selected) else { return nil }
+        guard selecting, composer.command == nil, candidates.indices.contains(selected) else { return nil }
         return phrases?.text ?? candidates[selected].key.surface
     }
     public var markedText: String {
@@ -581,7 +648,7 @@ public extension CandidatePresenting {
         perform { session in await session.learn(kana, application: app, secure: secure) }
     }
     private func confirmable(_ client: any SessionClient) -> Confirmed? {
-        guard !protected, !composer.isLatin, !composer.text.isEmpty else { return nil }
+        guard !protected, !composer.isLatin, composer.command == nil, !composer.text.isEmpty else { return nil }
         let chosen = selecting && !candidates.isEmpty
         return Confirmed(composer: composer, candidates: chosen ? candidates : [], selected: chosen ? selected : 0,
                          phrases: chosen ? phrases : nil, application: client.applicationIdentifier, previous: previous)
@@ -719,7 +786,7 @@ public extension CandidatePresenting {
     private func commitLiteral(_ client: any SessionClient, learning keys: [CandidateKey] = []) {
         let text = (protected ? nil : chosenText) ?? liveText ?? shaped(composer.committedText)
         let state = confirmable(client)
-        let last = protected || composer.isLatin ? nil : selecting ? chosenUnits.last?.surface : text
+        let last = protected || composer.isLatin || composer.command != nil ? nil : selecting ? chosenUnits.last?.surface : text
         reset()
         if !text.isEmpty { insert(text, confirming: state, learning: keys, client: client) }
         previous = last.flatMap(PhrasePair.context)
@@ -1070,6 +1137,7 @@ public extension CandidatePresenting {
     }
     private func changeRule(_ kind: RuleKind) {
         guard active, selecting, !ruleChangePending, candidates.indices.contains(selected), panel.selectionMatches(selected), let store else { return }
+        guard candidates[selected].snippet == nil else { return }
         // A rule keeps the word.
         guard !noticeProtection() else { message = "保護された入力欄ではルールを保存しません"; render(); return }
         let key = candidates[selected].key, revision = gate.revision
