@@ -1,12 +1,13 @@
 //! The last steps of a list of candidates, for callers without a ranking model.
 //! `Python/worker.py` does the same after ranking: change both.
-use crate::{emoji, names, symbols, Alternative};
+use crate::{emoji, everyday, names, symbols, Alternative};
 use std::collections::{HashMap, HashSet};
 use unicode_normalization::UnicodeNormalization;
 
 /// Puts names in their listed order, and symbols and emoji in their places.
 pub fn ordered(words: Vec<String>, reading: &str) -> Vec<String> {
     let words = with_names(words, names::spellings(reading));
+    let words = everyday::first(words, everyday::spelling(reading));
     let symbols = symbols::candidates(reading);
     let words = with_symbols(words, reading, symbols, symbols::word_priority(reading));
     with_emoji(words, &emoji::placed(reading))
