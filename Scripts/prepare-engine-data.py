@@ -37,6 +37,7 @@ def main():
         if output.exists():
             raise ValueError('Dictionary already exists; move it aside before rebuilding')
         subprocess.run([sys.executable, str(ROOT / 'Packages/CorpusIME/Python/prepare_dictionary.py'), '--output', str(output)], check=True)
+        subprocess.run([sys.executable, str(ROOT / 'Scripts/generate-word-frequency.py')], check=True)
 
 
 def digest(path):

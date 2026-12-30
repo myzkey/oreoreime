@@ -29,6 +29,7 @@ mod options;
 mod patchwork;
 mod phrases;
 mod protocol;
+mod rarity;
 mod readings;
 mod sqlite;
 mod symbols;
@@ -138,6 +139,7 @@ struct Database {
     name: Option<Word>,
     /// Contexts of nouns, verbs, adjectives and adverbs.
     content: HashSet<u16>,
+    rarity: Option<rarity::Rarity>,
 }
 impl Drop for Database {
     fn drop(&mut self) {
@@ -173,6 +175,7 @@ impl Database {
             stmt,
             cache: WordCache::new(24 << 20),
             name: None,
+            rarity: None,
             content: HashSet::new(),
         })
     }
@@ -284,6 +287,9 @@ impl Database {
             sqlite3_clear_bindings(self.stmt);
         }
         values.shrink_to_fit();
+        if let Some(rarity) = &self.rarity {
+            rarity.weigh(&mut values, &self.content);
+        }
         if let Some(template) = &self.name {
             names::add(key, &mut values, template);
             more |= names::continues(key);
@@ -433,6 +439,12 @@ const NUMERAL_BESIDE_NUMBER: f64 = 12.0;
 /// 「きゅうに」 is 「急に」 and 「ごご」 is 「午後」: whoever means 92 or 55 types the
 /// figures, or says 「きゅうじゅうに」. Each further digit costs it: 「きゅうにご」.
 const SPELLED_DIGITS: f64 = 20.0;
+/// 「きゅうけい」 is 「休憩」, not 「9系」; 「くじ」 may be 「9時」.
+const DIGIT_WITHOUT_COUNTER: f64 = 8.0;
+/// Whether a path ends in a digit that was not typed as one.
+fn after_digit(node: &Node, reading: &[char]) -> bool {
+    is_one_digit(&node.word) && !is_digit(reading[node.start as usize])
+}
 fn is_one_digit(surface: &str) -> bool {
     let mut chars = surface.chars();
     let digit = |c| is_digit(c) || numeral_digit(c).is_some();
@@ -1258,6 +1270,10 @@ impl Engine {
             let mut word_costs: Vec<f64> = Vec::new();
             let mut content_costs: Vec<f64> = Vec::new();
             let mut local: Vec<(f64, usize, usize, Features)> = Vec::new();
+            let spelled_digits: Vec<bool> = previous
+                .iter()
+                .map(|id| *id != 0 && after_digit(&arena[*id], &chars))
+                .collect();
             let typed_before = !is_digit(c) && pos > 0 && is_digit(chars[pos - 1]);
             for (dest, mut w) in edges {
                 let typed_after = !is_digit(c) && dest < chars.len() && is_digit(chars[dest]);
@@ -1318,7 +1334,13 @@ impl Engine {
                         .chars()
                         .all(|c| numeral_digit(c).is_some() || "十拾百千万億兆".contains(c));
                 let counter = self.number_grammar.counters.contains(&w.left);
-                let one_digit = !is_digit(c) && is_one_digit(&w.surface);
+                let beside_digit = if !is_digit(c) && is_one_digit(&w.surface) {
+                    SPELLED_DIGITS
+                } else if counter || w.structural != 0 {
+                    0.0
+                } else {
+                    DIGIT_WITHOUT_COUNTER
+                };
                 let limit = limits[dest];
                 local.clear();
                 for (index, (id, state)) in previous.iter().zip(&states).enumerate() {
@@ -1327,12 +1349,8 @@ impl Engine {
                     // Keep this order of additions: it fixes rounding and ties.
                     let mut f = n.features;
                     f[0] += w.lexical;
-                    if one_digit
-                        && *id != 0
-                        && !is_digit(chars[n.start as usize])
-                        && is_one_digit(&n.word)
-                    {
-                        f[0] += SPELLED_DIGITS;
+                    if spelled_digits[index] {
+                        f[0] += beside_digit;
                     }
                     f[1] += if w.structural == 1 || w.structural == 2 {
                         0.0

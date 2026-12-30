@@ -26,12 +26,12 @@ def validate_word_ids(options):
     if '--dictionary' not in options:raise ValueError('Dictionary argument required')
     dictionary=Path(options[options.index('--dictionary')+1])
     path_of_words=dictionary/'vocabulary.json';known={};vocabulary=None
-    for flag in ['--word-model','--content-word-model','--semantic-model']:
+    for flag in ['--word-model','--content-word-model','--semantic-model','--word-frequency']:
         if flag not in options:continue
         path=Path(options[options.index(flag)+1])
         manifest=json.loads((path.parent/'manifest.json').read_text())
         with path.open('rb') as f:header=f.read(16)
-        magic=b'ORESEM7\0' if flag=='--semantic-model' else b'OREWORD5'
+        magic={'--semantic-model':b'ORESEM7\0','--word-frequency':b'OREFREQ1'}.get(flag,b'OREWORD5')
         if len(header)!=16 or header[:8]!=magic:raise ValueError('Word model header mismatch')
         size=struct.unpack_from('<I',header,8)[0]
         if size not in known:known[size]=vocabulary_hash(path_of_words,size)

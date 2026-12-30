@@ -1,5 +1,8 @@
 //! The engine's settings, given in the same words on the command line and to `ffi`.
-use crate::{language_model::LanguageModel, Engine, Features, SemanticModel, WordCache, WordModel};
+use crate::{
+    language_model::LanguageModel, rarity::Rarity, Engine, Features, SemanticModel, WordCache,
+    WordModel,
+};
 use std::path::Path;
 
 pub fn argument(args: &[String], flag: &str) -> Option<String> {
@@ -73,6 +76,12 @@ pub fn open(args: &[String]) -> Result<Engine, String> {
     }
     if let Some(path) = argument(args, "--content-word-model") {
         engine.content = Some(WordModel::open(Path::new(&path))?);
+    }
+    if let Some(path) = argument(args, "--word-frequency") {
+        let settings = argument(args, "--rarity").ok_or("--rarity required")?;
+        let settings = serde_json::from_str(&settings).map_err(|e| e.to_string())?;
+        engine.db.rarity = Some(Rarity::open(Path::new(&path), settings)?);
+        engine.db.cache.clear();
     }
     if let Some(path) = argument(args, "--semantic-model") {
         engine.semantic = Some(SemanticModel::open(Path::new(&path))?);

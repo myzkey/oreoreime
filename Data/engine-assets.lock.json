@@ -31,6 +31,10 @@
   "bytes": 13089436,
   "sha256": "405874e5e11f07fe275f0b2ae5dbe7b66602c6f008434fb08a22e24fb222a8d9"
  },
+ "build/data/engine/frequency/frequency.bin": {
+  "bytes": 814345,
+  "sha256": "2746f5bdd1526453a346f9f12bebe8891b6b106e1c5705dd3ab808797efb9353"
+ },
  "build/data/engine/neural/best.safetensors": {
   "bytes": 13477056,
   "sha256": "bf8f25beb2aaaa97bdcc52c0d67475321bae7ec54678077b53dcbb47dc3af947"
