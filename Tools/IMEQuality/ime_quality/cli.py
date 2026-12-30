@@ -10,7 +10,7 @@ import sqlite3
 import sys
 
 from .errors import QualityError, RefusedData
-from . import build_filter, classify, collect, evaluate, export, fingerprints, generate, report, review
+from . import build_filter, classify, collect, evaluate, export, fingerprints, gate, generate, report, review
 from .importers import KINDS, import_file, import_inputs, import_repository, manifest_of, write_inputs
 from .lexicon import Lexicon, configured
 from .model import LABELS, MODES, SCOPES, SPLITS, STAGES, digest
@@ -22,7 +22,7 @@ from .validate import problems
 
 EXIT_CODES = '''exit codes:
   0  done
-  1  validate found errors, inputs failed in collect or evaluate, or compare found something worse
+  1  validate found errors, inputs failed in collect or evaluate, or compare or gate found something worse
   2  wrong use of the command
   3  data was refused; nothing was changed
   4  a path that is not read or written
@@ -285,6 +285,18 @@ def _report(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
     return {'report': str(path), 'passed': result and result['passed']}, f'Wrote {path}'
 
 
+def _gate(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
+    if arguments.record:
+        with Store.open(arguments.database, reading=True) as store:
+            recorded = gate.record(store, _run(store, arguments.run), arguments.dataset)
+        return recorded, f'Recorded {recorded["inputs"]} inputs, {recorded["known_wrong"]} of them with candidates known to be wrong; review {gate.FOLDER.name} with git diff'
+    value, result = gate.check()
+    if arguments.output:
+        report.write(arguments.output, report.page(value, result['measured']['metrics'], result))
+    arguments.exit_code = 0 if result['passed'] else 1
+    return result, '\n'.join([*report.comparison(result, 50), 'If this is wanted, record it again with "ime-quality gate --record" and say why in the pull request' if not result['passed'] else 'Only the app was checked, with answers that the engine gave earlier'])
+
+
 def _probe(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
     with Probe() as probe:
         greeting = probe.greeting
@@ -398,6 +410,11 @@ def parser() -> argparse.ArgumentParser:
     item.add_argument('--baseline', help='compare with this as well: its name, or a file made by evaluate')
     item.add_argument('--format', choices=('html', 'json'), default='html', help='default: html')
     item.add_argument('--output', type=Path, required=True, help='a new file')
+    item = command('gate', _gate, 'put recorded answers of the engine through the app, and compare with what is expected; needs no engine')
+    item.add_argument('--output', type=Path, help='write a page as well: a new file')
+    item.add_argument('--record', action='store_true', help='take the answers of a run, and what the app makes of them now, as what is expected')
+    item.add_argument('--run', help='with --record; default: the newest')
+    item.add_argument('--dataset', default='benchmark-v1', help='with --record (default: benchmark-v1)')
     item = command('probe', _probe, 'show the candidates of one made-up input at each stage; keeps nothing')
     which = item.add_mutually_exclusive_group(required=True)
     which.add_argument('--reading', help='text to convert')

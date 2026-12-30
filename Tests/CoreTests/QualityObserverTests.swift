@@ -91,6 +91,21 @@ private extension ProbeAnswer {
         let answer = try await QualityObserver(engine: MadeUpEngine()).answer(request)
         #expect(answer.error != nil && answer.observations.isEmpty)
     }
+    @Test func recordedAnswersGoThroughTheApp() async throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).jsonl")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try Data(#"{"version":1}"#.utf8 + [10] + #"{"id":"a","reading":"そしき","candidates":["組織","葬式"]}"#.utf8).write(to: file)
+        let observer = QualityObserver(engine: try #require(RecordedEngine(url: file)))
+        let answer = try await observer.answer(ProbeRequest(id: "a", keys: "soshiki"))
+        #expect(answer.surfaces(.diagnostic, .ranked) == ["組織", "葬式"] && answer.surfaces(.conversion, .presented)?.prefix(2) == ["組織", "葬式"])
+        // What was not recorded is no empty answer.
+        #expect(try await observer.answer(ProbeRequest(id: "b", reading: "ほか")).observation(.diagnostic, .ranked)?.error != nil)
+        for damaged in ["", #"{"version":1}"#, "not JSON"] {
+            try Data(damaged.utf8).write(to: file)
+            #expect(RecordedEngine(url: file) == nil)
+        }
+        #expect(RecordedEngine(url: file.appendingPathExtension("missing")) == nil)
+    }
     @Test func aRequestCanBeGivenUp() async throws {
         let observer = QualityObserver(engine: MadeUpEngine()), task = Task { try await observer.answer(ProbeRequest(id: "a", keys: "soshiki", modes: [.conversion])) }
         task.cancel()

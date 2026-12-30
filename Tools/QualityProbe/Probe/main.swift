@@ -21,10 +21,17 @@ private struct Cancellation: Decodable { let cancel: String }
     }
     let data = value("--data").map { URL(fileURLWithPath: $0) }, timeout = value("--timeout").flatMap(TimeInterval.init) ?? 20
     guard timeout.isFinite, timeout > 0, let data, let addresses = PostalCodeTable(url: data.appendingPathComponent("postal-codes.tsv")), let loanwords = LoanwordTable(url: data.appendingPathComponent("loanwords.tsv")) else {
-        FileHandle.standardError.write(Data("Usage: QualityProbe --data <Data directory> [--timeout <seconds>]\n".utf8)); return 2
+        FileHandle.standardError.write(Data("Usage: QualityProbe --data <Data directory> [--timeout <seconds>] [--recorded <file>]\n".utf8)); return 2
     }
     signal(SIGPIPE, SIG_IGN)
-    let engine = EngineAdapter(responseTimeout: timeout)
+    let adapter = EngineAdapter(responseTimeout: timeout), engine: any TraceableEngine
+    if CommandLine.arguments.contains("--recorded") {
+        // Never the real engine instead: that would look like a check of what was recorded.
+        guard let file = value("--recorded"), let recorded = RecordedEngine(url: URL(fileURLWithPath: file)) else {
+            FileHandle.standardError.write(Data("QualityProbe: no recorded answers\n".utf8)); return 2
+        }
+        engine = recorded
+    } else { engine = adapter }
     let observer = QualityObserver(engine: engine, addresses: addresses, loanwords: loanwords), requests = Requests()
     let (lines, input) = AsyncStream.makeStream(of: Data.self)
     // Reading goes on while a request is answered, so that it can be given up.
@@ -54,7 +61,7 @@ private struct Cancellation: Decodable { let cancel: String }
         requests.givenUp.remove(request.id)
         guard write(answer) else { status = 1; break }
     }
-    await engine.shutdown()
+    await adapter.shutdown()
     return status
 }
 
