@@ -75,9 +75,9 @@ private actor NobodysStore: SessionPolicyStore {
 
     public func answer(_ request: ProbeRequest) async throws -> ProbeAnswer {
         var answer = ProbeAnswer(id: request.id)
-        guard let typed = request.keys ?? request.reading, !typed.isEmpty, (request.keys == nil) != (request.reading == nil), typed.count <= 256,
+        guard let typed = request.keys ?? request.reading, !typed.isEmpty, (request.keys == nil) != (request.reading == nil), typed.count <= 256, (1...Self.limit).contains(request.limit ?? Self.limit),
               !typed.unicodeScalars.contains(where: { $0.properties.generalCategory == .control }) else {
-            answer.error = "either a reading or keys, of 1 to 256 characters"; return answer
+            answer.error = "either a reading or keys, of 1 to 256 characters, and a limit up to 100"; return answer
         }
         // As far as the keys are kana; the app suggests nothing for the rest.
         let keys = typed.map(String.init)
@@ -89,17 +89,17 @@ private actor NobodysStore: SessionPolicyStore {
         }
         answer.reading = reading; answer.unfinished = keys.dropFirst(settled).joined()
         guard settled > 0, let whole = try? CandidateKey(reading: composer.committedText, surface: "x").reading else { return answer }
-        let modes = request.modes ?? ProbeMode.allCases
+        let modes = request.modes ?? ProbeMode.allCases, limit = request.limit ?? Self.limit
         var origins: [String: String] = [:]
         if modes.contains(.diagnostic) {
             do {
-                let trace = try await engine.trace(reading: reading, limit: Self.limit)
+                let trace = try await engine.trace(reading: reading, limit: limit)
                 origins = Dictionary(zip(trace.ranked, trace.origins), uniquingKeysWith: { first, _ in first })
                 answer.stages = trace.milliseconds
-                answer.observations.append(Observation(stage: .decoder, mode: .diagnostic, reading: reading, limit: Self.limit, candidates: trace.decoder.map { ObservedCandidate(reading: reading, surface: $0, origin: "search") }, milliseconds: trace.milliseconds["search"]))
-                answer.observations.append(Observation(stage: .ranked, mode: .diagnostic, reading: reading, limit: Self.limit, candidates: zip(trace.ranked, trace.origins).map { ObservedCandidate(reading: reading, surface: $0, origin: $1) }, milliseconds: trace.milliseconds["worker"]))
+                answer.observations.append(Observation(stage: .decoder, mode: .diagnostic, reading: reading, limit: limit, candidates: trace.decoder.map { ObservedCandidate(reading: reading, surface: $0, origin: "search") }, milliseconds: trace.milliseconds["search"]))
+                answer.observations.append(Observation(stage: .ranked, mode: .diagnostic, reading: reading, limit: limit, candidates: zip(trace.ranked, trace.origins).map { ObservedCandidate(reading: reading, surface: $0, origin: $1) }, milliseconds: trace.milliseconds["worker"]))
             } catch let error as CancellationError { throw error } catch {
-                for stage in [Stage.decoder, .ranked] { answer.observations.append(Observation(stage: stage, mode: .diagnostic, reading: reading, limit: Self.limit, error: String(describing: error))) }
+                for stage in [Stage.decoder, .ranked] { answer.observations.append(Observation(stage: stage, mode: .diagnostic, reading: reading, limit: limit, error: String(describing: error))) }
             }
         }
         if modes.contains(.suggestion) || modes.contains(.handover) {

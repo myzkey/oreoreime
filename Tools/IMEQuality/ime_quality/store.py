@@ -262,6 +262,25 @@ class Store:
         if self.db.execute('UPDATE runs SET status=? WHERE id=?', (status, run)).rowcount != 1:
             raise RefusedData(f'run {run}: unknown')
 
+    def continue_run(self, run: str) -> None:
+        if self.db.execute("UPDATE runs SET status='running' WHERE id=?", (run,)).rowcount != 1:
+            raise RefusedData(f'run {run}: unknown')
+
+    def add_answer(self, run: str, input: str, *, observations: list[dict[str, object]], reading: str = '', unfinished: str = '', error: str | None = None) -> bool:
+        """Everything that was seen for one input, or nothing of it. True when
+        there is nothing left to ask again."""
+        failed = error or next((str(item['error']) for item in observations if item.get('error')), None)
+        with self.transaction():
+            known = self.db.execute('SELECT status,attempts FROM collected WHERE run=? AND input=?', (run, input)).fetchone()
+            if known and known['status'] == 'done':
+                raise RefusedData(f'{run}, {input}: collected before')
+            for item in observations:
+                seen = {'error': str(item['error'])[:1000]} if item.get('error') else {'candidates': item['candidates'], 'milliseconds': item.get('milliseconds')}
+                self.add_retrieval(run, input, item['stage'], item['mode'], item['limit'], **seen)
+            self.db.execute('INSERT OR REPLACE INTO collected VALUES(?,?,?,?,?,?,?)', (run, input, 'failed' if failed else 'done', (known['attempts'] if known else 0) + 1,
+                            text(reading, 'reading', empty=True), text(unfinished, 'unfinished', empty=True), failed and failed[:1000]))
+        return not failed
+
     def add_retrieval(self, run: str, input: str, stage: str, mode: str, limit: int, *, candidates: list[dict[str, str]] | None = None,
                       milliseconds: float | None = None, error: str | None = None) -> bool:
         """The answer to one request, in order. An answer may replace an earlier
@@ -274,7 +293,8 @@ class Store:
         if milliseconds is not None and (isinstance(milliseconds, bool) or not isinstance(milliseconds, (int, float)) or not math.isfinite(milliseconds) or milliseconds < 0):
             raise RefusedData('milliseconds: not a duration')
         rows = [(rank, item['reading'], item['surface'], *candidate_key(item['reading'], item['surface']), text(item['origin'], 'origin')) for rank, item in enumerate(candidates or [], 1)]
-        if len(rows) > limit:
+        # It is what the engine was asked for. The app adds dates, corrections and more.
+        if len(rows) > (limit if stage in STAGES[:2] else limit + 100):
             raise RefusedData(f'{len(rows)} candidates for a limit of {limit}')
         status = STATUSES[2] if error is not None else STATUSES[0] if rows else STATUSES[1]
         with self.transaction():
@@ -332,7 +352,7 @@ class Store:
 
     def counts(self) -> dict[str, int]:
         return {table: self.db.execute(f'SELECT count(*) FROM {table}').fetchone()[0]
-                for table in ('sources', 'source_records', 'inputs', 'runs', 'retrievals', 'observations', 'proposals', 'reviews', 'approved_labels', 'manifests')}
+                for table in ('sources', 'source_records', 'inputs', 'runs', 'collected', 'retrievals', 'observations', 'proposals', 'reviews', 'approved_labels', 'manifests')}
 
 
 def _beside(path: Path, purpose: str) -> Path:

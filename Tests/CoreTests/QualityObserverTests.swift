@@ -51,6 +51,10 @@ private extension ProbeAnswer {
         let answer = try await QualityObserver(engine: MadeUpEngine(count: 3)).answer(ProbeRequest(id: "a", reading: "そしき", modes: [.conversion]))
         #expect(answer.observations.map(\.limit) == [30, 60, 100, 100] && answer.observations.last?.stage == .presented)
     }
+    @Test func theLimitIsOnlyForAskingDirectly() async throws {
+        let answer = try await QualityObserver(engine: MadeUpEngine()).answer(ProbeRequest(id: "a", reading: "そしき", modes: [.diagnostic, .conversion], limit: 5))
+        #expect(answer.observation(.diagnostic, .ranked, limit: 5)?.candidates.count == 5 && answer.observation(.conversion, .ranked)?.limit == 30)
+    }
     @Test func theSameInputGivesTheSameAnswer() async throws {
         let observer = QualityObserver(engine: MadeUpEngine())
         let first = try await observer.answer(ProbeRequest(id: "a", keys: "kyou")), between = try await observer.answer(ProbeRequest(id: "b", keys: "uruoboe")), again = try await observer.answer(ProbeRequest(id: "a", keys: "kyou"))
@@ -82,7 +86,7 @@ private extension ProbeAnswer {
         let partly = try await QualityObserver(engine: MadeUpEngine(trouble: .noTrace)).answer(ProbeRequest(id: "a", reading: "そしき"))
         #expect(partly.observation(.diagnostic, .ranked)?.error != nil && partly.observation(.conversion, .presented)?.error == nil)
     }
-    @Test(arguments: [ProbeRequest(id: "a"), ProbeRequest(id: "a", reading: ""), ProbeRequest(id: "a", reading: "あ", keys: "a"), ProbeRequest(id: "a", keys: "a\n"), ProbeRequest(id: "a", reading: String(repeating: "あ", count: 257))])
+    @Test(arguments: [ProbeRequest(id: "a"), ProbeRequest(id: "a", reading: ""), ProbeRequest(id: "a", reading: "あ", keys: "a"), ProbeRequest(id: "a", keys: "a\n"), ProbeRequest(id: "a", reading: "あ", limit: 0), ProbeRequest(id: "a", reading: "あ", limit: 101), ProbeRequest(id: "a", reading: String(repeating: "あ", count: 257))])
     func unusableInputIsRefused(request: ProbeRequest) async throws {
         let answer = try await QualityObserver(engine: MadeUpEngine()).answer(request)
         #expect(answer.error != nil && answer.observations.isEmpty)
