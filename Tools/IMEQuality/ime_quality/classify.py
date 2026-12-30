@@ -221,7 +221,7 @@ def version(lexicon: str, known: Known) -> str:
 
 
 def held_out(store: Store) -> set[str]:
-    return {normalized_reading(row[0]) for row in store.db.execute("SELECT DISTINCT reading FROM inputs WHERE split='holdout'")}
+    return {row[0] for row in store.db.execute("SELECT DISTINCT key_reading FROM input_readings WHERE split='holdout'")}
 
 
 def seen(store: Store, run: str) -> dict[tuple[str, str], list[str]]:
@@ -260,7 +260,7 @@ _QUEUE = '''
                     FROM observations JOIN retrievals ON id=retrieval WHERE run=? GROUP BY key_reading,key_surface)
     SELECT key_reading AS reading,key_surface AS surface,proposals.label,proposals.reason,evidence,rank,inputs,proposals.id AS proposal
     FROM places JOIN current_proposals AS proposals USING(key_reading,key_surface) LEFT JOIN approved_labels AS done USING(key_reading,key_surface)
-    WHERE done.label IS NULL AND key_reading NOT IN (SELECT reading FROM inputs WHERE split='holdout')'''
+    WHERE done.label IS NULL AND key_reading NOT IN (SELECT key_reading FROM input_readings WHERE split='holdout')'''
 
 
 def summary(store: Store, run: str) -> dict[str, object]:
@@ -268,10 +268,15 @@ def summary(store: Store, run: str) -> dict[str, object]:
     return {'proposals': [dict(row) for row in rows]}
 
 
-def queue(store: Store, run: str, *, label: str | None = None, reason: str | None = None, limit: int = 50) -> list[dict[str, object]]:
+def queue(store: Store, run: str, *, label: str | None = None, reason: str | None = None, limit: int = 50, status: str | None = None) -> list[dict[str, object]]:
     """What to look at first: contradictions, then what could be taken away, then
     by where it is shown and by how many inputs bring it up."""
     negative = ','.join(f"'{item}'" for item in NEGATIVE)
-    rows = store.db.execute(f'''SELECT * FROM ({_QUEUE}) WHERE (? IS NULL OR label=?) AND (? IS NULL OR reason=?)
+    # Only what was decided after the last withdrawal counts.
+    since = '''(SELECT 1 FROM reviews WHERE key_reading=found.reading AND key_surface=found.surface AND decision='{}' {}
+                AND sequence>(SELECT coalesce(max(sequence),0) FROM reviews AS back WHERE back.key_reading=found.reading AND back.key_surface=found.surface AND back.decision='withdrawn'))'''
+    rejected, abstained = since.format('rejected', 'AND reviews.label=found.label'), since.format('abstained', '')
+    state = {None: '1', 'pending': f'NOT EXISTS {rejected} AND NOT EXISTS {abstained}', 'abstained': f'EXISTS {abstained}', 'rejected': f'EXISTS {rejected}'}[status]
+    rows = store.db.execute(f'''SELECT * FROM ({_QUEUE}) AS found WHERE {state} AND (? IS NULL OR label=?) AND (? IS NULL OR reason=?)
                                 ORDER BY reason<>'conflict',rank IS NULL,label NOT IN ({negative}),min(rank,9),inputs DESC,rank,reading,surface LIMIT ?''', (run, label, label, reason, reason, limit))
     return [dict(row) for row in rows]

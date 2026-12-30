@@ -10,10 +10,10 @@ import sqlite3
 import sys
 
 from .errors import QualityError, RefusedData
-from . import classify, collect, fingerprints, generate
+from . import classify, collect, export, fingerprints, generate, review
 from .importers import KINDS, import_file, import_inputs, import_repository, manifest_of, write_inputs
 from .lexicon import Lexicon, configured
-from .model import LABELS, MODES, SPLITS, STAGES, digest
+from .model import LABELS, MODES, SCOPES, SPLITS, STAGES, digest
 from .paths import DEFAULT_DATABASE, read_limited
 from .probe import Probe
 from .schema import MIGRATIONS
@@ -63,7 +63,7 @@ def _import(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
     if not arguments.repository and not arguments.file:
         raise RefusedData('a kind needs a file')
     with Store.open(arguments.database) as store:
-        results = import_repository(store) if arguments.repository else [import_inputs(store, arguments.file)] if arguments.kind == 'inputs' else [import_file(store, arguments.kind, arguments.file, license=arguments.license, origin=arguments.origin)]
+        results = import_repository(store) if arguments.repository else [export.import_labels(store, arguments.file)] if arguments.kind == 'labels' else [import_inputs(store, arguments.file)] if arguments.kind == 'inputs' else [import_file(store, arguments.kind, arguments.file, license=arguments.license, origin=arguments.origin)]
     return {'files': results}, '\n'.join(f'{item["name"]}: {item["records"]} records, {item["added"]} added' for item in results)
 
 
@@ -186,6 +186,45 @@ def _proposals(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
     return {'run': run, 'proposals': rows}, '\n'.join(f'{row["rank"] or "-":>3} {row["inputs"]:>4}  {row["label"]:18}{row["reason"]:27}{row["reading"]} → {row["surface"]}  {row["evidence"]}' for row in rows) or 'Nothing to look at'
 
 
+def _review(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
+    if arguments.read or not arguments.write:
+        if not arguments.reviewer:
+            raise RefusedData('--reviewer: who decides? a short name')
+    if arguments.read:
+        with Store.open(arguments.database) as store:
+            counts = review.read_table(store, arguments.read, arguments.reviewer)
+        return counts, f'{counts["added"]} decisions taken over, {counts["known"]} known, {counts["empty"]} rows left empty'
+    if not arguments.write and not sys.stdin.isatty():
+        raise RefusedData('one by one needs a terminal; use --write and --read for a table')
+    with Store.open(arguments.database) as store:
+        rows = review.waiting(store, _run(store, arguments.run), status=arguments.status, sort=arguments.sort, label=arguments.label, reason=arguments.reason, limit=arguments.limit)
+        if arguments.write:
+            review.write_table(arguments.write, rows)
+            return {'rows': len(rows)}, f'Wrote {len(rows)} proposals to {arguments.write}; fill in the first four columns, then use --read'
+        counts = review.one_by_one(store, rows, reviewer=arguments.reviewer, scope=arguments.scope, ask=input, say=print)
+    return counts, f'{counts["decided"]} decided, {counts["skipped"]} skipped, {counts["undone"]} undone'
+
+
+def _history(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
+    if arguments.withdraw:
+        if not arguments.reviewer or not arguments.reason:
+            raise RefusedData('--withdraw needs --reviewer and --reason')
+        with Store.open(arguments.database) as store:
+            review.withdraw(store, arguments.withdraw, reviewer=arguments.reviewer, reason=arguments.reason)
+        return {'withdrawn': arguments.withdraw}, f'Withdrew {arguments.withdraw}'
+    with Store.open(arguments.database, reading=True) as store:
+        rows = review.history(store, arguments.reading, arguments.surface, arguments.limit)
+    return {'reviews': rows}, '\n'.join(f'{row["created"]}  {row["decision"]:10}{row["label"] or "-":18}{row["scope"] or "-":12}{row["reading"]} → {row["surface"]}  {row["reviewer"]}: {row["reason"]}  {row["id"]}' for row in rows) or 'No decisions'
+
+
+def _export(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
+    with Store.open(arguments.database, reading=True) as store:
+        manifest = export.export(store, arguments.output)
+    lines = [f'Wrote {arguments.output}, {manifest["id"][:12]}', *(f'  {name:26}{item["records"]:>7}' for name, item in manifest['files'].items())]
+    lines += [f'  {name:26}{count:>7}' for part in ('labels', 'scopes') for name, count in manifest[part].items()] + [f'  left out, {name}: {count}' for name, count in manifest['left_out'].items()]
+    return manifest, '\n'.join(lines)
+
+
 def _probe(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
     with Probe() as probe:
         greeting = probe.greeting
@@ -222,7 +261,7 @@ def parser() -> argparse.ArgumentParser:
     item.add_argument('--include-prefixes', action='store_true', help='make three in ten of them beginnings of others')
     item.add_argument('--output', type=Path, default=DEFAULT_DATABASE.parent / 'inputs.jsonl', help='a new file (default: build/quality/inputs.jsonl)')
     item = command('import', _import, 'bring in exclusions and accepted spellings as they are')
-    item.add_argument('kind', nargs='?', choices=(*KINDS, 'inputs'))
+    item.add_argument('kind', nargs='?', choices=(*KINDS, 'inputs', 'labels'))
     item.add_argument('file', nargs='?', type=Path)
     item.add_argument('--repository', action='store_true', help='the three files of this repository')
     item.add_argument('--license', help='terms of use, for a file from elsewhere')
@@ -255,6 +294,28 @@ def parser() -> argparse.ArgumentParser:
     item.add_argument('--label', choices=LABELS)
     item.add_argument('--reason', help='such as split-loanword or conflict')
     item.add_argument('--limit', type=int, default=50, help='default: 50')
+    item = command('review', _review, 'decide about proposals, one by one or in a table')
+    item.add_argument('--reviewer', help='who decides: a short name, not an address')
+    table = item.add_mutually_exclusive_group()
+    table.add_argument('--write', type=Path, metavar='FILE', help='write a table to fill in, such as build/quality/review.tsv')
+    table.add_argument('--read', type=Path, metavar='FILE', help='take over a table that was filled in; all of it or nothing')
+    item.add_argument('--status', choices=('pending', 'abstained', 'rejected'), default='pending', help='default: pending')
+    item.add_argument('--sort', choices=('impact', 'reading'), default='impact', help='default: impact')
+    item.add_argument('--run', help='default: the newest')
+    item.add_argument('--label', choices=LABELS, help='only what is proposed as this')
+    item.add_argument('--reason', help='only what is proposed for this reason')
+    item.add_argument('--limit', type=int, default=50, help='default: 50')
+    item.add_argument('--scope', choices=SCOPES, help='one by one: for each negative label, instead of asking')
+    item = command('history', _history, 'show decisions, or take one back')
+    item.add_argument('reading', nargs='?')
+    item.add_argument('surface', nargs='?')
+    item.add_argument('--limit', type=int, default=50, help='default: 50')
+    item.add_argument('--withdraw', metavar='ID', help='take back the newest decision about a candidate')
+    item.add_argument('--reviewer')
+    item.add_argument('--reason')
+    item = command('export', _export, 'write the approved labels to a new folder')
+    item.add_argument('--format', choices=('jsonl',), default='jsonl', help='default: jsonl')
+    item.add_argument('--output', type=Path, default=DEFAULT_DATABASE.parent / 'export', help='default: build/quality/export')
     item = command('probe', _probe, 'show the candidates of one made-up input at each stage; keeps nothing')
     which = item.add_mutually_exclusive_group(required=True)
     which.add_argument('--reading', help='text to convert')

@@ -30,6 +30,12 @@ CREATE TABLE inputs(
     -- What is held out is only for the last comparison: never for choosing exclusions or for training.
     split TEXT NOT NULL CHECK(split IN ('train','development','holdout')), roots TEXT NOT NULL) STRICT;
 
+-- Every reading that an input can bring up. Converting before the last kana is
+-- finished takes the letters along: あさから and あさからs, りな and りなっk (rinakk).
+CREATE VIEW input_readings AS
+    SELECT id AS input, reading AS key_reading, split, source FROM inputs
+    UNION SELECT id, reading||CASE WHEN length(unfinished)>1 AND substr(unfinished,1,1)=substr(unfinished,2,1) THEN 'っ'||substr(unfinished,2) ELSE unfinished END, split, source FROM inputs;
+
 CREATE TABLE runs(
     id TEXT PRIMARY KEY, created TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('running','finished','failed','cancelled')),
     seed INTEGER, engine TEXT NOT NULL, model TEXT NOT NULL, dictionary TEXT NOT NULL, profile TEXT NOT NULL, commit_hash TEXT NOT NULL,
@@ -67,13 +73,17 @@ CREATE TABLE proposals(
     created TEXT NOT NULL) STRICT;
 CREATE INDEX proposals_key ON proposals(key_reading, key_surface);
 
--- Decisions by people. Only ever added to; the newest one counts.
+-- Decisions by people. Only ever added to; the newest one counts. 'withdrawn' takes
+-- back all before it, 'rejected' is about a proposed label, 'abstained' about none.
 CREATE TABLE reviews(
     sequence INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, key_reading TEXT NOT NULL, key_surface TEXT NOT NULL,
-    decision TEXT NOT NULL CHECK(decision IN ('approved','rejected','withdrawn')),
+    decision TEXT NOT NULL CHECK(decision IN ('approved','rejected','abstained','withdrawn')),
     label TEXT CHECK(label IN ('valid','valid_variant','invalid','low_quality','context_dependent','unknown')),
+    -- How far a negative label reaches; NULL is not decided yet and must not be applied.
+    scope TEXT CHECK(scope IN ('everywhere','suggestions','ranking')),
     proposal TEXT REFERENCES proposals(id), reviewer TEXT NOT NULL, reason TEXT NOT NULL, created TEXT NOT NULL,
-    CHECK((decision='withdrawn') = (label IS NULL))) STRICT;
+    CHECK((decision IN ('withdrawn','abstained')) = (label IS NULL)),
+    CHECK(scope IS NULL OR decision='approved' AND label IN ('invalid','low_quality'))) STRICT;
 CREATE INDEX reviews_key ON reviews(key_reading, key_surface);
 CREATE TRIGGER reviews_stay_as_they_are BEFORE UPDATE ON reviews BEGIN SELECT RAISE(ABORT, 'reviews are only added to'); END;
 CREATE TRIGGER reviews_are_kept BEFORE DELETE ON reviews BEGIN SELECT RAISE(ABORT, 'reviews are only added to'); END;
@@ -82,8 +92,8 @@ CREATE TRIGGER reviews_are_kept BEFORE DELETE ON reviews BEGIN SELECT RAISE(ABOR
 CREATE VIEW current_proposals AS
     SELECT * FROM proposals AS newest WHERE rowid=(SELECT max(rowid) FROM proposals WHERE key_reading=newest.key_reading AND key_surface=newest.key_surface AND proposer=newest.proposer);
 CREATE VIEW approved_labels AS
-    SELECT key_reading, key_surface, label, reviewer, reason, created FROM reviews AS newest
-    WHERE decision='approved' AND sequence=(SELECT max(sequence) FROM reviews WHERE key_reading=newest.key_reading AND key_surface=newest.key_surface AND decision<>'rejected');
+    SELECT key_reading, key_surface, label, scope, id, proposal, reviewer, reason, created FROM reviews AS newest
+    WHERE decision='approved' AND sequence=(SELECT max(sequence) FROM reviews WHERE key_reading=newest.key_reading AND key_surface=newest.key_surface AND decision IN ('approved','withdrawn'));
 -- Sources as they were last imported.
 CREATE VIEW current_records AS
     SELECT source_records.*, sources.name FROM source_records JOIN sources ON sources.id=source
