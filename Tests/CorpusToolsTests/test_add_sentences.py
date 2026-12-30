@@ -37,6 +37,26 @@ class AddSentencesTests(unittest.TestCase):
         left_out = sum(tool.is_left_out(f'{n}番目の文') for n in range(4000))
         self.assertTrue(120 < left_out < 280, left_out)
 
+    def test_character_model_is_written_as_figures_and_full_stops_are_dropped(self):
+        tables, unknown = tool.character_model(['ねこ１。', 'ねこ1'], minimum=1)
+        self.assertNotIn(ord('１'), tables[0])
+        self.assertNotIn(ord('。'), tables[0])
+        self.assertLess(tables[0][ord('ね')], unknown)
+        self.assertIn(ord('ね') << 21 | ord('こ'), tables[1])
+
+    def test_mixed_models_keep_what_either_knows(self):
+        base = tool.character_model(['いぬがいる'], minimum=1)
+        own = tool.character_model(['ねこがいる'], minimum=1)
+        model = tool.read_model(tool.mixed(base, own, share=0.25))
+        key = ord('ね') << 21 | ord('こ')
+        self.assertLess(tool.cost(model, key, 1), tool.cost(base, key, 1))
+        self.assertGreater(tool.cost(model, key, 1), tool.cost(own, key, 1))
+        same = tool.read_model(tool.mixed(base, own, share=0))
+        dog = ord('い') << 21 | ord('ぬ')
+        self.assertAlmostEqual(tool.cost(same, dog, 1), tool.cost(base, dog, 1), places=5)
+        with self.assertRaises(ValueError):
+            tool.read_model(tool.mixed(base, own)[:-1])
+
 
 if __name__ == '__main__':
     unittest.main()
