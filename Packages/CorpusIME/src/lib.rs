@@ -416,6 +416,17 @@ fn numeral_digit(c: char) -> Option<u128> {
             _ => None,
         })
 }
+fn is_digit(c: char) -> bool {
+    c.is_ascii_digit() || ('０'..='９').contains(&c)
+}
+/// Whether a spelling of kana would run on from a typed number, as in 20に → 202.
+fn continues_number(surface: &str, before: bool, after: bool) -> bool {
+    let figure = |c: Option<char>| c.is_some_and(|c| c != '〇' && c.is_numeric());
+    before && figure(surface.chars().next()) || after && figure(surface.chars().next_back())
+}
+/// Beside a typed number a kanji numeral is seldom meant (20二), but it may
+/// begin a word that is put together: 第2四半期. Units (5万) are no such numerals.
+const NUMERAL_BESIDE_NUMBER: f64 = 12.0;
 fn arabic_number(text: &str) -> Option<String> {
     if text.is_empty() {
         return None;
@@ -1138,11 +1149,9 @@ impl Engine {
                     ));
                 }
             }
-            if c.is_ascii_digit() || ('０'..='９').contains(&c) {
+            if is_digit(c) {
                 let mut end = pos + 1;
-                while end < chars.len()
-                    && (chars[end].is_ascii_digit() || ('０'..='９').contains(&chars[end]))
-                {
+                while end < chars.len() && is_digit(chars[end]) {
                     end += 1;
                 }
                 if let Some(number) = &self.number {
@@ -1179,7 +1188,17 @@ impl Engine {
             let mut word_costs: Vec<f64> = Vec::new();
             let mut content_costs: Vec<f64> = Vec::new();
             let mut local: Vec<(f64, usize, usize, Features)> = Vec::new();
-            for (dest, w) in edges {
+            let typed_before = !is_digit(c) && pos > 0 && is_digit(chars[pos - 1]);
+            for (dest, mut w) in edges {
+                let typed_after = !is_digit(c) && dest < chars.len() && is_digit(chars[dest]);
+                if continues_number(&w.surface, typed_before, typed_after) {
+                    continue;
+                }
+                if (typed_before || typed_after)
+                    && w.surface.chars().all(|c| numeral_digit(c).is_some())
+                {
+                    w.lexical += NUMERAL_BESIDE_NUMBER;
+                }
                 let finals = dest == chars.len();
                 let text = (w.surface.clone(), finals);
                 if !characters.contains_key(&text) {
@@ -1837,6 +1856,38 @@ mod tests {
         }
         for source in ["", "一万億", "二百百", "一郎"] {
             assert!(arabic_number(source).is_none());
+        }
+    }
+    #[test]
+    fn typed_numbers_do_not_grow() {
+        let f = fixture(
+            "INSERT INTO lexicon VALUES ('に','2',0,0,0,0,1),('に','②',0,0,0,0,2),('に','二',0,0,0,0,3),('に','に',0,0,8,0,4),('にわ','2話',0,0,0,0,5),('にわ','二羽',0,0,1,0,6),('まん','万',0,0,1,0,7),('し','四',0,0,1,0,8),('はんき','半期',0,0,1,0,9);",
+        );
+        let mut e = Engine::open(&f.path, weights(), 64, 100).unwrap();
+        for (reading, right, wrong) in [
+            ("20に", "20に", vec!["202", "20②"]),
+            ("２０に", "２０に", vec!["２０2", "２０②"]),
+            ("に3", "に3", vec!["23", "②3"]),
+            ("20にわ", "20二羽", vec!["202話"]),
+            ("5まん3", "5万3", vec![]),
+            ("2しはんき", "2四半期", vec![]),
+            ("に", "2", vec![]),
+            ("にわ", "2話", vec![]),
+        ] {
+            let found = e.candidates(reading, 100).unwrap().0;
+            assert!(found.iter().any(|s| s == right), "{reading}: {found:?}");
+            assert!(
+                found.iter().position(|s| s == right)
+                    <= found
+                        .iter()
+                        .position(|s| s.contains('二') && s != right)
+                        .or(Some(100)),
+                "{reading}: {found:?}"
+            );
+            assert!(
+                !found.iter().any(|s| wrong.contains(&s.as_str())),
+                "{reading}: {found:?}"
+            );
         }
     }
     #[test]
