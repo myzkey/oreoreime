@@ -43,6 +43,38 @@ fn is_katakana(c: char) -> bool {
 fn is_drawn(text: &str) -> bool {
     text.trim_end_matches('ー').contains('ー')
 }
+/// How much more than the best path a spelling with a katakana letter on its own
+/// may cost, or nothing if it has none. 「イ短調」 and 「サ変動詞」 are words, and
+/// names have 「ノ」 and 「ツ」 between kanji.
+pub fn lone_katakana(text: &str) -> Option<f64> {
+    let chars: Vec<char> = text.chars().collect();
+    if chars.len() < 2 {
+        return None;
+    }
+    let kanji = |c: Option<&char>| c.is_some_and(|c| ('\u{3400}'..='\u{9fff}').contains(c));
+    let foreign = |c: Option<&char>| {
+        c.is_some_and(|c| is_katakana(*c) || *c == 'ー' || c.is_ascii_alphanumeric())
+    };
+    let mut allowed: Option<f64> = None;
+    for (i, c) in chars.iter().enumerate() {
+        let before = i.checked_sub(1).and_then(|i| chars.get(i));
+        let after = chars.get(i + 1);
+        if !is_katakana(*c) || "ヶヵ".contains(*c) || foreign(before) || foreign(after) {
+            continue;
+        }
+        let joins = "ノツ".contains(*c) && kanji(before) && kanji(after);
+        if joins || chars[i + 1..].starts_with(&['の', '字']) {
+            continue;
+        }
+        let limit = if kanji(before) || kanji(after) {
+            20.0
+        } else {
+            15.0
+        };
+        allowed = Some(allowed.map_or(limit, |a| a.min(limit)));
+    }
+    allowed
+}
 fn is_borrowed(text: &str) -> bool {
     text.chars().all(|c| is_katakana(c) || c == 'ー')
 }
@@ -198,6 +230,26 @@ mod tests {
         assert!(!is_cut(&[("スキー", 3, 10.0)], &fond));
         let names = [("李", 1, 20.0), ("莉", 2, 20.0), ("酢", 1, 20.0)];
         assert!(is_cut(&[("リリース", 4, 10.0)], &names));
+    }
+    #[test]
+    fn a_katakana_letter_on_its_own_may_cost_little() {
+        for text in ["アした", "忘れル", "雨でス", "オ疲れ様", "ア行", "サ変動詞"]
+        {
+            assert!(lone_katakana(text).is_some(), "{text}");
+        }
+        for text in [
+            "井ノ上",
+            "三ツ星",
+            "霞ヶ関",
+            "コの字",
+            "パン屋",
+            "Tシャツ",
+            "明日は",
+            "ア",
+            "データ",
+        ] {
+            assert!(lone_katakana(text).is_none(), "{text}");
+        }
     }
     #[test]
     fn neither_short_words_nor_whole_sentences_count() {

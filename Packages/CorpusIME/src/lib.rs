@@ -17,6 +17,7 @@ use unicode_normalization::UnicodeNormalization;
 mod cli;
 mod corrections;
 mod emoji;
+mod everyday;
 mod fast_hash;
 mod ffi;
 mod finish;
@@ -429,6 +430,14 @@ fn continues_number(surface: &str, before: bool, after: bool) -> bool {
 /// Beside a typed number a kanji numeral is seldom meant (20二), but it may
 /// begin a word that is put together: 第2四半期. Units (5万) are no such numerals.
 const NUMERAL_BESIDE_NUMBER: f64 = 12.0;
+/// 「きゅうに」 is 「急に」 and 「ごご」 is 「午後」: whoever means 92 or 55 types the
+/// figures, or says 「きゅうじゅうに」. Counted once for a whole row of digits.
+const SPELLED_DIGITS: f64 = 20.0;
+fn is_one_digit(surface: &str) -> bool {
+    let mut chars = surface.chars();
+    let digit = |c| is_digit(c) || numeral_digit(c).is_some();
+    chars.next().is_some_and(digit) && chars.next().is_none()
+}
 fn arabic_number(text: &str) -> Option<String> {
     if text.is_empty() {
         return None;
@@ -528,6 +537,24 @@ fn number_variant(arena: &[Node], mut id: usize) -> Option<String> {
 struct NumberGrammar {
     numbers: HashSet<u16>,
     counters: HashSet<u16>,
+}
+/// Leaves out 「忘れル」 and 「アした」, but not 「ア行」, which costs little more than
+/// the best path.
+fn without_lone_katakana(mut ids: Vec<usize>, arena: &[Node]) -> Vec<usize> {
+    let Some(best) = ids.first().map(|id| arena[*id].score) else {
+        return ids;
+    };
+    ids.retain(|id| {
+        let (mut words, mut at) = (Vec::new(), *id);
+        while at != 0 {
+            words.push(&*arena[at].word);
+            at = arena[at].prev;
+        }
+        words.reverse();
+        patchwork::lone_katakana(&words.concat())
+            .is_none_or(|allowed| arena[*id].score - best <= allowed)
+    });
+    ids
 }
 fn collect_arena(arena: &mut Vec<Node>, positions: &mut [Vec<usize>]) {
     let mut live = vec![false; arena.len()];
@@ -1291,6 +1318,7 @@ impl Engine {
                         .chars()
                         .all(|c| numeral_digit(c).is_some() || "十拾百千万億兆".contains(c));
                 let counter = self.number_grammar.counters.contains(&w.left);
+                let one_digit = !is_digit(c) && is_one_digit(&w.surface);
                 let limit = limits[dest];
                 local.clear();
                 for (index, (id, state)) in previous.iter().zip(&states).enumerate() {
@@ -1299,6 +1327,14 @@ impl Engine {
                     // Keep this order of additions: it fixes rounding and ties.
                     let mut f = n.features;
                     f[0] += w.lexical;
+                    if one_digit
+                        && *id != 0
+                        && !is_digit(chars[n.start as usize])
+                        && is_one_digit(&n.word)
+                        && (n.prev == 0 || !is_one_digit(&arena[n.prev].word))
+                    {
+                        f[0] += SPELLED_DIGITS;
+                    }
                     f[1] += if w.structural == 1 || w.structural == 2 {
                         0.0
                     } else {
@@ -1386,6 +1422,7 @@ impl Engine {
         }
         let ids = self.prune(std::mem::take(&mut at[chars.len()]), &arena, true);
         let ids = self.whole_words(ids, &arena, &chars)?;
+        let ids = without_lone_katakana(ids, &arena);
         let mut alternatives: Vec<Alternative> = ids
             .iter()
             .map(|id| Alternative {

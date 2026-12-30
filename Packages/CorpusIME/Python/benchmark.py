@@ -19,7 +19,7 @@ def capture(args):
     from contracts import validate_word_ids
     from orthography import Orthography, compress
     from scorer import Scorer, mx
-    from worker import neural_costs, ranked, merge_emoji, merge_symbols, order_names
+    from worker import neural_costs, ranked, merge_emoji, merge_symbols, everyday_first,order_names
     config=json.loads(args.configuration.read_text())
     validate_word_ids(config['base_arguments'])
     mx.set_cache_limit(config['metal_cache_bytes'])
@@ -43,7 +43,7 @@ def capture(args):
                     weights=config['long_weights'] if sum('ぁ'<=c<='ヿ' for c in reading)>config['short_length'] else config['short_weights']
                     neural=neural_costs(scorer,alternatives,weights,config.get('neural_limit'))
                     candidates=ranked(alternatives,neural,weights,reading,orthography,config['orthography_temperature'],None if response.get('symbolCandidates') else config.get('consensus'))
-                    candidates=order_names(candidates,response.get('nameSpellings',[]))
+                    candidates=everyday_first(order_names(candidates,response.get('nameSpellings',[])),response.get('everydaySpelling'))
                     candidates=merge_symbols(candidates,reading,response.get('symbolCandidates',[]),response.get('symbolWordPriority',0))
                     candidates=merge_emoji(candidates,response.get('emojiCandidates',[]))
                     entries=sorted(((a['surface'],sum(x*y for x,y in zip([*a['features'],n],weights))) for a,n in zip(alternatives,neural)),key=lambda r:(r[1],r[0]))
@@ -243,7 +243,7 @@ def profile(args):
     from contracts import validate_word_ids
     from orthography import Orthography
     from scorer import Scorer, mx
-    from worker import neural_costs, ranked, merge_emoji, merge_symbols, order_names, normalized
+    from worker import neural_costs, ranked, merge_emoji, merge_symbols, everyday_first,order_names, normalized
     if args.output.exists():raise ValueError('Refusing overwrite')
     config=json.loads(args.configuration.read_text())
     validate_word_ids(config['base_arguments'])
@@ -267,7 +267,7 @@ def profile(args):
         t2=time.perf_counter()
         symbols=response.get('symbolCandidates',[])
         candidates=ranked(alternatives,neural,weights,key,orthography,config['orthography_temperature'],None if symbols else config.get('consensus'))
-        candidates=merge_emoji(merge_symbols(order_names(candidates,response.get('nameSpellings',[])),key,symbols,response.get('symbolWordPriority',0)),response.get('emojiCandidates',[]))
+        candidates=merge_emoji(merge_symbols(everyday_first(order_names(candidates,response.get('nameSpellings',[])),response.get('everydaySpelling')),key,symbols,response.get('symbolWordPriority',0)),response.get('emojiCandidates',[]))
         t3=time.perf_counter()
         search=hashlib.sha256(json.dumps(alternatives,ensure_ascii=False,sort_keys=True).encode()).hexdigest()
         return {'candidates':candidates,'search_sha256':search,'pool':len(alternatives),

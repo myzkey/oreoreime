@@ -85,6 +85,11 @@ def order_names(ordinary, names):
     return [next(listed) if w in names else w for w in ordinary]
 
 
+def everyday_first(ordinary, spelling):
+    """What is usually meant by the whole reading; the Rust worker knows it."""
+    return [spelling, *(w for w in ordinary if w != spelling)] if spelling else ordinary
+
+
 def merge_emoji(ordinary, emoji):
     """Insert [words before it, emoji] pairs; the Rust worker orders them."""
     if not emoji:
@@ -252,6 +257,7 @@ def main():
             result = ranked(alternatives, costs, active, key, orthography, config['orthography_temperature'],
                             None if payload.get('symbolCandidates') else config.get('consensus'))
             result = order_names(result, payload.get('nameSpellings', []))
+            result = everyday_first(result, payload.get('everydaySpelling'))
             result = merge_symbols(result, key, payload.get('symbolCandidates', []), payload.get('symbolWordPriority', 0))
             result = merge_emoji(result, payload.get('emojiCandidates', []))
             if traced is not None:

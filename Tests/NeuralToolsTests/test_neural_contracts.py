@@ -150,6 +150,11 @@ class NeuralContractTests(unittest.TestCase):
         self.assertEqual(runtime.order_names(words,['GitLab','ギットハブ']),words)
         self.assertEqual(runtime.order_names(words,[]),words)
 
+    def test_everyday_spelling_comes_first(self):
+        runtime=load('worker.py')
+        self.assertEqual(runtime.everyday_first(['キノ生','気のせい'],'気のせい'),['気のせい','キノ生'])
+        self.assertEqual(runtime.everyday_first(['猫'],None),['猫'])
+
     def test_phrases_come_from_the_best_path_of_a_spelling(self):
         runtime=load('worker.py')
         table=runtime.phrase_table([{'surface':'今日は雨','phrases':[[4,'今日は'],[2,'雨']]},

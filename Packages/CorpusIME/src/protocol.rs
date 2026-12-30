@@ -1,5 +1,5 @@
 //! Requests and answers in JSON, the same for the command line and for `ffi`.
-use crate::{emoji, finish, names, normalize, symbols, Engine, CANCELLED};
+use crate::{emoji, everyday, finish, names, normalize, symbols, Engine, CANCELLED};
 use serde::Deserialize;
 use std::{
     io,
@@ -96,6 +96,7 @@ fn answer(engine: &mut Engine, request: Request, trace: bool) -> Result<serde_js
         "alternatives": alternatives,
         "searchMilliseconds": elapsed,
         "nameSpellings": names::spellings(&reading),
+        "everydaySpelling": everyday::spelling(&reading),
         "emojiCandidates": emoji::placed(&reading),
         "symbolCandidates": symbols::candidates(&reading),
         "symbolWordPriority": symbols::word_priority(&reading)
