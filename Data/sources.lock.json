@@ -63,5 +63,18 @@
     "license": "Japan Post claims no copyright in the postal code data and allows free distribution",
     "license_url": "https://www.post.japanpost.jp/zipcode/dl/utf-readme.html",
     "role": "postal codes and their addresses in Data/postal-codes.tsv; replaced monthly at the same URL"
+  },
+  "sentences": {
+    "id": "tatoeba-jpn",
+    "file": "tatoeba-jpn-20261230.tsv.bz2",
+    "url": "https://downloads.tatoeba.org/exports/per_language/jpn/jpn_sentences_detailed.tsv.bz2",
+    "revision": "downloaded 2026-12-30; replaced every week at the same address",
+    "sha256": "0311de1f82865fc26616bc440c66e2a186f012491eb5eafc6e70ee004b5f5986",
+    "bytes": 4464386,
+    "license": "CC-BY-2.0-FR",
+    "license_url": "https://creativecommons.org/licenses/by/2.0/fr/",
+    "terms_url": "https://tatoeba.org/en/downloads",
+    "credit": "Japanese sentences by the contributors of Tatoeba (https://tatoeba.org)",
+    "role": "Counts of words and pairs of words in everyday sentences; no sentence is distributed"
   }
 }
