@@ -1,5 +1,5 @@
 //! Requests and answers in JSON, the same for the command line and for `ffi`.
-use crate::{emoji, everyday, finish, names, normalize, symbols, Engine, CANCELLED};
+use crate::{emoji, everyday, explain, finish, names, normalize, symbols, Engine, CANCELLED};
 use serde::Deserialize;
 use std::{
     io,
@@ -26,6 +26,9 @@ pub struct Request {
     /// Asks how natural these are next to the reading instead.
     #[serde(default)]
     among: Vec<String>,
+    /// With a trace only: how this spelling is made, and where it is lost.
+    #[serde(default)]
+    explain: Option<String>,
 }
 /// Giving up a request arrives while it is being answered.
 #[derive(Deserialize)]
@@ -91,7 +94,12 @@ fn answer(engine: &mut Engine, request: Request, trace: bool) -> Result<serde_js
         return Ok(serde_json::json!({ "surfaces": surfaces }));
     }
     let reading = normalize(&request.reading);
+    let explanation = match &request.explain {
+        Some(surface) => explain::explain(engine, &request.reading, surface)?,
+        None => serde_json::Value::Null,
+    };
     Ok(serde_json::json!({
+        "explanation": explanation,
         "surfaces": surfaces,
         "alternatives": alternatives,
         "searchMilliseconds": elapsed,

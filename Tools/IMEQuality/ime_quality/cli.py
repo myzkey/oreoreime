@@ -311,6 +311,12 @@ def _probe(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
     return answer, '\n'.join(lines)
 
 
+def _explain(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
+    from . import explain
+    found = explain.explain(arguments.reading, arguments.surface)
+    return found, explain.describe(found)
+
+
 def parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     # Without a default here, so that both places work: before and after the command.
@@ -419,6 +425,9 @@ def parser() -> argparse.ArgumentParser:
     which = item.add_mutually_exclusive_group(required=True)
     which.add_argument('--reading', help='text to convert')
     which.add_argument('--keys', help='keys that are typed one by one')
+    item = command('explain', _explain, 'say where the spelling wanted for one made-up reading is lost; keeps nothing')
+    item.add_argument('reading', help='text to convert')
+    item.add_argument('surface', help='the spelling that is wanted')
     return top
 
 

@@ -18,6 +18,7 @@ mod cli;
 mod corrections;
 mod emoji;
 mod everyday;
+mod explain;
 mod fast_hash;
 mod ffi;
 mod finish;
@@ -1082,6 +1083,121 @@ impl Engine {
     }
     /// Text that needs too much room is searched again with fewer possibilities
     /// at a time, which finds a slightly worse answer instead of none.
+    /// Every word that may begin at `pos`: from the dictionary, at most
+    /// `homophones` for each reading, then letters, numbers and kana as they are.
+    fn edges(
+        &mut self,
+        chars: &[char],
+        pos: usize,
+        homophones: usize,
+    ) -> Result<Vec<(usize, Word)>, String> {
+        let mut key = String::new();
+        let mut edges = Vec::new();
+        for (end, c) in chars.iter().enumerate().skip(pos).take(64) {
+            key.push(*c);
+            let found = self.db.words(&key)?;
+            for w in found.words.iter().take(homophones) {
+                if w.left as usize >= self.height || w.right as usize >= self.width {
+                    return Err("Dictionary ID out of matrix bounds".into());
+                }
+                edges.push((end + 1, w.clone()));
+            }
+            if !found.more {
+                break;
+            }
+        }
+        let c = chars[pos];
+        let kana = ('ぁ'..='ヿ').contains(&c);
+        if self.unknown_runs && ('ぁ'..='ゖ').contains(&c) {
+            let mut end = pos + 1;
+            while end < chars.len()
+                && end - pos < 64
+                && (('ぁ'..='ゖ').contains(&chars[end]) || chars[end] == 'ー')
+            {
+                end += 1;
+            }
+            if end - pos >= 2 {
+                let text: String = chars[pos..end].iter().collect();
+                let katakana: String = text
+                    .chars()
+                    .map(|c| {
+                        if ('ぁ'..='ゖ').contains(&c) {
+                            char::from_u32(c as u32 + 96).unwrap()
+                        } else {
+                            c
+                        }
+                    })
+                    .collect();
+                for surface in [text, katakana] {
+                    edges.push((
+                        end,
+                        Word {
+                            surface: Arc::from(surface),
+                            left: 0,
+                            right: 0,
+                            lexical: 8.0 + 1.5 * (end - pos) as f64,
+                            prior: 0.0,
+                            kana: 0.0,
+                            word_id: 0,
+                            structural: 1,
+                        },
+                    ));
+                }
+            }
+        }
+        edges.push((
+            pos + 1,
+            Word {
+                surface: Arc::from(c.to_string()),
+                left: 0,
+                right: 0,
+                lexical: if kana { 20.0 } else { 0.1 },
+                prior: 0.0,
+                kana: 0.0,
+                word_id: 0,
+                structural: if kana { 1 } else { 2 },
+            },
+        ));
+        if c.is_ascii_alphanumeric() {
+            let mut end = pos + 1;
+            while end < chars.len()
+                && (chars[end].is_ascii_alphanumeric() || "._-".contains(chars[end]))
+            {
+                end += 1;
+            }
+            if end > pos + 1 {
+                edges.push((
+                    end,
+                    Word {
+                        surface: Arc::from(chars[pos..end].iter().collect::<String>()),
+                        left: 0,
+                        right: 0,
+                        lexical: 0.1,
+                        prior: 0.0,
+                        kana: 0.0,
+                        word_id: 0,
+                        structural: 2,
+                    },
+                ));
+            }
+        }
+        if is_digit(c) {
+            let mut end = pos + 1;
+            while end < chars.len() && is_digit(chars[end]) {
+                end += 1;
+            }
+            if let Some(number) = &self.number {
+                let mut word = number.clone();
+                word.surface = Arc::from(chars[pos..end].iter().collect::<String>());
+                word.lexical = 1.0;
+                word.prior = 0.0;
+                word.word_id = 0;
+                word.structural = 3;
+                edges.push((end, word));
+            }
+        }
+        Ok(edges)
+    }
     fn search(
         &mut self,
         input: &str,
@@ -1141,111 +1257,9 @@ impl Engine {
                 return Err(CANCELLED.into());
             }
             let previous = self.prune(std::mem::take(&mut at[pos]), &arena, false);
-            let mut key = String::new();
-            let mut edges = Vec::new();
-            for (end, c) in chars.iter().enumerate().skip(pos).take(64) {
-                key.push(*c);
-                let found = self.db.words(&key)?;
-                for w in found.words.iter().take(self.homophones) {
-                    if w.left as usize >= self.height || w.right as usize >= self.width {
-                        return Err("Dictionary ID out of matrix bounds".into());
-                    }
-                    edges.push((end + 1, w.clone()));
-                }
-                if !found.more {
-                    break;
-                }
-            }
+            let homophones = self.homophones;
+            let edges = self.edges(&chars, pos, homophones)?;
             let c = chars[pos];
-            let kana = ('ぁ'..='ヿ').contains(&c);
-            if self.unknown_runs && ('ぁ'..='ゖ').contains(&c) {
-                let mut end = pos + 1;
-                while end < chars.len()
-                    && end - pos < 64
-                    && (('ぁ'..='ゖ').contains(&chars[end]) || chars[end] == 'ー')
-                {
-                    end += 1;
-                }
-                if end - pos >= 2 {
-                    let text: String = chars[pos..end].iter().collect();
-                    let katakana: String = text
-                        .chars()
-                        .map(|c| {
-                            if ('ぁ'..='ゖ').contains(&c) {
-                                char::from_u32(c as u32 + 96).unwrap()
-                            } else {
-                                c
-                            }
-                        })
-                        .collect();
-                    for surface in [text, katakana] {
-                        edges.push((
-                            end,
-                            Word {
-                                surface: Arc::from(surface),
-                                left: 0,
-                                right: 0,
-                                lexical: 8.0 + 1.5 * (end - pos) as f64,
-                                prior: 0.0,
-                                kana: 0.0,
-                                word_id: 0,
-                                structural: 1,
-                            },
-                        ));
-                    }
-                }
-            }
-            edges.push((
-                pos + 1,
-                Word {
-                    surface: Arc::from(c.to_string()),
-                    left: 0,
-                    right: 0,
-                    lexical: if kana { 20.0 } else { 0.1 },
-                    prior: 0.0,
-                    kana: 0.0,
-                    word_id: 0,
-                    structural: if kana { 1 } else { 2 },
-                },
-            ));
-            if c.is_ascii_alphanumeric() {
-                let mut end = pos + 1;
-                while end < chars.len()
-                    && (chars[end].is_ascii_alphanumeric() || "._-".contains(chars[end]))
-                {
-                    end += 1;
-                }
-                if end > pos + 1 {
-                    edges.push((
-                        end,
-                        Word {
-                            surface: Arc::from(chars[pos..end].iter().collect::<String>()),
-                            left: 0,
-                            right: 0,
-                            lexical: 0.1,
-                            prior: 0.0,
-                            kana: 0.0,
-                            word_id: 0,
-                            structural: 2,
-                        },
-                    ));
-                }
-            }
-            if is_digit(c) {
-                let mut end = pos + 1;
-                while end < chars.len() && is_digit(chars[end]) {
-                    end += 1;
-                }
-                if let Some(number) = &self.number {
-                    let mut word = number.clone();
-                    word.surface = Arc::from(chars[pos..end].iter().collect::<String>());
-                    word.lexical = 1.0;
-                    word.prior = 0.0;
-                    word.word_id = 0;
-                    word.structural = 3;
-                    edges.push((end, word));
-                }
-            }
             // Costs depend on a predecessor only through these few distinct states.
             let mut histories = Vec::new();
             let mut lasts = Vec::new();
@@ -1537,7 +1551,7 @@ mod tests {
     pub fn dictionary() -> Fixture {
         fixture("INSERT INTO lexicon VALUES ('あ','亜',0,0,0,0,1),('あ','阿',0,0,1,0,2),('い','胃',0,0,0,0,3);")
     }
-    fn fixture(sql: &str) -> Fixture {
+    pub fn fixture(sql: &str) -> Fixture {
         let path = std::env::temp_dir().join(format!(
             "corpus-ime-{}-{}",
             std::process::id(),
