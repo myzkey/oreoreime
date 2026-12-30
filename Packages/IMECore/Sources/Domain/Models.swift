@@ -37,9 +37,11 @@ public struct Candidate: Hashable, Sendable, Identifiable {
     public let phrases: [CandidateKey]
     /// Set when the reading seems mistyped: the word under the reading it really has.
     public let corrected: CandidateKey?
+    /// Set for a snippet, which the surface only names.
+    public let snippet: Snippet?
     public var id: ID { ID(key: key, span: span) }
-    public init(key: CandidateKey, span: TextSpan, engineRank: Int, isDictionary: Bool = false, phrases: [CandidateKey] = [], corrected: CandidateKey? = nil) {
-        self.key = key; self.span = span; self.engineRank = engineRank; self.isDictionary = isDictionary
+    public init(key: CandidateKey, span: TextSpan, engineRank: Int, isDictionary: Bool = false, phrases: [CandidateKey] = [], corrected: CandidateKey? = nil, snippet: Snippet? = nil) {
+        self.snippet = snippet; self.key = key; self.span = span; self.engineRank = engineRank; self.isDictionary = isDictionary
         self.phrases = phrases; self.corrected = corrected
     }
 }

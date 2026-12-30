@@ -304,10 +304,14 @@ private struct CandidatePageSnapshot {
     }
 }
 
-/// Says of a word that it corrects the reading, so that it is not taken for one of its spellings.
+/// Says of a word that it corrects the reading, so that it is not taken for one of its spellings,
+/// and of a snippet how it is called and begins.
 @MainActor private enum CandidateNote {
     static let font = NSFont.systemFont(ofSize: 11)
-    static func text(_ candidate: Candidate?) -> String { candidate?.corrected == nil ? "" : "  もしかして" }
+    static func text(_ candidate: Candidate?) -> String {
+        if let snippet = candidate?.snippet { return (snippet.command.isEmpty ? "" : "  ;\(snippet.command)") + "  " + snippet.preview(14) }
+        return candidate?.corrected == nil ? "" : "  もしかして"
+    }
     static func width(_ candidate: Candidate?) -> CGFloat { ceil((text(candidate) as NSString).size(withAttributes: [.font: font]).width) }
     static func spoken(_ surface: String, _ note: String) -> String { note.isEmpty ? surface : "\(surface)、\(note.trimmingCharacters(in: .whitespaces))" }
 }
@@ -886,7 +890,7 @@ private struct CandidatePageSnapshot {
     private func configureBlock(_ button: CandidateBlockButton, row: Int) {
         guard rows.indices.contains(row) else { button.blockTarget = nil; button.isEnabled = false; return }
         let candidate = visibleCandidates.indices.contains(row) ? visibleCandidates[row] : nil
-        let target = candidate.map { CandidateBlockTarget(candidate: $0.id, index: pageStart + row, generation: generation) }
+        let target = candidate.flatMap { $0.snippet == nil ? $0 : nil }.map { CandidateBlockTarget(candidate: $0.id, index: pageStart + row, generation: generation) }
         button.configure(surface: rows[row], reading: candidate?.key.reading ?? lastReading, number: row + 1, target: target, shortcuts: shortcuts)
         button.target = self; button.action = #selector(blockCandidate(_:))
     }
@@ -928,7 +932,7 @@ private struct CandidatePageSnapshot {
         guard rows.indices.contains(row) else { return nil }
         if selecting { guard select(pageStart + row) else { return nil } }
         let menu = NSMenu(); menu.autoenablesItems = false
-        if visibleCandidates.indices.contains(row) {
+        if visibleCandidates.indices.contains(row), visibleCandidates[row].snippet == nil {
             let candidate = visibleCandidates[row], token = generation
             for (title, kind, key) in [("この候補を除外", RuleKind.block, "\u{8}"), ("先頭に固定", .pin, "p"), ("優先度を上げる", .boost, "\u{F700}"), ("優先度を下げる", .demote, "\u{F701}")] {
                 let item = NSMenuItem(title: title, action: #selector(applyMenuRule(_:)), keyEquivalent: key)

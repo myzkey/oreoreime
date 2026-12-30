@@ -29,6 +29,7 @@ public struct BackupSettings: Codable, Equatable, Sendable {
     public var panelHorizontal: Bool?
     public var shortcuts: CandidateShortcuts?
     public var romanTable: RomanTable?
+    public var snippets: [Snippet]?
     static let suggestionsKey = "AutomaticSuggestionsEnabled"
 
     init(_ stored: SettingsSnapshot, _ preferences: UserDefaults) {
@@ -42,6 +43,8 @@ public struct BackupSettings: Codable, Equatable, Sendable {
         panelHorizontal = preferences.object(forKey: CandidateAppearance.horizontalKey) as? Bool
         shortcuts = preferences.string(forKey: CandidateShortcuts.preferenceKey).map(CandidateShortcuts.decode)
         romanTable = preferences.string(forKey: RomanTable.preferenceKey).map(RomanTable.decode)
+        let library = SnippetLibrary.decode(preferences.string(forKey: SnippetLibrary.preferenceKey))
+        snippets = library.snippets.isEmpty ? nil : library.snippets
     }
     /// Drop what this version would not accept, and say how much that was.
     mutating func validate() -> Int {
@@ -52,6 +55,10 @@ public struct BackupSettings: Codable, Equatable, Sendable {
         check(&shortcuts) { $0.version == 1 && $0.validationError == nil }
         check(&romanTable) { $0.validationError == nil }
         check(&learningApplications) { $0.count <= 1_000 && $0.allSatisfy { !$0.isEmpty && $0.count <= 256 && !$0.contains(where: \.isNewline) && !$0.contains("\0") } }
+        if let given = snippets {
+            let kept = SnippetLibrary(keeping: given).snippets
+            dropped += given.count - kept.count; snippets = kept.isEmpty ? nil : kept
+        }
         return dropped
     }
     func learning(over current: SettingsSnapshot) -> LearningPreferences {
@@ -65,6 +72,12 @@ public struct BackupSettings: Codable, Equatable, Sendable {
             (CandidateAppearance.animationKey, panelAnimation), (CandidateAppearance.horizontalKey, panelHorizontal),
             (CandidateShortcuts.preferenceKey, shortcuts?.encoded()), (RomanTable.preferenceKey, romanTable?.encoded())
         ]
+        // Snippets are written by hand: adding a backup never takes one away.
+        if replacing || snippets != nil {
+            let here = replacing ? SnippetLibrary() : SnippetLibrary.decode(preferences.string(forKey: SnippetLibrary.preferenceKey))
+            let all = here.adding(SnippetLibrary(keeping: snippets ?? []))
+            if all.snippets.isEmpty { preferences.removeObject(forKey: SnippetLibrary.preferenceKey) } else { preferences.set(all.encoded(), forKey: SnippetLibrary.preferenceKey) }
+        }
         for (key, value) in values {
             if let value { preferences.set(value, forKey: key) } else if replacing { preferences.removeObject(forKey: key) }
         }

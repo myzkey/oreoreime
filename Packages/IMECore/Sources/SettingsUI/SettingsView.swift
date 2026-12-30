@@ -5,12 +5,13 @@ import Domain
 import SettingsFeature
 
 public enum SettingsSection: String, CaseIterable, Identifiable {
-    case privacy, typing, appearance, dictionary, rules, learning, history, backup, updates
+    case privacy, typing, appearance, dictionary, snippets, rules, learning, history, backup, updates
     public var id: Self { self }
     var title: String {
         switch self {
         case .rules: "変換ルール"
         case .dictionary: "ユーザ辞書"
+        case .snippets: "定型文"
         case .learning: "学習"
         case .history: "学習履歴"
         case .privacy: "入力とショートカット"
@@ -24,6 +25,7 @@ public enum SettingsSection: String, CaseIterable, Identifiable {
         switch self {
         case .rules: "line.3.horizontal.decrease.circle"
         case .dictionary: "book.closed"
+        case .snippets: "text.quote"
         case .learning: "brain"
         case .history: "clock.arrow.circlepath"
         case .privacy: "keyboard"
@@ -37,6 +39,7 @@ public enum SettingsSection: String, CaseIterable, Identifiable {
         switch self {
         case .rules: .blue
         case .dictionary: .purple
+        case .snippets: .brown
         case .learning: .orange
         case .history: .mint
         case .privacy: .teal
@@ -50,6 +53,7 @@ public enum SettingsSection: String, CaseIterable, Identifiable {
         switch self {
         case .rules: "候補の除外や優先順位を設定します。"
         case .dictionary: "よく使う単語を変換候補に追加します。"
+        case .snippets: "よく書く文章を登録し、セミコロンから呼び出します。"
         case .learning: "このMacに保存する学習を管理します。"
         case .history: "確定した読み・表記と、その確定回数を確認します。"
         case .privacy: "入力操作と、データの保存について。"
@@ -160,6 +164,7 @@ public struct SettingsView: View {
                     switch current {
                     case .rules: rules
                     case .dictionary: dictionary
+                    case .snippets: SnippetsView()
                     case .learning: learningView
                     case .history: historyView
                     case .privacy: help
