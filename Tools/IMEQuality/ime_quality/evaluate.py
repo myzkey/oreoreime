@@ -204,7 +204,7 @@ def rate(part: int, whole: int) -> dict[str, object]:
     return {'part': part, 'of': whole, 'rate': part / whole if whole else None}
 
 
-_COUNTS = ('requests', 'errors', 'empty', 'short', 'with_answer', 'top1', 'recall8', 'recall100', 'first', 'first_judged', 'first_wrong', 'slots8', 'judged8', 'wrong8', 'inputs_wrong8',
+_COUNTS = ('requests', 'errors', 'empty', 'short', 'with_answer', 'top1', 'recall8', 'recall100', 'first', 'first_judged', 'first_wrong', 'slots8', 'judged8', 'wrong8', 'inputs_wrong8', 'slots100', 'judged100', 'wrong100', 'inputs_wrong100',
            'offered_right', 'taken_right')
 
 
@@ -225,6 +225,9 @@ def _count(item: dict[str, object], mode: str, seen: list[int] | None, judged: l
     count['first'], count['first_judged'], count['first_wrong'] = bool(labels), bool(labels) and labels[0] is not None, labels[:1] == ['wrong']
     count['slots8'], count['judged8'], count['wrong8'] = len(page), sum(label is not None for label in page), page.count('wrong')
     count['inputs_wrong8'] = 'wrong' in page
+    deep = labels[:DEEP]
+    count['slots100'], count['judged100'], count['wrong100'] = len(deep), sum(label is not None for label in deep), deep.count('wrong')
+    count['inputs_wrong100'] = 'wrong' in deep
     return count
 
 
@@ -238,7 +241,10 @@ def _rates(count: Counter[str]) -> dict[str, object]:
               'top1': rate(count['top1'], count['with_answer']), 'recall@8': rate(count['recall8'], count['with_answer']), 'recall@100': rate(count['recall100'], count['with_answer']),
               'invalid@1': {**rate(count['first_wrong'], count['first_judged']), 'unknown': count['first'] - count['first_judged']},
               'invalid@8': {**rate(count['wrong8'], count['judged8']), 'unknown': count['slots8'] - count['judged8']},
-              'invalid_hit@8': rate(count['inputs_wrong8'], answered - count['empty']), 'coverage@8': rate(count['judged8'], count['slots8'])}
+              'invalid_hit@8': rate(count['inputs_wrong8'], answered - count['empty']), 'coverage@8': rate(count['judged8'], count['slots8']),
+              # Deeper than the panel: what the search keeps, which other parts may bring up.
+              'invalid@100': {**rate(count['wrong100'], count['judged100']), 'unknown': count['slots100'] - count['judged100']},
+              'invalid_hit@100': rate(count['inputs_wrong100'], answered - count['empty']), 'coverage@100': rate(count['judged100'], count['slots100'])}
     if count['offered_right'] or count['taken_right']:
         result['false_rejection'] = rate(count['taken_right'], count['offered_right'])
     return result
