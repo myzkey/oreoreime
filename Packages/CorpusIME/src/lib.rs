@@ -1,6 +1,7 @@
 //! Original serial lattice search, as a library: `main.rs` offers it on the
 //! command line and `ffi.rs` to other languages. Licensed lexical/connection data are input
 //! files; no external kana-kanji conversion implementation is linked or called.
+use patchwork::Piece;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{HashMap, HashSet},
@@ -24,6 +25,7 @@ mod language_model;
 mod mapped;
 mod names;
 mod options;
+mod patchwork;
 mod phrases;
 mod protocol;
 mod readings;
@@ -865,6 +867,47 @@ impl Engine {
         pieces.reverse();
         phrases::split(&pieces, &self.phrase_grammar)
     }
+    /// Leaves out what cuts up a borrowed word that the best path knows.
+    fn whole_words(
+        &mut self,
+        mut ids: Vec<usize>,
+        arena: &[Node],
+        reading: &[char],
+    ) -> Result<Vec<usize>, String> {
+        let pieces = |mut id: usize| {
+            let (mut found, mut end) = (Vec::new(), reading.len());
+            while id != 0 {
+                let node = &arena[id];
+                found.push(Piece {
+                    start: node.start as usize,
+                    end,
+                    surface: &node.word,
+                    cost: node.score - arena[node.prev].score,
+                    known: node.structural == 0,
+                });
+                (end, id) = (node.start as usize, node.prev);
+            }
+            found.reverse();
+            found
+        };
+        let words = ids.first().map(|id| patchwork::borrowed(&pieces(*id)));
+        let words = words.unwrap_or_default();
+        if words.is_empty() {
+            return Ok(ids);
+        }
+        let mut known = Vec::new();
+        for word in &words {
+            let key: String = reading[word.start..word.end].iter().collect();
+            known.push((word.start, word.end, self.db.words(&key)?));
+        }
+        let spelled = |start, end, text: &str| {
+            known.iter().any(|(s, e, found)| {
+                (*s, *e) == (start, end) && found.words.iter().any(|w| &*w.surface == text)
+            })
+        };
+        ids.retain(|id| !patchwork::cuts(&pieces(*id), &words, spelled));
+        Ok(ids)
+    }
     fn connection(&self, right: u16, left: u16) -> f64 {
         assert!(
             (right as usize) < self.width && (left as usize) < self.height,
@@ -1342,6 +1385,7 @@ impl Engine {
             }
         }
         let ids = self.prune(std::mem::take(&mut at[chars.len()]), &arena, true);
+        let ids = self.whole_words(ids, &arena, &chars)?;
         let mut alternatives: Vec<Alternative> = ids
             .iter()
             .map(|id| Alternative {
@@ -1611,6 +1655,24 @@ mod tests {
         let mut e = Engine::open(&f.path, weights(), 32, 100).unwrap();
         let (v, _) = e.candidates("あ", 100).unwrap();
         assert_eq!(v[0], "阿");
+    }
+    #[test]
+    fn borrowed_words_are_not_cut_up() {
+        let f = fixture(
+            "INSERT INTO lexicon VALUES ('げーと','ゲート',0,0,1,0,1),('げー','ゲー',0,0,10,0,2),('と','都',0,0,15,0,3),('と','と',0,0,1,0,4),
+             ('ぱんや','パンヤ',0,0,9,0,5),('ぱん','パン',0,0,2,0,6),('や','屋',0,0,2,0,7),('や','野',0,0,3,0,8),('はぶらし','ハブラシ',0,0,1,0,9),('はぶらし','歯ブラシ',0,0,40,0,10);",
+        );
+        let mut e = Engine::open(&f.path, weights(), 32, 100).unwrap();
+        let mut found = |reading| e.candidates(reading, 100).unwrap().0;
+        let gate = found("げーと");
+        assert_eq!(gate[0], "ゲート");
+        assert!(!gate.contains(&"ゲー都".into()));
+        assert!(gate.contains(&"げーと".into()));
+        // The best path is not one word in katakana.
+        let baker = found("ぱんや");
+        assert_eq!(baker[0], "パン屋");
+        assert!(baker.contains(&"パン野".into()) && baker.contains(&"パンヤ".into()));
+        assert!(found("はぶらし").contains(&"歯ブラシ".into()));
     }
     #[test]
     fn every_limit_is_a_prefix_and_literals_survive() {
