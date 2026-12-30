@@ -1,0 +1,8 @@
+{
+  "benchmark-v1": {
+    "count": 1000,
+    "seed": 42,
+    "include_prefixes": true,
+    "inputs_sha256": "abb9742bda1bec536e6439b7aa13854f27e04db466078fcf059400c073d2edf4"
+  }
+}

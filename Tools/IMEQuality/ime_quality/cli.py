@@ -10,7 +10,7 @@ import sqlite3
 import sys
 
 from .errors import QualityError, RefusedData
-from . import build_filter, classify, collect, export, fingerprints, generate, review
+from . import build_filter, classify, collect, evaluate, export, fingerprints, generate, report, review
 from .importers import KINDS, import_file, import_inputs, import_repository, manifest_of, write_inputs
 from .lexicon import Lexicon, configured
 from .model import LABELS, MODES, SCOPES, SPLITS, STAGES, digest
@@ -22,7 +22,7 @@ from .validate import problems
 
 EXIT_CODES = '''exit codes:
   0  done
-  1  validate found errors, or inputs failed in collect
+  1  validate found errors, inputs failed in collect or evaluate, or compare found something worse
   2  wrong use of the command
   3  data was refused; nothing was changed
   4  a path that is not read or written
@@ -140,7 +140,7 @@ def _collect(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
         say('Reading the engine')
         parts, details = fingerprints.engine()
         prints = {**parts, 'commit': fingerprints.commit(), 'input': digest([item['id'] for item in inputs]), 'config': digest(options.shaping)}
-        content = {'inputs': len(inputs), 'options': options.shaping, 'generator': manifest, 'engine': details}
+        content = {'inputs': len(inputs), 'options': options.shaping, 'generator': manifest, 'engine': details, 'environment': evaluate.environment(), 'jobs': options.jobs}
         run = collect.open_run(store, prints, resume=arguments.resume, again=arguments.again, seed=manifest['seed'], manifest=store.add_manifest('run', content))
         say(f'{run}: {len(inputs)} inputs')
         collect.collect(store, run, inputs, options, lambda: Probe(timeout=options.timeout), progress=collect.Progress(say))
@@ -235,6 +235,54 @@ def _build_filter(arguments: argparse.Namespace) -> tuple[dict[str, object], str
     if arguments.write:
         build_filter.write(change, tools.SOURCE, tools.OUTPUT)
     return {'written': arguments.write, **change.summary}, build_filter.describe(change) + ('\nWrote the table and the Swift file; review them with git diff' if arguments.write else '\nNothing was written; use --write')
+
+
+def _evaluate(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
+    with Store.open(arguments.database, reading=True) as store:
+        value = evaluate.measure(store, _run(store, arguments.run), arguments.dataset)
+    measured = evaluate.metrics(value)
+    path = arguments.output or evaluate.BASELINES.parent / f'measurement-{value["id"][:12]}.json.gz'
+    # Named after what is in it, so the same again is there already.
+    if arguments.output or not path.exists() or evaluate.load(path)['id'] != value['id']:
+        evaluate.save(value, path)
+    failed = value['run']['status'] != 'finished' or any(item['failed'] for item in value['inputs'])
+    arguments.exit_code = 1 if failed else 0
+    return ({'measurement': str(path), 'id': value['id'], 'dataset': value['dataset'], 'run': value['run'], 'fingerprints': value['fingerprints'], 'metrics': measured},
+            '\n'.join([*report.lines(value, measured), f'Wrote {path}']))
+
+
+def _measurement(given: str) -> dict[str, object]:
+    """A baseline by its name, or any measurement by its file."""
+    path = Path(given)
+    if path.exists() or '/' in given or given.endswith('.gz'):
+        return evaluate.load(path)
+    if not (path := evaluate.baseline(given)).exists():
+        raise RefusedData(f'{given}: no such baseline; record one with "ime-quality baseline"')
+    return evaluate.load(path)
+
+
+def _baseline(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
+    value = evaluate.load(arguments.measurement)
+    path = evaluate.record(value, arguments.name)
+    return {'baseline': str(path), 'id': value['id']}, f'Recorded {path}'
+
+
+def _compare(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
+    result = evaluate.compare(_measurement(arguments.baseline), evaluate.load(arguments.measurement))
+    arguments.exit_code = 0 if result['passed'] else 1
+    return result, '\n'.join(report.comparison(result, arguments.show))
+
+
+def _report(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
+    value = evaluate.load(arguments.measurement)
+    measured = evaluate.metrics(value)
+    result = evaluate.compare(_measurement(arguments.baseline), value) if arguments.baseline else None
+    if arguments.format == 'html':
+        text = report.page(value, measured, result)
+    else:
+        text = json.dumps({**{name: part for name, part in value.items() if name not in ('inputs', 'labels')}, 'metrics': measured, 'comparison': result}, ensure_ascii=False, indent=2) + '\n'
+    path = report.write(arguments.output, text)
+    return {'report': str(path), 'passed': result and result['passed']}, f'Wrote {path}'
 
 
 def _probe(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
@@ -334,6 +382,22 @@ def parser() -> argparse.ArgumentParser:
     which = item.add_mutually_exclusive_group()
     which.add_argument('--dry-run', action='store_true', help='change nothing (the default)')
     which.add_argument('--write', action='store_true', help='change Data/default-candidate-exclusions.tsv and the Swift file made of it')
+    item = command('evaluate', _evaluate, 'measure a run against what is known to be right or wrong')
+    item.add_argument('--dataset', default='benchmark-v1', help='fixed inputs (default: benchmark-v1)')
+    item.add_argument('--run', help='default: the newest')
+    item.add_argument('--output', type=Path, help='a new file (default: build/quality/measurement-….json.gz)')
+    item = command('baseline', _baseline, 'keep a measurement under a name, to compare others with; never replaces one')
+    item.add_argument('name', help='such as before-v2')
+    item.add_argument('measurement', type=Path, help='a file made by evaluate')
+    item = command('compare', _compare, 'say what became better or worse since a baseline')
+    item.add_argument('measurement', type=Path, help='a file made by evaluate')
+    item.add_argument('--baseline', required=True, help='its name, or a file made by evaluate')
+    item.add_argument('--show', type=int, default=10, metavar='N', help='print at most N of each kind of difference (default: 10)')
+    item = command('report', _report, 'write a measurement, and what changed, as a file')
+    item.add_argument('measurement', type=Path, help='a file made by evaluate')
+    item.add_argument('--baseline', help='compare with this as well: its name, or a file made by evaluate')
+    item.add_argument('--format', choices=('html', 'json'), default='html', help='default: html')
+    item.add_argument('--output', type=Path, required=True, help='a new file')
     item = command('probe', _probe, 'show the candidates of one made-up input at each stage; keeps nothing')
     which = item.add_mutually_exclusive_group(required=True)
     which.add_argument('--reading', help='text to convert')
