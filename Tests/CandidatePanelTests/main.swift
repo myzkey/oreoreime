@@ -389,6 +389,13 @@ struct Check: Codable {
                   && panel.menuForRow(0)?.items.contains { $0.title == "この候補を除外" } == false,
                   "A snippet shows its command and beginning, and offers no rules")
         }
+        for (number, pool) in [(1, Array(candidates.prefix(2))), (2, candidates)] {
+            func footer() -> NSTextField? { descendants(content).compactMap { $0 as? NSTextField }.first { !$0.isHiddenOrHasHiddenAncestor && ($0.accessibilityLabel() ?? "").hasPrefix("プライベート入力中") } }
+            panel.setPrivate(true); show(0, pool); content.layoutSubtreeIfNeeded(); let mark = footer()
+            let fits = mark.map { $0.attributedStringValue.size().width <= $0.frame.width + 0.5 } == true
+            panel.setPrivate(false); show(0, pool); content.layoutSubtreeIfNeeded()
+            check("PRIVATE\(number)", fits && footer() == nil, "Private input is marked in the footer, whether there are pages or not")
+        }
         for horizontal in [false, true] {
             let pool = [wide] + candidates, visible = NSScreen.screens[0].visibleFrame
             let caret = NSRect(x: visible.minX + 40, y: visible.maxY - 60, width: 1, height: 18)

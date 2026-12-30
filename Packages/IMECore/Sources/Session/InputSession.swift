@@ -76,6 +76,8 @@ public extension SessionClient {
     func selectLineIndex(_ line: Int) -> Int?
     func scrollPage(_ delta: Int)
     func setShortcuts(_ value: CandidateShortcuts)
+    /// Say that nothing of this is kept.
+    func setPrivate(_ value: Bool)
 }
 
 public extension CandidatePresenting {
@@ -84,6 +86,7 @@ public extension CandidatePresenting {
     func scrollPage(_ delta: Int) {}
     func finish() { hide() }
     func setShortcuts(_ value: CandidateShortcuts) {}
+    func setPrivate(_ value: Bool) {}
 }
 
 /// The production IMK controller delegates all editing, selection and async work
@@ -117,6 +120,9 @@ public extension CandidatePresenting {
     private var converting: String?
     private let correctsMistakes: @MainActor () -> Bool
     private let snippets: @MainActor () -> SnippetLibrary
+    private let privacy: @MainActor () -> PrivateInput
+    /// The key chosen for it was pressed. The host keeps the setting.
+    public var onTogglePrivateInput: (() -> Void)?
     private var correctionTask: Task<Void, Never>?
     /// The correction task has not started to look yet: typing may go on.
     private var correctionWaits = false
@@ -179,6 +185,7 @@ public extension CandidatePresenting {
     /// is awaited. What was found until then does not outlast that; the text does,
     /// as the kana that were typed. Returns whether it is protected.
     @discardableResult private func noticeProtection() -> Bool {
+        noticePrivacy()
         guard active, let client = currentClient, client.secureInput else { return protected }
         ruleUndoRevision = nil; corrections = nil; previous = nil
         guard !typedProtected, !composer.text.isEmpty else { return true }
@@ -187,6 +194,28 @@ public extension CandidatePresenting {
         leaveSelection(); panel.setPhrases([], focus: nil)
         if shown { updateMarked(client) }
         return true
+    }
+    /// Like `typedProtected`, for private input: turning it off in the middle of a
+    /// word does not release what was typed until then.
+    private var typedPrivate = false
+    private var wasPrivate = false
+    private var privateNow: Bool { privacy().applies(to: currentClient?.applicationIdentifier) }
+    public var isPrivateInput: Bool { typedPrivate || privateNow }
+    private var personal: PersonalData {
+        protected ? .none : isPrivateInput ? .withoutHistory(dictionary: privacy().usesDictionary) : .all
+    }
+    private var offersSnippets: Bool { !protected && (!isPrivateInput || privacy().usesSnippets) }
+    /// What was found or remembered before the switch belongs to the other side.
+    private func noticePrivacy() {
+        let now = privateNow
+        if now != wasPrivate { wasPrivate = now; confirmed = nil; previous = nil; corrections = nil; ruleUndoRevision = nil }
+        if composer.text.isEmpty { typedPrivate = now; return }
+        guard now, !typedPrivate else { return }
+        typedPrivate = true
+        guard active else { return }
+        let shown = selecting || liveText != nil || liveCandidate != nil
+        leaveSelection(); panel.setPhrases([], focus: nil)
+        if shown, let client = currentClient { updateMarked(client) }
     }
     private func rememberProtection(_ client: any SessionClient) {
         if client.secureInput, !composer.text.isEmpty { typedProtected = true }
@@ -199,7 +228,8 @@ public extension CandidatePresenting {
     public var cursorUTF16: Int { composer.cursorUTF16 }
     var confirmationPending: Bool { confirmationToken != nil }
 
-    public init(composer: any CompositionEditing, engine: any ConversionEngine, store: (any SessionPolicyStore)?, presenter: any CandidatePresenting, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { true }, liveConversion: @escaping @MainActor () -> LiveConversionMode = { .off }, liveDelay: Duration = .milliseconds(100), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil, correctsMistakes: @escaping @MainActor () -> Bool = { false }, snippets: @escaping @MainActor () -> SnippetLibrary = { SnippetLibrary() }) {
+    public init(composer: any CompositionEditing, engine: any ConversionEngine, store: (any SessionPolicyStore)?, presenter: any CandidatePresenting, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { true }, liveConversion: @escaping @MainActor () -> LiveConversionMode = { .off }, liveDelay: Duration = .milliseconds(100), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil, correctsMistakes: @escaping @MainActor () -> Bool = { false }, snippets: @escaping @MainActor () -> SnippetLibrary = { SnippetLibrary() }, privacy: @escaping @MainActor () -> PrivateInput = { PrivateInput() }) {
+        self.privacy = privacy
         self.snippets = snippets
         self.clock = clock; self.addresses = addresses; self.loanwords = loanwords; self.correctsMistakes = correctsMistakes
         self.composer = SessionComposition(kana: composer); self.engine = engine; self.store = store; self.panel = presenter
@@ -256,12 +286,14 @@ public extension CandidatePresenting {
             previous = nil
         }
         currentClient = client; if !active { activity = .editing }
+        if composer.text.isEmpty { typedPrivate = privateNow }
         noticeProtection()
     }
     /// The same as the key that stands for it, whatever keys the user has chosen.
     @discardableResult public func perform(_ command: SessionCommand, client: any SessionClient) -> Bool {
         defer { rememberProtection(client); onActivityChanged?() }
         enter(client)
+        if case .action(.privateInput) = command { onTogglePrivateInput?(); noticeProtection(); return true }
         let key = switch command {
         // Text is not looked at by its key, so this is one that no keyboard has.
         case .type(let text): InputKey(.max, text: text)
@@ -283,6 +315,7 @@ public extension CandidatePresenting {
         defer { rememberProtection(client); onActivityChanged?() }
         enter(client)
         if restoring != nil { restoring?.keys.append(event); return true }
+        if chosenAction(for: event) == .privateInput { onTogglePrivateInput?(); noticeProtection(); return true }
         guard let action = chosenAction(for: event), let key = action.standardKeys.first else { return remaining(handle(event, typed: event, client: client)) }
         let handled = handle(InputKey(key.code, modifiers: key.modifiers), typed: event, client: client)
         // While text is being converted, the key must not reach the application.
@@ -448,7 +481,7 @@ public extension CandidatePresenting {
             }
             composer.insert(text); updateMarked(client); return true
         }
-        if text == ";" || text == "；", composer.text.isEmpty, !protected, mode == .hiragana, !snippets().snippets.isEmpty, composer.beginCommand() {
+        if text == ";" || text == "；", composer.text.isEmpty, offersSnippets, mode == .hiragana, !snippets().snippets.isEmpty, composer.beginCommand() {
             updateMarked(client); showSnippets(); return true
         }
         if selecting, let number = Int(text), (1...8).contains(number), !candidates.isEmpty {
@@ -480,7 +513,7 @@ public extension CandidatePresenting {
     /// key then goes to. A snippet is only ever put in by choosing it.
     private func handleCommand(_ event: InputKey, key: UInt16, modifiers: KeyModifiers, shortcuts: CandidateShortcuts, client: any SessionClient) -> Bool? {
         func leave() -> Bool? { composer.leaveCommand(); leaveSelection(); updateMarked(client); return nil }
-        guard !protected else { return leave() }
+        guard offersSnippets else { return leave() }
         if [shortcuts.block, shortcuts.undo].contains(where: { $0.code == event.code && $0.modifiers == event.modifiers }) { return true }
         if selecting {
             if modifiers == .control, key == 9 || key == 15 { panel.scrollPage(key == 9 ? 1 : -1); return true }
@@ -533,7 +566,7 @@ public extension CandidatePresenting {
     private func insertSnippet(_ client: any SessionClient) {
         guard candidates.indices.contains(selected), let snippet = candidates[selected].snippet, panel.selectionMatches(selected) else { render(); return }
         // It is asked at the last moment, as the list may have been open for long.
-        guard !noticeProtection() else { return }
+        guard !noticeProtection(), offersSnippets, selecting else { return }
         panel.finish(); reset(); previous = nil
         client.insertText(snippet.text)
     }
@@ -641,7 +674,7 @@ public extension CandidatePresenting {
     private func commitDeclining(_ client: any SessionClient) {
         let reading = composer.committedText
         let refused = declined?.reading == reading && mode == .hiragana
-        let app = client.applicationIdentifier, secure = protected
+        let app = client.applicationIdentifier, secure = protected || isPrivateInput
         let kana = refused ? try? CandidateKey(reading: reading, surface: reading) : nil
         commitLiteral(client, learning: kana.map { [$0] } ?? [])
         guard let kana else { return }
@@ -733,7 +766,7 @@ public extension CandidatePresenting {
         let id = UUID(), application = client.applicationIdentifier
         restoring = (id, []); previous = nil
         perform { session in
-            let service = ConversionService(engine: session.engine, store: store)
+            let service = ConversionService(engine: session.engine, store: store, personal: session.personal)
             let readings = (try? await service.readings(of: text)) ?? []
             guard session.restoring?.id == id else { return }
             guard let first = readings.first, let original = Self.original(text, reading: first),
@@ -780,13 +813,13 @@ public extension CandidatePresenting {
         if active { activity = .editing }; candidates = []; selected = 0; phrases = nil; message = nil; if !keepPanel { panel.hide() }
     }
     private func reset() {
-        leaveSelection(); liveSuppressed = false; suggestionsSuppressed = false; composer.clear(); reconversion = nil; typedProtected = false
+        leaveSelection(); liveSuppressed = false; suggestionsSuppressed = false; composer.clear(); reconversion = nil; typedProtected = false; typedPrivate = privateNow
         if mode != .direct { mode = .hiragana }
     }
     private func commitLiteral(_ client: any SessionClient, learning keys: [CandidateKey] = []) {
         let text = (protected ? nil : chosenText) ?? liveText ?? shaped(composer.committedText)
         let state = confirmable(client)
-        let last = protected || composer.isLatin || composer.command != nil ? nil : selecting ? chosenUnits.last?.surface : text
+        let last = protected || isPrivateInput || composer.isLatin || composer.command != nil ? nil : selecting ? chosenUnits.last?.surface : text
         reset()
         if !text.isEmpty { insert(text, confirming: state, learning: keys, client: client) }
         previous = last.flatMap(PhrasePair.context)
@@ -921,8 +954,8 @@ public extension CandidatePresenting {
             do {
                 // Without suggestions there is nothing to show for other readings.
                 if request.live, !canSuggest, liveConversion() == .learned,
-                   try await store.snapshot().settledChoice(for: request.reading) == nil { return }
-                let service = ConversionService(engine: engine, store: store, clock: clock, addresses: addresses, loanwords: loanwords, personal: !protected)
+                   try await store.snapshot().limited(to: personal).settledChoice(for: request.reading) == nil { return }
+                let service = ConversionService(engine: engine, store: store, clock: clock, addresses: addresses, loanwords: loanwords, personal: personal)
                 if !request.live, let rest = phrases?.undivided, phrases?.isLast == true {
                     // The focus moved on before the rest had been divided.
                     let following = try? await service.convert(rest.reading).candidates.first
@@ -994,7 +1027,7 @@ public extension CandidatePresenting {
                 correctionWaits = false
             }
             guard !Task.isCancelled, shown() else { return }
-            let service = ConversionService(engine: engine, store: store)
+            let service = ConversionService(engine: engine, store: store, personal: personal)
             // Without corrections the ordinary candidates still stand.
             guard let found = try? await service.corrections(of: reading, among: Misreading.corrections(of: reading, typed: typed) { editor.spelled($0) }),
                   let policy = try? await store.snapshot(), !Task.isCancelled, shown() else { return }
@@ -1009,7 +1042,7 @@ public extension CandidatePresenting {
         guard (selecting || suggesting), active else { panel.hide(); return }
         if suggesting, !canSuggest { panel.hide(); return }
         panel.setSuggestionMode(suggesting)
-        panel.setShortcuts(shortcutSettings())
+        panel.setShortcuts(shortcutSettings()); panel.setPrivate(isPrivateInput)
         if selecting, let client = currentClient { updateMarked(client) }
         panel.setUndoAvailable(ruleUndoRevision != nil && !ruleChangePending)
         panel.setPhrases(shownPhrases?.texts ?? [], focus: shownPhrases?.focus)
@@ -1027,7 +1060,7 @@ public extension CandidatePresenting {
     private func confirmLive(_ client: any SessionClient) {
         guard let candidate = liveCandidate, let text = liveText, let store, confirmationToken == nil else { return }
         let revision = outdate(), token = UUID(), source = composer.committedText
-        let app = client.applicationIdentifier, secure = protected
+        let app = client.applicationIdentifier, secure = protected || isPrivateInput
         liveTask?.cancel(); liveTask = nil; pending = nil
         confirmationToken = token
         perform { session in
@@ -1067,7 +1100,7 @@ public extension CandidatePresenting {
         guard confirmationToken == nil else { return }
         guard panel.selectionMatches(selected) else { render(); return }
         let candidate = candidates[selected], revision = gate.revision, token = UUID()
-        let app = client.applicationIdentifier, secure = protected
+        let app = client.applicationIdentifier, secure = protected || isPrivateInput
         confirmationToken = token
         perform { session in
             // An abandoned confirmation must not keep queueing later keys.
@@ -1127,7 +1160,7 @@ public extension CandidatePresenting {
     private func learn(_ key: CandidateKey, passedOver: [CandidateKey] = [], pairs: [PhrasePair] = [], application: String?, secure: Bool) async {
         guard !key.isMomentary else { return }
         // Asked again here: a protected field may have come up since.
-        try? await store?.recordConfirmation(key, passedOver: passedOver, pairs: pairs, application: application, secure: secure || currentClient?.secureInput == true)
+        try? await store?.recordConfirmation(key, passedOver: passedOver, pairs: pairs, application: application, secure: secure || currentClient?.secureInput == true || privateNow)
     }
     /// Only what was offered above the choice counts as passed over: words below
     /// it may never have been seen. A picture, the typed letters or the English
@@ -1146,6 +1179,7 @@ public extension CandidatePresenting {
         guard candidates[selected].snippet == nil else { return }
         // A rule keeps the word.
         guard !noticeProtection() else { message = "保護された入力欄ではルールを保存しません"; render(); return }
+        guard !isPrivateInput else { message = "プライベート入力中はルールを保存しません"; render(); return }
         let key = candidates[selected].key, revision = gate.revision
         ruleChangePending = true; confirmationToken = nil
         perform { session in

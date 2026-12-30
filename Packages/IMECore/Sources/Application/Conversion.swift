@@ -28,15 +28,13 @@ public struct ConversionService: Sendable {
     private let clock: LocalClock
     private let addresses: (any AddressLookup)?
     private let loanwords: (any LoanwordLookup)?
-    private let personal: Bool
-    /// Without `personal`, what the user has chosen or registered stays out of it.
-    public init(engine: any ConversionEngine, store: any PolicySnapshotReading, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil, personal: Bool = true) {
+    private let personal: PersonalData
+    public init(engine: any ConversionEngine, store: any PolicySnapshotReading, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil, personal: PersonalData = .all) {
         self.personal = personal
         self.engine = engine; self.store = store; self.clock = clock; self.addresses = addresses; self.loanwords = loanwords
     }
     public func policy() async throws -> PolicySnapshot {
-        let snapshot = try await store.snapshot()
-        return personal ? snapshot : snapshot.impersonal
+        try await store.snapshot().limited(to: personal)
     }
     /// Readings of written text, for converting it again. How the user has written
     /// or registered it before says more than the dictionary.

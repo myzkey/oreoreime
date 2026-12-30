@@ -501,6 +501,17 @@ private struct CandidatePageSnapshot {
         return effect
     }
     func setUndoAvailable(_ available: Bool) { canUndo = available }
+    /// A lock in the footer, next to the count, while nothing of this is kept.
+    private var isPrivate = false
+    func setPrivate(_ value: Bool) { isPrivate = value }
+    private func markPrivate() {
+        guard isPrivate, lastMessage == nil, let lock = NSImage(systemSymbolName: "lock.fill", accessibilityDescription: "プライベート入力中") else { return }
+        let mark = NSTextAttachment(); mark.image = lock.withSymbolConfiguration(.init(pointSize: 9, weight: .regular))
+        let text = NSMutableAttributedString(attachment: mark)
+        text.append(NSAttributedString(string: paged ? " " + status.stringValue : " プライベート"))
+        text.addAttributes([.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.candidateDetail], range: NSRange(location: 0, length: text.length))
+        status.attributedStringValue = text; status.toolTip = "プライベート入力中です。履歴を使わず、学習もしません。"
+    }
     func show(candidates: [Candidate], selected: Int, reading: String, caret: NSRect?, message: String?) {
         let selection = candidates.isEmpty ? 0 : min(max(0, selected), candidates.count - 1)
         allCandidates = candidates; lastReading = reading; lastCaret = caret; lastMessage = message
@@ -551,6 +562,8 @@ private struct CandidatePageSnapshot {
         undoButton.isHidden = !canUndo; undoButton.isEnabled = canUndo
         status.stringValue = message ?? "\(pageStart + 1)–\(min(pageStart + 8, candidates.count)) / \(candidates.count)"
         status.toolTip = message
+        status.setAccessibilityLabel(isPrivate && message == nil ? "プライベート入力中 " + status.stringValue : nil)
+        markPrivate()
         updateHighlight()
         turnPage()
         let appearing = !panel.isVisible
@@ -686,7 +699,7 @@ private struct CandidatePageSnapshot {
         next.frame = NSRect(x: width - 26, y: 2, width: 26, height: 26)
         actionsButton.frame = NSRect(x: width - (paged ? 80 : 28), y: 2, width: 26, height: 26)
         undoButton.frame = NSRect(x: actionsButton.frame.minX - 26, y: 2, width: 26, height: 26)
-        status.isHidden = (!messageVisible && !paged) || (messageVisible && footer < 48)
+        status.isHidden = (!messageVisible && !paged && !isPrivate) || (messageVisible && footer < 48)
         status.frame = messageVisible
             ? NSRect(x: 11, y: 28, width: max(1, width - 22), height: max(0, footer - 30))
             : NSRect(x: 11, y: 8, width: max(1, width - (paged ? 94 : 42) - (canUndo ? 26 : 0)), height: 15)
