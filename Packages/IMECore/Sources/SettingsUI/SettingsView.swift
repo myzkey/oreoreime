@@ -102,6 +102,7 @@ public struct SettingsView: View {
     @StateObject private var model: SettingsModel
     @StateObject private var updates: UpdateModel
     @AppStorage(Misreading.preferenceKey) private var correctionCandidatesEnabled = true
+    @AppStorage(Proofreader.preferenceKey) private var proofreadingEnabled = false
     @AppStorage("AutomaticSuggestionsEnabled") private var automaticSuggestionsEnabled = true
     @AppStorage(LiveConversionMode.key) private var liveConversion = LiveConversionMode(preferences: .standard)
     @AppStorage(CandidateAppearance.transparencyKey) private var panelTransparency = CandidateAppearance.defaultTransparency
@@ -715,6 +716,9 @@ public struct SettingsView: View {
                 Divider()
                 SettingsToggleRow(title: "打ち間違いの候補を表示", detail: "読みが不自然なときだけ、正しいと思われる語を「もしかして」と付けて候補に加えます。自動では置き換えません。",
                     identifier: "settings.correction-candidates", value: $correctionCandidatesEnabled)
+                Divider()
+                SettingsToggleRow(title: "校正の候補", detail: "候補を選んでいるときに⌃⌥Kを押すと、「頭痛が痛い」「見れる」などの直し方を理由つきで表示します。選んで確定したときだけ直り、Escで戻せます。",
+                    identifier: "settings.proofreading", value: $proofreadingEnabled)
                 Divider()
                 HStack {
                     Text("ライブ変換").fontWeight(.medium)
