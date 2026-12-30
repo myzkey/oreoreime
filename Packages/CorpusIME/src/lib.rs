@@ -431,7 +431,7 @@ fn continues_number(surface: &str, before: bool, after: bool) -> bool {
 /// begin a word that is put together: 第2四半期. Units (5万) are no such numerals.
 const NUMERAL_BESIDE_NUMBER: f64 = 12.0;
 /// 「きゅうに」 is 「急に」 and 「ごご」 is 「午後」: whoever means 92 or 55 types the
-/// figures, or says 「きゅうじゅうに」. Counted once for a whole row of digits.
+/// figures, or says 「きゅうじゅうに」. Each further digit costs it: 「きゅうにご」.
 const SPELLED_DIGITS: f64 = 20.0;
 fn is_one_digit(surface: &str) -> bool {
     let mut chars = surface.chars();
@@ -1331,7 +1331,6 @@ impl Engine {
                         && *id != 0
                         && !is_digit(chars[n.start as usize])
                         && is_one_digit(&n.word)
-                        && (n.prev == 0 || !is_one_digit(&arena[n.prev].word))
                     {
                         f[0] += SPELLED_DIGITS;
                     }
