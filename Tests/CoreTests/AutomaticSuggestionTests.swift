@@ -220,4 +220,47 @@ import Infrastructure
         #expect(h.client.inserted.isEmpty && h.session.selecting)
     }
 
+    @Test(arguments: [UInt16(49), 125]) func whatIsOnlyForAskingComesBackWhenAsked(key: UInt16) async throws {
+        let h = try fixture(); let all = try sessionCandidates()
+        await h.store.hideWhileTyping([all[0].key, all[2].key])
+        h.type("soshiki"); await h.session.waitForIdle()
+        #expect(h.session.suggesting && !h.presenter.candidates.contains { $0.key == all[0].key || $0.key == all[2].key })
+        #expect(h.presenter.candidates.first?.key == all[1].key)
+        h.press(key)
+        // All of them, and the one that was first stays chosen.
+        #expect(h.session.selecting && h.presenter.candidates.prefix(3).map(\.key) == all.prefix(3).map(\.key))
+        #expect(h.session.selected == 1)
+        h.press(36); await h.session.waitForIdle(); #expect(h.client.inserted == ["候補2"])
+    }
+    @Test func aClickChoosesWhatWasShownThoughTheListGrows() async throws {
+        let h = try fixture(); let all = try sessionCandidates()
+        await h.store.hideWhileTyping([all[0].key])
+        h.type("soshiki"); await h.session.waitForIdle()
+        #expect(h.presenter.candidates[1].key == all[2].key)
+        h.presenter.click(1)
+        #expect(h.session.selecting && h.presenter.candidates[h.session.selected].key == all[2].key)
+    }
+    @Test func explicitConversionKeepsWhatIsOnlyHiddenWhileTyping() async throws {
+        let h = try fixture(); let all = try sessionCandidates()
+        await h.store.hideWhileTyping([all[0].key])
+        h.type("soshiki"); h.press(49); await h.session.waitForIdle()
+        #expect(h.session.selecting && h.presenter.candidates.first?.key == all[0].key)
+    }
+    @Test func whatTheUserKeptIsOfferedWhileTyping() async throws {
+        let h = try fixture(); let all = try sessionCandidates()
+        await h.store.hideWhileTyping([all[0].key, all[1].key])
+        try await h.store.setRule(CandidateRule(key: all[0].key, kind: .pin))
+        await h.store.learn([CandidateStatistics(key: all[1].key, positiveCount: 1)])
+        h.type("soshiki"); await h.session.waitForIdle()
+        #expect(h.presenter.candidates.prefix(2).map(\.key) == all.prefix(2).map(\.key))
+    }
+    @Test func theOnlyCandidateHiddenLeavesTheReadingAndComesBackWhenAsked() async throws {
+        let one = try sessionCandidates(1)
+        let h = try fixture(ScriptedEngine([one]))
+        await h.store.hideWhileTyping([one[0].key])
+        h.type("soshiki"); await h.session.waitForIdle()
+        #expect(!h.presenter.candidates.contains { $0.key == one[0].key })
+        h.press(49); await h.session.waitForIdle()
+        #expect(h.session.selecting && h.presenter.candidates.first?.key == one[0].key)
+    }
 }

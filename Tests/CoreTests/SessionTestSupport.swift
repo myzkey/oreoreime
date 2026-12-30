@@ -124,6 +124,7 @@ actor SessionStore: SessionPolicyStore {
         value.statistics = Dictionary(uniqueKeysWithValues: statistics.map { ($0.key, $0) }); value.revision += 1
     }
     func rules() -> [CandidateKey: CandidateRule] { value.rules }
+    func hideWhileTyping(_ keys: Set<CandidateKey>) { value.typingOnly = keys; value.revision += 1 }
 }
 
 actor BarrierEngine: ConversionEngine {

@@ -10,7 +10,9 @@ import unicodedata
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'Data/default-candidate-exclusions.tsv'
 OUTPUT = ROOT / 'Packages/IMECore/Sources/Domain/DefaultCandidateExclusions.generated.swift'
-COLUMNS = ['id', 'reading', 'surface', 'match', 'reason', 'source']
+COLUMNS = ['id', 'reading', 'surface', 'match', 'reason', 'source', 'scope']
+#: Everywhere, or only while candidates are offered as the user types.
+SCOPES = ['everywhere', 'suggestions']
 
 
 def parse(text):
@@ -25,6 +27,8 @@ def parse(text):
             raise ValueError('Empty, control, or non-NFC field')
         if row['match'] not in ['exact', 'contains'] or any('ァ' <= c <= 'ヶ' for c in row['reading']):
             raise ValueError('Invalid match mode or non-hiragana reading')
+        if row['scope'] not in SCOPES or row['scope'] == 'suggestions' and row['match'] != 'exact':
+            raise ValueError('Invalid scope, or a broad rule for suggestions only')
         key = (row['reading'], row['surface'])
         if row['source'].startswith('suggestion-audit-v1:') and row['match'] != 'exact':
             raise ValueError('Unreviewed or broad audit exclusion')

@@ -12,7 +12,7 @@ from ime_quality.errors import RefusedData  # noqa: E402
 from ime_quality.store import Store  # noqa: E402
 
 TOOLS = build_filter.generator()
-HAND = [('hand-1', 'でーた', 'デー他', 'contains', 'わけ', 'user-report:x'), ('hand-2', 'さーばー', 'サー馬ー', 'exact', 'わけ', 'suggestion-audit-v1:x')]
+HAND = [('hand-1', 'でーた', 'デー他', 'contains', 'わけ', 'user-report:x', 'everywhere'), ('hand-2', 'さーばー', 'サー馬ー', 'exact', 'わけ', 'suggestion-audit-v1:x', 'everywhere')]
 
 
 class FilterTests(unittest.TestCase):
@@ -48,8 +48,8 @@ class FilterTests(unittest.TestCase):
     def test_only_what_is_approved_for_everywhere_gets_in(self):
         self.approve('くらうど', 'クラウ度')
         self.approve('くらうど', '九ラウ度', scope=None)
-        self.approve('くらうど', '九ラウド', scope='suggestions')
-        self.approve('くらうど', '蔵うど', label='low_quality')
+        self.approve('くらうど', '九ラウド', scope='ranking')
+        self.approve('くらうど', '蔵うど', label='low_quality', scope=None)
         self.approve('かーてん', 'カー点')
         self.approve('さーばー', 'サー馬ー')
         self.approve('でーた', 'デー他')
@@ -58,8 +58,23 @@ class FilterTests(unittest.TestCase):
         self.assertEqual(change.passed_over, {'another_label': 1, 'excluded_already': 2, 'held_out': 1, 'narrower_scope': 1, 'scope_undecided': 1})
         self.assertEqual(self.rows()[:2], HAND)
         self.assertEqual([row[1:5] for row in self.rows()[2:]], [('くらうど', 'クラウ度', 'exact', '外来語「クラウド」を割った表記。人が確認。完全一致のみ')])
+        self.assertEqual(self.rows()[2][6], 'everywhere')
         self.assertEqual(self.rows()[2][5], 'ime-quality:' + review.last(self.store, 'くらうど', 'クラウ度'))
         self.assertEqual(self.swift.read_text(), TOOLS.render(TOOLS.parse(self.table.read_text())))
+
+    def test_what_is_right_but_not_while_typing_is_only_kept_from_suggestions(self):
+        self.approve('くらうど', '蔵うど', label='low_quality', scope='suggestions')
+        self.approve('くらうど', '九ラウド', scope='suggestions')
+        self.approve('さーばー', 'サー馬ー', label='low_quality', scope='suggestions')
+        change = self.write()
+        self.assertEqual(change.passed_over, {'excluded_already': 1})
+        self.assertEqual([(row[2], row[6]) for row in self.rows()[2:]], [('九ラウド', 'suggestions'), ('蔵うど', 'suggestions')])
+        self.assertTrue(self.rows()[3][4].endswith('入力中の候補だけ'))
+        # Wrong everywhere after all: the row for suggestions gives way.
+        self.approve('くらうど', '蔵うど', label='invalid', scope='everywhere')
+        change = self.write()
+        self.assertEqual(([row['surface'] for row in change.removed], [row['surface'] for row in change.added]), (['蔵うど'], ['蔵うど']))
+        self.assertEqual([(row[2], row[6]) for row in self.rows()[2:]], [('九ラウド', 'suggestions'), ('蔵うど', 'everywhere')])
 
     def test_looking_changes_nothing_and_again_adds_nothing(self):
         self.approve('くらうど', 'クラウ度')
@@ -113,14 +128,15 @@ class FilterTests(unittest.TestCase):
                 self.plan()
 
     def test_a_broad_rule_against_something_right_is_found(self):
-        self.table.write_text(self.table.read_text() + 'x\tでーた\tデータ\tcontains\tわけ\tx\n')
+        self.table.write_text(self.table.read_text() + 'x\tでーた\tデータ\tcontains\tわけ\tx\teverywhere\n')
         with self.assertRaisesRegex(RefusedData, 'would take away'):
             self.plan()
 
     def test_damaged_tables_are_refused(self):
         good = self.table.read_text()
         for bad in (good + 'x\n', good + '\t'.join(HAND[0]) + '\n', good.replace('contains', 'some'), good.replace('でーた', 'データ'),
-                    good + 'q\tあ\t亜\tcontains\tr\time-quality:review-' + '0' * 24 + '\n', good + 'q\tあ\t亜\texact\tr\time-quality:x\n', good.replace('わけ', 'わけ"""#')):
+                    good + 'q\tあ\t亜\tcontains\tr\time-quality:review-' + '0' * 24 + '\teverywhere\n', good + 'q\tあ\t亜\texact\tr\time-quality:x\teverywhere\n',
+                    good + 'q\tあ\t亜\tcontains\tr\tuser-report:x\tsuggestions\n', good + 'q\tあ\t亜\texact\tr\tuser-report:x\tsomewhere\n', good.replace('わけ', 'わけ"""#')):
             self.table.write_text(bad)
             with self.assertRaises(RefusedData, msg=bad[-60:]):
                 self.plan()

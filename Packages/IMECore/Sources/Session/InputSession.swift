@@ -150,6 +150,9 @@ public extension CandidatePresenting {
     private var correctionWaits = false
     /// What was found for the latest reading, which may be converted more than once.
     private var corrections: (reading: String, found: [Candidate])?
+    /// Everything for the reading behind the suggestions, also what is only shown
+    /// when asked for. Pressing a key to choose brings it back.
+    private var asked: (reading: String, candidates: [Candidate])?
     private var ruleChangePending = false
     private var ruleUndoRevision: UInt64?
     public var onActivityChanged: (() -> Void)?
@@ -265,7 +268,7 @@ public extension CandidatePresenting {
         panel.onPage = { [weak self] delta in self?.page(delta) }
         panel.onRule = { [weak self] id, kind in
             guard let self, active, (selecting || suggesting), let index = candidates.firstIndex(where: { $0.id == id }), panel.selectionMatches(index) else { return }
-            promoteSuggestions(); selected = index; changeRule(kind)
+            promoteSuggestions(); selected = candidates.firstIndex { $0.id == id } ?? index; changeRule(kind)
         }
         panel.onUndo = { [weak self] in
             guard let self, active, (selecting || suggesting), !ruleChangePending, let revision = ruleUndoRevision else { return }
@@ -897,7 +900,7 @@ public extension CandidatePresenting {
         correctionTask?.cancel(); correctionTask = nil; correctionWaits = false
         if asking { gate.invalidate() } else { outdate() }
         pending = nil; confirmationToken = nil; continuationInput = nil
-        if active { activity = .editing }; candidates = []; selected = 0; phrases = nil; message = nil; if !keepPanel { panel.hide() }
+        if active { activity = .editing }; candidates = []; selected = 0; phrases = nil; message = nil; asked = nil; if !keepPanel { panel.hide() }
     }
     private func reset() {
         leaveSelection(); liveSuppressed = false; suggestionsSuppressed = false; composer.clear(); reconversion = nil; typedProtected = false; typedPrivate = privateNow
@@ -992,11 +995,20 @@ public extension CandidatePresenting {
         guard suggesting else { return }
         liveTask?.cancel(); liveTask = nil; pending = nil; gate.invalidate()
         activity = .selecting; panel.setSuggestionMode(false)
+        if let all = asked, all.reading == composer.committedText, phrases == nil {
+            let chosen = candidates.indices.contains(selected) ? candidates[selected].id : nil
+            candidates = all.candidates + candidates.filter { shown in !all.candidates.contains { $0.id == shown.id } }
+            selected = chosen.flatMap { id in candidates.firstIndex { $0.id == id } } ?? 0
+        }
+        asked = nil
         if correctionWaits { seekCorrections(for: composer.committedText) }
     }
     private func choose(_ index: Int) {
         guard active, (selecting || suggesting), currentClient != nil else { return }
+        // The index is of the list that was shown, which may grow now.
+        let id = candidates.indices.contains(index) ? candidates[index].id : nil
         promoteSuggestions()
+        let index = id.flatMap { id in candidates.firstIndex { $0.id == id } } ?? index
         if candidates.indices.contains(index) { selected = index; chooseForPhrase(); render() }
         else if candidates.isEmpty, index == 0 { render() }
     }
@@ -1061,13 +1073,17 @@ public extension CandidatePresenting {
                 if request.live {
                     // Letters are only ever chosen, however often that has been.
                     if liveConversion() == .always {
-                        liveCandidate = canPreview ? result.candidates.first { $0.key.surface != typed } : nil
+                        liveCandidate = canPreview ? result.candidates.first { $0.key.surface != typed && !policy.hidesWhileTyping($0.key) } : nil
                         if let client = currentClient { updateMarked(client) }
                     } else if let first = result.candidates.first, first.key.surface != typed, policy.settledChoice(for: request.reading) == first.key {
                         previewAfterPause(first, revision: request.revision)
                     }
                     if canSuggest, request.reading == composer.committedText {
-                        candidates = corrected(result.candidates, reading: request.reading, policy: policy); selected = 0; activity = .suggesting; render()
+                        let all = corrected(result.candidates, reading: request.reading, policy: policy)
+                        asked = (request.reading, all); selected = 0
+                        candidates = all.filter { !policy.hidesWhileTyping($0.key) }
+                        // Only what is hidden here: nothing at all still shows, as it did.
+                        if candidates.isEmpty, !all.isEmpty { if suggesting { activity = .editing }; panel.hide() } else { activity = .suggesting; render() }
                         seekCorrections(for: request.reading, waiting: true)
                     }
                     return
@@ -1076,6 +1092,7 @@ public extension CandidatePresenting {
                     try await present(result, policy: policy, service: service, revision: request.revision); return
                 }
                 let chosen = candidates.indices.contains(selected) ? candidates[selected].id : nil
+                asked = nil
                 candidates = corrected(result.candidates, reading: request.reading, policy: policy)
                 // The text as it was stays first, whatever its usual place is.
                 if let original = reconversion.flatMap({ Self.original($0.text, reading: request.reading) }), !policy.isBlocked(original.key) {
@@ -1121,6 +1138,7 @@ public extension CandidatePresenting {
             corrections = (reading, found)
             guard !found.isEmpty, !candidates.isEmpty, !ruleChangePending, confirmationToken == nil else { return }
             candidates = ConversionService.adding(found, to: candidates, after: selected, snapshot: policy)
+            if suggesting, let all = asked, all.reading == reading { asked?.candidates = ConversionService.adding(found, to: all.candidates, snapshot: policy) }
             render()
         }
     }
