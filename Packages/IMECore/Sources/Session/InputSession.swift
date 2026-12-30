@@ -122,6 +122,10 @@ public extension CandidatePresenting {
     private let addresses: (any AddressLookup)?
     private let loanwords: (any LoanwordLookup)?
     private let shortcutSettings: @MainActor () -> CandidateShortcuts
+    private let keyboardInput: @MainActor () -> KeyboardInput
+    /// How the keys of the text being typed are read. A composition keeps the
+    /// way it was started with, also when the setting changes in between.
+    private var typing: KeyboardInput = .romaji
     private var liveTask: Task<Void, Never>?
     private var liveCandidate: Candidate?
     private var liveSuppressed = false
@@ -254,8 +258,8 @@ public extension CandidatePresenting {
     public var cursorUTF16: Int { composer.cursorUTF16 }
     var confirmationPending: Bool { confirmationToken != nil }
 
-    public init(composer: any CompositionEditing, engine: any ConversionEngine, store: (any SessionPolicyStore)?, presenter: any CandidatePresenting, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { true }, liveConversion: @escaping @MainActor () -> LiveConversionMode = { .off }, liveDelay: Duration = .milliseconds(100), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil, correctsMistakes: @escaping @MainActor () -> Bool = { false }, snippets: @escaping @MainActor () -> SnippetLibrary = { SnippetLibrary() }, privacy: @escaping @MainActor () -> PrivateInput = { PrivateInput() }, clipboard: (any ClipboardReading)? = nil, profiles: @escaping @MainActor () -> ApplicationProfiles = { ApplicationProfiles() }, snippetUses: SnippetUsePreference? = nil) {
-        self.profiles = profiles; self.snippetUses = snippetUses
+    public init(composer: any CompositionEditing, engine: any ConversionEngine, store: (any SessionPolicyStore)?, presenter: any CandidatePresenting, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { true }, liveConversion: @escaping @MainActor () -> LiveConversionMode = { .off }, liveDelay: Duration = .milliseconds(100), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil, correctsMistakes: @escaping @MainActor () -> Bool = { false }, snippets: @escaping @MainActor () -> SnippetLibrary = { SnippetLibrary() }, privacy: @escaping @MainActor () -> PrivateInput = { PrivateInput() }, clipboard: (any ClipboardReading)? = nil, profiles: @escaping @MainActor () -> ApplicationProfiles = { ApplicationProfiles() }, snippetUses: SnippetUsePreference? = nil, keyboardInput: @escaping @MainActor () -> KeyboardInput = { .romaji }) {
+        self.profiles = profiles; self.snippetUses = snippetUses; self.keyboardInput = keyboardInput
         self.clipboard = clipboard
         self.privacy = privacy
         self.snippets = snippets
@@ -502,14 +506,18 @@ public extension CandidatePresenting {
         }
         guard let text = event.text, !text.isEmpty,
               text.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) && !(0xF700...0xF8FF).contains($0.value) }) else { return false }
-        if modifiers.contains(.shift), text.utf8.allSatisfy({ (65...90).contains($0) || (97...122).contains($0) }) {
+        if composer.text.isEmpty { typing = keyboardInput() }
+        // With kana input the place of the key gives the kana, whatever the
+        // layout makes of it; Shift gives the small kana and marks instead of English.
+        let kana = typing == .kana && !composer.isLatin ? JISKanaLayout.kana(for: event.code, shift: modifiers.contains(.shift)) : nil
+        if kana == nil, modifiers.contains(.shift), text.utf8.allSatisfy({ (65...90).contains($0) || (97...122).contains($0) }) {
             if !composer.isLatin {
                 if !composer.text.isEmpty { commitLiteral(client) }
                 composer.beginLatin()
             }
             composer.insert(text); updateMarked(client); return true
         }
-        if text == ";" || text == "；", composer.text.isEmpty, mode == .hiragana, offersClipboard || offersSnippets && !snippets().snippets.isEmpty, composer.beginCommand() {
+        if kana == nil, text == ";" || text == "；", composer.text.isEmpty, mode == .hiragana, offersClipboard || offersSnippets && !snippets().snippets.isEmpty, composer.beginCommand() {
             updateMarked(client); showCommand(); return true
         }
         if selecting, let number = Int(text), (1...8).contains(number), !candidates.isEmpty {
@@ -535,7 +543,9 @@ public extension CandidatePresenting {
             if confirmationToken != nil { return true }
             continuationInput = nil
         }
-        leaveSelection(keepPreview: liveConversion() == .always, keepPanel: automaticSuggestionsEnabled(), asking: true); composer.insert(text); suggestionsSuppressed = false; updateMarked(client); scheduleLive(); return true
+        leaveSelection(keepPreview: liveConversion() == .always, keepPanel: automaticSuggestionsEnabled(), asking: true)
+        if let kana { composer.insertKana(kana, keys: text) } else { composer.insert(text) }
+        suggestionsSuppressed = false; updateMarked(client); scheduleLive(); return true
     }
     /// Keys while a command is typed; nil when it became ordinary text, which the
     /// key then goes to. A snippet is only ever put in by choosing it.
