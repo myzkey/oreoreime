@@ -85,7 +85,7 @@ Scripts/test-portable-core.py ios-simulator
 python Scripts/test-portable-core.py windows
 ```
 
-小さな辞書をその場で作り、コマンドラインと、同じプロセスで動く`portable-host`の両方が、`Tests/Fixtures/portable-candidates.json`と同じ候補・順番・文節を返すかを調べます。`portable-host`は、入力から確定、学習、保護された欄、取り消し、解放までも確かめます。GitHub Actionsの`Shared core`が、iOSシミュレーターとWindows x64で同じことをします。
+小さな辞書をその場で作り、コマンドラインと、同じプロセスで動く`portable-host`の両方が、`Tests/Fixtures/portable-candidates.json`と同じ候補・順番・文節を返すかを調べます。`portable-host`は、入力から確定、学習、保護された欄、取り消し、解放までも確かめます。GitHub Actionsの`Shared core`が、iOSシミュレーターとWindows x64で同じことをします。iOS版とWindows版のリリースが近づくまでは自動では動かないので、共有部分を大きく変えたときに手動で実行してください（`gh workflow run portable-core.yml`）。
 
 ### まだ確かめていないこと
 
