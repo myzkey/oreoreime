@@ -1,8 +1,4 @@
 {
- "build/data/engine/context/context.bin": {
-  "bytes": 25992784,
-  "sha256": "346726ddc01d03ae5a2067ad59a5f1bcb503e8d7a65fe0b62a12b3c9205cc23d"
- },
  "build/data/engine/dictionary/content-lefts.json": {
   "bytes": 127331,
   "sha256": "2f5b66d3972f2ee934547dadfdcd3ac23ac563d0f79ec8e7cd772d45cd4855dc"
@@ -30,6 +26,10 @@
  "build/data/engine/everyday/content/wordlm.bin": {
   "bytes": 21860516,
   "sha256": "d471bafc6b7580f598597bc93166d93c1307ff260ab8cd39b268bd02470c3459"
+ },
+ "build/data/engine/everyday/context/context.bin": {
+  "bytes": 27149704,
+  "sha256": "9446b8d1471901f80543c52169b62d84070141ac62dea3256bff29561beddf53"
  },
  "build/data/engine/everyday/word/wordlm.bin": {
   "bytes": 17284052,

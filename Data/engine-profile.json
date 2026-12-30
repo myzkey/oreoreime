@@ -35,7 +35,7 @@
     "--dictionary",
     "build/data/engine/dictionary",
     "--context-model",
-    "build/data/engine/context/context.bin",
+    "build/data/engine/everyday/context/context.bin",
     "--word-model",
     "build/data/engine/everyday/word/wordlm.bin",
     "--content-word-model",
