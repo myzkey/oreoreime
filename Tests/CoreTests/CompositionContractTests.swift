@@ -98,7 +98,7 @@ import Infrastructure
     }
 
     @Test(arguments: [("ガ", "が"), ("か\u{3099}", "が"), ("マージ", "まーじ"),
-                      ("ーアーー", "ーあーー"), ("コーヒー", "こーひー")])
+                      ("ーアーー", "ーあーー"), ("コーヒー", "こーひー"), ("ﾃﾞｰﾀ", "でーた")])
     func normalizedReadings(input: String, expected: String) throws {
         let value = try testKey("固定表記", reading: input)
         #expect(value.reading == expected)
