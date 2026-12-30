@@ -22,6 +22,8 @@ jobs:
           components: rustfmt, clippy
       - name: Check source contracts and Rust lint
         run: Scripts/test.sh
+      - name: Check that secrets stay where they are typed
+        run: Scripts/test-security.sh
       - name: Build input method
         run: swift build -c release --product OreoreIME
       - name: Check update signing with throwaway keys
@@ -33,5 +35,6 @@ jobs:
           name: source-test-reports-${{ matrix.os }}
           path: |
             build/qa/core-tests.log
+            build/qa/security-tests.log
             build/qa/benchmark-without-engine.json
             build/qa/architecture-check.json

@@ -262,6 +262,8 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
     }
     private static func load(_ db: OpaquePointer, revision: UInt64) throws -> PolicySnapshot {
         var result = PolicySnapshot(revision: revision)
+        // A damaged file may hold any number, and these are added to.
+        func count(_ text: String) -> Int { min(max(Int(text) ?? 0, 0), 1_000_000) }
         for row in try rows(db, "SELECT id,reading,surface,kind,weight,enabled FROM candidate_rules") {
             guard let id = Foundation.UUID(uuidString: row[0]), let kind = RuleKind(rawValue: row[3]), let weight = Int(row[4]) else { throw StorageError.queryFailed }
             let key = try CandidateKey(reading: row[1], surface: row[2])
@@ -273,14 +275,14 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
         }
         for row in try rows(db, "SELECT reading,surface,positive_count FROM candidate_statistics") {
             let key = try CandidateKey(reading: row[0], surface: row[1])
-            result.statistics[key] = CandidateStatistics(key: key, positiveCount: Int(row[2]) ?? 0)
+            result.statistics[key] = CandidateStatistics(key: key, positiveCount: count(row[2]))
         }
         for row in try rows(db, "SELECT reading,surface,count FROM candidate_passed_over") {
             let key = try CandidateKey(reading: row[0], surface: row[1])
-            result.statistics[key, default: CandidateStatistics(key: key)].negativeCount = Int(row[2]) ?? 0
+            result.statistics[key, default: CandidateStatistics(key: key)].negativeCount = count(row[2])
         }
         for row in try rows(db, "SELECT previous,reading,surface,count FROM candidate_context") {
-            result.contexts[PhrasePair(previous: row[0], key: try CandidateKey(reading: row[1], surface: row[2]))] = Int(row[3]) ?? 0
+            result.contexts[PhrasePair(previous: row[0], key: try CandidateKey(reading: row[1], surface: row[2]))] = count(row[3])
         }
         result.useLearning = try rows(db, "SELECT value FROM preferences WHERE key='useLearning'").first?.first != "0"
         return result

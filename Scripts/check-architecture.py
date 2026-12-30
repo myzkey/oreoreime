@@ -65,6 +65,7 @@ guarded = {
     r'\.attributedSubstring\(|firstRect\(forCharacterRange': {'Controller.swift'},
     r'\bNSPasteboard\b': {'SystemClipboard.swift'},
     r'\b(?:Logger\(|os_log|NSLog|OSLog\b)': {'IMKDiagnostics.swift'},
+    r'(?<![\w.])(?:print|debugPrint|dump)\(': {'main.swift'},
     r'\b(?:CGEvent\w*|CGWindowList\w*|IOHID\w*|SCStream|SCShareableContent|NSAppleScript|NSAppleEventDescriptor)\b|add(?:Global|Local)MonitorForEvents': set(),
     r'\b(?:URLSession|URLRequest|NWConnection|NWListener|CFSocket\w*|CFStreamCreatePair\w*)\b': set(),
 }

@@ -20,8 +20,8 @@
 2. 影響を確かめ、直し方と公開の時期を相談します。
 3. 修正版を出してから、内容と影響を受けるバージョンをSecurity Advisoryで公開します。希望があれば報告者の名前を載せます。
 
-修正するのは最新版だけです。
+修正するのは最新版だけです。リリースの判断は[docs/security.md](docs/security.md#リリースの判断)にあります。
 
 ## 対象
 
-入力した文字の漏えい、保護された入力欄での動作、学習データの保存、辞書やバックアップの読み込み、変換エンジンとの通信、更新の配布を特に重視します。保護された入力欄での動作は[docs/protected-input.md](docs/protected-input.md)、依存するものの管理は[docs/supply-chain.md](docs/supply-chain.md)にあります。
+入力した文字の漏えい、保護された入力欄での動作、学習データの保存、辞書やバックアップの読み込み、変換エンジンとの通信、更新の配布を特に重視します。守るものと確かめ方は[docs/security.md](docs/security.md)、保護された入力欄での動作は[docs/protected-input.md](docs/protected-input.md)、依存するものの管理は[docs/supply-chain.md](docs/supply-chain.md)にあります。

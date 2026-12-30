@@ -72,14 +72,19 @@ package struct WorkerResponse: Codable {
               response.surfaces.count <= request.limit, response.surfaces.allSatisfy({ !$0.isEmpty }) else { throw EngineError.invalidResponse }
         return response
     }
+    /// Spellings go into other applications, some of which act on control characters.
+    private static func usable(_ surface: String) -> Bool {
+        surface.unicodeScalars.count <= 2_000 && !surface.unicodeScalars.contains { $0.properties.generalCategory == .control }
+    }
     package func candidates(reading: String) throws -> [Domain.Candidate] {
-        try surfaces.enumerated().map { rank, surface in
-            Domain.Candidate(key: try CandidateKey(reading: reading, surface: surface), span: TextSpan(count: reading.count),
+        try surfaces.enumerated().compactMap { rank, surface in
+            guard Self.usable(surface) else { return nil }
+            return Domain.Candidate(key: try CandidateKey(reading: reading, surface: surface), span: TextSpan(count: reading.count),
                              engineRank: rank, phrases: phrases(at: rank, reading: reading))
         }
     }
     package func comparison(of readings: [String]) throws -> [ReadingCost] {
-        guard let costs, costs.count == readings.count, surfaces.count == readings.count, costs.allSatisfy(\.isFinite) else { throw EngineError.invalidResponse }
+        guard let costs, costs.count == readings.count, surfaces.count == readings.count, costs.allSatisfy(\.isFinite), surfaces.allSatisfy(Self.usable) else { throw EngineError.invalidResponse }
         return zip(surfaces, costs).map { ReadingCost(surface: $0, cost: $1) }
     }
 }
