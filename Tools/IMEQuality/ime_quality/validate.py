@@ -34,6 +34,7 @@ def problems(store: Store) -> Iterator[Problem]:
         yield Problem('error', 'reference', f'{row[0]}, row {row[1]}: refers to something in {row[2]} that is not there')
     yield from _texts(store)
     yield from _runs(store)
+    yield from _collected(store)
     yield from _records(store)
     yield from _labels(store)
 
@@ -82,6 +83,16 @@ def _runs(store: Store) -> Iterator[Problem]:
             yield Problem('error', 'ranks', f'{place}: {row["returned"]} candidates were returned, {row["found"]} are stored, up to rank {row["last"]}')
         elif row['different'] != row['found']:
             yield Problem('warning', 'repeated', f'{place}: {row["found"] - row["different"]} candidates appear again further down')
+
+
+def _collected(store: Store) -> Iterator[Problem]:
+    for row in store.db.execute('''SELECT runs.id,json_extract(content,'$.inputs') AS wanted,(SELECT count(*) FROM collected WHERE run=runs.id) AS found
+                                   FROM runs JOIN manifests ON hash=manifest WHERE status='finished' AND manifests.kind='run' '''):
+        if row['wanted'] != row['found']:
+            yield Problem('error', 'incomplete', f'{row["id"]}: finished with {row["found"]} of {row["wanted"]} inputs')
+    for row in store.db.execute('''SELECT run,input FROM retrievals WHERE run IN (SELECT run FROM collected) GROUP BY run,input
+                                   HAVING NOT EXISTS (SELECT 1 FROM collected WHERE collected.run=retrievals.run AND collected.input=retrievals.input)'''):
+        yield Problem('error', 'incomplete', f'{row["run"]}, {row["input"]}: seen, but not noted as collected')
 
 
 def _records(store: Store) -> Iterator[Problem]:

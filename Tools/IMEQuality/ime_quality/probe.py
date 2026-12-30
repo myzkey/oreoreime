@@ -83,9 +83,9 @@ class Probe:
         except (OSError, ValueError) as error:
             raise ProbeFailed('the probe ended') from error
 
-    def ask(self, identity: str, *, reading: str | None = None, keys: str | None = None, modes: Sequence[str] = MODES) -> dict[str, object]:
+    def ask(self, identity: str, *, reading: str | None = None, keys: str | None = None, modes: Sequence[str] = MODES, limit: int = 100) -> dict[str, object]:
         """What was seen for one input; the answer has an 'error' if it could not be used."""
-        request = {'id': text(identity, 'id'), 'modes': [choice(mode, 'mode', MODES) for mode in modes]}
+        request = {'id': text(identity, 'id'), 'modes': [choice(mode, 'mode', MODES) for mode in modes], 'limit': number(limit, 'limit', 1, 100)}
         request |= {name: text(value, name) for name, value in (('reading', reading), ('keys', keys)) if value is not None}
         try:
             self._send(request)

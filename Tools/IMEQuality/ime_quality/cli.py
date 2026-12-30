@@ -3,14 +3,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import signal
 from pathlib import Path
 import sqlite3
 import sys
 
 from .errors import QualityError, RefusedData
-from . import generate
+from . import collect, fingerprints, generate
 from .importers import KINDS, import_file, import_inputs, import_repository, manifest_of, write_inputs
-from .model import digest
+from .model import MODES, SPLITS, STAGES, digest
 from .paths import DEFAULT_DATABASE, read_limited
 from .probe import Probe
 from .schema import MIGRATIONS
@@ -19,12 +20,13 @@ from .validate import problems
 
 EXIT_CODES = '''exit codes:
   0  done
-  1  validate found errors
+  1  validate found errors, or inputs failed in collect
   2  wrong use of the command
   3  data was refused; nothing was changed
   4  a path that is not read or written
   5  not a database of this tool, or of another version
-  6  the database or a file could not be used'''
+  6  the database, a file or the engine could not be used
+  130  stopped from outside; collect can go on with --resume'''
 
 SETTINGS = {'database': str}
 
@@ -109,6 +111,54 @@ def _schema(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
     return {'version': len(MIGRATIONS), 'sha256': digest(script), 'sql': script}, f'-- Version {len(MIGRATIONS)}\n{script}'
 
 
+def _summary(result: dict[str, object]) -> str:
+    lines = [f'{result["run"]}: {result["status"]}, {result["inputs"]} inputs, {result["failed"]} failed, {result["nothing_to_ask"]} with nothing to ask for',
+             f'{result["different_candidates"]} different candidates, {result["unclassified"]} of them unclassified']
+    for row in result['requests']:
+        time = '' if row['milliseconds'] is None else f'  {row["milliseconds"]:.1f} ms'
+        lines.append(f'  {row["mode"]:11}{row["stage"]:10}{row["retrieval_limit"]:>4}{row["requests"]:>7} requests{row["candidates"]:>9} candidates{row["empty"]:>5} empty{row["errors"]:>5} errors{time}')
+    lines.append('  presented, by rank: ' + ', '.join(f'{place}: {count}' for place, count in result['presented_by_rank'].items()))
+    lines += [f'  {row["category"]:13}{row["inputs"]:>6} inputs{row["beginnings"]:>6} beginnings{row["failed"]:>5} failed' for row in result['categories']]
+    return '\n'.join([*lines, *(f'  {count} x {error}' for error, count in result['errors'].items())])
+
+
+def _collect(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
+    chosen = lambda value, every: tuple(every) if 'all' in (value or ['all']) else tuple(value)
+    options = collect.Options(limit=arguments.limit, stages=chosen(arguments.stage, STAGES), modes=chosen(arguments.mode, MODES), splits=chosen(arguments.split, SPLITS),
+                              retries=arguments.retries, timeout=arguments.timeout, jobs=arguments.jobs)
+    # Ends as with Ctrl-C, so that the run is noted as given up.
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    say = lambda message: print(message, file=sys.stderr, flush=True)
+    with Store.open(arguments.database) as store, collect._alone(arguments.database):
+        import_inputs(store, arguments.input)
+        manifest = json.loads(manifest_of(arguments.input).read_text())
+        inputs = [item for item in map(json.loads, read_limited(arguments.input).splitlines()) if item['split'] in options.splits]
+        if not inputs:
+            raise RefusedData('no input of these splits')
+        say('Reading the engine')
+        parts, details = fingerprints.engine()
+        prints = {**parts, 'commit': fingerprints.commit(), 'input': digest([item['id'] for item in inputs]), 'config': digest(options.shaping)}
+        content = {'inputs': len(inputs), 'options': options.shaping, 'generator': manifest, 'engine': details}
+        run = collect.open_run(store, prints, resume=arguments.resume, again=arguments.again, seed=manifest['seed'], manifest=store.add_manifest('run', content))
+        say(f'{run}: {len(inputs)} inputs')
+        collect.collect(store, run, inputs, options, lambda: Probe(timeout=options.timeout), progress=collect.Progress(say))
+        if fingerprints.engine()[0] != parts:
+            store.finish_run(run, 'failed')
+            raise RefusedData(f'{run}: the engine changed in the meantime; start a new run')
+        result = collect.summary(store, run)
+    arguments.exit_code = 1 if result['failed'] else 0
+    return result, _summary(result)
+
+
+def _runs(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
+    with Store.open(arguments.database, reading=True) as store:
+        if arguments.run:
+            result = collect.summary(store, arguments.run)
+            return result, _summary(result)
+        runs = [dict(row) for row in store.db.execute('SELECT id,created,status,(SELECT count(*) FROM collected WHERE run=runs.id) AS inputs FROM runs ORDER BY rowid')]
+    return {'runs': runs}, '\n'.join(f'{row["id"]}  {row["created"]}  {row["status"]:10}{row["inputs"]:>7} inputs' for row in runs) or 'No runs yet'
+
+
 def _probe(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
     with Probe() as probe:
         greeting = probe.greeting
@@ -157,6 +207,19 @@ def parser() -> argparse.ArgumentParser:
     command('backup', _backup, 'copy the database to a new file').add_argument('file', type=Path)
     command('restore', _restore, 'put a backup in place; the present database is kept').add_argument('file', type=Path)
     command('schema', _schema, 'print the tables')
+    item = command('collect', _collect, 'put generated input through the engine and keep what was seen')
+    item.add_argument('--input', type=Path, required=True, help='a file made by generate')
+    item.add_argument('--limit', type=int, default=100, help='candidates to ask the engine for directly (default: 100)')
+    item.add_argument('--stage', action='append', choices=('all', *STAGES), help='may be repeated (default: all)')
+    item.add_argument('--mode', action='append', choices=('all', *MODES), help='may be repeated (default: all)')
+    item.add_argument('--split', action='append', choices=('all', *SPLITS), help='may be repeated (default: all)')
+    which = item.add_mutually_exclusive_group()
+    which.add_argument('--resume', action='store_true', help='go on with the run that has the same engine, input and options')
+    which.add_argument('--again', action='store_true', help='do the same once more, as another run')
+    item.add_argument('--jobs', type=int, default=1, help='engines at the same time, 1 to 4 (default: 1)')
+    item.add_argument('--retries', type=int, default=2, help='for each input that fails (default: 2)')
+    item.add_argument('--timeout', type=float, default=60, help='seconds for one input (default: 60)')
+    command('runs', _runs, 'list the runs, or show what one of them found').add_argument('run', nargs='?')
     item = command('probe', _probe, 'show the candidates of one made-up input at each stage; keeps nothing')
     which = item.add_mutually_exclusive_group(required=True)
     which.add_argument('--reading', help='text to convert')
@@ -177,5 +240,8 @@ def main(arguments: list[str] | None = None) -> int:
     except (sqlite3.Error, OSError) as error:
         print(f'ime-quality: {error}', file=sys.stderr)
         return 6
+    except KeyboardInterrupt:
+        print('ime-quality: stopped', file=sys.stderr)
+        return 130
     print(json.dumps(result, ensure_ascii=False, indent=2) if getattr(options, 'json', False) else message)
     return options.exit_code

@@ -40,9 +40,16 @@ CREATE TABLE retrievals(
     id INTEGER PRIMARY KEY, run TEXT NOT NULL REFERENCES runs(id), input TEXT NOT NULL REFERENCES inputs(id),
     stage TEXT NOT NULL CHECK(stage IN ('decoder','ranked','presented','corrected')), mode TEXT NOT NULL CHECK(mode IN ('diagnostic','suggestion','conversion','handover')),
     retrieval_limit INTEGER NOT NULL CHECK(retrieval_limit BETWEEN 1 AND 1000), status TEXT NOT NULL CHECK(status IN ('ok','empty','error')),
-    returned INTEGER NOT NULL CHECK(returned BETWEEN 0 AND retrieval_limit), milliseconds REAL CHECK(milliseconds>=0), error TEXT,
+    returned INTEGER NOT NULL CHECK(returned>=0), milliseconds REAL CHECK(milliseconds>=0), error TEXT,
     CHECK((status='ok') = (returned>0)), CHECK((status='error') = (error IS NOT NULL)),
     UNIQUE(run, input, stage, mode, retrieval_limit)) STRICT;
+
+-- Inputs that a run is through with. No row: still to be asked. Written together
+-- with everything that was seen, so that a run can go on after any interruption.
+CREATE TABLE collected(
+    run TEXT NOT NULL REFERENCES runs(id), input TEXT NOT NULL REFERENCES inputs(id), status TEXT NOT NULL CHECK(status IN ('done','failed')),
+    attempts INTEGER NOT NULL CHECK(attempts>=1), reading TEXT NOT NULL, unfinished TEXT NOT NULL, error TEXT,
+    CHECK(status='failed' OR error IS NULL), PRIMARY KEY(run, input)) STRICT;
 
 CREATE TABLE observations(
     retrieval INTEGER NOT NULL REFERENCES retrievals(id), rank INTEGER NOT NULL CHECK(rank>=1),

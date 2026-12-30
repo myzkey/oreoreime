@@ -32,7 +32,9 @@ public struct ProbeRequest: Codable, Sendable {
     public var reading: String?
     public var keys: String?
     public var modes: [ProbeMode]?
-    public init(id: String, reading: String? = nil, keys: String? = nil, modes: [ProbeMode]? = nil) { self.id = id; self.reading = reading; self.keys = keys; self.modes = modes }
+    /// Only for `diagnostic`; how many the app asks for is up to the app.
+    public var limit: Int?
+    public init(id: String, reading: String? = nil, keys: String? = nil, modes: [ProbeMode]? = nil, limit: Int? = nil) { self.id = id; self.reading = reading; self.keys = keys; self.modes = modes; self.limit = limit }
 }
 public struct ObservedCandidate: Codable, Equatable, Sendable {
     public let reading: String, surface: String, origin: String

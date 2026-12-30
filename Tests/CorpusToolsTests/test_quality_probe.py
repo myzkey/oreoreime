@@ -30,7 +30,7 @@ class ProbeTests(unittest.TestCase):
             process = probe._process
         self.assertEqual(first['asked']['reading'], 'そしき')
         self.assertNotIn('keys', first['asked'])
-        self.assertEqual(second['asked'], {'id': '2', 'keys': 'soshiki', 'modes': ['conversion']})
+        self.assertEqual(second['asked'], {'id': '2', 'keys': 'soshiki', 'modes': ['conversion'], 'limit': 100})
         self.assertEqual(process.returncode, 0)
 
     def test_faults_are_noticed_and_end_the_probe(self):
