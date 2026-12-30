@@ -102,6 +102,10 @@ public struct SettingsView: View {
     @AppStorage(CandidateAppearance.animationKey) private var panelAnimation = true
     @AppStorage(CandidateAppearance.horizontalKey) private var panelHorizontal = false
     @AppStorage(CandidateShortcuts.preferenceKey) private var shortcutPreferences = ""
+    @AppStorage(PrivateInput.enabledKey) private var privateEnabled = false
+    @AppStorage(PrivateInput.applicationsKey) private var privateApplications = ""
+    @AppStorage(PrivateInput.dictionaryKey) private var privateUsesDictionary = true
+    @AppStorage(PrivateInput.snippetsKey) private var privateUsesSnippets = true
     @State private var shortcutError = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var shortcuts: CandidateShortcuts { CandidateShortcuts.decode(shortcutPreferences) }
@@ -558,6 +562,33 @@ public struct SettingsView: View {
                 }
                 Text("学習データはこのMacに平文で保存します。機密入力の完全な検出は保証できません。")
                     .font(.caption).foregroundStyle(.secondary)
+            }
+            SettingsCard(title: "プライベート入力") {
+                SettingsToggleRow(title: "プライベート入力にする", detail: "オンの間は学習せず、これまでの履歴も候補に使いません。変換はふだんどおりできます。入力メニューや、追加したキーでも切り替えられます。",
+                    identifier: "settings.private.enabled", value: $privateEnabled)
+                Divider()
+                SettingsToggleRow(title: "ユーザ辞書を使う", detail: "オフにすると、プライベート入力中は登録した単語を候補に出しません。", identifier: "settings.private.dictionary", value: $privateUsesDictionary)
+                SettingsToggleRow(title: "定型文を使う", detail: "オフにすると、プライベート入力中は「;」で定型文を呼び出せません。", identifier: "settings.private.snippets", value: $privateUsesSnippets)
+                Divider()
+                Text("いつもプライベート入力にするアプリ").font(.callout.weight(.semibold))
+                ForEach(PrivateInput.identifiers(privateApplications), id: \.self) { identifier in
+                    HStack {
+                        let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: identifier)
+                        if let url { Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().frame(width: 24, height: 24) }
+                        else { Image(systemName: "app").frame(width: 24, height: 24) }
+                        Text(applicationName(identifier, url: url))
+                        Spacer()
+                        Button { privateApplications = PrivateInput.identifiers(privateApplications).filter { $0 != identifier }.joined(separator: "\n") } label: { Image(systemName: "minus.circle") }
+                            .buttonStyle(.borderless).accessibilityLabel("\(applicationName(identifier, url: url))を外す").accessibilityIdentifier("settings.private.remove.\(identifier)")
+                    }
+                }
+                Button("アプリを追加…", systemImage: "plus") {
+                    Task { @MainActor in
+                        let chosen: [String]?
+                        if let picker = resources.selectApplications { chosen = await picker() } else { chosen = await chooseApplications() }
+                        privateApplications = PrivateInput.identifiers(([privateApplications] + (chosen ?? [])).joined(separator: "\n")).joined(separator: "\n")
+                    }
+                }.accessibilityIdentifier("settings.private.add")
             }
             SettingsCard(title: "学習履歴") {
                 LabeledContent("保存済みの語句", value: "\(model.snapshot.statistics.count)件")

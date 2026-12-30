@@ -225,6 +225,19 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         let learning = present(.learning, model: model); await settle()
         check("SETUI12", node("settings.learning.enabled") != nil && node("settings.learning.save") != nil && model.learning && model.learnsEverywhere && node("settings.learning.add") == nil, "Learning opens ON for every application")
         check("SETUI18", node("settings.learning.save")?.isAccessibilityEnabled() == false && !model.learningDirty, "Unchanged preferences cannot be saved again")
+        let privateKeys = [PrivateInput.enabledKey, PrivateInput.applicationsKey, PrivateInput.dictionaryKey, PrivateInput.snippetsKey]
+        let oldPrivate = privateKeys.map { UserDefaults.standard.object(forKey: $0) }
+        for key in privateKeys { UserDefaults.standard.removeObject(forKey: key) }; await settle()
+        func privacy() -> PrivateInput { PrivateInput(preferences: .standard) }
+        let startsOff = privacy() == PrivateInput()
+        let switchedOn = press("settings.private.enabled"), withoutWords = press("settings.private.dictionary"), addsPrivate = press("settings.private.add")
+        let privateState = await wait { privacy().enabled && !privacy().usesDictionary && privacy().usesSnippets && !privacy().applications.isEmpty }
+        let chosenApplication = privacy().applications.first ?? ""
+        let removesPrivate = await wait { node("settings.private.remove.\(chosenApplication)") != nil } && press("settings.private.remove.\(chosenApplication)")
+        let applicationGone = await wait { !privacy().applications.contains(chosenApplication) }
+        check("SETUI69", startsOff && switchedOn && withoutWords && addsPrivate && privateState && removesPrivate && applicationGone, "Private input is off at first and can be set by hand and for applications")
+        for (key, old) in zip(privateKeys, oldPrivate) { if let old { UserDefaults.standard.set(old, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) } }
+        await settle()
         let narrowed = press("settings.learning.everywhere"); _ = await wait { node("settings.learning.add") != nil }
         let picked = press("settings.learning.add")
         let pickedState = await wait { model.applicationIDs == ["test.selected-app"] && model.learningDirty }

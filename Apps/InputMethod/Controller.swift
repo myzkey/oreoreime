@@ -92,6 +92,7 @@ private final class ModeObservation: @unchecked Sendable {
     func setPhrases(_ phrases: [String], focus: Int?) { panel.setPhrases(phrases, focus: focus) }
     func setUndoAvailable(_ available: Bool) { panel.setUndoAvailable(available) }
     func setShortcuts(_ value: CandidateShortcuts) { panel.setShortcuts(value) }
+    func setPrivate(_ value: Bool) { panel.setPrivate(value) }
     func show(candidates: [Candidate], selected: Int, reading: String, caret: CGRect?, message: String?) {
         let bundleID = clientProvider?()?.bundleIdentifier()
         let cursor = cursorProvider?() ?? reading.utf16.count
@@ -355,6 +356,10 @@ private final class ModeObservation: @unchecked Sendable {
             menu.addItem(.separator())
             let suggestions = menu.addItem(withTitle: "入力中に候補を表示", action: #selector(toggleSuggestions(_:)), keyEquivalent: "")
             suggestions.target = self; suggestions.state = InputPreference.automaticSuggestions.isOn ? .on : .off
+            let privacy = PrivateInput(preferences: .standard)
+            let chosen = !privacy.enabled && session.isPrivateInput
+            let item = menu.addItem(withTitle: chosen ? "プライベート入力（このアプリでは常にオン）" : "プライベート入力", action: #selector(togglePrivateInput(_:)), keyEquivalent: "")
+            item.target = self; item.state = privacy.enabled || chosen ? .on : .off; item.isEnabled = !chosen
             menu.addItem(.separator())
             menu.addItem(withTitle: "単語を登録…", action: #selector(openDictionary(_:)), keyEquivalent: "").target = self
             menu.addItem(withTitle: "OreoreIME 設定…", action: #selector(openSettings(_:)), keyEquivalent: "").target = self
@@ -366,6 +371,7 @@ private final class ModeObservation: @unchecked Sendable {
     @objc private func liveConversionAlways(_ sender: Any?) { choose(.always) }
     private func choose(_ mode: LiveConversionMode) { UserDefaults.standard.set(mode.rawValue, forKey: LiveConversionMode.key) }
     @objc private func toggleSuggestions(_ sender: Any?) { InputPreference.automaticSuggestions.toggle() }
+    @objc private func togglePrivateInput(_ sender: Any?) { Runtime.shared.togglePrivateInput() }
     @objc private func openDictionary(_ sender: Any?) { Runtime.shared.showSettings(section: .dictionary) }
     @objc private func openSettings(_ sender: Any?) { Runtime.shared.showSettings() }
     nonisolated override func handle(_ event: NSEvent!, client sender: Any!) -> Bool {

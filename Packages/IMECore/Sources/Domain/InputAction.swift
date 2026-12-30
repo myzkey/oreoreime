@@ -4,7 +4,7 @@ public enum InputAction: String, CaseIterable, Sendable {
     case nextPhrase, previousPhrase, widenPhrase, narrowPhrase, confirmPhrase
     case hiragana, katakana, halfKatakana, fullLatin, halfLatin
     case pin, boost, demote
-    case takeBack, reconvert, kanaMode, directMode
+    case takeBack, reconvert, kanaMode, directMode, privateInput
 
     /// When a chosen key counts. At any other time it means what it meant before,
     /// so that the application still receives it.
@@ -14,10 +14,11 @@ public enum InputAction: String, CaseIterable, Sendable {
         case .convert, .confirm, .cancel, .hiragana, .katakana, .halfKatakana, .fullLatin, .halfLatin: .composing
         case .previousCandidate, .nextPage, .previousPage, .nextPhrase, .previousPhrase, .widenPhrase, .narrowPhrase, .confirmPhrase, .pin, .boost, .demote: .selecting
         case .takeBack: .justConfirmed
-        case .reconvert, .kanaMode, .directMode: .always
+        case .reconvert, .kanaMode, .directMode, .privateInput: .always
         }
     }
-    /// Keys that always do this. The first one stands for the action itself.
+    /// Keys that always do this. The first one stands for the action itself; one
+    /// without any only has the key that the user chooses.
     public var standardKeys: [CandidateShortcut] {
         func key(_ code: UInt16, _ modifiers: ShortcutModifiers = []) -> CandidateShortcut { CandidateShortcut(code: code, modifiers: modifiers) }
         return switch self {
@@ -44,6 +45,7 @@ public enum InputAction: String, CaseIterable, Sendable {
         case .reconvert: [key(15, [.control, .shift])]
         case .kanaMode: [key(104)]
         case .directMode: [key(102)]
+        case .privateInput: []
         }
     }
     /// The action that a key does without being chosen for it.

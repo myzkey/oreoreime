@@ -35,7 +35,7 @@ import Infrastructure
         let store = OwnWords(PolicySnapshot(dictionary: [DictionaryEntry(key: try CandidateKey(reading: "そしき", surface: "ひみつ"))]))
         let engine = ScriptedEngine([try sessionCandidates()])
         let open = try await ConversionService(engine: engine, store: store).convert("そしき")
-        let shut = try await ConversionService(engine: engine, store: store, personal: false).convert("そしき")
+        let shut = try await ConversionService(engine: engine, store: store, personal: .none).convert("そしき")
         #expect(open.candidates.contains { $0.key.surface == "ひみつ" } && !shut.candidates.contains { $0.key.surface == "ひみつ" })
         #expect(open.policyRevision == shut.policyRevision)
     }
