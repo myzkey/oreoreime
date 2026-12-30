@@ -10,6 +10,7 @@ import sqlite3
 import sys
 
 from .errors import QualityError, RefusedData
+from .evaluate import SEEN_BY_PEOPLE
 from . import build_filter, classify, collect, evaluate, export, fingerprints, gate, generate, report, review
 from .importers import KINDS, import_file, import_inputs, import_repository, manifest_of, write_inputs
 from .lexicon import Lexicon, configured
@@ -334,6 +335,20 @@ def _sentences(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
     return result, sentences.describe(result, arguments.show)
 
 
+def _sample(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
+    from . import sample
+    rows = sample.draw(_measurement(arguments.measurement), arguments.mode, arguments.count, arguments.seed)
+    path = writable(arguments.output, new=True)
+    sample.write(rows, path)
+    return {'candidates': len(rows), 'file': str(path)}, f'{len(rows)} candidates to judge in {path}: fill in label as valid, invalid or unsure'
+
+
+def _estimate(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
+    from . import sample
+    found = sample.estimate(_measurement(arguments.measurement), arguments.mode, sample.read(readable(arguments.labels)))
+    return found, sample.describe(found)
+
+
 def parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     # Without a default here, so that both places work: before and after the command.
@@ -450,6 +465,16 @@ def parser() -> argparse.ArgumentParser:
     item.add_argument('--variants', type=Path, default=ROOT / 'Data/orthographic-variants.tsv')
     item.add_argument('--output', type=Path, help='also write the result here as JSON')
     item.add_argument('--show', type=int, default=20, metavar='N', help='print at most N misses (default: 20)')
+    item = command('sample', _sample, 'draw shown candidates not known yet, for a person to judge; for measuring only')
+    item.add_argument('measurement', help='a baseline name or a measurement file')
+    item.add_argument('--mode', choices=SEEN_BY_PEOPLE, default='conversion', help='default: conversion')
+    item.add_argument('--count', type=int, default=300, help='default: 300')
+    item.add_argument('--seed', type=int, default=1, help='default: 1')
+    item.add_argument('--output', type=Path, required=True, help='a new file, such as build/quality/evaluation-labels/v1.tsv')
+    item = command('estimate', _estimate, 'how many of the shown candidates are wrong, from a judged sample')
+    item.add_argument('measurement', help='a baseline name or a measurement file')
+    item.add_argument('--labels', type=Path, required=True, help='a file made by sample and filled in')
+    item.add_argument('--mode', choices=SEEN_BY_PEOPLE, default='conversion', help='default: conversion')
     item = command('explain', _explain, 'say where the spelling wanted for one made-up reading is lost; keeps nothing')
     item.add_argument('reading', help='text to convert')
     item.add_argument('surface', help='the spelling that is wanted')
