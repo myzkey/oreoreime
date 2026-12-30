@@ -29,7 +29,7 @@ C ABIの約束（文字コード、大きさの上限、所有権、エラー番
 1. `Scripts/build-core-library.py`でライブラリを作ります。Apple向けは`xcframework`でまとめて作れます。
 2. `SessionClient`を実装します。取得できないものは`nil`を返します。
    - 入力先のアプリがわからないとき（`applicationIdentifier`が`nil`）は、学習しません。
-   - パスワード欄かどうか判断できない欄では、`secureInput`を`true`にします。自動の候補表示と学習が止まります。
+   - パスワード欄かどうか判断できない欄では、`secureInput`を`true`にします。自動の候補表示、学習、個人の候補が止まります。答えは毎回その時点の状態にし、キーなしで変わったときは`protectionChanged()`を呼びます（[詳細](protected-input.md)）。
    - 選択範囲や周辺の文章が取れないときは、再変換と確定の取り消しが無効になります。
    - 位置と長さは、UTF-16の単位で受け渡します。
 3. `CandidatePresenting`を実装します。候補の位置（`caret`）が`nil`なら、表示する側で場所を決めます。

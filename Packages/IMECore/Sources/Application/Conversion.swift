@@ -28,14 +28,21 @@ public struct ConversionService: Sendable {
     private let clock: LocalClock
     private let addresses: (any AddressLookup)?
     private let loanwords: (any LoanwordLookup)?
-    public init(engine: any ConversionEngine, store: any PolicySnapshotReading, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil) {
+    private let personal: Bool
+    /// Without `personal`, what the user has chosen or registered stays out of it.
+    public init(engine: any ConversionEngine, store: any PolicySnapshotReading, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil, personal: Bool = true) {
+        self.personal = personal
         self.engine = engine; self.store = store; self.clock = clock; self.addresses = addresses; self.loanwords = loanwords
+    }
+    public func policy() async throws -> PolicySnapshot {
+        let snapshot = try await store.snapshot()
+        return personal ? snapshot : snapshot.impersonal
     }
     /// Readings of written text, for converting it again. How the user has written
     /// or registered it before says more than the dictionary.
     public func readings(of text: String) async throws -> [String] {
         let written = text.precomposedStringWithCanonicalMapping
-        let snapshot = try await store.snapshot()
+        let snapshot = try await policy()
         let chosen = snapshot.useLearning ? snapshot.statistics.values.filter { $0.key.surface == written && $0.positiveCount > 0 } : []
         let own = snapshot.dictionary.map(\.key).filter { $0.surface == written }.map(\.reading)
             + chosen.sorted { ($1.positiveCount, $0.key.reading) < ($0.positiveCount, $1.key.reading) }.map(\.key.reading)
@@ -46,7 +53,7 @@ public struct ConversionService: Sendable {
     /// `typed` are the keys behind the reading, offered as they are.
     public func convert(_ reading: String, typed: String? = nil) async throws -> ConversionResult {
         let normalized = try CandidateKey(reading: reading, surface: reading).reading
-        let snapshot = try await store.snapshot()
+        let snapshot = try await policy()
         // Personal confirmations remain useful when a replacement engine no
         // longer emits that spelling. They are not user-dictionary entries and
         // still pass through the same exclusion/pin policy below.
@@ -102,7 +109,7 @@ public struct ConversionService: Sendable {
     public func corrections(of reading: String, among likely: [Misreading.Correction]) async throws -> [Candidate] {
         let normalized = try CandidateKey(reading: reading, surface: reading).reading
         guard !likely.isEmpty else { return [] }
-        let snapshot = try await store.snapshot()
+        let snapshot = try await policy()
         guard !snapshot.dictionary.contains(where: { $0.key.reading == normalized }),
               !snapshot.useLearning || !snapshot.statistics.values.contains(where: { $0.key.reading == normalized && $0.positiveCount > 0 }) else { return [] }
         let costs = try await engine.compare([normalized] + likely.map(\.reading))

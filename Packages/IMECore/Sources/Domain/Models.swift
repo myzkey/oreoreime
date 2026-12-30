@@ -91,6 +91,10 @@ public struct PolicySnapshot: Sendable {
         self.revision = revision; self.rules = rules; self.dictionary = dictionary
         self.statistics = statistics; self.useLearning = useLearning
     }
+    /// Only what hides words. Everything else would tell what the user writes.
+    public var impersonal: PolicySnapshot {
+        PolicySnapshot(revision: revision, rules: rules.filter { $0.value.kind == .block }, useLearning: false)
+    }
     public func isBlocked(_ key: CandidateKey) -> Bool {
         if let rule = rules[key] {
             if rule.enabled { return rule.kind == .block }

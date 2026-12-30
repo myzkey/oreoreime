@@ -65,6 +65,7 @@ private final class ModeObservation: @unchecked Sendable {
     var clientProvider: (() -> (any IMKTextInput)?)?
     var cursorProvider: (() -> Int)?
     var markedTextProvider: (() -> String)?
+    var onProtectionChange: (() -> Void)?
     private var positionTask: Task<Void, Never>?
     private var anchor: AccessibleCaret.Anchor?
     private var anchorReading = ""
@@ -103,11 +104,15 @@ private final class ModeObservation: @unchecked Sendable {
             candidates: candidates, selected: selected, reading: reading, caret: anchor?.currentRect() ?? caret,
             message: message)
         positionTask?.cancel(); positionTask = nil
-        if AccessibleCaret.isGranted {
+        let follows = AccessibleCaret.isGranted, protected = IsSecureEventInputEnabled()
+        // No key or notification says that a field became protected.
+        if follows || !protected {
             positionTask = Task { @MainActor [weak self] in
                 while !Task.isCancelled {
                     do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
                     guard let self, !Task.isCancelled else { return }
+                    if !protected, IsSecureEventInputEnabled() { self.onProtectionChange?(); return }
+                    guard follows else { continue }
                     if self.anchor == nil {
                         self.anchor = AccessibleCaret.capture(
                             bundleIdentifier: bundleID, reading: anchorText, cursorUTF16: cursor)
@@ -160,6 +165,7 @@ private final class ModeObservation: @unchecked Sendable {
         super.init(server: server, delegate: delegate, client: inputClient)
         MainActor.assumeIsolated {
             presenter.clientProvider = { [weak self] in self?.client() as? any IMKTextInput }
+            presenter.onProtectionChange = { [weak self] in self?.session.protectionChanged() }
             presenter.markedTextProvider = { [weak self] in self?.session.markedText ?? "" }
             presenter.cursorProvider = { [weak self] in self?.session.markedCursorUTF16 ?? 0 }
             let activityChanged = session.onActivityChanged

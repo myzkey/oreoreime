@@ -30,7 +30,9 @@ public enum SessionCommand: Sendable {
 @MainActor public protocol SessionClient: AnyObject {
     /// Nothing is learned from an application that is not known.
     var applicationIdentifier: String? { get }
-    /// In a protected field nothing is shown unasked, and nothing is learned. A
+    /// In a protected field nothing is shown unasked, nothing is learned, and
+    /// nothing personal is offered. It is asked again whenever something is about
+    /// to be shown, confirmed or kept, so it has to be the state at that moment. A
     /// system that cannot tell for this field has to answer true.
     var secureInput: Bool { get }
     /// In the coordinates of the presenter, which finds a place itself without it.
@@ -162,6 +164,30 @@ public extension CandidatePresenting {
         mode == .direct || composer.isLatin ? .alphabetic : .hiragana
     }
     var busy: Bool { conversionTask != nil }
+    /// Some of the text being converted was typed in a protected field. That stays
+    /// so until it is gone, also when the protection ends before.
+    private var typedProtected = false
+    /// Whether what is personal has to stay out of it. Without a client nothing is
+    /// known, which counts as protected.
+    private var protected: Bool { typedProtected || currentClient?.secureInput != false }
+    /// A field may become protected at any time, without a key and while an answer
+    /// is awaited. What was found until then does not outlast that; the text does,
+    /// as the kana that were typed. Returns whether it is protected.
+    @discardableResult private func noticeProtection() -> Bool {
+        guard active, let client = currentClient, client.secureInput else { return protected }
+        ruleUndoRevision = nil; corrections = nil
+        guard !typedProtected, !composer.text.isEmpty else { return true }
+        typedProtected = true
+        let shown = selecting || liveText != nil || liveCandidate != nil
+        leaveSelection(); panel.setPhrases([], focus: nil)
+        if shown { updateMarked(client) }
+        return true
+    }
+    private func rememberProtection(_ client: any SessionClient) {
+        if client.secureInput, !composer.text.isEmpty { typedProtected = true }
+    }
+    /// For a host that sees the change before the next key.
+    public func protectionChanged() { noticeProtection(); onActivityChanged?() }
     private(set) var mode: Mode = .hiragana
     private(set) var message: String?
     var reading: String { composer.text }
@@ -213,10 +239,20 @@ public extension CandidatePresenting {
         if suggesting { suggestionsSuppressed = true; activity = .editing }
         panel.hide()
     }
+    /// Text begun in one application is never finished in another, even when
+    /// nobody said that the first was left.
+    private func enter(_ client: any SessionClient) {
+        if let previous = currentClient, previous !== client, !composer.text.isEmpty,
+           let old = previous.applicationIdentifier, let new = client.applicationIdentifier, old != new {
+            settle(previous); confirmed = nil; restoring = nil
+        }
+        currentClient = client; if !active { activity = .editing }
+        noticeProtection()
+    }
     /// The same as the key that stands for it, whatever keys the user has chosen.
     @discardableResult public func perform(_ command: SessionCommand, client: any SessionClient) -> Bool {
-        defer { onActivityChanged?() }
-        currentClient = client; if !active { activity = .editing }
+        defer { rememberProtection(client); onActivityChanged?() }
+        enter(client)
         let key = switch command {
         // Text is not looked at by its key, so this is one that no keyboard has.
         case .type(let text): InputKey(.max, text: text)
@@ -229,9 +265,9 @@ public extension CandidatePresenting {
         return handle(key, typed: key, client: client)
     }
     public func handle(_ event: InputKey?, client: (any SessionClient)?) -> Bool {
-        defer { onActivityChanged?() }
-        guard let event, event.isKeyDown, let client else { return false }
-        currentClient = client; if !active { activity = .editing }
+        guard let event, event.isKeyDown, let client else { onActivityChanged?(); return false }
+        defer { rememberProtection(client); onActivityChanged?() }
+        enter(client)
         if restoring != nil { restoring?.keys.append(event); return true }
         guard let action = chosenAction(for: event), let key = action.standardKeys.first else { return handle(event, typed: event, client: client) }
         let handled = handle(InputKey(key.code, modifiers: key.modifiers), typed: event, client: client)
@@ -435,7 +471,7 @@ public extension CandidatePresenting {
     }
     /// The keys behind the text being converted, when they hold letters.
     private func typedLetters(for reading: String) -> String? {
-        guard currentClient?.secureInput == false, !composer.isLatin else { return nil }
+        guard !protected, !composer.isLatin else { return nil }
         let start = phrases.map { $0.phrases[..<$0.focus].map(\.key.reading.count).reduce(0, +) } ?? 0
         let range = start..<(start + reading.count), text = Array(composer.committedText)
         guard range.upperBound <= text.count, String(text[range]) == reading, phrases != nil || range.count == text.count,
@@ -443,11 +479,11 @@ public extension CandidatePresenting {
         return typed
     }
     private var canSuggest: Bool {
-        automaticSuggestionsEnabled() && !suggestionsSuppressed && !composer.isLatin && mode == .hiragana && currentClient?.secureInput == false
+        automaticSuggestionsEnabled() && !suggestionsSuppressed && !composer.isLatin && mode == .hiragana && !protected
             && composer.cursorUTF16 == composer.text.utf16.count && !composer.text.isEmpty
     }
     private var canPreview: Bool {
-        liveConversion() != .off && !liveSuppressed && !composer.isLatin && mode == .hiragana && currentClient?.secureInput == false
+        liveConversion() != .off && !liveSuppressed && !composer.isLatin && mode == .hiragana && !protected
             && composer.cursorUTF16 == composer.text.utf16.count
     }
     private var liveText: String? {
@@ -459,15 +495,15 @@ public extension CandidatePresenting {
         return phrases?.text ?? candidates[selected].key.surface
     }
     public var markedText: String {
-        if currentClient?.secureInput == false, let chosenText { return chosenText }
+        if !protected, let chosenText { return chosenText }
         return liveText ?? literal
     }
-    private var markedPhrases: PhraseSelection? { currentClient?.secureInput == false && chosenText != nil ? phrases : nil }
+    private var markedPhrases: PhraseSelection? { !protected && chosenText != nil ? phrases : nil }
     /// Boundaries show as soon as a sentence is converted, not only while they
     /// are being moved.
     private var shownPhrases: (texts: [String], focus: Int?)? {
         if let phrases = markedPhrases { return (phrases.phrases.map(\.key.surface), phrases.focus) }
-        guard currentClient?.secureInput == false, selecting, candidates.indices.contains(selected),
+        guard !protected, selecting, candidates.indices.contains(selected),
               candidates.contains(where: { $0.phrases.count > 1 }) else { return nil }
         let candidate = candidates[selected]
         return (candidate.phrases.isEmpty ? [candidate.key.surface] : candidate.phrases.map(\.surface), nil)
@@ -524,14 +560,14 @@ public extension CandidatePresenting {
     private func commitDeclining(_ client: any SessionClient) {
         let reading = composer.committedText
         let refused = declined?.reading == reading && mode == .hiragana
-        let app = client.applicationIdentifier, secure = client.secureInput
+        let app = client.applicationIdentifier, secure = protected
         let kana = refused ? try? CandidateKey(reading: reading, surface: reading) : nil
         commitLiteral(client, learning: kana.map { [$0] } ?? [])
         guard let kana else { return }
         perform { session in await session.learn(kana, application: app, secure: secure) }
     }
     private func confirmable(_ client: any SessionClient) -> Confirmed? {
-        guard !client.secureInput, !composer.isLatin, !composer.text.isEmpty else { return nil }
+        guard !protected, !composer.isLatin, !composer.text.isEmpty else { return nil }
         let chosen = selecting && !candidates.isEmpty
         return Confirmed(composer: composer, candidates: chosen ? candidates : [], selected: chosen ? selected : 0,
                          phrases: chosen ? phrases : nil, application: client.applicationIdentifier)
@@ -546,6 +582,8 @@ public extension CandidatePresenting {
         perform { session in
             await session.poll {
                 guard let last = session.confirmed, last.id == id else { return true }
+                // The caret may be in a protected field by now.
+                guard !client.secureInput else { session.confirmed = nil; return true }
                 let length = last.text.utf16.count
                 guard let caret = client.selectedRange, caret.length == 0, caret.location >= length,
                       client.text(in: NSRange(location: caret.location - length, length: length)) == last.text else { return false }
@@ -596,7 +634,7 @@ public extension CandidatePresenting {
             }
             guard let keys = session.restoring?.keys, session.restoring?.id == id else { return }
             session.restoring = nil
-            if replaced ?? (shown == text || client.text(in: range) != text) {
+            if replaced ?? (shown == text || client.secureInput || client.text(in: range) != text) {
                 await then(session)
             } else {
                 // The client put the reading beside the text instead: take it out.
@@ -661,11 +699,11 @@ public extension CandidatePresenting {
         if active { activity = .editing }; candidates = []; selected = 0; phrases = nil; message = nil; if !keepPanel { panel.hide() }
     }
     private func reset() {
-        leaveSelection(); liveSuppressed = false; suggestionsSuppressed = false; composer.clear(); reconversion = nil
+        leaveSelection(); liveSuppressed = false; suggestionsSuppressed = false; composer.clear(); reconversion = nil; typedProtected = false
         if mode != .direct { mode = .hiragana }
     }
     private func commitLiteral(_ client: any SessionClient, learning keys: [CandidateKey] = []) {
-        let text = (client.secureInput ? nil : chosenText) ?? liveText ?? shaped(composer.committedText)
+        let text = (protected ? nil : chosenText) ?? liveText ?? shaped(composer.committedText)
         let state = confirmable(client)
         reset()
         if !text.isEmpty { insert(text, confirming: state, learning: keys, client: client) }
@@ -747,13 +785,15 @@ public extension CandidatePresenting {
         if suggesting { promoteSuggestions(); render() }
         panel.scrollPage(delta)
     }
-    private func current(_ revision: UInt64, live: Bool = false) -> Bool { active && (live ? (canPreview || canSuggest) && !selecting : selecting) && gate.accepts(revision) }
+    private func current(_ revision: UInt64, live: Bool = false) -> Bool { noticeProtection(); return active && (live ? (canPreview || canSuggest) && !selecting : selecting) && gate.accepts(revision) }
     /// What was asked for before does not matter any more. The engine is told as
     /// well, so that the next request does not wait for an answer nobody needs.
     @discardableResult private func outdate() -> UInt64 {
         conversionTask?.cancel(); return gate.invalidate()
     }
     private func requestConversion(live: Bool = false, reading: String? = nil) {
+        // In a protected field nothing is converted unless it was asked for.
+        if noticeProtection(), live || !selecting { return }
         let reading = reading ?? phrases?.focused.key.reading ?? composer.committedText
         // Asked for ahead of time: the answer is on its way and will be ready at
         // once, where starting again would take all of the time again.
@@ -776,7 +816,7 @@ public extension CandidatePresenting {
                 // Without suggestions there is nothing to show for other readings.
                 if request.live, !canSuggest, liveConversion() == .learned,
                    try await store.snapshot().settledChoice(for: request.reading) == nil { return }
-                let service = ConversionService(engine: engine, store: store, clock: clock, addresses: addresses, loanwords: loanwords)
+                let service = ConversionService(engine: engine, store: store, clock: clock, addresses: addresses, loanwords: loanwords, personal: !protected)
                 if !request.live, let rest = phrases?.undivided, phrases?.isLast == true {
                     // The focus moved on before the rest had been divided.
                     let following = try? await service.convert(rest.reading).candidates.first
@@ -786,8 +826,8 @@ public extension CandidatePresenting {
                 let typed = typedLetters(for: request.reading)
                 let result = try await service.convert(request.reading, typed: typed)
                 guard current(request.revision, live: request.live) else { return }
-                let policy = try await store.snapshot()
-                // snapshot() suspends too: focus/edit may change during this await.
+                let policy = try await service.policy()
+                // policy() suspends too: focus/edit may change during this await.
                 guard current(request.revision, live: request.live) else { return }
                 guard policy.revision == result.policyRevision else { requestConversion(live: request.live, reading: request.reading); return }
                 if request.live {
@@ -833,7 +873,7 @@ public extension CandidatePresenting {
     /// so that they never wait for it. While typing, only after a pause.
     private func seekCorrections(for reading: String, waiting: Bool = false) {
         guard correctsMistakes(), let store, reconversion == nil, phrases == nil, corrections?.reading != reading,
-              currentClient?.secureInput == false, !composer.isLatin else { return }
+              !protected, !composer.isLatin else { return }
         func shown() -> Bool { (selecting || suggesting) && phrases == nil && composer.committedText == reading }
         guard shown() else { return }
         correctionTask?.cancel(); correctionWaits = waiting
@@ -857,6 +897,7 @@ public extension CandidatePresenting {
         }
     }
     private func render() {
+        noticeProtection()
         guard (selecting || suggesting), active else { panel.hide(); return }
         if suggesting, !canSuggest { panel.hide(); return }
         panel.setSuggestionMode(suggesting)
@@ -878,14 +919,14 @@ public extension CandidatePresenting {
     private func confirmLive(_ client: any SessionClient) {
         guard let candidate = liveCandidate, let text = liveText, let store, confirmationToken == nil else { return }
         let revision = outdate(), token = UUID(), source = composer.committedText
-        let app = client.applicationIdentifier, secure = client.secureInput
+        let app = client.applicationIdentifier, secure = protected
         liveTask?.cancel(); liveTask = nil; pending = nil
         confirmationToken = token
         perform { session in
             defer { if session.confirmationToken == token { session.confirmationToken = nil } }
             do {
                 let policy = try await store.snapshot()
-                guard session.active, !session.selecting, session.gate.accepts(revision),
+                guard !session.noticeProtection(), session.active, !session.selecting, session.gate.accepts(revision),
                     session.confirmationToken == token, session.liveText == text else { return }
                 if policy.isBlocked(candidate.key) {
                     session.leaveSelection(); session.updateMarked(client); session.scheduleLive(); return
@@ -916,7 +957,7 @@ public extension CandidatePresenting {
         guard confirmationToken == nil else { return }
         guard panel.selectionMatches(selected) else { render(); return }
         let candidate = candidates[selected], revision = gate.revision, token = UUID()
-        let app = client.applicationIdentifier, secure = client.secureInput
+        let app = client.applicationIdentifier, secure = protected
         confirmationToken = token
         perform { session in
             // An abandoned confirmation must not keep queueing later keys.
@@ -970,7 +1011,8 @@ public extension CandidatePresenting {
     }
     private func learn(_ key: CandidateKey, passedOver: [CandidateKey] = [], application: String?, secure: Bool) async {
         guard !key.isMomentary else { return }
-        try? await store?.recordConfirmation(key, passedOver: passedOver, application: application, secure: secure)
+        // Asked again here: a protected field may have come up since.
+        try? await store?.recordConfirmation(key, passedOver: passedOver, application: application, secure: secure || currentClient?.secureInput == true)
     }
     /// Only what was offered above the choice counts as passed over: words below
     /// it may never have been seen. A picture, the typed letters or the English
@@ -986,6 +1028,8 @@ public extension CandidatePresenting {
     }
     private func changeRule(_ kind: RuleKind) {
         guard active, selecting, !ruleChangePending, candidates.indices.contains(selected), panel.selectionMatches(selected), let store else { return }
+        // A rule keeps the word.
+        guard !noticeProtection() else { message = "保護された入力欄ではルールを保存しません"; render(); return }
         let key = candidates[selected].key, revision = gate.revision
         ruleChangePending = true; confirmationToken = nil
         perform { session in
