@@ -39,6 +39,12 @@ private func backup(_ words: String, rules: String = "", learning: String = "") 
             // Takes less than a second; a busy CI machine once needed twelve.
             #expect(ContinuousClock.now - start < .seconds(30))
         }
+        for filler in ["あ /い/\n", "/", "あ /(concat \"\\0", ";\n", "あ /[/"] {
+            let large = "あ /い/\n" + String(repeating: filler, count: DictionaryImporter.maximumBytes / filler.utf8.count - 10)
+            let start = ContinuousClock.now
+            _ = try? DictionaryImporter.read(Data(large.utf8), fileName: "SKK-JISYO.large")
+            #expect(ContinuousClock.now - start < .seconds(30))
+        }
     }
     @Test func charactersThatWorkATerminalAreRefused() throws {
         for scalar in ["\u{1B}[2J", "\u{07}", "\u{08}", "\u{7F}", "\u{9B}", "\0"] {
@@ -98,6 +104,8 @@ private func backup(_ words: String, rules: String = "", learning: String = "") 
             ("utf16", Data([0xFF, 0xFE]) + (try #require("そしき\t組織\nよみ\t語\n".data(using: .utf16LittleEndian))), { try DictionaryTable($0, fileName: "a").preview() }),
             ("xml", try PropertyListSerialization.data(fromPropertyList: rows, format: .xml, options: 0), { try AppleDictionaryImporter.parse($0, fileName: "a") }),
             ("binary", try PropertyListSerialization.data(fromPropertyList: rows, format: .binary, options: 0), { try AppleDictionaryImporter.parse($0, fileName: "a") }),
+            ("skk", Data(";; Copyright (C) Test\n;; okuri-ari entries.\nあるk /歩/[く/歩/]/\n;; okuri-nasi entries.\nそしき /組織;注釈/(concat \"a\\057b\")/\nよみ /語/(skk-x)/\n".utf8),
+             { try DictionaryImporter.read($0, fileName: "SKK-JISYO.a") }),
             ("backup", try Backup.encode(SettingsSnapshot(policy: policy, learningEnabled: true, allowedApplications: ["test"], learnsEverywhere: true, canUndoRule: false), preferences: preferences, includingLearning: true), { _ = try Backup($0); return nil })
         ]
         var dice = Dice(state: 20_261_230)

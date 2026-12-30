@@ -50,6 +50,7 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
             try Self.execute(handle, "CREATE TABLE IF NOT EXISTS candidate_context(previous TEXT NOT NULL, reading TEXT NOT NULL, surface TEXT NOT NULL, count INTEGER NOT NULL CHECK(count>0), day INTEGER NOT NULL, PRIMARY KEY(previous,reading,surface))")
             try Self.execute(handle, "DELETE FROM candidate_context WHERE day<?", [String(Self.day(now()) - Self.contextDays)])
             try Self.execute(handle, "CREATE TABLE IF NOT EXISTS preferences(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+            try Self.execute(handle, "CREATE TABLE IF NOT EXISTS dictionary_sources(id TEXT PRIMARY KEY, file_name TEXT NOT NULL, format TEXT NOT NULL, url TEXT NOT NULL, version TEXT NOT NULL, license TEXT NOT NULL, notice TEXT NOT NULL, sha256 TEXT NOT NULL, imported_at REAL NOT NULL, added INTEGER NOT NULL CHECK(added>=0), excluded INTEGER NOT NULL CHECK(excluded>=0))")
             try Self.execute(handle, "PRAGMA user_version=1")
             try Self.execute(handle, "COMMIT")
             self.cache = try Self.load(handle, revision: 0)
@@ -151,7 +152,7 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
     public func removeEntry(_ id: Foundation.UUID) throws {
         try transaction { try Self.execute(db, "DELETE FROM user_dictionary WHERE id=?", [id.uuidString]) }
     }
-    public func importEntries(_ entries: [DictionaryEntry], replacingAnnotations: Bool) throws -> DictionaryImportResult {
+    public func importEntries(_ entries: [DictionaryEntry], replacingAnnotations: Bool, source: DictionarySource?) throws -> DictionaryImportResult {
         guard !entries.isEmpty else { return DictionaryImportResult(added: 0, skipped: 0) }
         var added = 0, updated = 0, known = Set(cache.dictionary.map(\.key))
         let conflict = replacingAnnotations
@@ -163,8 +164,22 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
                 let changed = Int(sqlite3_changes(db))
                 if known.insert(entry.key).inserted { added += changed } else { updated += changed }
             }
+            if let source {
+                try Self.execute(db, "INSERT OR REPLACE INTO dictionary_sources VALUES(?,?,?,?,?,?,?,?,?,?,?)", [
+                    source.id.uuidString, source.fileName, source.format, source.url, source.version, source.license, source.notice,
+                    source.sha256, String(source.importedAt.timeIntervalSince1970), String(added), String(max(0, source.excluded)),
+                ])
+            }
         }
         return DictionaryImportResult(added: added, updated: updated, skipped: entries.count - added - updated)
+    }
+    public func dictionarySources() throws -> [DictionarySource] {
+        guard !closed else { throw StorageError.unavailable }
+        return try Self.rows(db, "SELECT id,file_name,format,url,version,license,notice,sha256,imported_at,added,excluded FROM dictionary_sources ORDER BY imported_at DESC, rowid DESC").compactMap { row in
+            guard let id = Foundation.UUID(uuidString: row[0]) else { return nil }
+            return DictionarySource(id: id, fileName: row[1], format: row[2], url: row[3], version: row[4], license: row[5], notice: row[6], sha256: row[7],
+                importedAt: Date(timeIntervalSince1970: Double(row[8]) ?? 0), added: max(Int(row[9]) ?? 0, 0), excluded: max(Int(row[10]) ?? 0, 0))
+        }
     }
     public func learns(from application: String?) -> Bool {
         guard learningEnabled, let application else { return false }
