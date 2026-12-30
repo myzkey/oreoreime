@@ -493,10 +493,10 @@ public struct SettingsView: View {
     private var learningView: some View {
         SettingsPage {
             SettingsCard(title: "学習") {
-                SettingsToggleRow(title: "確定した候補を学習する", detail: "読み・表記と、選んだ回数・見送った回数を保存します。データはこのMacの中だけに置き、外部には送りません。",
+                SettingsToggleRow(title: "確定した候補を学習する", detail: "読み・表記と直前の語、選んだ回数・見送った回数を保存します。データはこのMacの中だけに置き、外部には送りません。",
                     identifier: "settings.learning.enabled", value: $model.learning)
                 Divider()
-                SettingsToggleRow(title: "保存済みの学習を候補の順位に使う", detail: "よく選ぶ候補を上に、見送った候補を下に並べます。",
+                SettingsToggleRow(title: "保存済みの学習を候補の順位に使う", detail: "よく選ぶ候補や、直前の語に続けて選んだ候補を上に、見送った候補を下に並べます。",
                     identifier: "settings.learning.use", value: $model.useLearning)
             }
             SettingsCard(title: "学習するアプリ") {

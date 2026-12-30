@@ -20,7 +20,14 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("io.github.myzkey.oreoreime/personal-ime.sqlite3")
     }
-    public init(url: URL = SQLiteStore.defaultURL) throws {
+    /// Pairs of phrases are kept for half a year after they were last chosen, and
+    /// the oldest give way to new ones.
+    public static let contextDays = 180
+    private let contextLimit: Int
+    private let now: @Sendable () -> Date
+    private static func day(_ date: Date) -> Int { Int(date.timeIntervalSince1970 / 86_400) }
+    public init(url: URL = SQLiteStore.defaultURL, contextLimit: Int = 20_000, now: @escaping @Sendable () -> Date = { Date() }) throws {
+        self.contextLimit = contextLimit; self.now = now
         let directory = url.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
                                                attributes: [.posixPermissions: 0o700])
@@ -40,6 +47,8 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
             try Self.execute(handle, "CREATE TABLE IF NOT EXISTS candidate_statistics(reading TEXT NOT NULL, surface TEXT NOT NULL, positive_count INTEGER NOT NULL CHECK(positive_count>=0), PRIMARY KEY(reading,surface))")
             // A table of its own, so earlier versions can still open and write the file.
             try Self.execute(handle, "CREATE TABLE IF NOT EXISTS candidate_passed_over(reading TEXT NOT NULL, surface TEXT NOT NULL, count INTEGER NOT NULL CHECK(count>0), PRIMARY KEY(reading,surface))")
+            try Self.execute(handle, "CREATE TABLE IF NOT EXISTS candidate_context(previous TEXT NOT NULL, reading TEXT NOT NULL, surface TEXT NOT NULL, count INTEGER NOT NULL CHECK(count>0), day INTEGER NOT NULL, PRIMARY KEY(previous,reading,surface))")
+            try Self.execute(handle, "DELETE FROM candidate_context WHERE day<?", [String(Self.day(now()) - Self.contextDays)])
             try Self.execute(handle, "CREATE TABLE IF NOT EXISTS preferences(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
             try Self.execute(handle, "PRAGMA user_version=1")
             try Self.execute(handle, "COMMIT")
@@ -85,7 +94,7 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
         try transaction {
             if request.replacing {
                 for table in ["user_dictionary", "candidate_rules"] { try Self.execute(db, "DELETE FROM \(table)") }
-                if request.statistics != nil { for table in ["candidate_statistics", "candidate_passed_over"] { try Self.execute(db, "DELETE FROM \(table)") } }
+                if request.statistics != nil { for table in ["candidate_statistics", "candidate_passed_over", "candidate_context"] { try Self.execute(db, "DELETE FROM \(table)") } }
             }
             for entry in request.entries {
                 try Self.execute(db, "INSERT INTO user_dictionary VALUES(?,?,?,?) ON CONFLICT(reading,surface) DO \(request.preferringIncoming ? "UPDATE SET annotation=excluded.annotation" : "NOTHING")",
@@ -157,8 +166,12 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
         }
         return DictionaryImportResult(added: added, updated: updated, skipped: entries.count - added - updated)
     }
-    public func recordConfirmation(_ key: CandidateKey, passedOver: [CandidateKey], application: String?, secure: Bool) throws {
-        guard learningEnabled, !secure, let application, learnsEverywhere || allowedApplications.contains(application), !cache.isBlocked(key) else { return }
+    public func learns(from application: String?) -> Bool {
+        guard learningEnabled, let application else { return false }
+        return learnsEverywhere || allowedApplications.contains(application)
+    }
+    public func recordConfirmation(_ key: CandidateKey, passedOver: [CandidateKey], pairs: [PhrasePair], application: String?, secure: Bool) throws {
+        guard !secure, learns(from: application), !cache.isBlocked(key) else { return }
         // This runs for every confirmed word, so it must not reread the history.
         var next = cache; next.revision &+= 1
         var confirmed = next.statistics[key] ?? CandidateStatistics(key: key)
@@ -171,27 +184,43 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
             statistics.negativeCount = min(Self.passedOverLimit, statistics.negativeCount + 1)
             next.statistics[other] = statistics
         }
-        try transaction(result: next) {
+        var contexts: [PhrasePair: Int] = [:]
+        for pair in pairs where !pair.key.isMomentary && !cache.isBlocked(pair.key) { contexts.merge(next.contexts.add(pair)) { first, _ in first } }
+        let crowded = next.contexts.count > contextLimit
+        try transaction(result: crowded ? nil : next) {
+            try writeContexts(contexts.keys, of: next)
+            // Room for a while, as this reads everything again.
+            if crowded { try Self.execute(db, "DELETE FROM candidate_context WHERE rowid IN (SELECT rowid FROM candidate_context ORDER BY day, rowid LIMIT ?)", [String(next.contexts.count - contextLimit * 9 / 10)]) }
             try Self.execute(db, "INSERT INTO candidate_statistics VALUES(?,?,1) ON CONFLICT(reading,surface) DO UPDATE SET positive_count=positive_count+1", [key.reading, key.surface])
             try Self.execute(db, "DELETE FROM candidate_passed_over WHERE reading=? AND surface=?", [key.reading, key.surface])
             for other in skipped {
                 try Self.execute(db, "INSERT INTO candidate_passed_over VALUES(?,?,1) ON CONFLICT(reading,surface) DO UPDATE SET count=min(\(Self.passedOverLimit),count+1)", [other.reading, other.surface])
             }
         }
-        journal.append((key, before)); if journal.count > Self.journalLimit { journal.removeFirst() }
+        journal.append((key, before, contexts)); if journal.count > Self.journalLimit { journal.removeFirst() }
     }
     /// The state before each recent confirmation, in memory only.
-    private var journal: [(confirmed: CandidateKey, before: [(CandidateKey, CandidateStatistics?)])] = []
+    private var journal: [(confirmed: CandidateKey, before: [(CandidateKey, CandidateStatistics?)], contexts: [PhrasePair: Int])] = []
     private static let journalLimit = 64
+    private func writeContexts(_ pairs: some Sequence<PhrasePair>, of policy: PolicySnapshot) throws {
+        for pair in pairs {
+            let identity = [pair.previous, pair.key.reading, pair.key.surface], count = policy.contexts[pair]
+            if count > 0 { try Self.execute(db, "INSERT OR REPLACE INTO candidate_context VALUES(?,?,?,?,?)", identity + [String(count), String(Self.day(now()))]) }
+            else { try Self.execute(db, "DELETE FROM candidate_context WHERE previous=? AND reading=? AND surface=?", identity) }
+        }
+    }
     public func withdrawConfirmations(_ keys: [CandidateKey]) throws {
-        var next = cache, remaining = journal, changed: Set<CandidateKey> = []
+        var next = cache, remaining = journal, changed: Set<CandidateKey> = [], pairs: Set<PhrasePair> = []
         for key in keys.reversed() {
             guard let index = remaining.lastIndex(where: { $0.confirmed == key }) else { continue }
-            for (other, statistics) in remaining.remove(at: index).before { next.statistics[other] = statistics; changed.insert(other) }
+            let undone = remaining.remove(at: index)
+            for (other, statistics) in undone.before { next.statistics[other] = statistics; changed.insert(other) }
+            for (pair, count) in undone.contexts { next.contexts[pair] = count; pairs.insert(pair) }
         }
         guard !changed.isEmpty else { return }
         next.revision &+= 1
         try transaction(result: next) {
+            try writeContexts(pairs, of: next)
             for key in changed {
                 let identity = [key.reading, key.surface]
                 try Self.execute(db, "DELETE FROM candidate_statistics WHERE reading=? AND surface=?", identity)
@@ -210,6 +239,10 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
                 if let key { try Self.execute(db, "DELETE FROM \(table) WHERE reading=? AND surface=?", [key.reading, key.surface]) }
                 else { try Self.execute(db, "DELETE FROM \(table)") }
             }
+            // The word is forgotten as what came before others, too, and so is what
+            // was learned inside of a sentence.
+            if let key { try Self.execute(db, "DELETE FROM candidate_context WHERE reading=? AND surface=? OR previous=? OR instr(?,previous||surface)>0", [key.reading, key.surface, key.surface, key.surface]) }
+            else { try Self.execute(db, "DELETE FROM candidate_context") }
         }
     }
     private func writeRule(_ rule: CandidateRule) throws {
@@ -245,6 +278,9 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
         for row in try rows(db, "SELECT reading,surface,count FROM candidate_passed_over") {
             let key = try CandidateKey(reading: row[0], surface: row[1])
             result.statistics[key, default: CandidateStatistics(key: key)].negativeCount = Int(row[2]) ?? 0
+        }
+        for row in try rows(db, "SELECT previous,reading,surface,count FROM candidate_context") {
+            result.contexts[PhrasePair(previous: row[0], key: try CandidateKey(reading: row[1], surface: row[2]))] = Int(row[3]) ?? 0
         }
         result.useLearning = try rows(db, "SELECT value FROM preferences WHERE key='useLearning'").first?.first != "0"
         return result

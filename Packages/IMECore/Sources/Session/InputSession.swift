@@ -132,11 +132,15 @@ public extension CandidatePresenting {
         let composer: SessionComposition
         let candidates: [Candidate], selected: Int, phrases: PhraseSelection?
         let application: String?
+        let previous: String?
         var text = "", learned: [CandidateKey] = []
         var start: Int?
         var range: NSRange? { start.map { NSRange(location: $0, length: text.utf16.count) } }
     }
     private var confirmed: Confirmed?
+    /// The phrase confirmed last, while the caret is known to stand behind it. It
+    /// comes from here and is never read from the document.
+    private var previous: String?
     /// Text of the client that is being converted again. It comes back unless
     /// something else is confirmed.
     private struct Reconversion { let text: String, readings: [String]; var index = 0 }
@@ -175,7 +179,7 @@ public extension CandidatePresenting {
     /// as the kana that were typed. Returns whether it is protected.
     @discardableResult private func noticeProtection() -> Bool {
         guard active, let client = currentClient, client.secureInput else { return protected }
-        ruleUndoRevision = nil; corrections = nil
+        ruleUndoRevision = nil; corrections = nil; previous = nil
         guard !typedProtected, !composer.text.isEmpty else { return true }
         typedProtected = true
         let shown = selecting || liveText != nil || liveCandidate != nil
@@ -216,23 +220,25 @@ public extension CandidatePresenting {
         // Activation is an explicit session boundary. Remote proxy replacement
         // during handle() is not: IMK may create a fresh proxy for each event.
         if active, let previous = currentClient, !composer.text.isEmpty { settle(previous) }
-        reset(); confirmed = nil; restoring = nil; currentClient = client; activity = .editing
+        reset(); confirmed = nil; previous = nil; restoring = nil; currentClient = client; activity = .editing
     }
     public func deactivate() {
         defer { onActivityChanged?() }
         if let client = currentClient, !composer.text.isEmpty { settle(client) }
-        reset(); confirmed = nil; restoring = nil; activity = .inactive; currentClient = nil
+        reset(); confirmed = nil; previous = nil; restoring = nil; activity = .inactive; currentClient = nil
     }
     public func commitComposition() {
         defer { onActivityChanged?() }
         if let client = currentClient, !composer.text.isEmpty { settle(client) }
+        // The system asks for this when the user goes elsewhere.
+        previous = nil
     }
     public func selectInputMode(_ value: InputBehaviorMode, client: (any SessionClient)? = nil) {
         defer { onActivityChanged?() }
         if let client { currentClient = client }
         if let client = currentClient, !composer.text.isEmpty { settle(client) }
         else { reset() }
-        confirmed = nil
+        confirmed = nil; previous = nil
         mode = value == .direct ? .direct : .hiragana
     }
     public func hidePalettes() {
@@ -242,9 +248,10 @@ public extension CandidatePresenting {
     /// Text begun in one application is never finished in another, even when
     /// nobody said that the first was left.
     private func enter(_ client: any SessionClient) {
-        if let previous = currentClient, previous !== client, !composer.text.isEmpty,
-           let old = previous.applicationIdentifier, let new = client.applicationIdentifier, old != new {
-            settle(previous); confirmed = nil; restoring = nil
+        if let last = currentClient, last !== client,
+           let old = last.applicationIdentifier, let new = client.applicationIdentifier, old != new {
+            if !composer.text.isEmpty { settle(last); confirmed = nil; restoring = nil }
+            previous = nil
         }
         currentClient = client; if !active { activity = .editing }
         noticeProtection()
@@ -262,17 +269,22 @@ public extension CandidatePresenting {
         case .action(let action): action.standardKeys.first.map { InputKey($0.code, modifiers: $0.modifiers) } ?? InputKey(.max)
         }
         if restoring != nil { restoring?.keys.append(key); return true }
-        return handle(key, typed: key, client: client)
+        return remaining(handle(key, typed: key, client: client))
+    }
+    /// A key that goes to the application may move the caret or change the text.
+    private func remaining(_ handled: Bool) -> Bool {
+        if !handled, composer.text.isEmpty { previous = nil }
+        return handled
     }
     public func handle(_ event: InputKey?, client: (any SessionClient)?) -> Bool {
         guard let event, event.isKeyDown, let client else { onActivityChanged?(); return false }
         defer { rememberProtection(client); onActivityChanged?() }
         enter(client)
         if restoring != nil { restoring?.keys.append(event); return true }
-        guard let action = chosenAction(for: event), let key = action.standardKeys.first else { return handle(event, typed: event, client: client) }
+        guard let action = chosenAction(for: event), let key = action.standardKeys.first else { return remaining(handle(event, typed: event, client: client)) }
         let handled = handle(InputKey(key.code, modifiers: key.modifiers), typed: event, client: client)
         // While text is being converted, the key must not reach the application.
-        return handled || action.scope == .composing || action.scope == .selecting
+        return remaining(handled) || action.scope == .composing || action.scope == .selecting
     }
     /// The action that the user has chosen this key for, if it means something now.
     private func chosenAction(for event: InputKey) -> InputAction? {
@@ -291,6 +303,8 @@ public extension CandidatePresenting {
     private func handle(_ event: InputKey, typed: InputKey, client: any SessionClient) -> Bool {
         if let last = confirmed {
             confirmed = nil
+            // A click moves the caret without a key.
+            if previous != nil, !client.secureInput, let range = last.range, let caret = client.selectedRange, caret != NSRange(location: NSMaxRange(range), length: 0) { previous = nil }
             if composer.text.isEmpty, event.code == Self.undoConfirmation.code, event.modifiers == Self.undoConfirmation.modifiers {
                 restore(last, client: client)
                 // Even when nothing can be taken back, the key must not delete text.
@@ -570,7 +584,7 @@ public extension CandidatePresenting {
         guard !protected, !composer.isLatin, !composer.text.isEmpty else { return nil }
         let chosen = selecting && !candidates.isEmpty
         return Confirmed(composer: composer, candidates: chosen ? candidates : [], selected: chosen ? selected : 0,
-                         phrases: chosen ? phrases : nil, application: client.applicationIdentifier)
+                         phrases: chosen ? phrases : nil, application: client.applicationIdentifier, previous: previous)
     }
     private func insert(_ text: String, confirming state: Confirmed?, learning keys: [CandidateKey] = [], client: any SessionClient) {
         client.insertText(text)
@@ -606,7 +620,7 @@ public extension CandidatePresenting {
         guard !client.secureInput, client.applicationIdentifier == last.application, let range = last.range,
               client.selectedRange == NSRange(location: NSMaxRange(range), length: 0), client.text(in: range) == last.text else { return }
         reset()
-        composer = last.composer; candidates = last.candidates; selected = last.selected; phrases = last.phrases
+        composer = last.composer; candidates = last.candidates; selected = last.selected; phrases = last.phrases; previous = last.previous
         activity = .selecting
         let earlier = Array(actions.values)
         restoring = (UUID(), [])
@@ -650,7 +664,7 @@ public extension CandidatePresenting {
               let text = client.text(in: range), text.utf16.count == range.length, text.unicodeScalars.count <= 100,
               !text.unicodeScalars.contains(where: { CharacterSet.controlCharacters.union(.newlines).contains($0) }) else { return false }
         let id = UUID(), application = client.applicationIdentifier
-        restoring = (id, [])
+        restoring = (id, []); previous = nil
         perform { session in
             let service = ConversionService(engine: session.engine, store: store)
             let readings = (try? await service.readings(of: text)) ?? []
@@ -705,8 +719,27 @@ public extension CandidatePresenting {
     private func commitLiteral(_ client: any SessionClient, learning keys: [CandidateKey] = []) {
         let text = (protected ? nil : chosenText) ?? liveText ?? shaped(composer.committedText)
         let state = confirmable(client)
+        let last = protected || composer.isLatin ? nil : selecting ? chosenUnits.last?.surface : text
         reset()
         if !text.isEmpty { insert(text, confirming: state, learning: keys, client: client) }
+        previous = last.flatMap(PhrasePair.context)
+    }
+    /// The phrases of what is selected now.
+    private var chosenUnits: [CandidateKey] {
+        if let phrases { return phrases.phrases.map(\.key) }
+        guard candidates.indices.contains(selected) else { return [] }
+        let candidate = candidates[selected]
+        return candidate.phrases.count > 1 ? candidate.phrases : [candidate.corrected ?? candidate.key]
+    }
+    /// The first word always tells what follows the previous phrase. Inside a
+    /// sentence only a choice does; the engine divided and spelled the rest.
+    private func pairs(_ units: [CandidateKey], chosen: (Int) -> Bool) -> [PhrasePair] {
+        var before = previous, result: [PhrasePair] = []
+        for (index, unit) in units.enumerated() {
+            if let before, index == 0 || chosen(index) { result.append(PhrasePair(previous: before, key: unit)) }
+            before = PhrasePair.context(unit.surface)
+        }
+        return result
     }
     private func moveSelection(_ delta: Int) {
         guard !candidates.isEmpty else { return }
@@ -824,7 +857,9 @@ public extension CandidatePresenting {
                     phrases?.divide(into: following); showPhrase(); return
                 }
                 let typed = typedLetters(for: request.reading)
-                let result = try await service.convert(request.reading, typed: typed)
+                var context = phrases.map { $0.focus > 0 ? PhrasePair.context($0.phrases[$0.focus - 1].key.surface) : previous } ?? previous
+                if context != nil, try await !store.learns(from: currentClient?.applicationIdentifier) { context = nil; previous = nil }
+                let result = try await service.convert(request.reading, typed: typed, after: context)
                 guard current(request.revision, live: request.live) else { return }
                 let policy = try await service.policy()
                 // policy() suspends too: focus/edit may change during this await.
@@ -931,10 +966,12 @@ public extension CandidatePresenting {
                 if policy.isBlocked(candidate.key) {
                     session.leaveSelection(); session.updateMarked(client); session.scheduleLive(); return
                 }
-                let state = session.confirmable(client)
+                let state = session.confirmable(client), whole = source == candidate.key.reading
+                let units = candidate.phrases.count > 1 ? candidate.phrases : [candidate.key], pairs = session.pairs(units) { _ in false }
                 session.reset()
-                session.insert(text, confirming: state, learning: source == candidate.key.reading ? [candidate.key] : [], client: client)
-                if source == candidate.key.reading { await session.learn(candidate.key, application: app, secure: secure) }
+                session.insert(text, confirming: state, learning: whole ? [candidate.key] : [], client: client)
+                session.previous = whole && !secure ? units.last.flatMap { PhrasePair.context($0.surface) } : nil
+                if whole { await session.learn(candidate.key, pairs: pairs, application: app, secure: secure) }
             } catch {
                 guard session.gate.accepts(revision) else { return }
                 session.leaveSelection(); session.updateMarked(client)
@@ -976,13 +1013,15 @@ public extension CandidatePresenting {
                 }
                 if onlyThroughFocus, let confirmed = session.phrases?.removeConfirmed() {
                     let learned = session.confirmations(confirmed, whole: nil)
+                    let pairs = session.pairs(confirmed.map(\.key)) { confirmed[$0].corrected }
                     let queued = session.continuationInput ?? []
                     session.confirmationToken = nil; session.continuationInput = nil; session.reconversion = nil
                     session.composer.removeFirst(confirmed.map(\.key.reading.count).reduce(0, +))
                     client.insertText(confirmed.map(\.key.surface).joined())
+                    session.previous = secure ? nil : confirmed.last.flatMap { PhrasePair.context($0.key.surface) }
                     session.showPhrase()
                     for event in queued { _ = session.handle(event, client: client) }
-                    for (key, passedOver) in learned { await session.learn(key, passedOver: passedOver, application: app, secure: secure) }
+                    for (index, (key, passedOver)) in learned.enumerated() { await session.learn(key, passedOver: passedOver, pairs: index == 0 ? pairs : [], application: app, secure: secure) }
                     return
                 }
                 let queued = session.continuationInput ?? []
@@ -990,14 +1029,17 @@ public extension CandidatePresenting {
                 // Leaving the text as it was says nothing about it.
                 let unchanged = session.reconversion?.text == text
                 let learned = unchanged ? [] : session.phrases.map { session.confirmations($0.phrases, whole: $0) } ?? [(candidate.corrected ?? candidate.key, session.passedOver())]
+                let units = session.chosenUnits, picked = session.selected > 0, corrected = session.phrases?.phrases.map(\.corrected)
+                let pairs = session.pairs(units) { corrected?[$0] ?? picked }
                 if !deletingLastCharacter { session.panel.finish() }
                 let state = deletingLastCharacter ? nil : session.confirmable(client)
                 session.reset()
                 session.insert(deletingLastCharacter ? String(text.dropLast()) : text, confirming: state, learning: learned.map(\.0), client: client)
+                session.previous = deletingLastCharacter || secure ? nil : units.last.flatMap { PhrasePair.context($0.surface) }
                 for event in queued { _ = session.handle(event, client: client) }
                 // insertText has no acknowledgement in IMK; this is its API boundary.
                 if !deletingLastCharacter {
-                    for (key, passedOver) in learned { await session.learn(key, passedOver: passedOver, application: app, secure: secure) }
+                    for (index, (key, passedOver)) in learned.enumerated() { await session.learn(key, passedOver: passedOver, pairs: index == 0 ? pairs : [], application: app, secure: secure) }
                 }
             } catch {
                 guard session.current(revision) else { return }
@@ -1009,10 +1051,10 @@ public extension CandidatePresenting {
             }
         }
     }
-    private func learn(_ key: CandidateKey, passedOver: [CandidateKey] = [], application: String?, secure: Bool) async {
+    private func learn(_ key: CandidateKey, passedOver: [CandidateKey] = [], pairs: [PhrasePair] = [], application: String?, secure: Bool) async {
         guard !key.isMomentary else { return }
         // Asked again here: a protected field may have come up since.
-        try? await store?.recordConfirmation(key, passedOver: passedOver, application: application, secure: secure || currentClient?.secureInput == true)
+        try? await store?.recordConfirmation(key, passedOver: passedOver, pairs: pairs, application: application, secure: secure || currentClient?.secureInput == true)
     }
     /// Only what was offered above the choice counts as passed over: words below
     /// it may never have been seen. A picture, the typed letters or the English

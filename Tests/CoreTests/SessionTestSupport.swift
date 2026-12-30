@@ -112,7 +112,8 @@ actor SessionStore: SessionPolicyStore {
         value.rules = previous; value.revision += 1; self.previous = nil
     }
     private(set) var passedOver: [[CandidateKey]] = []
-    func recordConfirmation(_ key: CandidateKey, passedOver: [CandidateKey], application: String?, secure: Bool) throws {
+    func learns(from application: String?) -> Bool { true }
+    func recordConfirmation(_ key: CandidateKey, passedOver: [CandidateKey], pairs: [PhrasePair], application: String?, secure: Bool) throws {
         if failLearning { throw TestFailure.store }
         self.passedOver.append(passedOver)
         confirmations.append(Confirmation(key: key, app: application, secure: secure))

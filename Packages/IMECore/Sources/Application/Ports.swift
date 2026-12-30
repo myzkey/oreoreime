@@ -58,14 +58,20 @@ public extension PolicyStore {
     }
 }
 public protocol SessionPolicyStore: PolicyStore {
-    /// `passedOver` are the candidates offered above the confirmed one.
-    func recordConfirmation(_ key: CandidateKey, passedOver: [CandidateKey], application: String?, secure: Bool) async throws
+    /// `passedOver` are the candidates offered above the confirmed one, `pairs`
+    /// the words in it with the phrases before them.
+    func recordConfirmation(_ key: CandidateKey, passedOver: [CandidateKey], pairs: [PhrasePair], application: String?, secure: Bool) async throws
+    /// Whether anything of this application may be kept or used at all.
+    func learns(from application: String?) async throws -> Bool
     /// Forget what the latest confirmations of these keys taught.
     func withdrawConfirmations(_ keys: [CandidateKey]) async throws
 }
 public extension SessionPolicyStore {
     func recordConfirmation(_ key: CandidateKey, application: String?, secure: Bool) async throws {
-        try await recordConfirmation(key, passedOver: [], application: application, secure: secure)
+        try await recordConfirmation(key, passedOver: [], pairs: [], application: application, secure: secure)
+    }
+    func recordConfirmation(_ key: CandidateKey, passedOver: [CandidateKey], application: String?, secure: Bool) async throws {
+        try await recordConfirmation(key, passedOver: passedOver, pairs: [], application: application, secure: secure)
     }
 }
 
