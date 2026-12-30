@@ -27,6 +27,7 @@ extension InputAction {
         case .reconvert: "選んだ文字を変換し直す"
         case .kanaMode: "ひらがな入力に切り替え"
         case .directMode: "直接入力に切り替え"
+        case .privateInput: "プライベート入力のオン・オフ"
         }
     }
 }
@@ -40,7 +41,7 @@ struct KeyBindingsView: View {
     private static let groups: [(String, [InputAction])] = [
         ("変換と確定", [.convert, .previousCandidate, .nextPage, .previousPage, .confirm, .cancel, .takeBack, .reconvert]),
         ("文節", [.nextPhrase, .previousPhrase, .widenPhrase, .narrowPhrase, .confirmPhrase]),
-        ("文字の種類と入力モード", [.hiragana, .katakana, .halfKatakana, .fullLatin, .halfLatin, .kanaMode, .directMode]),
+        ("文字の種類と入力モード", [.hiragana, .katakana, .halfKatakana, .fullLatin, .halfLatin, .kanaMode, .directMode, .privateInput]),
         ("候補の優先度", [.pin, .boost, .demote])
     ]
     var body: some View {

@@ -30,6 +30,10 @@ public struct BackupSettings: Codable, Equatable, Sendable {
     public var shortcuts: CandidateShortcuts?
     public var romanTable: RomanTable?
     public var snippets: [Snippet]?
+    /// Whether it is on now is left out: that is about the moment.
+    public var privateApplications: [String]?
+    public var privateUsesDictionary: Bool?
+    public var privateUsesSnippets: Bool?
     static let suggestionsKey = "AutomaticSuggestionsEnabled"
 
     init(_ stored: SettingsSnapshot, _ preferences: UserDefaults) {
@@ -43,6 +47,9 @@ public struct BackupSettings: Codable, Equatable, Sendable {
         panelHorizontal = preferences.object(forKey: CandidateAppearance.horizontalKey) as? Bool
         shortcuts = preferences.string(forKey: CandidateShortcuts.preferenceKey).map(CandidateShortcuts.decode)
         romanTable = preferences.string(forKey: RomanTable.preferenceKey).map(RomanTable.decode)
+        privateApplications = preferences.string(forKey: PrivateInput.applicationsKey).map(PrivateInput.identifiers)
+        privateUsesDictionary = preferences.object(forKey: PrivateInput.dictionaryKey) as? Bool
+        privateUsesSnippets = preferences.object(forKey: PrivateInput.snippetsKey) as? Bool
         let library = SnippetLibrary.decode(preferences.string(forKey: SnippetLibrary.preferenceKey))
         snippets = library.snippets.isEmpty ? nil : library.snippets
     }
@@ -54,7 +61,9 @@ public struct BackupSettings: Codable, Equatable, Sendable {
         check(&panelTransparency) { $0.isFinite && (0...1).contains($0) }
         check(&shortcuts) { $0.version == 1 && $0.validationError == nil }
         check(&romanTable) { $0.validationError == nil }
-        check(&learningApplications) { $0.count <= 1_000 && $0.allSatisfy { !$0.isEmpty && $0.count <= 256 && !$0.contains(where: \.isNewline) && !$0.contains("\0") } }
+        func identifiers(_ list: [String]) -> Bool { list.count <= 1_000 && list.allSatisfy { !$0.isEmpty && $0.count <= 256 && !$0.contains(where: \.isNewline) && !$0.contains("\0") } }
+        check(&privateApplications, identifiers)
+        check(&learningApplications, identifiers)
         if let given = snippets {
             let kept = SnippetLibrary(keeping: given).snippets
             dropped += given.count - kept.count; snippets = kept.isEmpty ? nil : kept
@@ -70,8 +79,13 @@ public struct BackupSettings: Codable, Equatable, Sendable {
         let values: [(String, Any?)] = [
             (Self.suggestionsKey, automaticSuggestions), (Misreading.preferenceKey, correctionCandidates), (LiveConversionMode.key, liveConversion), (CandidateAppearance.transparencyKey, panelTransparency),
             (CandidateAppearance.animationKey, panelAnimation), (CandidateAppearance.horizontalKey, panelHorizontal),
-            (CandidateShortcuts.preferenceKey, shortcuts?.encoded()), (RomanTable.preferenceKey, romanTable?.encoded())
+            (CandidateShortcuts.preferenceKey, shortcuts?.encoded()), (RomanTable.preferenceKey, romanTable?.encoded()),
+            (PrivateInput.dictionaryKey, privateUsesDictionary), (PrivateInput.snippetsKey, privateUsesSnippets)
         ]
+        // Adding never makes an application less private.
+        let kept = replacing ? [] : PrivateInput.identifiers(preferences.string(forKey: PrivateInput.applicationsKey) ?? "")
+        let shut = Set(kept + (privateApplications ?? [])).sorted().joined(separator: "\n")
+        if shut.isEmpty { preferences.removeObject(forKey: PrivateInput.applicationsKey) } else { preferences.set(shut, forKey: PrivateInput.applicationsKey) }
         // Snippets are written by hand: adding a backup never takes one away.
         if replacing || snippets != nil {
             let here = replacing ? SnippetLibrary() : SnippetLibrary.decode(preferences.string(forKey: SnippetLibrary.preferenceKey))
