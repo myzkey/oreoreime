@@ -8,7 +8,8 @@ import sqlite3
 import sys
 
 from .errors import QualityError, RefusedData
-from .importers import KINDS, import_file, import_repository
+from . import generate
+from .importers import KINDS, import_file, import_inputs, import_repository, manifest_of, write_inputs
 from .model import digest
 from .paths import DEFAULT_DATABASE, read_limited
 from .probe import Probe
@@ -58,8 +59,16 @@ def _import(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
     if not arguments.repository and not arguments.file:
         raise RefusedData('a kind needs a file')
     with Store.open(arguments.database) as store:
-        results = import_repository(store) if arguments.repository else [import_file(store, arguments.kind, arguments.file, license=arguments.license, origin=arguments.origin)]
+        results = import_repository(store) if arguments.repository else [import_inputs(store, arguments.file)] if arguments.kind == 'inputs' else [import_file(store, arguments.kind, arguments.file, license=arguments.license, origin=arguments.origin)]
     return {'files': results}, '\n'.join(f'{item["name"]}: {item["records"]} records, {item["added"]} added' for item in results)
+
+
+def _generate(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
+    records, manifest = generate.generate(arguments.count, arguments.seed, arguments.include_prefixes)
+    write_inputs(arguments.output, records, manifest)
+    lines = [f'{name:14}{count:>7}' for name, count in [*manifest['categories'].items(), *manifest['splits'].items()]]
+    lines += [f'{"prefixes":14}{manifest["prefixes"]:>7}, {manifest["unfinished"]} of them with unfinished letters', f'Wrote {arguments.output} and {manifest_of(arguments.output).name}']
+    return manifest, '\n'.join(lines)
 
 
 def _validate(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
@@ -130,8 +139,13 @@ def parser() -> argparse.ArgumentParser:
         return added
     command('init', _init, 'create an empty working database')
     command('status', _status, 'count what the database holds')
+    item = command('generate', _generate, 'make input from the vocabulary of this project')
+    item.add_argument('--count', type=int, default=1000, help='how many, beginnings included (default: 1000)')
+    item.add_argument('--seed', type=int, default=42, help='another seed gives another choice (default: 42)')
+    item.add_argument('--include-prefixes', action='store_true', help='make three in ten of them beginnings of others')
+    item.add_argument('--output', type=Path, default=DEFAULT_DATABASE.parent / 'inputs.jsonl', help='a new file (default: build/quality/inputs.jsonl)')
     item = command('import', _import, 'bring in exclusions and accepted spellings as they are')
-    item.add_argument('kind', nargs='?', choices=KINDS)
+    item.add_argument('kind', nargs='?', choices=(*KINDS, 'inputs'))
     item.add_argument('file', nargs='?', type=Path)
     item.add_argument('--repository', action='store_true', help='the three files of this repository')
     item.add_argument('--license', help='terms of use, for a file from elsewhere')

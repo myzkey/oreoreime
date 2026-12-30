@@ -1,0 +1,42 @@
+{
+  "categories": {
+    "compound": 136,
+    "conversation": 20,
+    "fixture": 70,
+    "general": 64,
+    "homophone": 25,
+    "latin": 12,
+    "loanword": 24,
+    "name": 56,
+    "number": 61,
+    "sentence": 428,
+    "symbol": 7,
+    "technical": 27,
+    "typo": 70
+  },
+  "count": 1000,
+  "dropped": {
+    "leak": 14,
+    "repeated": 15
+  },
+  "fixtures_sha256": {
+    "Tests/Fixtures/suggestion-accepted-variants-v1.json": "c67c10904a595b367a6cbad46c148a4a7d9728f92d569f1c15100824c6793a03",
+    "Tests/Fixtures/suggestion-positive-v1.json": "3954c0c684ae31011e0dd5953ce211b182a9abe99720ecd29483eb7163eaa6f1"
+  },
+  "generator": 1,
+  "held_back_answers": 44,
+  "include_prefixes": true,
+  "inputs_sha256": "abb9742bda1bec536e6439b7aa13854f27e04db466078fcf059400c073d2edf4",
+  "license": "MIT",
+  "origin": "Written for this project; no input of users, no output of other input methods, no outside corpus",
+  "prefixes": 300,
+  "seed": 42,
+  "splits": {
+    "development": 181,
+    "holdout": 193,
+    "train": 626
+  },
+  "unfinished": 136,
+  "vocabulary_sha256": "f1e0100a35dc82d7cc55b34b55a2538ccd7e641a949cb7e0a33c6ae900280aa0",
+  "without_answer": 300
+}

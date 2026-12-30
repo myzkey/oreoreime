@@ -12,7 +12,7 @@ import tempfile
 
 from . import schema
 from .errors import RefusedData, UnsafePath, WrongVersion
-from .model import (DECISIONS, FINGERPRINTS, LABELS, MAX_RECORDS, MODES, NEGATIVE, STAGES, STATUSES, candidate_key, canonical, choice, digest, number, text)
+from .model import (DECISIONS, FINGERPRINTS, LABELS, MAX_RECORDS, MODES, NEGATIVE, SPLITS, STAGES, STATUSES, candidate_key, canonical, choice, digest, number, text)
 from .paths import readable, writable
 
 SEEDS = (0, (1 << 63) - 1)
@@ -229,14 +229,18 @@ class Store:
             for count, item in enumerate(inputs, 1):
                 if count > MAX_RECORDS:
                     raise RefusedData(f'more than {MAX_RECORDS} inputs')
-                unknown = set(item) - {'id', 'reading', 'category', 'family', 'mode', 'typed_keys', 'seed'}
+                unknown = set(item) - {'id', 'reading', 'category', 'family', 'mode', 'typed_keys', 'seed', 'unfinished', 'prefix_of', 'split', 'roots'}
                 if unknown:
                     raise RefusedData(f'input: unknown fields {", ".join(sorted(unknown))}')
-                mode, keys, seed = item.get('mode'), item.get('typed_keys'), item.get('seed')
+                mode, keys, seed, parent, roots = item.get('mode'), item.get('typed_keys'), item.get('seed'), item.get('prefix_of'), item.get('roots', [])
+                if not isinstance(roots, list):
+                    raise RefusedData('roots: not a list')
                 added += self._add('inputs', 'id', {
                     'id': text(item.get('id'), 'id'), 'reading': text(item.get('reading'), 'reading'), 'category': text(item.get('category'), 'category'),
                     'family': text(item.get('family'), 'family'), 'mode': None if mode is None else choice(mode, 'mode', MODES[1:]),
-                    'typed_keys': None if keys is None else text(keys, 'typed_keys'), 'seed': None if seed is None else number(seed, 'seed', *SEEDS), 'source': source})
+                    'typed_keys': None if keys is None else text(keys, 'typed_keys'), 'seed': None if seed is None else number(seed, 'seed', *SEEDS), 'source': source,
+                    'unfinished': text(item.get('unfinished', ''), 'unfinished', empty=True), 'prefix_of': None if parent is None else text(parent, 'prefix_of'),
+                    'split': choice(item.get('split'), 'split', SPLITS), 'roots': canonical([text(root, 'root') for root in roots])}, ('seed', 'source'))
         return added
 
     def add_manifest(self, kind: str, content: object) -> str:

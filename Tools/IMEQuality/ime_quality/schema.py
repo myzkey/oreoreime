@@ -24,7 +24,11 @@ CREATE INDEX source_records_key ON source_records(key_reading, key_surface);
 
 CREATE TABLE inputs(
     id TEXT PRIMARY KEY, reading TEXT NOT NULL, category TEXT NOT NULL, family TEXT NOT NULL,
-    mode TEXT CHECK(mode IN ('suggestion','conversion','handover')), typed_keys TEXT, seed INTEGER, source INTEGER NOT NULL REFERENCES sources(id)) STRICT;
+    mode TEXT CHECK(mode IN ('suggestion','conversion','handover')), typed_keys TEXT, seed INTEGER, source INTEGER NOT NULL REFERENCES sources(id),
+    -- Typed letters after the reading that are not kana yet, and the input that this is the beginning of.
+    unfinished TEXT NOT NULL, prefix_of TEXT REFERENCES inputs(id),
+    -- What is held out is only for the last comparison: never for choosing exclusions or for training.
+    split TEXT NOT NULL CHECK(split IN ('train','development','holdout')), roots TEXT NOT NULL) STRICT;
 
 CREATE TABLE runs(
     id TEXT PRIMARY KEY, created TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('running','finished','failed','cancelled')),
