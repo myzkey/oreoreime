@@ -60,14 +60,14 @@ public actor EngineAdapter: ConversionEngine {
     /// Cancelling the calling task gives up its request: before it is sent, that
     /// costs nothing. Later the worker is told, and its short answer is still
     /// awaited, so that the next request starts in step with it.
-    private func exchange<Value>(_ request: WorkerRequest, _ value: (WorkerResponse) throws -> Value) async throws -> Value {
+    private func exchange<Value: Sendable>(_ request: WorkerRequest, _ value: @Sendable (WorkerResponse) throws -> Value) async throws -> Value {
         try Task.checkCancellation()
         lastRequest += 1
         var request = request; request.id = lastRequest
         let id = lastRequest, input = input
         return try await withTaskCancellationHandler { try answer(to: request, value) } onCancel: { input.giveUp(id) }
     }
-    private func answer<Value>(to request: WorkerRequest, _ value: (WorkerResponse) throws -> Value) throws -> Value {
+    private func answer<Value: Sendable>(to request: WorkerRequest, _ value: @Sendable (WorkerResponse) throws -> Value) throws -> Value {
         do {
             if worker?.isRunning != true { try start() }
             var data = try JSONEncoder().encode(request); data.append(10)
