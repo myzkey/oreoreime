@@ -1,0 +1,79 @@
+import Foundation
+
+/// What is different in one application. Nil follows the setting for all.
+public struct ApplicationProfile: Codable, Equatable, Identifiable, Sendable {
+    public enum StartingMode: String, Codable, CaseIterable, Sendable { case hiragana, direct }
+    public let application: String
+    public var suggestions: Bool?
+    public var corrections: Bool?
+    public var live: String?
+    public var starts: StartingMode?
+    public var id: String { application }
+    public var liveConversion: LiveConversionMode? {
+        get { live.flatMap(LiveConversionMode.init(rawValue:)) }
+        set { live = newValue?.rawValue }
+    }
+    public init(application: String, suggestions: Bool? = nil, corrections: Bool? = nil, liveConversion: LiveConversionMode? = nil, starts: StartingMode? = nil) {
+        self.application = application; self.suggestions = suggestions; self.corrections = corrections; self.starts = starts; live = liveConversion?.rawValue
+    }
+}
+
+public struct ApplicationProfiles: Codable, Equatable, Sendable {
+    public static let preferenceKey = "ApplicationProfiles", maximumCount = 200
+    public private(set) var version = 1
+    public private(set) var profiles: [ApplicationProfile] = []
+    public init() {}
+    /// Leaves out what cannot be used. The first one for an application counts.
+    public init(keeping given: [ApplicationProfile]) {
+        var seen = Set<String>()
+        profiles = Array(given.filter { profile in
+            let name = profile.application
+            return !name.isEmpty && name.count <= 256 && !name.contains { $0.isNewline || $0 == "\0" }
+                && (profile.live == nil || profile.liveConversion != nil) && seen.insert(name).inserted
+        }.prefix(Self.maximumCount))
+    }
+    public subscript(application: String?) -> ApplicationProfile? {
+        application.flatMap { name in profiles.first { $0.application == name } }
+    }
+    public func setting(_ profile: ApplicationProfile) -> ApplicationProfiles {
+        var all = profiles
+        if let index = all.firstIndex(where: { $0.application == profile.application }) { all[index] = profile } else { all.append(profile) }
+        return ApplicationProfiles(keeping: all)
+    }
+    public func removing(_ application: String) -> ApplicationProfiles { ApplicationProfiles(keeping: profiles.filter { $0.application != application }) }
+    public func encoded() -> String { (try? JSONEncoder().encode(self)).map { String(decoding: $0, as: UTF8.self) } ?? "" }
+    public static func decode(_ value: String?) -> ApplicationProfiles {
+        guard let value, let stored = try? JSONDecoder().decode(ApplicationProfiles.self, from: Data(value.utf8)), stored.version == 1 else { return ApplicationProfiles() }
+        return ApplicationProfiles(keeping: stored.profiles)
+    }
+}
+
+/// The profiles in the preferences, read again only when they change.
+public final class ApplicationProfilePreference {
+    private let read: () -> String?
+    private var raw: String?
+    private var profiles = ApplicationProfiles()
+    public init(read: @escaping () -> String? = { UserDefaults.standard.string(forKey: ApplicationProfiles.preferenceKey) }) { self.read = read }
+    public func current() -> ApplicationProfiles {
+        let value = read()
+        if value != raw { raw = value; profiles = ApplicationProfiles.decode(value) }
+        return profiles
+    }
+}
+
+/// Decides the mode in which an application starts. What the user chooses there
+/// holds until it is left, and does not follow into the next one.
+public struct StartingModes: Equatable, Sendable {
+    private var application: String?
+    /// The mode before the first application that starts in its own.
+    private var outside: ApplicationProfile.StartingMode?
+    public init() {}
+    /// The mode to change to, or nil to leave it as it is.
+    public mutating func enter(_ next: String?, now: ApplicationProfile.StartingMode, profiles: ApplicationProfiles) -> ApplicationProfile.StartingMode? {
+        guard let next, next != application else { return nil }
+        application = next
+        let wanted: ApplicationProfile.StartingMode?
+        if let starts = profiles[next]?.starts { outside = outside ?? now; wanted = starts } else { wanted = outside; outside = nil }
+        return wanted == now ? nil : wanted
+    }
+}

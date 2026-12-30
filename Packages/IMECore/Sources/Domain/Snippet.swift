@@ -78,18 +78,22 @@ public struct SnippetLibrary: Codable, Equatable, Sendable {
     public static func continues(_ text: String) -> Bool { !text.isEmpty && text.lowercased().utf8.allSatisfy(isCommandByte) }
     /// The snippets meant by what follows the semicolon, or nil when it is not a
     /// command at all. `kana` spells keys, for finding a Japanese name by its sound.
-    public func matches(_ typed: String, kana: (String) -> String?) -> [Snippet]? {
+    public func matches(_ typed: String, kana: (String) -> String?, uses: SnippetUses = SnippetUses()) -> [Snippet]? {
         guard !snippets.isEmpty else { return nil }
+        let usual = uses.ordered(snippets)
         let typed = typed.lowercased()
-        guard !typed.isEmpty else { return snippets }
-        var found = snippets.filter { $0.command.hasPrefix(typed) }.sorted { ($0.command.count, $0.command) < ($1.command.count, $1.command) }
-        if Self.listCommand.hasPrefix(typed) { found += snippets }
+        guard !typed.isEmpty else { return usual }
+        // A command typed in full comes before those that only begin like it.
+        let named = usual.filter { $0.command.hasPrefix(typed) }
+        var found = named.filter { $0.command == typed }
+        found += uses.isEmpty ? named.sorted { ($0.command.count, $0.command) < ($1.command.count, $1.command) } : named
+        if Self.listCommand.hasPrefix(typed) { found += usual }
         else if typed.hasPrefix(Self.listCommand) {
             let query = String(typed.dropFirst(Self.listCommand.count))
             // The last syllable may not be complete yet.
             var sound = kana(query) ?? ""
             while let last = sound.last, last.isASCII { sound.removeLast() }
-            found += snippets.filter { snippet in
+            found += usual.filter { snippet in
                 let name = snippet.name.lowercased()
                 return snippet.command.contains(query) || name.contains(query)
                     || !sound.isEmpty && (try? CandidateKey(reading: name, surface: name))?.reading.contains(sound) == true

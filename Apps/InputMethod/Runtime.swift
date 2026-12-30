@@ -66,6 +66,12 @@ enum InputPreference: String {
     }
     private let romanTable = RomanTablePreference()
     private let snippets = SnippetPreference()
+    private let profiles = ApplicationProfilePreference()
+    private var startingModes = StartingModes()
+    func profile(for application: String?) -> ApplicationProfile? { profiles.current()[application] }
+    func startingMode(for application: String?, now: InputBehaviorMode) -> InputBehaviorMode? {
+        startingModes.enter(application, now: now == .direct ? .direct : .hiragana, profiles: profiles.current()).map { $0 == .direct ? .direct : .hiragana }
+    }
     private lazy var clipboard = ClipboardModel(source: SystemClipboard(), isPrivate: {
         IsSecureEventInputEnabled() || PrivateInput(preferences: .standard).applies(to: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
     })
@@ -73,7 +79,7 @@ enum InputPreference: String {
     private let addresses = Bundle.main.url(forResource: "postal-codes", withExtension: "tsv").flatMap(PostalCodeTable.init(url:))
     private let loanwords = Bundle.main.url(forResource: "loanwords", withExtension: "tsv").flatMap(LoanwordTable.init(url:))
     func makeInputSession(presenter: any CandidatePresenting) -> InputSession {
-        let session = InputSession(composer: RomanComposer(table: romanTable.current), engine: engine, store: store, presenter: presenter, automaticSuggestionsEnabled: { InputPreference.automaticSuggestions.isOn }, liveConversion: { LiveConversionMode(preferences: .standard) }, shortcutSettings: { [weak self] in self?.configuredShortcuts() ?? .defaults }, addresses: addresses, loanwords: loanwords, correctsMistakes: { InputPreference.correctionCandidates.isOn }, snippets: { [snippets] in snippets.current() }, privacy: { PrivateInput(preferences: .standard) }, clipboard: clipboard)
+        let session = InputSession(composer: RomanComposer(table: romanTable.current), engine: engine, store: store, presenter: presenter, automaticSuggestionsEnabled: { InputPreference.automaticSuggestions.isOn }, liveConversion: { LiveConversionMode(preferences: .standard) }, shortcutSettings: { [weak self] in self?.configuredShortcuts() ?? .defaults }, addresses: addresses, loanwords: loanwords, correctsMistakes: { InputPreference.correctionCandidates.isOn }, snippets: { [snippets] in snippets.current() }, privacy: { PrivateInput(preferences: .standard) }, clipboard: clipboard, profiles: { [profiles] in profiles.current() }, snippetUses: SnippetUsePreference())
         session.onTogglePrivateInput = { [weak self] in self?.togglePrivateInput() }
         sessions.append(WeakSession(session))
         session.onActivityChanged = { [weak self] in self?.updates.activityChanged() }

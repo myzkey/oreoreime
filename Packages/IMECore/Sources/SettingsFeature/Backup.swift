@@ -30,6 +30,9 @@ public struct BackupSettings: Codable, Equatable, Sendable {
     public var shortcuts: CandidateShortcuts?
     public var romanTable: RomanTable?
     public var snippets: [Snippet]?
+    /// Only the choice; how often each was used is not written out.
+    public var snippetsByUse: Bool?
+    public var profiles: [ApplicationProfile]?
     /// Whether it is on now is left out: that is about the moment.
     public var privateApplications: [String]?
     public var privateUsesDictionary: Bool?
@@ -48,6 +51,9 @@ public struct BackupSettings: Codable, Equatable, Sendable {
         shortcuts = preferences.string(forKey: CandidateShortcuts.preferenceKey).map(CandidateShortcuts.decode)
         romanTable = preferences.string(forKey: RomanTable.preferenceKey).map(RomanTable.decode)
         privateApplications = preferences.string(forKey: PrivateInput.applicationsKey).map(PrivateInput.identifiers)
+        snippetsByUse = preferences.object(forKey: SnippetUses.ordersKey) as? Bool
+        let own = ApplicationProfiles.decode(preferences.string(forKey: ApplicationProfiles.preferenceKey)).profiles
+        profiles = own.isEmpty ? nil : own
         privateUsesDictionary = preferences.object(forKey: PrivateInput.dictionaryKey) as? Bool
         privateUsesSnippets = preferences.object(forKey: PrivateInput.snippetsKey) as? Bool
         let library = SnippetLibrary.decode(preferences.string(forKey: SnippetLibrary.preferenceKey))
@@ -64,6 +70,10 @@ public struct BackupSettings: Codable, Equatable, Sendable {
         func identifiers(_ list: [String]) -> Bool { list.count <= 1_000 && list.allSatisfy { !$0.isEmpty && $0.count <= 256 && !$0.contains(where: \.isNewline) && !$0.contains("\0") } }
         check(&privateApplications, identifiers)
         check(&learningApplications, identifiers)
+        if let given = profiles {
+            let kept = ApplicationProfiles(keeping: given).profiles
+            dropped += given.count - kept.count; profiles = kept.isEmpty ? nil : kept
+        }
         if let given = snippets {
             let kept = SnippetLibrary(keeping: given).snippets
             dropped += given.count - kept.count; snippets = kept.isEmpty ? nil : kept
@@ -80,12 +90,19 @@ public struct BackupSettings: Codable, Equatable, Sendable {
             (Self.suggestionsKey, automaticSuggestions), (Misreading.preferenceKey, correctionCandidates), (LiveConversionMode.key, liveConversion), (CandidateAppearance.transparencyKey, panelTransparency),
             (CandidateAppearance.animationKey, panelAnimation), (CandidateAppearance.horizontalKey, panelHorizontal),
             (CandidateShortcuts.preferenceKey, shortcuts?.encoded()), (RomanTable.preferenceKey, romanTable?.encoded()),
-            (PrivateInput.dictionaryKey, privateUsesDictionary), (PrivateInput.snippetsKey, privateUsesSnippets)
+            (PrivateInput.dictionaryKey, privateUsesDictionary), (PrivateInput.snippetsKey, privateUsesSnippets), (SnippetUses.ordersKey, snippetsByUse)
         ]
         // Adding never makes an application less private.
         let kept = replacing ? [] : PrivateInput.identifiers(preferences.string(forKey: PrivateInput.applicationsKey) ?? "")
         let shut = Set(kept + (privateApplications ?? [])).sorted().joined(separator: "\n")
         if shut.isEmpty { preferences.removeObject(forKey: PrivateInput.applicationsKey) } else { preferences.set(shut, forKey: PrivateInput.applicationsKey) }
+        // Like the other settings, the backup counts where both know an application.
+        if replacing || profiles != nil {
+            let here = replacing ? [] : ApplicationProfiles.decode(preferences.string(forKey: ApplicationProfiles.preferenceKey)).profiles
+            let all = ApplicationProfiles(keeping: (profiles ?? []) + here)
+            if all.profiles.isEmpty { preferences.removeObject(forKey: ApplicationProfiles.preferenceKey) } else { preferences.set(all.encoded(), forKey: ApplicationProfiles.preferenceKey) }
+        }
+        if snippetsByUse == false { preferences.removeObject(forKey: SnippetUses.preferenceKey) }
         // Snippets are written by hand: adding a backup never takes one away.
         if replacing || snippets != nil {
             let here = replacing ? SnippetLibrary() : SnippetLibrary.decode(preferences.string(forKey: SnippetLibrary.preferenceKey))
