@@ -76,7 +76,7 @@ if CommandLine.arguments.contains("--engine-worker") {
             let grown = found.contains { surface in !zip(surface.split { !$0.isASCII || !$0.isNumber }, numbers).allSatisfy(==) }
             if found.first != meant || grown { changed.append(typed) }
         }
-        checks.append(EngineCheck(id: "ENG14", passed: changed.isEmpty, detail: changed.isEmpty ? "Typed numbers stay as they are" : "Numbers changed: \(changed.joined(separator: ", "))", milliseconds: milliseconds(start)))
+        checks.append(EngineCheck(id: "ENGNUM", passed: changed.isEmpty, detail: changed.isEmpty ? "Typed numbers stay as they are" : "Numbers changed: \(changed.joined(separator: ", "))", milliseconds: milliseconds(start)))
         // What is compared at most, for the longest reading that is looked at.
         struct NoRules: PolicySnapshotReading { func snapshot() async throws -> PolicySnapshot { PolicySnapshot() } }
         let service = ConversionService(engine: engine, store: NoRules())
