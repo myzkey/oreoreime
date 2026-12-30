@@ -37,11 +37,7 @@ public enum DictionaryImporter {
     public static let maximumEntries = 20_000
 
     public static func read(_ url: URL) throws -> DictionaryImportPreview {
-        let access = url.startAccessingSecurityScopedResource()
-        defer { if access { url.stopAccessingSecurityScopedResource() } }
-        let file = try FileHandle(forReadingFrom: url)
-        defer { try? file.close() }
-        let data = try file.read(upToCount: maximumBytes + 1) ?? Data(), name = url.lastPathComponent
+        let data = try SelectedFile.read(url, limit: maximumBytes), name = url.lastPathComponent
         return url.pathExtension.lowercased() == "plist" ? try AppleDictionaryImporter.parse(data, fileName: name)
             : try DictionaryTable(data, fileName: name).preview()
     }
