@@ -14,7 +14,7 @@ from . import build_filter, classify, collect, evaluate, export, fingerprints, g
 from .importers import KINDS, import_file, import_inputs, import_repository, manifest_of, write_inputs
 from .lexicon import Lexicon, configured
 from .model import LABELS, MODES, SCOPES, SPLITS, STAGES, digest
-from .paths import DEFAULT_DATABASE, read_limited
+from .paths import DEFAULT_DATABASE, ROOT, read_limited, readable, writable
 from .probe import Probe
 from .schema import MIGRATIONS
 from .store import Store
@@ -317,6 +317,23 @@ def _explain(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
     return found, explain.describe(found)
 
 
+def _sentence_sets(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
+    from . import sentences
+    import fugashi
+    archive = readable(arguments.archive)
+    folder = ROOT / 'build/data/engine/orthography'
+    counts = sentences.make_sets(archive, writable(arguments.output / 'development.json').parent, fugashi.GenericTagger(f'-r "{folder}/dicrc" -d "{folder}"'))
+    return counts, ', '.join(f'{name}: {count} sentences' for name, count in counts.items()) + f' in {arguments.output}'
+
+
+def _sentences(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
+    from . import sentences
+    result = sentences.measure(readable(arguments.file), readable(arguments.variants))
+    if arguments.output:
+        writable(arguments.output).write_text(json.dumps(result, ensure_ascii=False, indent=1) + '\n')
+    return result, sentences.describe(result, arguments.show)
+
+
 def parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     # Without a default here, so that both places work: before and after the command.
@@ -425,6 +442,14 @@ def parser() -> argparse.ArgumentParser:
     which = item.add_mutually_exclusive_group(required=True)
     which.add_argument('--reading', help='text to convert')
     which.add_argument('--keys', help='keys that are typed one by one')
+    item = command('sentence-sets', _sentence_sets, 'cut the Tatoeba sentences the models never saw into a development and a hold-out set')
+    item.add_argument('--archive', type=Path, default=ROOT / 'build/data/raw/tatoeba-jpn-20261230.tsv.bz2')
+    item.add_argument('--output', type=Path, default=ROOT / 'build/quality/sentences', help='default: build/quality/sentences')
+    item = command('sentences', _sentences, 'convert whole sentences; exact spelling, approved variants and proposed ones apart')
+    item.add_argument('file', type=Path, help='such as build/quality/sentences/development.json')
+    item.add_argument('--variants', type=Path, default=ROOT / 'Data/orthographic-variants.tsv')
+    item.add_argument('--output', type=Path, help='also write the result here as JSON')
+    item.add_argument('--show', type=int, default=20, metavar='N', help='print at most N misses (default: 20)')
     item = command('explain', _explain, 'say where the spelling wanted for one made-up reading is lost; keeps nothing')
     item.add_argument('reading', help='text to convert')
     item.add_argument('surface', help='the spelling that is wanted')

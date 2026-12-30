@@ -1,0 +1,65 @@
+id	written	variant	guard	basis	status
+variant-001	下さい	ください	any	公用文作成の考え方（文化庁 2022）：補助動詞・形式名詞などはかな書き。漢字で書いても誤りではない	proposed
+variant-002	て来た	てきた	any	公用文作成の考え方（文化庁 2022）：補助動詞・形式名詞などはかな書き。漢字で書いても誤りではない	proposed
+variant-003	て来て	てきて	any	公用文作成の考え方（文化庁 2022）：補助動詞・形式名詞などはかな書き。漢字で書いても誤りではない	proposed
+variant-004	て来る	てくる	any	公用文作成の考え方（文化庁 2022）：補助動詞・形式名詞などはかな書き。漢字で書いても誤りではない	proposed
+variant-005	事	こと	not-after-kanji	公用文作成の考え方（文化庁 2022）：補助動詞・形式名詞などはかな書き。漢字で書いても誤りではない	proposed
+variant-006	物	もの	not-after-kanji	公用文作成の考え方（文化庁 2022）：補助動詞・形式名詞などはかな書き。漢字で書いても誤りではない	proposed
+variant-007	所	ところ	not-after-kanji	公用文作成の考え方（文化庁 2022）：補助動詞・形式名詞などはかな書き。漢字で書いても誤りではない	proposed
+variant-008	方がいい	ほうがいい	any	公用文作成の考え方（文化庁 2022）：補助動詞・形式名詞などはかな書き。漢字で書いても誤りではない	proposed
+variant-009	欲しい	ほしい	not-after-kanji	公用文作成の考え方（文化庁 2022）：補助動詞・形式名詞などはかな書き。漢字で書いても誤りではない	proposed
+variant-010	頃	ごろ	any	公用文作成の考え方（文化庁 2022）：補助動詞・形式名詞などはかな書き。漢字で書いても誤りではない	proposed
+variant-011	居ました	いました	any	公用文作成の考え方（文化庁 2022）：補助動詞・形式名詞などはかな書き。漢字で書いても誤りではない	proposed
+variant-012	良かった	よかった	not-after-kanji	公用文作成の考え方（文化庁 2022）：補助動詞・形式名詞などはかな書き。漢字で書いても誤りではない	proposed
+variant-013	良くなる	よくなる	not-after-kanji	公用文作成の考え方（文化庁 2022）：補助動詞・形式名詞などはかな書き。漢字で書いても誤りではない	proposed
+variant-014	他に	ほかに	not-after-kanji	公用文作成の考え方（文化庁 2022）：補助動詞・形式名詞などはかな書き。漢字で書いても誤りではない	proposed
+variant-015	分かりません	わかりません	not-after-kanji	常用漢字表にある書き方とかな書きの両方が一般に使われる	proposed
+variant-016	分からない	わからない	not-after-kanji	常用漢字表にある書き方とかな書きの両方が一般に使われる	proposed
+variant-017	分かる	わかる	not-after-kanji	常用漢字表にある書き方とかな書きの両方が一般に使われる	proposed
+variant-018	分かった	わかった	not-after-kanji	常用漢字表にある書き方とかな書きの両方が一般に使われる	proposed
+variant-019	面白	おもしろ	not-after-kanji	常用漢字表にある書き方とかな書きの両方が一般に使われる	proposed
+variant-020	難しい	むずかしい	not-after-kanji	常用漢字表にある書き方とかな書きの両方が一般に使われる	proposed
+variant-021	嬉しい	うれしい	not-after-kanji	常用漢字表にない字、または動植物名など：かなでもカタカナでも書かれる	proposed
+variant-022	嬉し	うれし	not-after-kanji	常用漢字表にない字、または動植物名など：かなでもカタカナでも書かれる	proposed
+variant-023	段々	だんだん	any	常用漢字表にある書き方とかな書きの両方が一般に使われる	proposed
+variant-024	時々	ときどき	any	常用漢字表にある書き方とかな書きの両方が一般に使われる	proposed
+variant-025	何でも	なんでも	any	常用漢字表にある書き方とかな書きの両方が一般に使われる	proposed
+variant-026	何ですか	なんですか	any	常用漢字表にある書き方とかな書きの両方が一般に使われる	proposed
+variant-027	余り	あまり	not-after-kanji	常用漢字表にある書き方とかな書きの両方が一般に使われる	proposed
+variant-028	幾ら	いくら	not-after-kanji	常用漢字表にある書き方とかな書きの両方が一般に使われる	proposed
+variant-029	私	わたし	not-after-kanji	常用漢字表にある書き方とかな書きの両方が一般に使われる	proposed
+variant-030	僕	ぼく	not-after-kanji	常用漢字表にある書き方とかな書きの両方が一般に使われる	proposed
+variant-031	無駄	むだ	any	常用漢字表にある書き方とかな書きの両方が一般に使われる	proposed
+variant-032	暇	ひま	any	常用漢字表にある書き方とかな書きの両方が一般に使われる	proposed
+variant-033	片付け	片づけ	any	送り仮名の付け方（内閣告示）：許容として送り仮名を省く・付ける書き方の両方が認められる	proposed
+variant-034	気付	気づ	any	送り仮名の付け方（内閣告示）：許容として送り仮名を省く・付ける書き方の両方が認められる	proposed
+variant-035	噛み付	噛みつ	any	送り仮名の付け方（内閣告示）：許容として送り仮名を省く・付ける書き方の両方が認められる	proposed
+variant-036	取引	取り引き	any	送り仮名の付け方（内閣告示）：許容として送り仮名を省く・付ける書き方の両方が認められる	proposed
+variant-037	夜更かし	夜ふかし	any	送り仮名の付け方（内閣告示）：許容として送り仮名を省く・付ける書き方の両方が認められる	proposed
+variant-038	私達	私たち	any	公用文作成の考え方（文化庁 2022）：接尾語「たち」はかな書き。「達」も一般に使われる	proposed
+variant-039	彼女達	彼女たち	any	公用文作成の考え方（文化庁 2022）：接尾語「たち」はかな書き。「達」も一般に使われる	proposed
+variant-040	子供達	子供たち	any	公用文作成の考え方（文化庁 2022）：接尾語「たち」はかな書き。「達」も一般に使われる	proposed
+variant-041	僕達	僕たち	any	公用文作成の考え方（文化庁 2022）：接尾語「たち」はかな書き。「達」も一般に使われる	proposed
+variant-042	1人	一人	any	公用文作成の考え方（文化庁 2022）：横書きでは算用数字。漢数字も慣用として使われる	proposed
+variant-043	1個	一個	any	公用文作成の考え方（文化庁 2022）：横書きでは算用数字。漢数字も慣用として使われる	proposed
+variant-044	2つ	二つ	any	公用文作成の考え方（文化庁 2022）：横書きでは算用数字。漢数字も慣用として使われる	proposed
+variant-045	7歳	七歳	any	公用文作成の考え方（文化庁 2022）：横書きでは算用数字。漢数字も慣用として使われる	proposed
+variant-046	2時	二時	any	公用文作成の考え方（文化庁 2022）：横書きでは算用数字。漢数字も慣用として使われる	proposed
+variant-047	1時間	一時間	any	公用文作成の考え方（文化庁 2022）：横書きでは算用数字。漢数字も慣用として使われる	proposed
+variant-048	喧嘩	ケンカ	any	常用漢字表にない字、または動植物名など：かなでもカタカナでも書かれる	proposed
+variant-049	椅子	イス	any	常用漢字表にない字、または動植物名など：かなでもカタカナでも書かれる	proposed
+variant-050	鞄	かばん	any	常用漢字表にない字、または動植物名など：かなでもカタカナでも書かれる	proposed
+variant-051	鞄	カバン	any	常用漢字表にない字、または動植物名など：かなでもカタカナでも書かれる	proposed
+variant-052	かばん	カバン	any	常用漢字表にない字、または動植物名など：かなでもカタカナでも書かれる	proposed
+variant-053	蝋燭	ろうそく	any	常用漢字表にない字、または動植物名など：かなでもカタカナでも書かれる	proposed
+variant-054	癇癪	カンシャク	any	常用漢字表にない字、または動植物名など：かなでもカタカナでも書かれる	proposed
+variant-055	煙草	タバコ	any	常用漢字表にない字、または動植物名など：かなでもカタカナでも書かれる	proposed
+variant-056	猫	ネコ	not-after-kanji	常用漢字表にない字、または動植物名など：かなでもカタカナでも書かれる	proposed
+variant-057	りんご	リンゴ	any	常用漢字表にない字、または動植物名など：かなでもカタカナでも書かれる	proposed
+variant-058	蛇	ヘビ	not-after-kanji	常用漢字表にない字、または動植物名など：かなでもカタカナでも書かれる	proposed
+variant-059	怪我	ケガ	any	常用漢字表にない字、または動植物名など：かなでもカタカナでも書かれる	proposed
+variant-060	挨拶	あいさつ	any	常用漢字表にある書き方とかな書きの両方が一般に使われる	proposed
+variant-061	馬鹿	ばか	any	常用漢字表にない字、または動植物名など：かなでもカタカナでも書かれる	proposed
+variant-062	ばか	バカ	any	常用漢字表にない字、または動植物名など：かなでもカタカナでも書かれる	proposed
+variant-063	くそっ	クソッ	any	常用漢字表にない字、または動植物名など：かなでもカタカナでも書かれる	proposed
+variant-064	ほんと	ホント	any	常用漢字表にない字、または動植物名など：かなでもカタカナでも書かれる	proposed
