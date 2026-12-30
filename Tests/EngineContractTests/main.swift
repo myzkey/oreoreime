@@ -67,6 +67,16 @@ if CommandLine.arguments.contains("--engine-worker") {
         let after = try await engine.candidates(reading: first.reading, limit: 30)
         checks.append(EngineCheck(id: "ENG11", passed: sentence.first == "このけんはにほんごでかいた" && several.prefix(2) == ["かた", "ほう"] && after == restarted,
             detail: "Written text gives its readings, and conversion goes on as before", milliseconds: milliseconds(start)))
+        // 20に must not become 202, wherever it stands.
+        start = ContinuousClock.now
+        var changed: [String] = []
+        for (typed, meant) in [("20に", "20に"), ("ばーじょん2に", "バージョン2に"), ("11がつ4にち", "11月4日"), ("20にん", "20人"), ("5まん", "5万"), ("だい2しはんき", "第2四半期"), ("3てん5", "3.5")] {
+            let found = try await engine.candidates(reading: typed, limit: 100).map(\.key.surface)
+            let numbers = typed.split { !$0.isASCII || !$0.isNumber }
+            let grown = found.contains { surface in !zip(surface.split { !$0.isASCII || !$0.isNumber }, numbers).allSatisfy(==) }
+            if found.first != meant || grown { changed.append(typed) }
+        }
+        checks.append(EngineCheck(id: "ENG14", passed: changed.isEmpty, detail: changed.isEmpty ? "Typed numbers stay as they are" : "Numbers changed: \(changed.joined(separator: ", "))", milliseconds: milliseconds(start)))
         // What is compared at most, for the longest reading that is looked at.
         struct NoRules: PolicySnapshotReading { func snapshot() async throws -> PolicySnapshot { PolicySnapshot() } }
         let service = ConversionService(engine: engine, store: NoRules())
