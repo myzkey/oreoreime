@@ -22,6 +22,8 @@ xcuserdata/
 /Data/generated/
 /Data/models/
 *.safetensors
+# A tiny model of random weights for the Rust inference tests (30 KB).
+!/Tests/Fixtures/inference/tiny/best.safetensors
 *.gguf
 *.parquet
 *.arrow
