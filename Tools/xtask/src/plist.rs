@@ -21,9 +21,7 @@ pub fn read(file: &Path) -> Result<Value> {
 /// One value, named by its keys with dots between. The rest of the list may hold
 /// what JSON does not have.
 pub fn value(list: &str, key: &str) -> Result<Value> {
-    let mut command = plutil();
-    command.args(["-extract", key, "json", "-o", "-", "--", "-"]);
-    Ok(serde_json::from_str(&files::answer(&mut command, list)?)?)
+    Ok(serde_json::from_str(&extract(list, &[key, "json"])?)?)
 }
 
 /// An error unless this is a property list.
@@ -33,7 +31,20 @@ pub fn check(list: &str) -> Result<()> {
 
 /// Like `value`, as text: `true` for a yes. For what JSON has only inside of lists.
 pub fn raw(list: &str, key: &str) -> Result<String> {
+    extract(list, &[key, "raw", "-n"])
+}
+
+/// `-extract` of macOS 15 does not read standard input, as `-lint` does, so the
+/// list goes to a file that only this user can read and that goes afterwards.
+fn extract(list: &str, how: &[&str]) -> Result<String> {
+    let directory = files::Temporary::new()?;
+    let file = directory.root().join("list.plist");
+    files::write(&file, list)?;
     let mut command = plutil();
-    command.args(["-extract", key, "raw", "-n", "-o", "-", "--", "-"]);
-    files::answer(&mut command, list)
+    command
+        .arg("-extract")
+        .args(how)
+        .args(["-o", "-", "--"])
+        .arg(&file);
+    files::output(&mut command)
 }
