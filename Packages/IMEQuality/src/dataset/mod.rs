@@ -9,6 +9,7 @@ mod plan;
 mod reading;
 mod sources;
 mod text;
+mod trained;
 mod wiki;
 
 use crate::{
@@ -44,9 +45,11 @@ dataset move   --sha256 HASH --reason WHY            make a spent set one for de
   --data DIR        what stands for build/ (default: build)
   --output DIR      the folder of the sets (default: quality/datasets in --data)
   --dictionary DIR  UniDic (default: data/engine/orthography in --data)
-  --count N         how many to show (sample; default: 100)";
+  --count N         how many to show (sample; default: 100)
+  --draw NAME       another name draws another sample";
 
-const FLAGS: [&str; 11] = [
+const FLAGS: [&str; 12] = [
+    "draw",
     "corpora",
     "data",
     "output",
@@ -81,7 +84,7 @@ impl Call {
         }
     }
 
-    fn problems(&self) -> Result<Vec<String>> {
+    fn checked(&self) -> Result<check::Found> {
         check::run(
             &self.places(PathBuf::new()),
             &mut self.reader()?,
@@ -133,7 +136,8 @@ pub fn run(words: &[String]) -> Result<bool> {
             println!("{}", summary(&made));
         }
         "check" => {
-            let problems = call.problems()?;
+            let check::Found { problems, notes } = call.checked()?;
+            notes.iter().for_each(|note| println!("{note}"));
             problems.iter().for_each(|problem| println!("{problem}"));
             if problems.is_empty() {
                 println!("the sets are apart from each other and from all that existed");
@@ -241,6 +245,16 @@ fn summary(manifest: &Value) -> String {
                 list(&part["written_by"]),
                 list(&part["sources"])
             ));
+            // Meeting talk and mail that a model wrote are not the same thing.
+            for (writer, own) in part["by_writer"].as_object().into_iter().flatten() {
+                if category == "business" {
+                    lines.push(format!(
+                        "    written by {writer:7} {:6} inputs {:6} families",
+                        count(&own["inputs"]),
+                        count(&own["families"])
+                    ));
+                }
+            }
         }
     }
     for source in manifest["sources"].as_array().into_iter().flatten() {
@@ -268,7 +282,8 @@ fn sample(call: &Call) -> Result<String> {
         .map_or("", |(_, file)| file);
     let mut items: Vec<Item> = json::read(&call.output.join(file))?;
     items.retain(|item| item.source == source && item.from.is_none());
-    Order::new(136, build::VERSION).sort("sample", &mut items, |item| &item.id);
+    let draw = call.arguments.get("draw").unwrap_or("sample");
+    Order::new(136, build::VERSION).sort(draw, &mut items, |item| &item.id);
     items.truncate(call.arguments.number("count", 100)?);
     let lines = items
         .iter()
@@ -277,12 +292,15 @@ fn sample(call: &Call) -> Result<String> {
 }
 
 fn record(call: &Call) -> Result<()> {
-    let problems = call.problems()?;
+    let problems = call.checked()?.problems;
     if !problems.is_empty() {
         return refused(format!("not recorded: {}", problems.join("; ")));
     }
     let manifest = call.manifest()?;
     let mut ledger = Ledger::read(&call.root)?;
+    for (_, file) in SETS {
+        ledger.replace_unused(&format!("datasets/{file}"));
+    }
     for (role, file) in SETS {
         let about = &manifest["sets"][role];
         let bytes = paths::read(&call.output.join(file))?;

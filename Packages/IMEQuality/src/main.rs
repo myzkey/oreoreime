@@ -5,6 +5,7 @@ mod dataset;
 mod error;
 mod json;
 mod order;
+mod parquet;
 mod paths;
 mod today;
 

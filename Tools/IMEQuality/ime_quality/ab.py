@@ -39,11 +39,10 @@ from . import conditions as terms
 from .conditions import CHANGES, CONTRACTS, ENGINES, METRICS, adoption
 from .errors import RefusedData
 from .evaluate import DEEP, PAGE, SHOWN, percentile
-from .paths import ROOT, read_limited
+from .paths import LEDGER, ROOT, read_limited
 from .probe import ENGINE, Probe
 
 SENTENCES = ROOT / 'build/quality/sentences'
-LEDGER = ROOT / 'Data/quality/dataset-uses.json'
 PAIRS_FORMAT = 'oreoreime-ab-pages-1'
 _PREFIX = 'OREOREIME:'
 

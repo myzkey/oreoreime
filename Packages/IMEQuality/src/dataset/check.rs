@@ -6,8 +6,8 @@ use super::{
     overlap::{self, Marks},
     plan::{self, CATEGORIES},
     reading::{self, Reader},
-    sources::Record,
-    text,
+    sources::{self, Record},
+    text, trained,
 };
 use crate::{
     error::{refused, Result},
@@ -17,7 +17,24 @@ use oreoreime_core::sha256;
 use serde_json::Value;
 use std::{collections::HashSet, path::Path};
 
-pub fn run(places: &Places, reader: &mut Reader, folder: &Path) -> Result<Vec<String>> {
+/// What must not be, and what is only good to know.
+pub struct Found {
+    pub problems: Vec<String>,
+    pub notes: Vec<String>,
+}
+
+/// Text of the project that is in the sets, and that something is learned from.
+fn own_in_training(own: &[Marks], pool: &[(Marks, String)]) -> usize {
+    let sentences: HashSet<&str> = own.iter().map(|m| m.sentence.as_str()).collect();
+    let readings: HashSet<&str> = own.iter().map(|m| m.reading.as_str()).collect();
+    pool.iter()
+        .filter(|(marks, _)| {
+            sentences.contains(marks.sentence.as_str()) || readings.contains(marks.reading.as_str())
+        })
+        .count()
+}
+
+pub fn run(places: &Places, reader: &mut Reader, folder: &Path) -> Result<Found> {
     let manifest: Value = json::read(&folder.join(MANIFEST))?;
     if manifest["format"] != build::FORMAT {
         return refused("a manifest of another version");
@@ -35,7 +52,16 @@ pub fn run(places: &Places, reader: &mut Reader, folder: &Path) -> Result<Vec<St
     let mut compared: Vec<Vec<(Marks, String)>> = Vec::new();
     // First what existed before.
     let mut before = Vec::new();
+    let all = plan::sources(&places.root)?;
+    let mut own = Vec::new();
+    for source in all.sources.iter().filter(|source| source.own) {
+        for record in sources::read(source, &places.root, &places.corpora)? {
+            let reading = record.reading.as_deref().unwrap_or_default();
+            own.push(build::marks_of(reading, &record.text, reader)?);
+        }
+    }
     for set in &plan.existing {
+        let first = before.len();
         let path = set.path(&places.root, &places.data);
         for (reading, surface) in build::existing(set, &path)? {
             before.push((
@@ -43,8 +69,16 @@ pub fn run(places: &Places, reader: &mut Reader, folder: &Path) -> Result<Vec<St
                 format!("existing/{}", set.name),
             ));
         }
+        let taught = own_in_training(&own, &before[first..]);
+        if set.trains() && taught > 0 {
+            problems.push(format!(
+                "{}: {taught} sentences that were written for the sets are in this training data",
+                set.name
+            ));
+        }
     }
     compared.push(before);
+    let mut finished: Vec<(&str, Vec<Item>)> = Vec::new();
     for (set, file) in SETS {
         let bytes = paths::read(&folder.join(file))?;
         if manifest["sets"][set]["sha256"] != sha256::hex(&bytes) {
@@ -63,7 +97,38 @@ pub fn run(places: &Places, reader: &mut Reader, folder: &Path) -> Result<Vec<St
                     })
                     .collect::<Result<_>>()?,
             );
+            finished.push((set, items));
         }
+    }
+    let words: HashSet<&str> = all
+        .sources
+        .iter()
+        .filter(|source| sources::is_dictionary(source))
+        .map(|source| source.id.as_str())
+        .collect();
+    let sentences: Vec<(&str, Vec<&Item>)> = finished
+        .iter()
+        .map(|(set, items)| {
+            let whole = items
+                .iter()
+                .filter(|i| i.from.is_none() && !words.contains(i.source.as_str()));
+            (*set, whole.collect())
+        })
+        .collect();
+    let mut notes = Vec::new();
+    for (set, same, near) in trained::shared(
+        &plan.trained_on,
+        &places.root,
+        &places.data,
+        plan.near,
+        &sentences,
+    )? {
+        if same > 0 {
+            problems.push(format!("{set}: {same} inputs are in the training text"));
+        }
+        notes.push(format!(
+            "{set}: {near} inputs are nearly the same as a sentence of the training text"
+        ));
     }
     let shared = overlap::shared_between(plan.near, &compared);
     let mut shared: Vec<_> = shared.into_iter().collect();
@@ -73,7 +138,7 @@ pub fn run(places: &Places, reader: &mut Reader, folder: &Path) -> Result<Vec<St
             .iter()
             .map(|(kind, count)| format!("{count} inputs share a {kind} with another set")),
     );
-    Ok(problems)
+    Ok(Found { problems, notes })
 }
 
 /// How often the dictionary reads a sentence otherwise than people wrote it down, in
@@ -152,6 +217,17 @@ fn alone(set: &str, items: &[Item]) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn own_sentences_in_training_data_are_noticed() {
+        let marks = |sentence: &str, reading: &str| overlap::marks(sentence, reading, &[]);
+        let own = [marks("書類を送ります", "しよるいをおくります")];
+        let pool = |sentence, reading| [(marks(sentence, reading), String::new())];
+        assert_eq!(own_in_training(&own, &pool("雨が降る", "あめがふる")), 0);
+        assert_eq!(own_in_training(&own, &pool("書類を送ります", "")), 1);
+        let kana = pool("しょるいを送ります", "しよるいをおくります");
+        assert_eq!(own_in_training(&own, &kana), 1);
+    }
 
     #[test]
     fn a_damaged_set_is_noticed() {

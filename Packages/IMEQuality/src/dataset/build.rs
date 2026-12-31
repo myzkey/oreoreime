@@ -6,7 +6,7 @@ use super::{
     plan::{self, Existing, Plan, Source, Zone},
     reading::Reader,
     sources::{self, Record},
-    text,
+    text, trained,
 };
 use crate::{
     error::{refused, Error, Result},
@@ -23,7 +23,7 @@ use std::{
 };
 
 /// Changes whenever the same files and plan would give other sets.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 pub const FORMAT: &str = "oreoreime-datasets-1";
 /// The sets that are written, in the order in which they are compared.
 pub const SETS: [(&str, &str); 6] = [
@@ -445,8 +445,19 @@ pub fn describe(items: &[Item], file: &str, bytes: &[u8]) -> Value {
         .iter()
         .map(|(category, items)| {
             let families: HashSet<_> = items.iter().map(|item| &item.family).collect();
+            let writers: BTreeMap<&str, Value> = counts(items, |i| Some(&i.written_by))
+                .into_iter()
+                .map(|(writer, inputs)| {
+                    let own = items.iter().filter(|item| item.written_by == writer);
+                    let families: HashSet<_> = own.map(|item| &item.family).collect();
+                    (
+                        writer,
+                        json!({ "inputs": inputs, "families": families.len() }),
+                    )
+                })
+                .collect();
             let value = json!({
-                "inputs": items.len(), "families": families.len(),
+                "inputs": items.len(), "families": families.len(), "by_writer": writers,
                 "sources": counts(items, |i| Some(&i.source)),
                 "written_by": counts(items, |i| Some(&i.written_by)),
                 "reading_by": counts(items, |i| Some(&i.reading_by)),
@@ -516,6 +527,30 @@ pub fn run(
         &mut tallies,
         say,
     )?;
+
+    say("comparing with the text of the language models");
+    // A word is not new because it is not in Wikipedia: only sentences are compared.
+    let sentences: HashSet<&str> = groups
+        .iter()
+        .filter(|g| !sources::is_dictionary(g.source))
+        .flat_map(|g| g.candidates.iter().map(|c| c.item.surface.as_str()))
+        .collect();
+    let trained = trained::known(&plan.trained_on, &places.root, &places.data, &sentences)?;
+    let mut groups = groups;
+    for group in groups
+        .iter_mut()
+        .filter(|g| !sources::is_dictionary(g.source))
+    {
+        let before = group.candidates.len();
+        group
+            .candidates
+            .retain(|c| !trained.contains(&c.item.surface));
+        let left_out = before - group.candidates.len();
+        if left_out > 0 {
+            let tally = tallies.entry(group.source.id.clone()).or_default();
+            *tally.left_out.entry("in-training-text").or_default() += left_out;
+        }
+    }
 
     say("joining families");
     let marks = groups
@@ -617,7 +652,7 @@ pub fn run(
         "format": FORMAT, "version": VERSION, "seed": plan.seed, "plan_version": plan.version, "sources_version": all.version,
         "plan_sha256": file(plan::PLAN)?, "sources_sha256": file(plan::SOURCES)?,
         "use": "For evaluation only. Nothing here may be trained with.",
-        "sets": sets, "existing": described, "sources": from,
+        "sets": sets, "existing": described, "trained_on": plan.trained_on, "sources": from,
     });
     paths::write(
         &places.root,

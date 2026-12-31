@@ -88,6 +88,13 @@ impl Ledger {
             .any(|one| one.sha256 == sha256 && one.status == "finished")
     }
 
+    /// Forgets a set that was made again before anybody used it.
+    pub fn replace_unused(&mut self, name: &str) {
+        let uses = &self.uses;
+        self.sets
+            .retain(|hash, set| set.name != name || uses.iter().any(|one| one.sha256 == *hash));
+    }
+
     pub fn add(&mut self, sha256: String, set: Set) -> Result<()> {
         match self.sets.get(&sha256) {
             Some(known) if known.role == set.role || known.moved.is_some() => Ok(()),
@@ -236,6 +243,19 @@ mod tests {
         found.move_to_development("a", "spent").unwrap();
         assert!(found.move_to_development("a", "again").is_err());
         found.open("a", "c3", "tune", "test").unwrap();
+    }
+
+    #[test]
+    fn a_set_that_was_used_is_not_forgotten() {
+        let mut found = ledger("release");
+        found.open("a", "c", "decide", "test").unwrap();
+        found.replace_unused("x");
+        assert_eq!(found.sets.len(), 1);
+        let mut unused = ledger("release");
+        unused.replace_unused("y");
+        assert_eq!(unused.sets.len(), 1);
+        unused.replace_unused("x");
+        assert!(unused.sets.is_empty());
     }
 
     #[test]

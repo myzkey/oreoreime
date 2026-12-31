@@ -11,8 +11,8 @@ use super::reading::Word;
 use std::collections::{HashMap, HashSet};
 
 pub struct Marks {
-    sentence: String,
-    reading: String,
+    pub sentence: String,
+    pub reading: String,
     /// The words and the pattern, as names of a family.
     links: Vec<String>,
     pieces: Vec<u64>,
@@ -130,6 +130,11 @@ impl Near {
     }
 
     fn known(&self, pieces: &[u64]) -> bool {
+        self.alike(pieces, &mut |_| true)
+    }
+
+    /// Gives the place of each that is alike enough, until `see` says it is enough.
+    fn alike(&self, pieces: &[u64], see: &mut dyn FnMut(usize) -> bool) -> bool {
         if pieces.is_empty() {
             return false;
         }
@@ -144,6 +149,7 @@ impl Near {
                 small as f64 >= self.least * large as f64
                     && seen.insert(at)
                     && alike(pieces, other) >= self.least
+                    && see(at as usize)
             })
     }
 
@@ -156,6 +162,43 @@ impl Near {
             self.places.entry(piece).or_default().push(at);
         }
         self.kept.push(pieces.to_vec());
+    }
+}
+
+/// Sentences to be compared with a text that is too large to be kept.
+pub struct Index {
+    near: Near,
+    /// Those that are long enough to be compared, by their place.
+    places: Vec<usize>,
+}
+
+impl Index {
+    pub fn new<'a>(least: f64, sentences: impl Iterator<Item = &'a str>) -> Self {
+        let all: Vec<Vec<u64>> = sentences.map(pieces).collect();
+        let mut near = Near {
+            least,
+            often: HashMap::new(),
+            places: HashMap::new(),
+            kept: Vec::new(),
+        };
+        for piece in all.iter().flatten() {
+            *near.often.entry(*piece).or_insert(0) += 1;
+        }
+        let mut places = Vec::new();
+        for (at, pieces) in all.iter().enumerate().filter(|(_, p)| !p.is_empty()) {
+            near.add(pieces);
+            places.push(at);
+        }
+        Self { near, places }
+    }
+
+    pub fn alike(&self, sentence: &str) -> Vec<usize> {
+        let mut found = Vec::new();
+        self.near.alike(&pieces(sentence), &mut |at| {
+            found.push(self.places[at]);
+            false
+        });
+        found
     }
 }
 
@@ -423,6 +466,14 @@ mod tests {
             assert_eq!(near.known(&one.pieces), slow, "{at}");
             near.add(&one.pieces);
         }
+    }
+
+    #[test]
+    fn a_long_text_is_compared_sentence_by_sentence() {
+        let kept = ["短い", "今日はとても良い天気です", "明日は雪が降るでしょう"];
+        let index = Index::new(0.6, kept.into_iter());
+        assert_eq!(index.alike("今日はとても良い天気でした"), [1]);
+        assert!(index.alike("短い").is_empty() && index.alike("昨日の試合は中止").is_empty());
     }
 
     #[test]

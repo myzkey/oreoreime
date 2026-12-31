@@ -127,6 +127,8 @@ pub struct Plan {
     /// Texts that were seen before the sets were made: never held out.
     pub looked_at: Vec<String>,
     pub existing: Vec<Existing>,
+    /// What the language models were trained with: no sentence of it may be in a set.
+    pub trained_on: Vec<Trained>,
     pub regression: Vec<String>,
     /// How many inputs of each category a set should have.
     pub wanted: BTreeMap<String, BTreeMap<String, usize>>,
@@ -148,10 +150,38 @@ pub struct Existing {
 
 impl Existing {
     pub fn path(&self, root: &Path, data: &Path) -> PathBuf {
-        match self.file.strip_prefix("build/") {
-            Some(rest) => data.join(rest),
-            None => root.join(&self.file),
-        }
+        below(&self.file, root, data)
+    }
+
+    /// Whether something is learned from it. Said by its role in the plan.
+    pub fn trains(&self) -> bool {
+        self.role.starts_with("training")
+    }
+}
+
+/// A pinned Parquet file, and the column that has the text.
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Trained {
+    pub name: String,
+    pub file: String,
+    pub sha256: String,
+    pub column: String,
+    pub role: String,
+    pub source: String,
+    pub license: String,
+}
+
+impl Trained {
+    pub fn path(&self, root: &Path, data: &Path) -> PathBuf {
+        below(&self.file, root, data)
+    }
+}
+
+fn below(file: &str, root: &Path, data: &Path) -> PathBuf {
+    match file.strip_prefix("build/") {
+        Some(rest) => data.join(rest),
+        None => root.join(file),
     }
 }
 
@@ -254,6 +284,15 @@ pub mod tests {
 
     fn root() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    #[test]
+    fn the_training_text_is_the_one_of_the_engine() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let lock: serde_json::Value = json::read(&root.join("Data/sources.lock.json")).unwrap();
+        let named = plan(&root).unwrap().trained_on;
+        assert_eq!(named.len(), 1);
+        assert_eq!(lock["text"]["sha256"], named[0].sha256.as_str());
     }
 
     #[test]

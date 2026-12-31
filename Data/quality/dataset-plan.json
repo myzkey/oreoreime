@@ -1,5 +1,5 @@
 {
- "version": 1,
+ "version": 2,
  "about": "How the evaluation sets are divided and drawn (#136). A change gives other sets: count up version, and never change it to make a result look better. The release needs what Data/quality/v2-adoption.json says: 15,762 inputs, 513 in each category.",
  "seed": 136,
  "near": 0.6,
@@ -229,6 +229,17 @@
    "role": "fixed cases of the repository",
    "source": "Anthy",
    "license": "Public domain"
+  }
+ ],
+ "trained_on": [
+  {
+   "name": "wikipedia-20231101-shard0",
+   "file": "build/data/raw/wikipedia-ja-20231101-shard0.parquet",
+   "sha256": "4751c14478e712fd637bd83c2cf3537b0e299ea5115e9a78ddededf42f34c29d",
+   "column": "text",
+   "role": "training: the character and word language models",
+   "source": "Japanese Wikipedia, Data/sources.lock.json",
+   "license": "CC BY-SA 3.0 / GFDL"
   }
  ],
  "regression": [
