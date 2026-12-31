@@ -174,7 +174,7 @@ build/data/wiki-tools/bin/python Tools/IMEQuality/ime-quality fresh-sentences \
   --name fresh-holdout-2 --longest 256 --count 100000
 ```
 
-`sentences`は、各文を読みのまま一度に入力し、変換で出た候補を3通りに数えます。Top1、Recall@8、Recall@100です。
+`sentences`は、各文を読みのまま一度に入力し、変換で出た候補を3通りに数えます。Top1、Recall@8、Recall@100です。アプリが見せるのは30件ほどなので（上の`limit`）、ここでのRecall@100は、見せた一覧のどこかに正解があった数です。
 
 | 数え方 | 正解とするもの |
 |---|---|
