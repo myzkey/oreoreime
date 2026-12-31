@@ -6,7 +6,7 @@ cd "${0:A:h:h}"
 mkdir -p build/qa
 task_build=()
 case "${1:-}" in
-  '') python3 Scripts/check-architecture.py ;;
+  '') cargo run --quiet --locked --manifest-path Tools/xtask/Cargo.toml -- check-architecture ;;
   # Scripts/test.sh has just built the tests and checked the architecture.
   --built) task_build=(--skip-build) ;;
   *) print -u2 'Usage: Scripts/test-security.sh [--built]'; exit 2 ;;

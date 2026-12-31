@@ -1,12 +1,13 @@
 # 依存するものの管理
 
-OreoreIMEが外から取り入れているものと、その確かめ方です。確認は`Scripts/supply-chain.py`にまとめています。
+OreoreIMEが外から取り入れているものと、その確かめ方です。確認は`cargo xtask supply-chain`にまとめています。`cargo xtask`は開発用のRustのコマンド（`Tools/xtask`）で、リポジトリの一番上で実行します。アプリには入りません。ほかにできることは`cargo xtask help`で分かります。
 
 ## 何を、どこで固定しているか
 
 | もの | 固定している場所 | 内容 |
 | --- | --- | --- |
 | Rustのライブラリ | `Packages/CorpusIME/Cargo.lock` | バージョンとSHA-256 |
+| 開発用のコマンドのRustのライブラリ | `Tools/xtask/Cargo.lock` | 同じ。アプリに入らないので、SBOMには載せません |
 | Sparkle | `Package.resolved` | コミット。配布ファイルのハッシュは、そのコミットの`Package.swift`にあります |
 | Pythonのライブラリ | `Packages/CorpusIME/Python/requirements.txt` | バージョンとSHA-256（Apple silicon・Python 3.14） |
 | 元データ | `Data/sources.lock.json` | URL、版、SHA-256、ライセンス、用途 |
@@ -24,12 +25,13 @@ build/data/wiki-tools/bin/pip install --require-hashes --only-binary :all: -r Pa
 
 | コマンド | 確かめること | 実行されるとき |
 | --- | --- | --- |
-| `supply-chain.py check` | 上の表の固定に漏れがないこと、CIの権限 | `Scripts/test.sh`、アプリのビルド、CI |
-| `supply-chain.py audit` | 固定した版に既知の脆弱性がないこと | 毎週月曜と、依存するものを変えるPull Request |
-| `supply-chain.py assets` | 手元の辞書とモデルが、記録と同じこと | アプリのビルド |
+| `cargo xtask supply-chain check` | 上の表の固定に漏れがないこと、Rustのライブラリのライセンスが揃っていること、CIの権限 | `Scripts/test.sh`、アプリのビルド、CI |
+| `cargo xtask supply-chain audit` | 固定した版に既知の脆弱性がないこと | 毎週月曜と、依存するものを変えるPull Request |
+| `cargo xtask supply-chain assets` | 手元の辞書とモデルが、記録と同じこと | アプリのビルド |
 | `test-update-packaging.py` | 使い捨ての鍵で、更新の署名と改ざんの検出が働くこと | CI |
+| `cargo xtask check-python-files` | Pythonのファイルが増えていないこと | `Scripts/test.sh`、CI |
 
-`audit`は[OSV](https://osv.dev)に、公開されているパッケージの名前とバージョンだけを送ります。辞書とモデルが記録と違うとき、手元用のビルドは知らせて続け、`RELEASE_BUILD=1`のビルドは止まります。辞書やモデルを作り直したときは、変換の品質を確かめてから`supply-chain.py assets --record`で記録します。
+`audit`は[OSV](https://osv.dev)に、公開されているパッケージの名前とバージョンだけを送ります。辞書とモデルが記録と違うとき、手元用のビルドは知らせて続け、`RELEASE_BUILD=1`のビルドは止まります。辞書やモデルを作り直したときは、変換の品質を確かめてから`cargo xtask supply-chain assets --record`で記録します。
 
 アプリの`Contents/Resources/SBOM.cdx.json`には、依存するもの、データ、モデル、ビルドに使ったコミットとコンパイラの一覧がCycloneDX形式で入ります。
 
@@ -47,14 +49,14 @@ build/data/wiki-tools/bin/pip install --require-hashes --only-binary :all: -r Pa
 
 Dependabotが毎月、更新のPull Requestを作ります。取り込む前に次を確かめます。
 
-1. 変更点とライセンス。Rustは`Scripts/collect-rust-licenses.py`でライセンスの一覧も作り直します。
+1. 変更点とライセンス。Rustは、`Licenses/rust`を消してから`cargo xtask collect-rust-licenses`でライセンスの一覧も作り直します。開発用のコマンドの分は、`Tools/xtask/Licenses`を消してから`--crate xtask`を付けて実行します。作り直すまで`check`は失敗します。
 2. `Scripts/test.sh`。Pythonのライブラリを上げるときは、`--engine`で変換の品質と速さも調べます。
 
 ## 配布版を作るとき
 
 配布用のCIはまだありません。配布版は、鍵を持つMacで作ります。
 
-1. `supply-chain.py audit`が通ることを確かめます。
+1. `cargo xtask supply-chain audit`が通ることを確かめます。
 2. `RELEASE_BUILD=1`とDeveloper IDの`SIGNING_IDENTITY`を指定して`Scripts/build.sh`を実行します。Hardened Runtimeとタイムスタンプが付きます。
 3. Appleの公証を受け、`codesign --verify --strict --deep`と`spctl --assess`で確かめます。
 4. 更新のファイルとフィードにSparkleの鍵で署名します。アプリは、署名のない更新とHTTPS以外のフィードを受け付けません。

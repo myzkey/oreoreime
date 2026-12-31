@@ -11,15 +11,21 @@ for task_arg in "$@"; do
   esac
 done
 mkdir -p build/qa
-python3 Scripts/check-architecture.py
-python3 Scripts/generate-default-exclusions.py --check
-python3 Scripts/supply-chain.py check
+cargo build --quiet --locked --manifest-path Tools/xtask/Cargo.toml
+task_xtask=Tools/xtask/target/debug/xtask
+$task_xtask check-architecture
+$task_xtask check-python-files
+$task_xtask generate-default-exclusions --check
+$task_xtask supply-chain check
 Tools/IMEQuality/ime-quality validate --repository
 python3 -m unittest discover -s Tests/CorpusToolsTests
 python3 -m unittest discover -s Tests/NeuralToolsTests
 cargo fmt --manifest-path Packages/CorpusIME/Cargo.toml --check
 cargo clippy --locked --manifest-path Packages/CorpusIME/Cargo.toml --all-targets -- -D warnings
 cargo test --locked --manifest-path Packages/CorpusIME/Cargo.toml
+cargo fmt --manifest-path Tools/xtask/Cargo.toml --check
+cargo clippy --locked --manifest-path Tools/xtask/Cargo.toml --all-targets -- -D warnings
+cargo test --locked --manifest-path Tools/xtask/Cargo.toml
 # CorpusIME v1 against v2 on made-up readings, judged by Data/quality/v2-adoption.json.
 # The large comparison with the real engine is by hand: Tools/IMEQuality/ime-quality ab
 cargo build --locked --manifest-path Packages/CorpusIME/Cargo.toml --bin oreoreime-corpus
@@ -29,14 +35,14 @@ swift test -c release 2>&1 | tee build/qa/core-tests.log
 # forth between the two builds the app anew each time.
 Scripts/test-security.sh --built
 swift run -c release EngineContractTests --benchmark --without-engine --output build/qa/benchmark-without-engine.json
-Scripts/compare-benchmarks.py build/qa/benchmark-without-engine.json --budgets Tests/Fixtures/performance-budgets.json --set ci
+$task_xtask compare-benchmarks build/qa/benchmark-without-engine.json --budgets Tests/Fixtures/performance-budgets.json --set ci
 # What the app makes of answers that the engine gave earlier. The engine itself is
 # measured by Scripts/test-quality.sh, where there is one.
 swift build -c release --product QualityProbe
 rm -f build/qa/quality-gate.html
 Tools/IMEQuality/ime-quality gate --output build/qa/quality-gate.html
 if $task_engine; then
-  : "${OREOREIME_ENGINE_CONFIG:?Run Scripts/configure-engine.py and set OREOREIME_ENGINE_CONFIG}"
+  : "${OREOREIME_ENGINE_CONFIG:?Run cargo xtask configure-engine and set OREOREIME_ENGINE_CONFIG}"
   swift run -c release EngineContractTests --corpus Tests/Fixtures/conversion-corpus.json --output build/qa/engine-contract-tests.json
   swift run -c release EngineContractTests --corpus Tests/Fixtures/symbol-corpus.json --output build/qa/symbol-contract-tests.json
   swift run -c release EngineContractTests --performance --output build/qa/performance-tests.json

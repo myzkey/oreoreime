@@ -35,7 +35,7 @@ v1とv2の違いは、エンジンのプロファイルの`"engine"`だけです
 ### 大きな比較（手動）
 
 ```sh
-python3 Scripts/configure-engine.py            # v1の構成。"engine"を書かない
+cargo xtask configure-engine                  # v1の構成。"engine"を書かない
 swift build -c release --product QualityProbe
 Tools/IMEQuality/ime-quality ab --labels build/quality/evaluation-labels/v1-conversion.tsv
 ```

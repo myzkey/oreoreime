@@ -401,7 +401,7 @@ def _engine_benchmark(runtime: Path, output: Path, budgets: dict[str, object]) -
                           stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
     if made.returncode or not output.is_file():
         return {'measured': False, 'detail': (made.stderr or '').strip().splitlines()[-1:] or ['failed']}
-    checked = subprocess.run([sys.executable, str(ROOT / 'Scripts/compare-benchmarks.py'), str(output), '--budgets', str(ROOT / budgets['budgets']), '--set', budgets['set']],
+    checked = subprocess.run(['cargo', 'run', '--quiet', '--locked', '--manifest-path', str(ROOT / 'Tools/xtask/Cargo.toml'), '--', 'compare-benchmarks', str(output), '--budgets', str(ROOT / budgets['budgets']), '--set', budgets['set']],
                              cwd=ROOT, capture_output=True, text=True)
     report = json.loads(output.read_text())
     scenarios = {s['id']: {key: s['milliseconds'][key] for key in ('p50', 'p95', 'max', 'samples') if key in s['milliseconds']} for s in report['scenarios']}

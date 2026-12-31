@@ -302,7 +302,7 @@ benchmark-v1のopen（576件）は、入力中・変換キーとも1位 / 8位�
 ## 再現のしかた
 
 ```sh
-python3 Scripts/configure-engine.py
+cargo xtask configure-engine
 P=build/data/wiki-tools/bin/python
 T=Packages/CorpusIME/Python/train_v2_ranking.py
 $P $T pools build/quality/sentences/development.json build/v2r/dev.json.gz
@@ -325,7 +325,7 @@ $P $T fit --train build/v2r/train.json.gz build/v2r/train-split.json.gz build/v2
 
 - `pools`と`fit`は、名前に`holdout`を含むファイルを受け付けません。`replay`も、確認用の文は`--final`を付けたときだけ測ります。
 - 候補の探索と特徴は合わせて15分ほど、`fit`は5つの形の交差検証と特徴の効き目を含めて20分ほどです（Apple M4 Pro）。乱数の種を固定しているので、同じデータからは同じ重みになります。モデルに記録した学習プログラムのハッシュは学習したときのもので、その後`replay`の数え方（入力中の一覧）を足しました。重みの計算は変わっていません。
-- 使うには、プロファイルに`"v2_ranking": {"model": "Data/v2-ranking.json", "budget_ms": 80}`と`"engine": "v2"`を足し、`Scripts/configure-engine.py`をやり直します。
+- 使うには、プロファイルに`"v2_ranking": {"model": "Data/v2-ranking.json", "budget_ms": 80}`と`"engine": "v2"`を足し、`cargo xtask configure-engine`をやり直します。
 - 文脈の効き目は`replay プロファイル 文の組 --split`で、文脈を渡した答えと渡さない答えを比べます。
 
 ## 確かめ方
