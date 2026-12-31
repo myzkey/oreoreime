@@ -2,6 +2,7 @@
 """Own Rust search and source-trained character-model ranking over JSON lines."""
 import argparse
 from collections import OrderedDict
+import copy
 import json
 import os
 from pathlib import Path
@@ -270,15 +271,20 @@ def main():
             return json.loads(requests.ask({'reading': reading, 'limit': limit, 'written': True, 'id': identity})[10:])
         started, stages = time.perf_counter(), {}
         key = normalized(reading)
-        context, cached = None, key
+        # Protected and private input: no context, and nothing kept, not even in the caches.
+        hidden = request.get('protected') is True or request.get('private') is True
+        context, cached, spelling = None, key, orthography
         if stage is not None:
             mode = request.get('mode', 'automatic')
             if mode not in ('automatic', 'manual', 'reconversion'):
                 raise ValueError('Invalid mode')
-            hidden = request.get('protected') is True or request.get('private') is True
-            # Protected and private input: no context, and nothing kept, not even in the cache.
             context = v2_ranking.usable_context(request.get('context'), hidden, hidden)
-            cached = None if hidden else stage.key(key, mode, context)
+            cached = stage.key(key, mode, context)
+        if hidden:
+            cached = None
+            if orthography is not None:
+                spelling = copy.copy(orthography)
+                spelling.cache = OrderedDict()
         # What the search found is not kept, so it is asked again.
         traced = {} if request.get('trace') is True else None
         if cached is not None and cached in cache and traced is None:
@@ -307,7 +313,7 @@ def main():
                 except Exception as error:  # the present ranking answers instead
                     fallback = 'error'
                     print(f'v2 ranking failed: {type(error).__name__}', file=sys.stderr, flush=True)
-            present = payload, costs, active, key, config, orthography, doubts
+            present = payload, costs, active, key, config, spelling, doubts
             if totals is None:
                 result, doubted, judged = arranged(*present)
             else:

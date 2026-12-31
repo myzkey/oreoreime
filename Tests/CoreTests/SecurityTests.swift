@@ -10,9 +10,20 @@ import Application
 /// one test for all of it: a new feature that keeps something is found here even if
 /// nobody thought of a test of its own. See docs/security.md.
 private let mark = "目印XQZ", reading = "めじるし", keys = "mejirushi"
+/// The marks that came with each kind of request.
+private actor Marks {
+    private(set) var candidates: [RequestPrivacy] = [], readings: [RequestPrivacy] = [], comparisons: [RequestPrivacy] = []
+    func candidates(_ mark: RequestPrivacy) { candidates.append(mark) }
+    func readings(_ mark: RequestPrivacy) { readings.append(mark) }
+    func comparisons(_ mark: RequestPrivacy) { comparisons.append(mark) }
+}
 private struct Engine: ConversionEngine {
-    func candidates(reading asked: String, limit: Int) throws -> [Candidate] {
-        try (asked == reading ? [mark, "別の" + mark] : [asked]).enumerated().map { Candidate(key: try CandidateKey(reading: asked, surface: $1), span: TextSpan(count: asked.count), engineRank: $0) }
+    let marks = Marks()
+    func readings(of text: String, limit: Int, privacy: RequestPrivacy) async -> [String] { await marks.readings(privacy); return [reading] }
+    func compare(_ readings: [String], privacy: RequestPrivacy) async -> [ReadingCost] { await marks.comparisons(privacy); return [] }
+    func candidates(reading asked: String, limit: Int, privacy: RequestPrivacy) async throws -> [Candidate] {
+        await marks.candidates(privacy)
+        return try (asked == reading ? [mark, "別の" + mark] : [asked]).enumerated().map { Candidate(key: try CandidateKey(reading: asked, surface: $1), span: TextSpan(count: asked.count), engineRank: $0) }
     }
 }
 @MainActor private final class Copied: ClipboardSource {
@@ -23,7 +34,7 @@ enum Shelter: CaseIterable, Sendable { case none, protected, privately, privateA
 
 @MainActor private final class Desk {
     let store: SQLiteStore, directory: URL, preferences: UserDefaults, name = "security-\(UUID().uuidString)"
-    let client = TestClient(), presenter = TestPresenter(), copied = Copied(), snippet = Snippet(name: "普通", command: "sig", text: "普通の文")
+    let client = TestClient(), presenter = TestPresenter(), copied = Copied(), engine = Engine(), snippet = Snippet(name: "普通", command: "sig", text: "普通の文")
     private(set) var clipboard: ClipboardModel!, session: InputSession!
     init(_ store: SQLiteStore, _ directory: URL, _ shelter: Shelter) {
         self.store = store; self.directory = directory; preferences = UserDefaults(suiteName: name)!
@@ -32,7 +43,7 @@ enum Shelter: CaseIterable, Sendable { case none, protected, privately, privateA
         if shelter == .privateApplication { preferences.set("bank", forKey: PrivateInput.applicationsKey) }
         clipboard = ClipboardModel(source: copied, preferences: preferences, isPrivate: { [unowned self] in client.secureInput || PrivateInput(preferences: preferences).applies(to: client.applicationIdentifier) })
         clipboard.setCollects(true)
-        session = InputSession(composer: RomanComposer(), engine: Engine(), store: store, presenter: presenter, liveConversion: { .always }, liveDelay: .milliseconds(1), correctsMistakes: { true },
+        session = InputSession(composer: RomanComposer(), engine: engine, store: store, presenter: presenter, liveConversion: { .always }, liveDelay: .milliseconds(1), correctsMistakes: { true },
                                snippets: { [snippet] in SnippetLibrary(keeping: [snippet]) }, privacy: { [unowned self] in PrivateInput(preferences: preferences) }, clipboard: clipboard,
                                snippetUses: SnippetUsePreference(preferences: preferences))
         session.activate(client)
@@ -78,6 +89,34 @@ enum Shelter: CaseIterable, Sendable { case none, protected, privately, privateA
             if shelter == .none { for place in ["backup", "snippet uses", "clipboard history"] { #expect(found.contains(place)) }; #expect(found.contains { $0.hasPrefix("file") }) }
             else { #expect(found.isEmpty, "\(found)") }
             #expect(desk.client.inserted.contains { $0.contains(mark) })
+        }
+    }
+    /// The engine keeps nothing of a request with a mark, so every one has to have it.
+    @Test(arguments: Shelter.allCases) func theEngineIsToldWhereItWasTyped(shelter: Shelter) async throws {
+        let mark = RequestPrivacy(isProtected: shelter == .protected, isPrivate: shelter == .privately || shelter == .privateApplication)
+        try await withTestStore { store, url in
+            let desk = Desk(store, url.deletingLastPathComponent(), shelter); defer { desk.close() }
+            await desk.work()
+            let marks = desk.engine.marks, found = await marks.candidates, compared = await marks.comparisons
+            #expect(!found.isEmpty && found.allSatisfy { $0 == mark })
+            // In a protected field nothing is compared, and no text is read.
+            #expect(compared.isEmpty == (shelter == .protected) && compared.allSatisfy { $0 == mark })
+            let document = DocumentClient(); document.applicationIdentifier = "bank"; document.secureInput = shelter == .protected
+            document.selection = NSRange(location: 0, length: 2); desk.session.activate(document)
+            _ = desk.session.handle(InputKey(15, modifiers: [.control, .shift]), client: document); await desk.session.waitForIdle()
+            #expect(await marks.readings == (shelter == .protected ? [] : [mark]))
+        }
+    }
+    @Test func onlyMarkedRequestsSaySo() throws {
+        for request in [try WorkerRequest.candidates(reading: "あ", limit: 9), try .readings(of: "亜", limit: 9), try .compare(["あ", "い"])] {
+            func fields(_ request: WorkerRequest) throws -> NSDictionary { try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(request)) as? NSDictionary) }
+            let plain = try fields(request); #expect(plain["protected"] == nil && plain["private"] == nil)
+            #expect(try fields(request.marked(.ordinary)) == plain)
+            for (isProtected, isPrivate) in [(true, false), (false, true), (true, true)] {
+                let expected = NSMutableDictionary(dictionary: plain)
+                if isProtected { expected["protected"] = true }; if isPrivate { expected["private"] = true }
+                #expect(try fields(request.marked(RequestPrivacy(isProtected: isProtected, isPrivate: isPrivate))) == expected)
+            }
         }
     }
     @Test func nothingIsRememberedForLaterInTheOpen() async throws {

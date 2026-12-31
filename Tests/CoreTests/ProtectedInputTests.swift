@@ -54,6 +54,18 @@ import Infrastructure
         #expect(!h.presenter.visible && h.session.candidates.isEmpty && h.client.marked.last?.text == "そしき")
         #expect(await engine.calls.count == 1)
     }
+    /// The earlier request was an ordinary one and cannot be marked any more; its
+    /// answer is dropped, and what is asked next has the mark.
+    @Test func whatIsAskedAfterTheChangeIsMarked() async throws {
+        let engine = BarrierEngine(), h = try SessionFixture(engine: engine)
+        h.type("soshiki"); h.press(49); await engine.waitForCall(1)
+        h.client.secureInput = true; h.session.protectionChanged(); h.press(49)
+        try await engine.finish(1, with: sessionCandidates(prefix: "ひみつ")); await engine.waitForCall(2)
+        #expect(!surfaces(h).contains { $0.hasPrefix("ひみつ") } && h.session.candidates.isEmpty)
+        try await engine.finish(2, with: sessionCandidates()); await h.session.waitForIdle()
+        #expect(surfaces(h).first == "候補1")
+        #expect(await engine.marks == [.ordinary, RequestPrivacy(isProtected: true, isPrivate: false)])
+    }
     @Test func protectionWhileSuggestingOrPreviewingDropsTheAnswer() async throws {
         let engine = BarrierEngine()
         let h = try SessionFixture(engine: engine, automaticSuggestionsEnabled: { true }, liveConversionEnabled: { true })

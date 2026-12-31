@@ -128,11 +128,11 @@ actor SessionStore: SessionPolicyStore {
 }
 
 actor BarrierEngine: ConversionEngine {
-    private(set) var calls: [(reading: String, limit: Int)] = []
+    private(set) var calls: [(reading: String, limit: Int)] = [], marks: [RequestPrivacy] = []
     private var responses: [Int: CheckedContinuation<[Candidate], any Error>] = [:]
     private var waiters: [(Int, CheckedContinuation<Void, Never>)] = []
-    func candidates(reading: String, limit: Int) async throws -> [Candidate] {
-        calls.append((reading, limit)); let number = calls.count
+    func candidates(reading: String, limit: Int, privacy: RequestPrivacy) async throws -> [Candidate] {
+        calls.append((reading, limit)); marks.append(privacy); let number = calls.count
         return try await withCheckedThrowingContinuation { continuation in
             responses[number] = continuation
             let ready = waiters.filter { $0.0 <= number }; waiters.removeAll { $0.0 <= number }

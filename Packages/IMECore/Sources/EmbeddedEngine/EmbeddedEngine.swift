@@ -27,15 +27,15 @@ public actor EmbeddedEngine: ConversionEngine {
     /// Frees the engine. The next request opens it again.
     public func close() { handle = nil }
 
-    public func candidates(reading: String, limit: Int) async throws -> [Domain.Candidate] {
-        var request = try WorkerRequest.candidates(reading: reading, limit: limit); request.final = true
+    public func candidates(reading: String, limit: Int, privacy: RequestPrivacy) async throws -> [Domain.Candidate] {
+        var request = try WorkerRequest.candidates(reading: reading, limit: limit).marked(privacy); request.final = true
         return try await exchange(request).candidates(reading: reading)
     }
-    public func readings(of text: String, limit: Int) async throws -> [String] {
-        try await exchange(.readings(of: text, limit: limit)).surfaces
+    public func readings(of text: String, limit: Int, privacy: RequestPrivacy) async throws -> [String] {
+        try await exchange(.readings(of: text, limit: limit).marked(privacy)).surfaces
     }
-    public func compare(_ readings: [String]) async throws -> [ReadingCost] {
-        try await exchange(.compare(readings)).comparison(of: readings)
+    public func compare(_ readings: [String], privacy: RequestPrivacy) async throws -> [ReadingCost] {
+        try await exchange(.compare(readings).marked(privacy)).comparison(of: readings)
     }
 
     private func opened() throws -> Handle {

@@ -14,7 +14,7 @@ private func temporaryStore() throws -> (SQLiteStore, URL) {
     return (try SQLiteStore(url: dir.appendingPathComponent("db.sqlite3")), dir)
 }
 private actor FakeEngine: ConversionEngine {
-    func candidates(reading: String, limit: Int) async throws -> [Candidate] {
+    func candidates(reading: String, limit: Int, privacy: RequestPrivacy) async throws -> [Candidate] {
         try [candidate("姐式"), candidate("組織", rank: 1), candidate("姐式の構成", rank: 2)]
     }
 }

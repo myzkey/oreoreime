@@ -18,16 +18,16 @@ private actor WatchedEngine: ConversionEngine {
     private(set) var calls: [Call] = []
     init(_ engine: any ConversionEngine) { self.engine = engine }
     func forget() { calls = [] }
-    func candidates(reading: String, limit: Int) async throws -> [Candidate] {
+    func candidates(reading: String, limit: Int, privacy: RequestPrivacy) async throws -> [Candidate] {
         do {
-            let found = try await engine.candidates(reading: reading, limit: limit)
+            let found = try await engine.candidates(reading: reading, limit: limit, privacy: privacy)
             calls.append(Call(reading: reading, limit: limit, found: found)); return found
         } catch let error as CancellationError { throw error } catch {
             calls.append(Call(reading: reading, limit: limit, error: String(describing: error))); throw error
         }
     }
-    func readings(of text: String, limit: Int) async throws -> [String] { try await engine.readings(of: text, limit: limit) }
-    func compare(_ readings: [String]) async throws -> [ReadingCost] { try await engine.compare(readings) }
+    func readings(of text: String, limit: Int, privacy: RequestPrivacy) async throws -> [String] { try await engine.readings(of: text, limit: limit, privacy: privacy) }
+    func compare(_ readings: [String], privacy: RequestPrivacy) async throws -> [ReadingCost] { try await engine.compare(readings, privacy: privacy) }
 }
 /// No rules, words or history of anyone, and nothing is kept.
 private actor NobodysStore: SessionPolicyStore {

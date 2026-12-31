@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import Domain
 import Infrastructure
 import ProcessEngine
 
@@ -68,6 +69,21 @@ import ProcessEngine
             try Data().write(to: state)
             let recovered = try await engine.candidates(reading: "まーじ", limit: 30)
             #expect(recovered.count == 1)
+        }
+    }
+    @Test func theWorkerIsToldOfProtectedAndPrivateInput() async throws {
+        try await fixture("echo") { engine, _ in
+            var asked: [String] = []
+            for (isProtected, isPrivate) in [(false, false), (true, false), (false, true)] {
+                asked += try await engine.candidates(reading: "あ", limit: 9, privacy: RequestPrivacy(isProtected: isProtected, isPrivate: isPrivate)).map(\.key.surface)
+            }
+            let both = RequestPrivacy(isProtected: true, isPrivate: true)
+            asked += try await engine.readings(of: "亜", limit: 9, privacy: both)
+            asked += try await engine.compare(["あ", "い"], privacy: both).prefix(1).map(\.surface)
+            #expect(asked == [#"{"id": 1, "limit": 9, "reading": "あ"}"#, #"{"id": 2, "limit": 9, "protected": true, "reading": "あ"}"#,
+                              #"{"id": 3, "limit": 9, "private": true, "reading": "あ"}"#,
+                              #"{"id": 4, "limit": 9, "private": true, "protected": true, "reading": "亜", "written": true}"#,
+                              #"{"among": ["い"], "id": 5, "limit": 2, "private": true, "protected": true, "reading": "あ"}"#])
         }
     }
     @Test(arguments: [0, 101, -1]) func invalidLimitsAreRejectedBeforeWorkerLaunch(limit: Int) async throws {

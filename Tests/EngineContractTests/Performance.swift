@@ -33,7 +33,7 @@ private actor HistoryPerformanceStore: PolicySnapshotReading {
 }
 private struct HistoryPerformanceEngine: ConversionEngine {
     let pools: [String: [Candidate]]
-    func candidates(reading: String, limit: Int) async throws -> [Candidate] {
+    func candidates(reading: String, limit: Int, privacy: RequestPrivacy) async throws -> [Candidate] {
         Array((pools[reading] ?? []).prefix(limit))
     }
 }
@@ -74,7 +74,7 @@ private struct HistoryPerformanceEngine: ConversionEngine {
         }
         guard client.confirmations == 1000 else { throw CocoaError(.coderInvalidValue) }
         records.append(Measurement(id: "PERF02", milliseconds: p95(samples), budget: 5, passed: p95(samples) <= 5, scope: "Production session synchronous key handler, 3,000 events; fake client, excludes IMK delivery/drawing"))
-        let service = ConversionService(engine: engine, store: store), start = ContinuousClock.now
+        let service = ConversionService(engine: engine, store: store, privacy: .ordinary), start = ContinuousClock.now
         let cold = try await service.convert("そしき")
         guard cold.candidates.contains(where: { $0.key.surface == "組織" }) else { throw CocoaError(.coderInvalidValue) }
         records.append(Measurement(id: "PERF03", milliseconds: milliseconds(start), budget: nil, passed: true, scope: "Cold engine/service request including worker launch, informational"))
@@ -123,7 +123,7 @@ private struct HistoryPerformanceEngine: ConversionEngine {
             }
         }
         let historyService = ConversionService(engine: HistoryPerformanceEngine(pools: pools),
-            store: HistoryPerformanceStore(PolicySnapshot(statistics: statistics)))
+            store: HistoryPerformanceStore(PolicySnapshot(statistics: statistics)), privacy: .ordinary)
         samples = []
         for i in 0..<200 {
             let start = ContinuousClock.now
