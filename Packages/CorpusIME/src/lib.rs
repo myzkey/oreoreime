@@ -39,6 +39,7 @@ mod reference;
 mod sqlite;
 mod symbols;
 mod v2;
+mod validity;
 pub use cli::run;
 use fast_hash::FastMap;
 use language_model::LanguageModel;
