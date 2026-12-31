@@ -121,7 +121,7 @@ v2の探索が出した候補に、2つの値を別々に付けます。
 
 1回目のモデル（好みの幅なし、妥当性のしきい値0.905・0.815）の数です。今のモデルは[2回目](#2回目-短い入力を悪くしない2026-12-31)を見てください。
 
-並べ替えの後段まで通した数です（`ime-quality sentences`と同じ数え方）。好みは開発用の文でも学んでいるので、開発用の文の数は、その文を除いて学んだ5つのモデルで、残りの文を測って足したものです（5分割の交差検証）。
+並べ替えの後段まで通した数です（`ime-quality-rs sentences`と同じ数え方）。好みは開発用の文でも学んでいるので、開発用の文の数は、その文を除いて学んだ5つのモデルで、残りの文を測って足したものです（5分割の交差検証）。
 
 | 開発用1,500文 | 完全一致 1位 / 8位以内 / 100位以内 | 承認済み表記 1位 / 8位以内 / 100位以内 |
 | --- | --- | --- |
@@ -150,7 +150,7 @@ v2の探索が出した候補に、2つの値を別々に付けます。
 
 ## 1回目の最終の判定（2026-12-31、1度だけ）
 
-`ime-quality ab --labels build/quality/evaluation-labels/v1-conversion.tsv`で、プロファイルに`"v2_ranking"`を足した構成をv1とv2として比べました。確認用の文とbenchmark-v1の確認用の部分は、ここで初めて、1度だけ測りました。Apple M4 Pro、コミットc7e5293にこの変更を加えたもの。モデルは`Data/v2-ranking.json`（SHA-256 `94ff4428c28105e34972a06949abe498a20d7d4bdbbd9a5aacff1fcfff1d1ada`）。
+`ime-quality-rs ab --labels build/quality/evaluation-labels/v1-conversion.tsv`で、プロファイルに`"v2_ranking"`を足した構成をv1とv2として比べました。確認用の文とbenchmark-v1の確認用の部分は、ここで初めて、1度だけ測りました。Apple M4 Pro、コミットc7e5293にこの変更を加えたもの。モデルは`Data/v2-ranking.json`（SHA-256 `94ff4428c28105e34972a06949abe498a20d7d4bdbbd9a5aacff1fcfff1d1ada`）。
 
 | 測ったもの | v1 | v2（並べ替えあり） |
 | --- | --- | --- |
@@ -253,16 +253,16 @@ benchmark-v1のopen（576件）は、入力中・変換キーとも1位 / 8位�
 
 ### 新しい確認用の組（3つ目）
 
-1回目の確認用の2,576文、benchmark-v1の確認用の部分、`fresh-holdout.json`（3,010文）は、どれも判断に使い終えています。そこで、まだどこにも使っていない文で、もう1つ確認用の組を作りました（`ime-quality fresh-sentences --name fresh-holdout-2 --longest 256`、[日常の文をまとめて測る](quality-probe.md#日常の文をまとめて測る)）。
+1回目の確認用の2,576文、benchmark-v1の確認用の部分、`fresh-holdout.json`（3,010文）は、どれも判断に使い終えています。そこで、まだどこにも使っていない文で、もう1つ確認用の組を作りました（`ime-quality-rs fresh-sentences --name fresh-holdout-2 --longest 256`、[日常の文をまとめて測る](quality-probe.md#日常の文をまとめて測る)）。
 
 - 文: Tatoebaの日本語の文（CC BY 2.0 FR、`tatoeba-jpn-20261230.tsv.bz2`、SHA256 `0311de1f…5986`）のうち、モデルの学習から外した20分の1で、ほかの組が使っていないものすべてです。17〜24字の残り1,779文と、25字以上の3,017文（最長161字）、合わせて4,796文です。4字未満の文は`fresh-holdout.json`がすべて使っていて、残りはありませんでした。
 - 重なりがないこと: 作るときに、開発用（SHA256 `f5200ad3…dd5bdd`）、1回目の確認用（`6967dfc7…872c38`）、`fresh-holdout.json`（`ea0bcf81…67c25`）、学習用の文（`training.json`、`a583ae16…5fa141b`）と、読みも文も同じものがないことを確かめました。重なれば何も書きません。別に、好みの学習に使った候補の組（学習用の文の20,000文と文脈つきの9,009文、開発用の1,500文と文脈つきの1,361文、作った入力の5,294件）、benchmark-v1の1,000件（すべての側）、判定済みの候補の表（`train-v1.tsv`、2,000件）とも、読み・文の重なりが0件、`fresh-holdout.json`とTatoebaの番号の重なりも0件でした。
 - できたもの: `build/quality/sentences/fresh-holdout-2.json`（4,796文、SHA256 `4b2125b8e001bb28119e4a715a43839fb9508efda4231bdaf2f4f436c3f5af23`）と、Tatoebaの番号・決め方・除いた組のハッシュ・字数ごとの件数を書いた`fresh-holdout-2.manifest.json`。文はリポジトリには入れません。
-- `ime-quality ab`は確認用の文を`holdout.json`という名前で読むので、`development.json`と、`fresh-holdout-2.json`を指す`holdout.json`だけを置いたフォルダを`--sentences`に渡しました。
+- `ime-quality-rs ab`は確認用の文を`holdout.json`という名前で読むので、`development.json`と、`fresh-holdout-2.json`を指す`holdout.json`だけを置いたフォルダを`--sentences`に渡しました。
 
 ### 2回目の最終の判定（2026-12-31、1度だけ）
 
-`ime-quality ab --labels build/quality/evaluation-labels/v1-conversion.tsv --sentences （上のフォルダ）`で、プロファイルに`"v2_ranking"`を足した構成を、v1とv2として比べました。新しい確認用の組とbenchmark-v1の確認用の部分は、この判定で1度だけ測りました。Apple M4 Pro・メモリ24GB、コミットf5a2a72、モデルは`Data/v2-ranking.json`（SHA256 `25f68d01a095e3b43a42f8257d81d0da6d1b06cc5bf941d782e979fc4061427d`）。v1の列が「並べ替えなし」です（並べ替えのないv2はv1と同じ答えを返します）。
+`ime-quality-rs ab --labels build/quality/evaluation-labels/v1-conversion.tsv --sentences （上のフォルダ）`で、プロファイルに`"v2_ranking"`を足した構成を、v1とv2として比べました。新しい確認用の組とbenchmark-v1の確認用の部分は、この判定で1度だけ測りました。Apple M4 Pro・メモリ24GB、コミットf5a2a72、モデルは`Data/v2-ranking.json`（SHA256 `25f68d01a095e3b43a42f8257d81d0da6d1b06cc5bf941d782e979fc4061427d`）。v1の列が「並べ替えなし」です（並べ替えのないv2はv1と同じ答えを返します）。
 
 | 測ったもの | v1（並べ替えなし） | v2（並べ替えあり） |
 | --- | --- | --- |

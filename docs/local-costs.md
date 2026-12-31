@@ -88,14 +88,14 @@ build/data/wiki-tools/bin/python Packages/CorpusIME/Python/train_local_costs.py 
 
 ### 新しい確認用の文
 
-今の確認用の2,576文と固定の1,000件の確認用の部分は、前回この表を採るかの判断に一度ずつ使いました。そこで、まだどこにも使っていない文で、新しい確認用の組を作りました（`ime-quality fresh-sentences`、[日常の文をまとめて測る](quality-probe.md#日常の文をまとめて測る)）。
+今の確認用の2,576文と固定の1,000件の確認用の部分は、前回この表を採るかの判断に一度ずつ使いました。そこで、まだどこにも使っていない文で、新しい確認用の組を作りました（`ime-quality-rs fresh-sentences`、[日常の文をまとめて測る](quality-probe.md#日常の文をまとめて測る)）。
 
 - 文：Tatoebaの日本語の文（CC BY 2.0 FR、`build/data/raw/tatoeba-jpn-20261230.tsv.bz2`、SHA256 `0311de1f…5986`）のうち、モデルの学習から外した20分の1です。今の開発用と確認用は読みが4〜16字の文なので、そこに入らない4字未満（10文、すべて）と17〜24字（4,779文から3,000文、seed 2027）を使いました。
 - 重なりがないこと：開発用（SHA256 `f5200ad3…dd5bdd`）、確認用（`6967dfc7…872c38`）、前回の表の学習用の文（`training.json`、79,331文、`a583ae16…5fa141b`）と、読みも文も1つも同じものがないことを、作るときに確かめています。重なれば何も書きません。表の学習用の文は20分の1の外から取っているので、もともと重なりません（作り直した79,331文のうち20分の1に入るものは0文、新しい組のうち20分の1の外のものも0文でした）。
 - できたもの：`build/quality/sentences/fresh-holdout.json`（3,010文、SHA256 `ea0bcf818c3d1a0d5c717fe1da1e6f36cc02cbb42dbd5ffc97523fc466f67c25`）と、Tatoebaの文の番号・決め方・除いた組のハッシュ・字数ごとの件数を書いた`fresh-holdout.manifest.json`です。文はリポジトリには入れません。同じ元のファイルと組から、次で作り直せます。
 
 ```sh
-build/data/wiki-tools/bin/python Tools/IMEQuality/ime-quality fresh-sentences \
+Packages/IMEQuality/target/release/ime-quality-rs fresh-sentences \
   --used build/quality/sentences/development.json build/quality/sentences/holdout.json build/data/local-costs/training.json
 ```
 

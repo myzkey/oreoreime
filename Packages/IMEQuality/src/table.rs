@@ -58,9 +58,31 @@ pub fn rows(text: &str, delimiter: char, strict: bool) -> Result<Vec<Vec<String>
     Ok(found)
 }
 
+/// One row and its end. A field is put in quotes only when it has to be.
+pub fn line<'a>(fields: impl IntoIterator<Item = &'a str>, delimiter: char) -> String {
+    let quoted = |field: &str| {
+        let plain = !field.contains([delimiter, '"', '\n', '\r']);
+        if plain {
+            field.to_owned()
+        } else {
+            format!("\"{}\"", field.replace('"', "\"\""))
+        }
+    };
+    let fields: Vec<String> = fields.into_iter().map(quoted).collect();
+    fields.join(&delimiter.to_string()) + "\n"
+}
+
 #[cfg(test)]
 mod tests {
-    use super::rows;
+    use super::{line, rows};
+
+    #[test]
+    fn what_is_written_is_read_again() {
+        let fields = ["a", "b\t\"c\"", "", "d\ne"];
+        let text = line(fields, '\t');
+        assert_eq!(text, "a\t\"b\t\"\"c\"\"\"\t\t\"d\ne\"\n");
+        assert_eq!(rows(&text, '\t', true).unwrap(), [fields]);
+    }
 
     #[test]
     fn fields_are_found_as_python_finds_them() {

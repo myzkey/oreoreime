@@ -33,9 +33,9 @@ cargo fmt --manifest-path Tools/xtask/Cargo.toml --check
 cargo clippy --locked --manifest-path Tools/xtask/Cargo.toml --all-targets -- -D warnings
 cargo test --locked --manifest-path Tools/xtask/Cargo.toml
 # CorpusIME v1 against v2 on made-up readings, judged by Data/quality/v2-adoption.json.
-# The large comparison with the real engine is by hand: Tools/IMEQuality/ime-quality ab
+# The large comparison with the real engine is by hand: ime-quality-rs ab
 cargo build --locked --manifest-path Packages/CorpusIME/Cargo.toml --bin oreoreime-corpus
-Tools/IMEQuality/ime-quality ab --fixed --program Packages/CorpusIME/target/debug/oreoreime-corpus --output build/qa/v2-ab-fixed.json
+"$task_quality" ab --fixed --program Packages/CorpusIME/target/debug/oreoreime-corpus --output build/qa/v2-ab-fixed.json
 swift test -c release 2>&1 | tee build/qa/core-tests.log
 # Right after the tests: what follows is built without them, and going back and
 # forth between the two builds the app anew each time.

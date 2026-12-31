@@ -8,7 +8,7 @@ OreoreIMEが外から取り入れているものと、その確かめ方です�
 | --- | --- | --- |
 | Rustのライブラリ | `Packages/CorpusIME/Cargo.lock` | バージョンとSHA-256 |
 | 開発用のコマンドのRustのライブラリ | `Tools/xtask/Cargo.lock` | 同じ。アプリに入らないので、SBOMには載せません |
-| 品質を測る道具のRustのライブラリ | `Packages/IMEQuality/Cargo.lock` | 同じ。アプリに入らないので、SBOMには載せません。SQLiteとzlibは、macOSに入っているものを使います |
+| 品質を測る道具のRustのライブラリ | `Packages/IMEQuality/Cargo.lock` | 同じ。アプリに入らないので、SBOMには載せません。SQLite、zlib、bzip2は、macOSに入っているものを使います |
 | Sparkle | `Package.resolved` | コミット。配布ファイルのハッシュは、そのコミットの`Package.swift`にあります |
 | Pythonのライブラリ | `Packages/CorpusIME/Python/requirements.txt` | バージョンとSHA-256（Apple silicon・Python 3.14） |
 | 元データ | `Data/sources.lock.json` | URL、版、SHA-256、ライセンス、用途 |

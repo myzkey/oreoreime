@@ -1,6 +1,6 @@
 //! Which set was used when, for what and at which commit. A Release Holdout decides
 //! once; after that it is only good for development, and only when somebody says so.
-//! `ime-quality ab` (Python) reads and writes the same file: see `ab._ledger`.
+//! `ab` notes here what it opens.
 use crate::{
     error::{refused, Result},
     json, paths, today,

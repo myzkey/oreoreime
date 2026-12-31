@@ -14,8 +14,19 @@ pub struct Known {
     /// Without a value.
     pub flags: &'static [&'static str],
     pub values: &'static [&'static str],
+    /// With all the words after them, up to the next name.
+    pub lists: &'static [&'static str],
     /// How many words without a name there may be.
     pub places: usize,
+}
+
+impl Known {
+    pub const NONE: Self = Self {
+        flags: &[],
+        values: &[],
+        lists: &[],
+        places: 0,
+    };
 }
 
 impl Arguments {
@@ -61,7 +72,10 @@ impl Arguments {
                     return usage(format!("--{name} has no value"));
                 }
                 String::new()
-            } else if known.values.contains(&name) || ["database", "config"].contains(&name) {
+            } else if [known.values, known.lists, &["database", "config"]]
+                .concat()
+                .contains(&name)
+            {
                 let next = joined.or_else(|| {
                     let next = words
                         .as_slice()
@@ -80,6 +94,15 @@ impl Arguments {
                 return usage(format!("--{name} is given twice"));
             }
             given.push((name.to_owned(), value));
+            while known.lists.contains(&name) {
+                match words.as_slice().first() {
+                    Some(next) if !next.starts_with("--") => {
+                        given.push((name.to_owned(), next.clone()));
+                        words.next();
+                    }
+                    _ => break,
+                }
+            }
         }
         Ok(Self { given, places })
     }
@@ -99,6 +122,11 @@ impl Arguments {
         found.map(|(_, value)| value.as_str())
     }
 
+    pub fn all(&self, name: &str) -> Vec<&str> {
+        let found = self.given.iter().filter(|(other, _)| other == name);
+        found.map(|(_, value)| value.as_str()).collect()
+    }
+
     pub fn need(&self, name: &str) -> Result<&str> {
         self.get(name)
             .ok_or_else(|| Error::Usage(format!("--{name} is needed")))
@@ -108,7 +136,7 @@ impl Arguments {
         self.get(name).map(PathBuf::from)
     }
 
-    pub fn number(&self, name: &str, otherwise: usize) -> Result<usize> {
+    pub fn number<T: std::str::FromStr>(&self, name: &str, otherwise: T) -> Result<T> {
         self.get(name).map_or(Ok(otherwise), |value| {
             value
                 .parse()
@@ -126,6 +154,7 @@ mod tests {
         let known = Known {
             flags: &["fixed"],
             values: &["show", "output"],
+            lists: &["used"],
             places: 1,
         };
         let of = |line: &str| {
@@ -133,12 +162,16 @@ mod tests {
             Arguments::of(&words, &known)
         };
         let given = of("--show 3 one --fixed --output=a=b --json").unwrap();
-        assert_eq!(given.number("show", 50).unwrap(), 3);
+        assert_eq!(given.number("show", 50usize).unwrap(), 3);
         assert_eq!(given.get("output"), Some("a=b"));
         assert_eq!(given.place(0, "ONE").unwrap(), "one");
         assert!(given.place(1, "TWO").is_err());
         assert!(given.flag("fixed") && given.flag("json") && !given.flag("config"));
+        let given = of("--used a b --show 1 c").unwrap();
+        assert_eq!(given.all("used"), ["a", "b"]);
+        assert_eq!(given.place(0, "ONE").unwrap(), "c");
         for wrong in [
+            "--used",
             "--show",
             "--show --fixed",
             "--other 1",
@@ -148,6 +181,6 @@ mod tests {
         ] {
             assert!(matches!(of(wrong), Err(Error::Usage(_))), "{wrong}");
         }
-        assert!(of("--show x").unwrap().number("show", 50).is_err());
+        assert!(of("--show x").unwrap().number("show", 50usize).is_err());
     }
 }
