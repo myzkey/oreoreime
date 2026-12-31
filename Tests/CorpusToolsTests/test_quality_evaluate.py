@@ -1,8 +1,5 @@
-import contextlib
 import copy
-import io
 import json
-import os
 from pathlib import Path
 import sys
 import tempfile
@@ -11,7 +8,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'Tools/IMEQuality'))
-from ime_quality import cli, evaluate, report  # noqa: E402
+from ime_quality import evaluate  # noqa: E402
 from ime_quality.errors import RefusedData, UnsafePath  # noqa: E402
 from ime_quality.model import FINGERPRINTS, digest  # noqa: E402
 from ime_quality.store import Store  # noqa: E402
@@ -153,7 +150,7 @@ class CompareTests(unittest.TestCase):
         result = self.compared([item('1', ['橋'], split='holdout')], [item('1', ['秘密', '橋'], split='holdout')])
         self.assertFalse(result['passed'])
         self.assertEqual((result['held_out']['right_lower'], result['differences']['right_lower']), (1, []))
-        self.assertNotIn('秘密', json.dumps(result, ensure_ascii=False) + '\n'.join(report.comparison(result)))
+        self.assertNotIn('秘密', json.dumps(result, ensure_ascii=False))
 
 
 class FileTests(unittest.TestCase):
@@ -161,16 +158,6 @@ class FileTests(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name).resolve()
-        for patched in (mock.patch.object(evaluate, 'BASELINES', self.folder / 'baselines'), mock.patch.dict(os.environ)):
-            patched.start()
-            self.addCleanup(patched.stop)
-        os.environ.pop('CI', None)
-
-    def run_cli(self, *arguments):
-        out, wrong = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(wrong):
-            code = cli.main([str(argument) for argument in arguments])
-        return code, out.getvalue(), wrong.getvalue()
 
     def saved(self, name, value):
         return evaluate.save(value, self.folder / name)
@@ -188,39 +175,6 @@ class FileTests(unittest.TestCase):
         (self.folder / 'c.json.gz').write_bytes(path.read_bytes()[:40])
         with self.assertRaises(RefusedData):
             evaluate.load(self.folder / 'c.json.gz')
-
-    def test_a_baseline_is_recorded_once_by_hand_and_not_by_ci(self):
-        good, other = self.saved('a.json.gz', measurement(item('1', ['橋']))), self.saved('b.json.gz', measurement(item('1', ['x'])))
-        with mock.patch.dict(os.environ, {'CI': 'true'}):
-            self.assertEqual(self.run_cli('baseline', 'previous', good)[0], 4)
-        self.assertEqual(self.run_cli('compare', good, '--baseline', 'previous')[0], 3)
-        self.assertEqual(self.run_cli('baseline', 'previous', good)[0], 0)
-        self.assertEqual(self.run_cli('baseline', 'previous', other)[0], 4)
-        self.assertEqual(evaluate.load(evaluate.baseline('previous')), evaluate.load(good))
-        failed = self.saved('c.json.gz', measurement(item('1', None)))
-        self.assertEqual(self.run_cli('baseline', 'failed', failed)[0], 3)
-        self.assertEqual(self.run_cli('baseline', '../out', good)[0], 3)
-
-    def test_commands_and_exit_codes(self):
-        good, bad = self.saved('a.json.gz', measurement(item('1', ['橋']))), self.saved('b.json.gz', measurement(item('1', ['葉し', '橋'])))
-        self.assertEqual(self.run_cli('baseline', 'previous', good)[0], 0)
-        self.assertEqual(self.run_cli('compare', good, '--baseline', 'previous')[0], 0)
-        code, out, _ = self.run_cli('compare', bad, '--baseline', 'previous', '--json')
-        self.assertEqual((code, json.loads(out)['passed']), (1, False))
-        page, data = self.folder / 'r.html', self.folder / 'r.json'
-        self.assertEqual(self.run_cli('report', bad, '--baseline', 'previous', '--output', page)[0], 0)
-        self.assertEqual(self.run_cli('report', bad, '--format', 'json', '--output', data)[0], 0)
-        self.assertIn('葉し', page.read_text())
-        self.assertEqual(json.loads(data.read_text())['metrics']['open']['inputs'], 1)
-        self.assertEqual(self.run_cli('report', bad, '--output', page)[0], 4)
-
-    def test_a_page_does_not_run_what_is_in_it(self):
-        value = measurement(item('1', ['<script>alert(1)</script>']), environment={'system': '<b>'})
-        result = evaluate.compare(measurement(item('1', ['橋'])), value)
-        page = report.page(value, evaluate.metrics(value), result)
-        self.assertNotIn('<script', page)
-        self.assertNotIn('<b>', page)
-        self.assertIn('&lt;script&gt;', page)
 
 
 class DatasetTests(unittest.TestCase):
@@ -256,9 +210,6 @@ class DatasetTests(unittest.TestCase):
         self.assertEqual([value['inputs'][0]['words'][word] for word in value['inputs'][0]['lists']['conversion/presented']], ['橋', '端'])
         self.assertEqual((value['inputs'][0]['milliseconds'], value['inputs'][1]['failed']), (5.0, True))
         self.assertEqual(value['fingerprints']['commit'], 'commit')
-        with self.assertRaisesRegex(RefusedData, 'no baseline'), mock.patch.dict(os.environ):
-            os.environ.pop('CI', None)
-            evaluate.record(value, 'x')
 
 
 if __name__ == '__main__':

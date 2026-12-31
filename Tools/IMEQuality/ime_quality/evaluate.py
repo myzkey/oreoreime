@@ -16,7 +16,7 @@ import re
 import subprocess
 
 from . import generate
-from .errors import RefusedData, UnsafePath
+from .errors import RefusedData
 from .model import FINGERPRINTS, MAX_FILE, canonical, digest, excluded, normalized_reading
 from .paths import DEFAULT_DATABASE, ROOT, readable, writable
 from .store import Store
@@ -149,15 +149,6 @@ def baseline(name: str) -> Path:
     if not re.fullmatch(r'[a-z0-9][a-z0-9._-]{0,60}', name):
         raise RefusedData(f'{name}: only small letters, digits, dots, dashes and underscores')
     return BASELINES / f'{name}.json.gz'
-
-
-def record(value: dict[str, object], name: str) -> Path:
-    """Only ever by hand, and never over another one."""
-    if os.environ.get('CI'):
-        raise UnsafePath('a baseline is not recorded by CI; a check that writes what it is compared with finds nothing')
-    if value['run']['status'] != 'finished' or any(item['failed'] for item in value['inputs']):
-        raise RefusedData('a run that failed or was stopped is no baseline')
-    return save(value, baseline(name))
 
 
 # Judging ----------------------------------------------------------------

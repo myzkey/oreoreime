@@ -10,6 +10,8 @@ pub enum Error {
     Refused(String),
     /// A place that may hold personal data, or where nothing should be written.
     Unsafe(String),
+    /// Not one of our databases, or one that this version does not know.
+    Version(String),
     /// A file or program that could not be used.
     Unusable(String),
 }
@@ -22,6 +24,7 @@ impl Error {
             Self::Usage(_) => 2,
             Self::Refused(_) => 3,
             Self::Unsafe(_) => 4,
+            Self::Version(_) => 5,
             Self::Unusable(_) => 6,
         }
     }
@@ -30,13 +33,24 @@ impl Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Usage(m) | Self::Refused(m) | Self::Unsafe(m) | Self::Unusable(m) => {
-                f.write_str(m)
-            }
+            Self::Usage(m)
+            | Self::Refused(m)
+            | Self::Unsafe(m)
+            | Self::Version(m)
+            | Self::Unusable(m) => f.write_str(m),
         }
     }
 }
 
 pub fn refused<T>(message: impl Into<String>) -> Result<T> {
     Err(Error::Refused(message.into()))
+}
+
+pub fn unusable<T>(message: impl Into<String>) -> Result<T> {
+    Err(Error::Unusable(message.into()))
+}
+
+/// What the system says of a place.
+pub fn about(path: &std::path::Path) -> impl Fn(std::io::Error) -> Error + '_ {
+    move |e| Error::Unusable(format!("{}: {e}", path.display()))
 }

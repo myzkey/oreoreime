@@ -11,7 +11,7 @@ import sys
 
 from .errors import QualityError, RefusedData
 from .evaluate import SEEN_BY_PEOPLE
-from . import build_filter, classify, collect, evaluate, export, fingerprints, gate, generate, llm, report, review
+from . import build_filter, classify, collect, evaluate, export, fingerprints, generate, llm, review
 from .importers import KINDS, import_file, import_inputs, import_repository, manifest_of, write_inputs
 from .lexicon import Lexicon, configured
 from .model import LABELS, MODES, SCOPES, SPLITS, STAGES, digest
@@ -19,11 +19,10 @@ from .paths import DEFAULT_DATABASE, ROOT, read_limited, readable, writable
 from .probe import Probe
 from .schema import MIGRATIONS
 from .store import Store
-from .validate import problems
 
 EXIT_CODES = '''exit codes:
   0  done
-  1  validate found errors, inputs failed in collect or evaluate, or compare or gate found something worse
+  1  inputs failed in collect, or ab does not pass
   2  wrong use of the command
   3  data was refused; nothing was changed
   4  a path that is not read or written
@@ -74,23 +73,6 @@ def _generate(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
     lines = [f'{name:14}{count:>7}' for name, count in [*manifest['categories'].items(), *manifest['splits'].items()]]
     lines += [f'{"prefixes":14}{manifest["prefixes"]:>7}, {manifest["unfinished"]} of them with unfinished letters', f'Wrote {arguments.output} and {manifest_of(arguments.output).name}']
     return manifest, '\n'.join(lines)
-
-
-def _validate(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
-    if arguments.repository:
-        with Store.in_memory() as store:
-            import_repository(store)
-            found = list(problems(store))
-    else:
-        with Store.open(arguments.database, reading=True) as store:
-            found = list(problems(store))
-    errors = sum(item.severity == 'error' for item in found)
-    lines = [f'{item.severity}: {item.code}: {item.message}' for item in found[:arguments.show]]
-    if len(found) > arguments.show:
-        lines.append(f'and {len(found) - arguments.show} more')
-    arguments.exit_code = 1 if errors else 0
-    return ({'errors': errors, 'warnings': len(found) - errors, 'problems': [vars(item) for item in found]},
-            '\n'.join([*lines, f'Quality data: {errors} errors, {len(found) - errors} warnings']))
 
 
 def _migrate(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
@@ -255,78 +237,14 @@ def _build_filter(arguments: argparse.Namespace) -> tuple[dict[str, object], str
     return {'written': arguments.write, **change.summary}, build_filter.describe(change) + ('\nWrote the table and the Swift file; review them with git diff' if arguments.write else '\nNothing was written; use --write')
 
 
-def _evaluate(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
-    with Store.open(arguments.database, reading=True) as store:
-        value = evaluate.measure(store, _run(store, arguments.run), arguments.dataset)
-    measured = evaluate.metrics(value)
-    path = arguments.output or evaluate.BASELINES.parent / f'measurement-{value["id"][:12]}.json.gz'
-    # Named after what is in it, so the same again is there already.
-    if arguments.output or not path.exists() or evaluate.load(path)['id'] != value['id']:
-        evaluate.save(value, path)
-    failed = value['run']['status'] != 'finished' or any(item['failed'] for item in value['inputs'])
-    arguments.exit_code = 1 if failed else 0
-    return ({'measurement': str(path), 'id': value['id'], 'dataset': value['dataset'], 'run': value['run'], 'fingerprints': value['fingerprints'], 'metrics': measured},
-            '\n'.join([*report.lines(value, measured), f'Wrote {path}']))
-
-
 def _measurement(given: str) -> dict[str, object]:
     """A baseline by its name, or any measurement by its file."""
     path = Path(given)
     if path.exists() or '/' in given or given.endswith('.gz'):
         return evaluate.load(path)
     if not (path := evaluate.baseline(given)).exists():
-        raise RefusedData(f'{given}: no such baseline; record one with "ime-quality baseline"')
+        raise RefusedData(f'{given}: no such baseline; record one with "ime-quality-rs baseline"')
     return evaluate.load(path)
-
-
-def _baseline(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
-    value = evaluate.load(arguments.measurement)
-    path = evaluate.record(value, arguments.name)
-    return {'baseline': str(path), 'id': value['id']}, f'Recorded {path}'
-
-
-def _compare(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
-    result = evaluate.compare(_measurement(arguments.baseline), evaluate.load(arguments.measurement))
-    arguments.exit_code = 0 if result['passed'] else 1
-    return result, '\n'.join(report.comparison(result, arguments.show))
-
-
-def _report(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
-    value = evaluate.load(arguments.measurement)
-    measured = evaluate.metrics(value)
-    result = evaluate.compare(_measurement(arguments.baseline), value) if arguments.baseline else None
-    if arguments.format == 'html':
-        text = report.page(value, measured, result)
-    else:
-        text = json.dumps({**{name: part for name, part in value.items() if name not in ('inputs', 'labels')}, 'metrics': measured, 'comparison': result}, ensure_ascii=False, indent=2) + '\n'
-    path = report.write(arguments.output, text)
-    return {'report': str(path), 'passed': result and result['passed']}, f'Wrote {path}'
-
-
-def _gate(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
-    if arguments.record:
-        with Store.open(arguments.database, reading=True) as store:
-            recorded = gate.record(store, _run(store, arguments.run), arguments.dataset)
-        return recorded, f'Recorded {recorded["inputs"]} inputs, {recorded["known_wrong"]} of them with candidates known to be wrong; review {gate.FOLDER.name} with git diff'
-    value, result = gate.check()
-    if arguments.output:
-        report.write(arguments.output, report.page(value, result['measured']['metrics'], result))
-    arguments.exit_code = 0 if result['passed'] else 1
-    return result, '\n'.join([*report.comparison(result, 50), 'If this is wanted, record it again with "ime-quality gate --record" and say why in the pull request' if not result['passed'] else 'Only the app was checked, with answers that the engine gave earlier'])
-
-
-def _probe(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
-    with Probe() as probe:
-        greeting = probe.greeting
-        answer = probe.ask('probe', reading=arguments.reading, keys=arguments.keys)
-    if answer.get('error'):
-        raise RefusedData(answer['error'])
-    lines = [f'{answer["reading"]}' + (f' ({answer["unfinished"]})' if answer['unfinished'] else '')]
-    for item in answer['observations']:
-        # What is not from the search says where it is from.
-        words = [candidate['surface'] + ('' if candidate['origin'] == 'search' else f' [{candidate["origin"]}]') for candidate in item['candidates'][:greeting['firstPage']]]
-        lines.append(f'{item["mode"]:11}{item["stage"]:10}{item["limit"]:>4}{len(item["candidates"]):>4}  {item.get("error") or " ".join(words)}')
-    return answer, '\n'.join(lines)
 
 
 def _explain(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
@@ -446,7 +364,7 @@ def parser() -> argparse.ArgumentParser:
     common.add_argument('--config', type=Path, default=argparse.SUPPRESS, help='JSON file with settings; options win over it')
     common.add_argument('--json', action='store_true', default=argparse.SUPPRESS, help='print the result as JSON')
     top = argparse.ArgumentParser(prog='ime-quality', parents=[common], formatter_class=argparse.RawDescriptionHelpFormatter, epilog=EXIT_CODES,
-                                  description='Measures and improves the candidates of OreoreIME. For development, with made-up input only.')
+                                  description='Measures and improves the candidates of OreoreIME. For development, with made-up input only. validate, evaluate, baseline, compare, report, gate and probe are commands of ime-quality-rs; see docs/quality-tool.md.')
     commands = top.add_subparsers(dest='command', required=True, metavar='COMMAND')
 
     def command(name: str, action, help: str) -> argparse.ArgumentParser:
@@ -466,9 +384,6 @@ def parser() -> argparse.ArgumentParser:
     item.add_argument('--repository', action='store_true', help='the three files of this repository')
     item.add_argument('--license', help='terms of use, for a file from elsewhere')
     item.add_argument('--origin', help='where a file from elsewhere comes from')
-    item = command('validate', _validate, 'look for errors without changing anything')
-    item.add_argument('--repository', action='store_true', help='check the files of this repository; needs no database')
-    item.add_argument('--show', type=int, default=50, metavar='N', help='print at most N problems (default: 50)')
     command('migrate', _migrate, 'bring an older database up to date; the old file is kept')
     command('backup', _backup, 'copy the database to a new file').add_argument('file', type=Path)
     command('restore', _restore, 'put a backup in place; the present database is kept').add_argument('file', type=Path)
@@ -535,31 +450,6 @@ def parser() -> argparse.ArgumentParser:
     which = item.add_mutually_exclusive_group()
     which.add_argument('--dry-run', action='store_true', help='change nothing (the default)')
     which.add_argument('--write', action='store_true', help='change Data/default-candidate-exclusions.tsv and the Swift file made of it')
-    item = command('evaluate', _evaluate, 'measure a run against what is known to be right or wrong')
-    item.add_argument('--dataset', default='benchmark-v1', help='fixed inputs (default: benchmark-v1)')
-    item.add_argument('--run', help='default: the newest')
-    item.add_argument('--output', type=Path, help='a new file (default: build/quality/measurement-….json.gz)')
-    item = command('baseline', _baseline, 'keep a measurement under a name, to compare others with; never replaces one')
-    item.add_argument('name', help='such as before-v2')
-    item.add_argument('measurement', type=Path, help='a file made by evaluate')
-    item = command('compare', _compare, 'say what became better or worse since a baseline')
-    item.add_argument('measurement', type=Path, help='a file made by evaluate')
-    item.add_argument('--baseline', required=True, help='its name, or a file made by evaluate')
-    item.add_argument('--show', type=int, default=10, metavar='N', help='print at most N of each kind of difference (default: 10)')
-    item = command('report', _report, 'write a measurement, and what changed, as a file')
-    item.add_argument('measurement', type=Path, help='a file made by evaluate')
-    item.add_argument('--baseline', help='compare with this as well: its name, or a file made by evaluate')
-    item.add_argument('--format', choices=('html', 'json'), default='html', help='default: html')
-    item.add_argument('--output', type=Path, required=True, help='a new file')
-    item = command('gate', _gate, 'put recorded answers of the engine through the app, and compare with what is expected; needs no engine')
-    item.add_argument('--output', type=Path, help='write a page as well: a new file')
-    item.add_argument('--record', action='store_true', help='take the answers of a run, and what the app makes of them now, as what is expected')
-    item.add_argument('--run', help='with --record; default: the newest')
-    item.add_argument('--dataset', default='benchmark-v1', help='with --record (default: benchmark-v1)')
-    item = command('probe', _probe, 'show the candidates of one made-up input at each stage; keeps nothing')
-    which = item.add_mutually_exclusive_group(required=True)
-    which.add_argument('--reading', help='text to convert')
-    which.add_argument('--keys', help='keys that are typed one by one')
     item = command('sentence-sets', _sentence_sets, 'cut the Tatoeba sentences the models never saw into a development and a hold-out set')
     item.add_argument('--archive', type=Path, default=ROOT / 'build/data/raw/tatoeba-jpn-20261230.tsv.bz2')
     item.add_argument('--output', type=Path, default=ROOT / 'build/quality/sentences', help='default: build/quality/sentences')

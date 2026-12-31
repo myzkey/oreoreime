@@ -213,7 +213,6 @@ class CommandTests(unittest.TestCase):
         result = json.loads(output)
         self.assertEqual((code, result['status'], result['failed']), (0, 'finished', 0))
         self.assertLess(result['inputs'], 30)
-        self.assertEqual(self.say('validate')[0], 0)
         self.assertEqual(json.loads(self.say('runs')[1])['runs'][0]['inputs'], result['inputs'])
         self.assertEqual(json.loads(self.say('runs', result['run'])[1]), result)
         self.assertEqual(self.say('collect', '--input', self.input, '--limit', 5, '--split', 'train')[0], 3)
