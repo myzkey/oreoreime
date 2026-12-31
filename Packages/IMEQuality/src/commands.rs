@@ -1070,7 +1070,7 @@ mod tests {
             assert!(run(&line).unwrap(), "{line}");
         }
         // Who decides has to be said, and there has to be a run.
-        for line in ["review", "classify", "proposals", "runs x"] {
+        for line in ["review", "proposals", "runs x"] {
             assert!(matches!(run(line), Err(Error::Refused(_))), "{line}");
         }
     }

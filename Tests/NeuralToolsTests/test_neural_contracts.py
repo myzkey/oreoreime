@@ -21,6 +21,19 @@ def load(name):
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);return module
 
 
+class EngineChoiceTests(unittest.TestCase):
+    def test_the_search_gets_v2_only_when_the_profile_asks(self):
+        # As engine_choice in Packages/IMEQuality/src/runtime.rs has it.
+        arguments=load('contracts.py').engine_arguments
+        base=['--dictionary','dictionary']
+        for profile in ({},{'engine':'v1'}):
+            self.assertEqual(arguments({'base_arguments':base,**profile}),base)
+        self.assertEqual(arguments({'base_arguments':base,'engine':'v2'}),[*base,'--engine','v2'])
+        self.assertEqual(base,['--dictionary','dictionary'])
+        for wrong in ('v3','V2',None,2):
+            with self.assertRaises(ValueError):arguments({'base_arguments':base,'engine':wrong})
+
+
 @unittest.skipIf(mx is None,'MLX is an optional local research dependency')
 class NeuralContractTests(unittest.TestCase):
     @classmethod

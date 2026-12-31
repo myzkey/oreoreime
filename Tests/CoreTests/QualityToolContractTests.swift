@@ -2,7 +2,7 @@ import Foundation
 import Testing
 import Domain
 
-/// Tools/IMEQuality normalizes readings itself, and is tested with the same cases.
+/// Packages/IMEQuality normalizes readings itself, and is tested with the same cases.
 @Test func readingsAreNormalizedAsTheQualityToolExpects() throws {
     let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Fixtures/reading-normalization.json")
     let cases = try JSONDecoder().decode([[String]].self, from: Data(contentsOf: file))
