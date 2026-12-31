@@ -29,6 +29,10 @@ cargo test --locked --manifest-path Packages/CorpusIME/Cargo.toml
 cargo fmt --manifest-path Packages/IMEQuality/Cargo.toml --check
 cargo clippy --locked --manifest-path Packages/IMEQuality/Cargo.toml --all-targets -- -D warnings
 cargo test --locked --manifest-path Packages/IMEQuality/Cargo.toml
+# Training, apart from the product too.
+cargo fmt --manifest-path Packages/Trainer/Cargo.toml --check
+cargo clippy --locked --manifest-path Packages/Trainer/Cargo.toml --all-targets -- -D warnings
+cargo test --locked --manifest-path Packages/Trainer/Cargo.toml
 cargo fmt --manifest-path Tools/xtask/Cargo.toml --check
 cargo clippy --locked --manifest-path Tools/xtask/Cargo.toml --all-targets -- -D warnings
 cargo test --locked --manifest-path Tools/xtask/Cargo.toml

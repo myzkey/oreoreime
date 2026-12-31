@@ -8,7 +8,7 @@
 //! candidates as they are.
 mod blake2b;
 pub(crate) mod cli;
-mod features;
+pub(crate) mod features;
 mod lexicon;
 #[cfg(test)]
 mod tests;
