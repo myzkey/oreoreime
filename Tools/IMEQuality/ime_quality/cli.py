@@ -374,6 +374,16 @@ def _sentence_sets(arguments: argparse.Namespace) -> tuple[dict[str, object], st
     return counts, ', '.join(f'{name}: {count} sentences' for name, count in counts.items()) + f' in {arguments.output}'
 
 
+def _fresh_sentences(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
+    from . import sentences
+    import fugashi
+    archive = readable(arguments.archive)
+    used = [readable(path) for path in arguments.used]
+    folder = ROOT / 'build/data/engine/orthography'
+    found = sentences.make_fresh_set(archive, writable(arguments.output / 'fresh-holdout.json', new=True).parent, fugashi.GenericTagger(f'-r "{folder}/dicrc" -d "{folder}"'), used, arguments.count, arguments.seed)
+    return found, f'{found["sentences"]} sentences ({found["short"]} short) in {found["file"]}, sha256 {found["sha256"]}'
+
+
 def _sentences(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
     from . import sentences
     result = sentences.measure(readable(arguments.file), readable(arguments.variants))
@@ -545,6 +555,12 @@ def parser() -> argparse.ArgumentParser:
     item = command('sentence-sets', _sentence_sets, 'cut the Tatoeba sentences the models never saw into a development and a hold-out set')
     item.add_argument('--archive', type=Path, default=ROOT / 'build/data/raw/tatoeba-jpn-20261230.tsv.bz2')
     item.add_argument('--output', type=Path, default=ROOT / 'build/quality/sentences', help='default: build/quality/sentences')
+    item = command('fresh-sentences', _fresh_sentences, 'make a new hold-out set from left-out Tatoeba sentences no set has used')
+    item.add_argument('--archive', type=Path, default=ROOT / 'build/data/raw/tatoeba-jpn-20261230.tsv.bz2')
+    item.add_argument('--output', type=Path, default=ROOT / 'build/quality/sentences', help='default: build/quality/sentences')
+    item.add_argument('--used', type=Path, nargs='+', required=True, metavar='FILE', help='[reading, sentence] sets that may not overlap, such as development.json')
+    item.add_argument('--count', type=int, default=3000, help='long sentences to draw (default: 3000)')
+    item.add_argument('--seed', type=int, default=2027, help='default: 2027')
     item = command('sentences', _sentences, 'convert whole sentences; exact spelling, approved variants and proposed ones apart')
     item.add_argument('file', type=Path, help='such as build/quality/sentences/development.json')
     item.add_argument('--variants', type=Path, default=ROOT / 'Data/orthographic-variants.tsv')

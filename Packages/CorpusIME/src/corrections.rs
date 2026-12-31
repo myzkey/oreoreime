@@ -20,6 +20,9 @@ impl Engine {
         }
         // One set of weights for all, or their costs could not be compared.
         self.weigh(&normalize(&readings[0]));
+        // Learned corrections choose between spellings of one reading; across
+        // readings they would favour those whose words happen to be corrected.
+        self.db.set_local_scale(0.0);
         let saved = (
             self.beam,
             self.pool,

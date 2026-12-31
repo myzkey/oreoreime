@@ -84,6 +84,9 @@ pub fn lattice(
     cancel: &dyn Cancel,
 ) -> Result<(Analysis, Lattice), V2Error> {
     let analysis = Analysis::of(request);
+    // The words carry as much of the local costs as v1's search of this
+    // reading gives them, not what the last request left.
+    engine.weigh(&normalize(request.given()));
     let homophones = engine.homophones;
     let mut lexicon = EngineLexicon { engine };
     let grammar = lexicon.number();
@@ -721,6 +724,30 @@ mod tests {
         )
         .unwrap();
         assert_eq!(found.0, v1.0);
+    }
+    #[test]
+    fn the_lattice_carries_the_local_costs_of_its_own_reading() {
+        let f = fixture(WORDS);
+        let table = f.path.join("local-costs.json");
+        std::fs::write(
+            &table,
+            "{\"format\":\"oreoreime-local-costs-1\",\"words\":[[\"あめ\",\"雨\",1,2.0]]}",
+        )
+        .unwrap();
+        let mut local = crate::local_costs::LocalCosts::open(&table).unwrap();
+        local.set_length(3, 0).unwrap();
+        let mut engine = Engine::open(&f.path, weights(), 32, 100).unwrap();
+        engine.db.local = Some(local);
+        let rain = |engine: &mut Engine, reading: &str| {
+            let request = ConversionRequest::new(0, reading, 10, &Fields::default()).unwrap();
+            let (_, lattice) = lattice(engine, &request, Offer::Analysis, &|| false).unwrap();
+            let edge = lattice.edges().iter().find(|e| e.surface == "雨").cloned();
+            edge.unwrap().cost
+        };
+        // A long reading first, then a short one: the short one is not corrected.
+        assert_eq!(rain(&mut engine, "あめふるかんじ"), 3.0);
+        assert_eq!(rain(&mut engine, "あめ"), 1.0);
+        assert_eq!(rain(&mut engine, "あめふる"), 3.0);
     }
     #[test]
     fn borrowed_words_offered_to_the_search_change_what_it_finds() {

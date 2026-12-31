@@ -156,6 +156,15 @@ Tools/IMEQuality/ime-quality sentences build/quality/sentences/development.json
 - `development.json`（1,500文）：原因の分析と改善の方針を決めるのに、すでに使った文です。
 - `holdout.json`（残り）：まだ誰も見ていない文です。変更を採用するかどうかを最後に決めるときだけ使い、外れた文を見て直すことはしません。
 
+確認用の文を一度判断に使ったあとは、まだ使っていない文で決め直せるよう、`fresh-sentences`で新しい確認用の組を作れます。
+
+```sh
+build/data/wiki-tools/bin/python Tools/IMEQuality/ime-quality fresh-sentences \
+  --used build/quality/sentences/development.json build/quality/sentences/holdout.json build/data/local-costs/training.json
+```
+
+同じ20分の1のうち、`sentence-sets`が取らない読み（4字未満と17〜24字）の文から選びます。4字未満はすべて、17〜24字は`--count`文（標準3,000）を`--seed`（標準2027）で選びます。`--used`に渡した組と、読み・文のどちらかが同じものは入れず、重なれば何も書かずに止まります。`build/quality/sentences/fresh-holdout.json`と、出どころ（Tatoebaの番号、元のファイルと除いた組のSHA256、決め方、字数ごとの件数）を書いた`fresh-holdout.manifest.json`を作ります。一度作ったら上書きしません。
+
 `sentences`は、各文を読みのまま一度に入力し、変換で出た候補を3通りに数えます。Top1、Recall@8、Recall@100です。
 
 | 数え方 | 正解とするもの |
