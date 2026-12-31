@@ -182,6 +182,15 @@ impl Describer {
     }
 }
 
+/// The cost of each text by the character model in DIRECTORY, read and computed as
+/// the worker does it: for the trainer to check that a model it wrote is read as
+/// it was meant.
+pub fn character_costs(directory: &Path, texts: &[&str]) -> Result<Vec<f64>, String> {
+    let mut model = CharacterModel::load(directory, Kernel::Portable, Budget::default())
+        .map_err(|e| e.to_string())?;
+    model.score(texts, &|| false).map_err(|e| e.to_string())
+}
+
 /// A word of the dictionary: its reading, spelling and left context.
 pub type Word = (String, String, u16);
 

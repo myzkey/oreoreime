@@ -13,7 +13,7 @@ macro_rules! sources {
 
 /// The code that numbers depend on, as it was when this program was built: the
 /// trainer, and what makes the features.
-const CODE: [(&str, &[u8]); 51] = sources![
+const CODE: [(&str, &[u8]); 55] = sources![
     "CorpusIME/src/arrange/preference.rs",
     "CorpusIME/src/development.rs",
     "CorpusIME/src/morphology/characters.rs",
@@ -41,8 +41,11 @@ const CODE: [(&str, &[u8]); 51] = sources![
     "IMEQuality/src/table.rs",
     "IMEQuality/src/value.rs",
     "Trainer/Cargo.lock",
+    "Trainer/src/blas.rs",
     "Trainer/src/calibration.rs",
     "Trainer/src/chance.rs",
+    "Trainer/src/character.rs",
+    "Trainer/src/character_model.rs",
     "Trainer/src/everyday.rs",
     "Trainer/src/folds.rs",
     "Trainer/src/held_lexicon.rs",
@@ -55,6 +58,7 @@ const CODE: [(&str, &[u8]); 51] = sources![
     "Trainer/src/long_weights.rs",
     "Trainer/src/manifest.rs",
     "Trainer/src/measure.rs",
+    "Trainer/src/pcg.rs",
     "Trainer/src/preference.rs",
     "Trainer/src/preference_compare.rs",
     "Trainer/src/quality.rs",
