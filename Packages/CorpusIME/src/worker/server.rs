@@ -2,7 +2,9 @@
 //! JSON, as `worker.py` is spoken to.
 //!
 //! Requests are answered in order. One that is given up (`{"cancel": N}`) is
-//! noted at once, while an earlier one is still being answered. What is not a
+//! noted at once, while an earlier one is still being answered. With
+//! `"forget": true` beside it, nothing is kept of what was asked before; that has
+//! no answer, and a worker that does not know it only sees `cancel`. What is not a
 //! request ends the program with an error, like the end of a file that it cannot
 //! do without; the input method then starts a new one. The end of the input ends
 //! it once everything before is answered.
@@ -36,24 +38,35 @@ fn line(input: &mut impl BufRead) -> Option<Result<Vec<u8>, &'static str>> {
     }
 }
 
+enum Asked {
+    Answer(Request),
+    /// In its turn, once everything before is answered.
+    Forget,
+}
+
 /// Requests in order; an error is the last.
 fn requests(
     mut input: impl BufRead + Send + 'static,
     given_up: Arc<AtomicU64>,
-) -> mpsc::Receiver<Result<Request, &'static str>> {
+) -> mpsc::Receiver<Result<Asked, &'static str>> {
     let (sender, receiver) = mpsc::channel();
     thread::spawn(move || {
         while let Some(line) = line(&mut input) {
             let message = line.and_then(|line| {
                 serde_json::from_slice::<Value>(&line).map_err(|_| "Invalid request")
             });
-            if let Some(cancel) = message.as_ref().ok().and_then(|m| m.get("cancel")) {
+            if let Ok(message) = &message {
+                let cancel = &message["cancel"];
                 if cancel.is_i64() || cancel.is_u64() {
                     give_up(&given_up, cancel.as_u64().unwrap_or(0));
+                    if message["forget"] == true && sender.send(Ok(Asked::Forget)).is_err() {
+                        break;
+                    }
                     continue;
                 }
             }
             let request = message.and_then(|message| Request::parse(&message));
+            let request = request.map(Asked::Answer);
             let last = request.is_err();
             if sender.send(request).is_err() || last {
                 break;
@@ -71,7 +84,14 @@ pub(super) fn serve(
 ) -> Result<(), String> {
     let mut reported = false;
     for request in requests(input, worker.given_up()) {
-        let answer = worker.answer(&request?)?;
+        let request = match request? {
+            Asked::Answer(request) => request,
+            Asked::Forget => {
+                worker.forget();
+                continue;
+            }
+        };
+        let answer = worker.answer(&request)?;
         writeln!(output, "OREOREIME:{answer}")
             .and_then(|()| output.flush())
             .map_err(|_| "The input method is gone")?;

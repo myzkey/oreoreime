@@ -37,6 +37,7 @@ public actor EmbeddedEngine: ConversionEngine {
     public func compare(_ readings: [String], privacy: RequestPrivacy) async throws -> [ReadingCost] {
         try await exchange(.compare(readings).marked(privacy)).comparison(of: readings)
     }
+    public func forgetRequests() { if let handle { oreoreime_core_forget(handle.engine) } }
 
     private func opened() throws -> Handle {
         if let handle { return handle }

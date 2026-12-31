@@ -8,7 +8,8 @@
  * and an answer 67108864; a reading may have 256 characters.
  *
  * Words that were looked up are kept in memory for the next requests, but none
- * of a request with "protected": true or "private": true.
+ * of a request with "protected": true or "private": true. oreoreime_core_forget
+ * drops those that are there.
  *
  * An engine answers one request at a time: calls from several threads wait for
  * each other. Only oreoreime_core_give_up returns at once while another call is
@@ -56,6 +57,9 @@ int32_t oreoreime_core_answer(const OreoreIMECore *engine,
 
 /* Gives up the requests whose "id" is not above this one. */
 void oreoreime_core_give_up(const OreoreIMECore *engine, uint64_t request);
+
+/* Nothing is kept of the requests until now. Waits for one that is running. */
+void oreoreime_core_forget(const OreoreIMECore *engine);
 
 /* Frees the text and clears it, so that freeing it again does nothing. */
 void oreoreime_core_free(OreoreIMEText *text);

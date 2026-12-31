@@ -134,6 +134,13 @@ if CommandLine.arguments.contains("--engine-worker") {
             kept.append(hidden != ordinary.candidates || ordinary.stages["search"] == nil || again.stages["search"] != nil)
         }
         checks.append(EngineCheck(id: "ENGPRIVATE", passed: kept == [false, false], detail: "Protected and private input gives the same candidates and is not kept", milliseconds: milliseconds(start)))
+        // Asked before the field became protected, so without a mark.
+        start = ContinuousClock.now
+        let asked = try await engine.timedCandidates(reading: "さっきのことば", limit: 100), known = try await engine.timedCandidates(reading: "さっきのことば", limit: 100)
+        await engine.forgetRequests()
+        let forgotten = try await engine.timedCandidates(reading: "さっきのことば", limit: 100)
+        checks.append(EngineCheck(id: "ENGFORGET", passed: known.stages["search"] == nil && forgotten.stages["search"] != nil && forgotten.candidates == asked.candidates,
+            detail: "What was asked before is forgotten when the engine is told so", milliseconds: milliseconds(start)))
         // One process does it all, or a Python that has the search as its child.
         let runtime = ProcessInfo.processInfo.environment["OREOREIME_ENGINE_CONFIG"].flatMap { try? String(contentsOfFile: $0, encoding: .utf8) } ?? ""
         let expected = runtime.contains("\"worker\"") ? ["ranker+search"] : runtime.contains("worker.py") ? ["ranker", "search"] : processes

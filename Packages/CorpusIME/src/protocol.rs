@@ -50,14 +50,24 @@ pub struct Request {
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum Message {
-    Cancel { cancel: u64 },
+    /// With `forget`, also nothing is to be left of the requests before.
+    Cancel {
+        cancel: u64,
+        #[serde(default)]
+        forget: bool,
+    },
     Request(Request),
+}
+pub enum Asked {
+    Answer(Request),
+    /// In its turn, once everything before is answered. It has no answer.
+    Forget,
 }
 /// Requests in order. Those given up are noted at once, on the reading thread.
 pub fn requests(
     input: impl io::BufRead + Send + 'static,
     given_up: Arc<AtomicU64>,
-) -> mpsc::Receiver<Result<Request, String>> {
+) -> mpsc::Receiver<Result<Asked, String>> {
     let (sender, receiver) = mpsc::channel();
     std::thread::spawn(move || {
         for line in input.lines() {
@@ -65,11 +75,14 @@ pub fn requests(
                 .map_err(|e| e.to_string())
                 .and_then(|l| serde_json::from_str(&l).map_err(|e| e.to_string()));
             let request = match message {
-                Ok(Message::Cancel { cancel }) => {
+                Ok(Message::Cancel { cancel, forget }) => {
                     given_up.fetch_max(cancel, Ordering::Relaxed);
-                    continue;
+                    if !forget {
+                        continue;
+                    }
+                    Ok(Asked::Forget)
                 }
-                Ok(Message::Request(request)) => Ok(request),
+                Ok(Message::Request(request)) => Ok(Asked::Answer(request)),
                 Err(error) => Err(error),
             };
             if sender.send(request).is_err() {

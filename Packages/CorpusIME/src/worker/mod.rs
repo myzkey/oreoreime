@@ -189,6 +189,17 @@ impl Worker {
         self.unusable.as_deref()
     }
 
+    /// Nothing is left of what was asked until now: no answers, no words that were
+    /// looked up, nothing of what the model computed. For when what was just typed
+    /// turns out to be protected or private.
+    pub fn forget(&mut self) {
+        self.cache = Cache::default();
+        self.engine.forget();
+        if let Some(ranking) = &mut self.ranking {
+            ranking.forget();
+        }
+    }
+
     /// The answer in the protocol's words. An error is for good: the engine's
     /// files are damaged, or the request was not one.
     pub fn answer(&mut self, request: &Request) -> Result<Value, String> {

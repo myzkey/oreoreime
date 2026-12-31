@@ -170,6 +170,8 @@ class Requests:
                 self.send({'cancel': message['cancel']})
             except (OSError, ValueError):
                 pass  # The search has ended; whoever waits for it finds out.
+            if message.get('forget') is True:
+                self.waiting.put(message)  # In its turn, after what was asked before.
         else:
             self.waiting.put(message)
 
@@ -309,6 +311,13 @@ def main():
 
     try:
         for request in requests:
+            if request.get('forget') is True and 'cancel' in request:
+                # What was just typed turned out to be protected or private. No answer.
+                cache.clear()
+                if orthography is not None:
+                    orthography.cache.clear()
+                requests.send({'cancel': 0, 'forget': True})
+                continue
             identity = request.get('id', 0)
             if type(identity) is not int or identity < 0:
                 raise ValueError('Invalid request number')
