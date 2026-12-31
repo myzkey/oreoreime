@@ -34,6 +34,7 @@ Scripts/build.sh --engine rust
 - 戻すときは、`--engine rust`を付けずに`Scripts/build.sh`を実行します。
 - アプリに入るのは`oreoreime-corpus`と`profile.json`だけです。Pythonのファイルは入りません。
 - アプリを作らずに試すときは、`cargo xtask configure-engine --engine rust`で`build/engine`に設定を書きます。先に`cargo build --release --features accelerate --manifest-path Packages/CorpusIME/Cargo.toml`でビルドします。`accelerate`を付けないと、採点が数倍遅くなります。
+- `build/engine`がRustの設定のとき、`Tools/IMEQuality`の一部（変換の記録）はその設定を読めず、`Scripts/test.sh`もそこで止まります。既定にする前に直します。今は`cargo xtask configure-engine`で戻してから実行します。
 - v2の並べ替え（`v2_ranking`）は移していません。`engine`が`v2`で`v2_ranking`もある設定では、理由を出して起動しません。
 
 ### 語彙の表

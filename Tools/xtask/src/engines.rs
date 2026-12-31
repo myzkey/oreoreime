@@ -398,7 +398,7 @@ pub fn run(root: &Path, arguments: &[String]) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{arguments, repository, Folder};
+    use crate::testing::{repository, Folder};
 
     fn answer(words: &[&str]) -> Value {
         let phrases: Vec<Value> = words.iter().map(|word| json!([[1, word]])).collect();
@@ -510,6 +510,6 @@ mod tests {
             r#"{"executable": "/usr/bin/true", "arguments": []}"#,
         );
         assert!(compared([&one, &gone], &items, 3, 1).is_err());
-        assert!(run(folder.root(), &arguments(&["one"])).is_err());
+        assert!(run(folder.root(), &["one".into()]).is_err());
     }
 }
