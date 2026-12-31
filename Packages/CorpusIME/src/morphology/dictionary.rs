@@ -98,6 +98,10 @@ impl Dictionary {
         self.name
     }
 
+    pub fn bytes(&self) -> &[u8] {
+        self.file.bytes()
+    }
+
     /// How many right and left context IDs its entries were made for.
     pub fn contexts(&self) -> (usize, usize) {
         self.contexts

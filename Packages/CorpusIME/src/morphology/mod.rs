@@ -14,6 +14,7 @@ mod dictionary;
 mod features;
 mod lattice;
 mod matrix;
+mod recorded;
 #[cfg(test)]
 mod tests;
 
@@ -23,6 +24,7 @@ use std::{fmt, fs, io::Read, path::Path, sync::Arc};
 
 pub use lattice::Lattice;
 pub use matrix::Matrix;
+pub use recorded::Recorded;
 
 /// Why a dictionary cannot be used, or a text cannot be analysed. Messages name
 /// files, never their folders and never the text.
@@ -93,10 +95,38 @@ impl Analyser {
     /// mapped. The caller answers for their being the same as its own; see
     /// `Matrix::open_same`. A matrix of another shape is refused.
     pub fn with_matrix(directory: &Path, matrix: Arc<Matrix>) -> Result<Self> {
-        check_settings(&read_small(directory, "dicrc")?)?;
-        let characters = Characters::parse(&read_small(directory, "char.bin")?)?;
+        Self::checked(directory, matrix, |_, _| Ok(()))
+    }
+
+    /// The same, refusing files that are not those in RECORDED. The words
+    /// (`sys.dic`) are far larger than the rest: `check_words` is for them.
+    pub fn with_recorded(
+        directory: &Path,
+        matrix: Arc<Matrix>,
+        recorded: &Recorded,
+    ) -> Result<Self> {
+        Self::checked(directory, matrix, |name, bytes| recorded.check(name, bytes))
+    }
+
+    /// Whether the words are those in RECORDED. Reads all of them.
+    pub fn check_words(&self, recorded: &Recorded) -> Result<()> {
+        recorded.check(self.system.name(), self.system.bytes())
+    }
+
+    fn checked(
+        directory: &Path,
+        matrix: Arc<Matrix>,
+        check: impl Fn(&str, &[u8]) -> Result<()>,
+    ) -> Result<Self> {
+        let small = |name: &str| {
+            let bytes = read_small(directory, name)?;
+            check(name, &bytes).map(|()| bytes)
+        };
+        check_settings(&small("dicrc")?)?;
+        let characters = Characters::parse(&small("char.bin")?)?;
         let system = Dictionary::map(directory, "sys.dic", 0, LARGEST_SYSTEM)?;
         let unknown = Dictionary::map(directory, "unk.dic", 2, LARGEST_SMALL)?;
+        check(unknown.name(), unknown.bytes())?;
         for dictionary in [&system, &unknown] {
             if dictionary.contexts() != matrix.shape() {
                 return Err(MorphologyError::Mismatch(format!(

@@ -26,7 +26,7 @@ private struct Scenario: Codable {
 /// process, so mapped dictionary files that it only reads are not in it.
 struct ProcessMemory: Codable {
     let name: String, footprintBytes: UInt64, peakFootprintBytes: UInt64, residentBytes: UInt64, cpuSeconds: Double
-    static func of(_ pid: pid_t) -> ProcessMemory? {
+    static func of(_ pid: pid_t, engine: pid_t? = nil) -> ProcessMemory? {
         var usage = rusage_info_v4()
         let status = withUnsafeMutablePointer(to: &usage) { pointer in
             pointer.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V4, $0) }
@@ -36,14 +36,16 @@ struct ProcessMemory: Codable {
         var timebase = mach_timebase_info_data_t(); mach_timebase_info(&timebase)
         let ticks = Double(usage.ri_user_time + usage.ri_system_time) * Double(timebase.numer) / Double(timebase.denom)
         let label = String(decoding: name.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
-        return ProcessMemory(name: label.lowercased().hasPrefix("python") ? "ranker" : label.hasPrefix("oreoreime-corpus") ? "search" : pid == getpid() ? "client" : "engine",
+        // The worker in Rust is both in one process (docs/rust-worker.md).
+        let program = label.lowercased().hasPrefix("python") ? "ranker" : label.hasPrefix("oreoreime-corpus") ? (pid == engine ? "ranker+search" : "search") : nil
+        return ProcessMemory(name: program ?? (pid == getpid() ? "client" : "engine"),
                              footprintBytes: usage.ri_phys_footprint, peakFootprintBytes: usage.ri_lifetime_max_phys_footprint,
                              residentBytes: usage.ri_resident_size, cpuSeconds: ticks / 1e9)
     }
     static func family(of root: pid_t?) -> [ProcessMemory] {
         var pending = root.map { [$0] } ?? [], found = [of(getpid())].compactMap { $0 }
         while let pid = pending.popLast() {
-            if let memory = of(pid) { found.append(memory) }
+            if let memory = of(pid, engine: root) { found.append(memory) }
             var children = [pid_t](repeating: 0, count: 64)
             let count = proc_listchildpids(pid, &children, Int32(children.count * MemoryLayout<pid_t>.size))
             if count > 0 { pending += children.prefix(Int(count)) }

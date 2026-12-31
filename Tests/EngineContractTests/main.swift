@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 import Domain
 import Application
 import Infrastructure
@@ -95,6 +96,48 @@ if CommandLine.arguments.contains("--engine-worker") {
         let took = milliseconds(start)
         checks.append(EngineCheck(id: "ENGFIX", passed: mistaken.first == "うろ覚え" && proper.isEmpty && took < 250,
             detail: "A mistyped reading gives the word that was meant within the time limit, a proper one gives nothing", milliseconds: took))
+        // Whatever happens to the engine's processes, the next conversion works.
+        start = ContinuousClock.now
+        let processes = ProcessMemory.family(of: await engine.processIdentifier).dropFirst().map(\.name)
+        if let running = await engine.processIdentifier { kill(running, SIGKILL) }
+        try await Task.sleep(for: .milliseconds(100))
+        let revived = try await engine.candidates(reading: first.reading, limit: 30)
+        checks.append(EngineCheck(id: "ENGCRASH", passed: revived == restarted, detail: "After a crash the same candidates come from a new worker (was: \(processes.joined(separator: ", ")))", milliseconds: milliseconds(start)))
+        start = ContinuousClock.now
+        let impatient = EngineAdapter(responseTimeout: 3)
+        _ = try await impatient.candidates(reading: first.reading, limit: 30)
+        var timedOut = false
+        if let running = await impatient.processIdentifier { kill(running, SIGSTOP) }
+        do { _ = try await impatient.candidates(reading: "とけい", limit: 30) } catch EngineError.timedOut { timedOut = true }
+        let answered = try await impatient.candidates(reading: first.reading, limit: 30)
+        await impatient.shutdown()
+        checks.append(EngineCheck(id: "ENGTIMEOUT", passed: timedOut && answered == restarted, detail: "A worker that does not answer is replaced", milliseconds: milliseconds(start)))
+        // Typing faster than the engine answers: only the last one counts.
+        start = ContinuousClock.now
+        let long = "きょうはてんきがいいのでこうえんまであるいていってともだちとおひるごはんをたべました"
+        for length in 1..<long.count {
+            let typed = Task { try await engine.candidates(reading: String(long.prefix(length)), limit: 100) }
+            try await Task.sleep(for: .milliseconds(4))
+            typed.cancel()
+        }
+        let last = try await engine.candidates(reading: long, limit: 100)
+        await engine.shutdown()
+        let fresh = try await engine.candidates(reading: long, limit: 100)
+        checks.append(EngineCheck(id: "ENGTYPE", passed: last == fresh && last.first?.span.count == long.count, detail: "Requests that were given up leave nothing behind", milliseconds: milliseconds(start)))
+        // What was typed in private is not kept: only an ordinary request is answered from memory later.
+        start = ContinuousClock.now
+        var kept: [Bool] = []
+        for privacy in [RequestPrivacy(isProtected: true, isPrivate: false), RequestPrivacy(isProtected: false, isPrivate: true)] {
+            let reading = privacy.isPrivate ? "ひみつのことば" : "ひみつのかぎ"
+            let hidden = try await engine.candidates(reading: reading, limit: 100, privacy: privacy)
+            let ordinary = try await engine.timedCandidates(reading: reading, limit: 100), again = try await engine.timedCandidates(reading: reading, limit: 100)
+            kept.append(hidden != ordinary.candidates || ordinary.stages["search"] == nil || again.stages["search"] != nil)
+        }
+        checks.append(EngineCheck(id: "ENGPRIVATE", passed: kept == [false, false], detail: "Protected and private input gives the same candidates and is not kept", milliseconds: milliseconds(start)))
+        // One process does it all, or a Python that has the search as its child.
+        let runtime = ProcessInfo.processInfo.environment["OREOREIME_ENGINE_CONFIG"].flatMap { try? String(contentsOfFile: $0, encoding: .utf8) } ?? ""
+        let expected = runtime.contains("\"worker\"") ? ["ranker+search"] : runtime.contains("worker.py") ? ["ranker", "search"] : processes
+        checks.append(EngineCheck(id: "ENGPROCESS", passed: processes == expected, detail: "The engine runs as \(expected.joined(separator: " and "))", milliseconds: 0))
         await engine.shutdown()
         let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try encoder.encode(checks).write(to: URL(fileURLWithPath: args[outputIndex + 1]), options: .atomic)

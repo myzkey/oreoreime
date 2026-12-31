@@ -1,5 +1,7 @@
 //! SHA-256 (FIPS 180-4), to compare model files with their manifest. It checks
 //! that the bytes are the ones recorded; it is not a signature and holds no key.
+//! Processors of 64-bit ARM with instructions for it are asked to use them: a
+//! model and its tables are checked each time a worker starts.
 
 const K: [u32; 64] = [
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -12,7 +14,52 @@ const K: [u32; 64] = [
     0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ];
 
-fn compress(state: &mut [u32; 8], block: &[u8]) {
+/// `blocks` is a whole number of blocks of 64 bytes.
+fn compress(state: &mut [u32; 8], blocks: &[u8]) {
+    #[cfg(target_arch = "aarch64")]
+    if std::arch::is_aarch64_feature_detected!("sha2") {
+        // SAFETY: the processor has the instructions.
+        return unsafe { arm::compress(state, blocks) };
+    }
+    for block in blocks.chunks_exact(64) {
+        compress_one(state, block);
+    }
+}
+
+#[cfg(target_arch = "aarch64")]
+mod arm {
+    use std::arch::aarch64::*;
+
+    /// # Safety
+    /// The processor must have the SHA-256 instructions.
+    #[target_feature(enable = "neon,sha2")]
+    pub unsafe fn compress(state: &mut [u32; 8], blocks: &[u8]) {
+        // SAFETY: every load and store is within `state`, `K` or one block.
+        let mut abcd = vld1q_u32(state.as_ptr());
+        let mut efgh = vld1q_u32(state.as_ptr().add(4));
+        for block in blocks.chunks_exact(64) {
+            let before = (abcd, efgh);
+            let word =
+                |i: usize| vreinterpretq_u32_u8(vrev32q_u8(vld1q_u8(block.as_ptr().add(16 * i))));
+            let mut words = [word(0), word(1), word(2), word(3)];
+            for four in super::K.chunks_exact(4) {
+                let round = vaddq_u32(words[0], vld1q_u32(four.as_ptr()));
+                let old = abcd;
+                abcd = vsha256hq_u32(abcd, efgh, round);
+                efgh = vsha256h2q_u32(efgh, old, round);
+                let next = vsha256su0q_u32(words[0], words[1]);
+                let next = vsha256su1q_u32(next, words[2], words[3]);
+                words = [words[1], words[2], words[3], next];
+            }
+            abcd = vaddq_u32(abcd, before.0);
+            efgh = vaddq_u32(efgh, before.1);
+        }
+        vst1q_u32(state.as_mut_ptr(), abcd);
+        vst1q_u32(state.as_mut_ptr().add(4), efgh);
+    }
+}
+
+fn compress_one(state: &mut [u32; 8], block: &[u8]) {
     let mut w = [0u32; 64];
     for (i, word) in block.chunks_exact(4).enumerate() {
         w[i] = u32::from_be_bytes([word[0], word[1], word[2], word[3]]);
@@ -51,37 +98,70 @@ fn compress(state: &mut [u32; 8], block: &[u8]) {
     }
 }
 
+/// A digest of bytes that come piece by piece.
+#[derive(Clone)]
+pub struct Sha256 {
+    state: [u32; 8],
+    /// What does not fill a block yet.
+    rest: Vec<u8>,
+    length: u64,
+}
+
+impl Default for Sha256 {
+    fn default() -> Self {
+        Self {
+            state: [
+                0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
+                0x5be0cd19,
+            ],
+            rest: Vec::with_capacity(128),
+            length: 0,
+        }
+    }
+}
+
+impl Sha256 {
+    pub fn update(&mut self, mut bytes: &[u8]) {
+        self.length += bytes.len() as u64;
+        if !self.rest.is_empty() {
+            let missing = (64 - self.rest.len()).min(bytes.len());
+            self.rest.extend(&bytes[..missing]);
+            bytes = &bytes[missing..];
+            if self.rest.len() < 64 {
+                return;
+            }
+            compress(&mut self.state, &self.rest);
+            self.rest.clear();
+        }
+        let (blocks, rest) = bytes.split_at(bytes.len() / 64 * 64);
+        compress(&mut self.state, blocks);
+        self.rest.extend(rest);
+    }
+
+    /// 64 lowercase hexadecimal digits.
+    pub fn hex(mut self) -> String {
+        self.rest.push(0x80);
+        let length = if self.rest.len() <= 56 { 56 } else { 120 };
+        self.rest.resize(length, 0);
+        self.rest.extend((self.length * 8).to_be_bytes());
+        compress(&mut self.state, &self.rest);
+        self.state
+            .iter()
+            .map(|word| format!("{word:08x}"))
+            .collect()
+    }
+}
+
 /// The digest of `bytes`, as 64 lowercase hexadecimal digits.
 pub fn hex(bytes: &[u8]) -> String {
-    let mut state = [
-        0x6a09e667u32,
-        0xbb67ae85,
-        0x3c6ef372,
-        0xa54ff53a,
-        0x510e527f,
-        0x9b05688c,
-        0x1f83d9ab,
-        0x5be0cd19,
-    ];
-    let mut blocks = bytes.chunks_exact(64);
-    for block in &mut blocks {
-        compress(&mut state, block);
-    }
-    let rest = blocks.remainder();
-    let mut tail = [0u8; 128];
-    tail[..rest.len()].copy_from_slice(rest);
-    tail[rest.len()] = 0x80;
-    let length = if rest.len() < 56 { 64 } else { 128 };
-    tail[length - 8..length].copy_from_slice(&((bytes.len() as u64) * 8).to_be_bytes());
-    for block in tail[..length].chunks_exact(64) {
-        compress(&mut state, block);
-    }
-    state.iter().map(|word| format!("{word:08x}")).collect()
+    let mut digest = Sha256::default();
+    digest.update(bytes);
+    digest.hex()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::hex;
+    use super::*;
 
     #[test]
     fn known_answers() {
@@ -114,5 +194,26 @@ mod tests {
             hex(&[b'a'; 64]),
             "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb"
         );
+    }
+
+    #[test]
+    fn pieces_and_both_ways_to_compute_agree() {
+        let bytes: Vec<u8> = (0..1000u32).map(|i| (i * 7 + i / 256) as u8).collect();
+        for length in [0, 1, 55, 56, 63, 64, 65, 119, 120, 128, 500, 1000] {
+            let whole = hex(&bytes[..length]);
+            for size in [1, 3, 63, 64, 65, 200] {
+                let mut digest = Sha256::default();
+                bytes[..length]
+                    .chunks(size)
+                    .for_each(|piece| digest.update(piece));
+                assert_eq!(digest.hex(), whole, "{length} by {size}");
+            }
+        }
+        let (mut plain, mut chosen) = (Sha256::default().state, Sha256::default().state);
+        for block in bytes[..960].chunks_exact(64) {
+            compress_one(&mut plain, block);
+        }
+        compress(&mut chosen, &bytes[..960]);
+        assert_eq!(plain, chosen);
     }
 }

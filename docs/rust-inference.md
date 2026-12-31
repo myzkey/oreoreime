@@ -1,6 +1,6 @@
 # Rustで動かす並べ替えモデル（InferenceBackend）
 
-- 状態: 土台まで（既定では使いません。Pythonのworkerが今までどおり動きます）
+- 状態: [Rustのworker](rust-worker.md)を選んだときだけ使います。既定ではPythonのworkerが今までどおり動きます
 - 関連: #84（この文書）、#75（親）、[CorpusIME v2の構成](corpus-ime-v2.md)、[共通コアとほかのOS](portable-core.md)
 
 並べ替えに使っている文字のTransformer（`Python/model.py`）を、Pythonを使わずにRustの中で動かせるようにしました。v2の`InferenceBackend`として`Packages/CorpusIME/src/inference/`にあります。最終的な一致と速さの判定は、v2で使うモデルが決まってからです。
@@ -234,7 +234,7 @@ Accelerateは1スレッドでもp95 7.2ms・67MBで、速さとメモリの両�
 - cのあとも1スレッドの目標に届かなかったので、足しました。初めての読みは速くなりません。
 - `CharacterModel::score_typing`を呼んだときだけ、各行のキーと値、最後の出力、対数和を残し、次の読みで同じ先頭に使います。費用は、使い回さないときとビット単位で同じです。
 - 残すのは直前の1回分だけで、4MiBまでです。メモリの中だけに置き、次の1回で置き換えます。空のリストを渡すと消えます。
-- **保護入力とプライベート入力では、呼び出し側がふつうの`score`を使います。** `score`は、残っているものを読まず、何も残しません。`InferenceBackend`としての採点も`score`なので、今は使い回しません。つなぐのは#134です。
+- **保護入力とプライベート入力では、呼び出し側がふつうの`score`を使います。** `score`は、残っているものを読まず、何も残しません。`InferenceBackend`としての採点は`score`で、使い回しません。[Rustのworker](rust-worker.md)は、ふつうの入力だけに`score_typing`を使います。
 - Accelerateでは使いません。速さが足りていて、行をビット単位で再現できる保証もないためです。
 
 ### 採用しなかったこと

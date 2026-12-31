@@ -40,7 +40,7 @@ cargo xtask compare-benchmarks build/qa/benchmark.json \
 | `history-*` | 学習した語が1万件・10万件のデータベース |
 | `stages` | `search`は辞書探索、`neural`はモデル、`rank`は並べ替え、`searchTransport`と`transport`はプロセス間の受け渡し |
 
-メモリの`footprintBytes`は、macOSがそのプロセスの使用量として数える値です。読むだけの辞書ファイル（約1GB）は含みません。`residentBytes`には、ほかと共有するページも含まれるため、プロセス間で足し合わせないでください。
+メモリの`footprintBytes`は、macOSがそのプロセスの使用量として数える値です。読むだけの辞書ファイル（約1GB）は含みません。[Rustのworker](rust-worker.md)は1つのプロセスなので`ranker+search`と表示し、2つの基準値の合計と比べます。`residentBytes`には、ほかと共有するページも含まれるため、プロセス間で足し合わせないでください。
 
 ## メモリ
 

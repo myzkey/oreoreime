@@ -1,6 +1,6 @@
 # Rustで動かす形態素解析
 
-- 状態: 土台まで。製品の経路はまだ使いません（Pythonのworkerは今までどおりfugashiを使います）
+- 状態: [Rustのworker](rust-worker.md)を選んだときだけ使います。既定のPythonのworkerは、今までどおりfugashiを使います
 - 関連: #131（この文書）、#130（親）、[Rustで動かす並べ替えモデル](rust-inference.md)、[共通コアとほかのOS](portable-core.md)
 
 `orthography.py`・`validity.py`・`v2_ranking.py`は、fugashi（MeCab）でUniDicを引いています。同じ答えを返す解析器を`Packages/CorpusIME/src/morphology/`に作りました。この3つをRustに移すときの部品です。
