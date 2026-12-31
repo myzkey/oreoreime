@@ -49,6 +49,7 @@ Tests/CorpusToolsTests/test_quality_probe.py
 Tests/CorpusToolsTests/test_quality_review.py
 Tests/CorpusToolsTests/test_quality_sample.py
 Tests/CorpusToolsTests/test_quality_sentences.py
+Tests/CorpusToolsTests/test_quality_stats.py
 Tests/CorpusToolsTests/test_reranking.py
 Tests/CorpusToolsTests/test_saved_input_source.py
 Tests/CorpusToolsTests/test_word_frequency.py
@@ -71,6 +72,7 @@ Tools/IMEQuality/ime_quality/build_filter.py
 Tools/IMEQuality/ime_quality/classify.py
 Tools/IMEQuality/ime_quality/cli.py
 Tools/IMEQuality/ime_quality/collect.py
+Tools/IMEQuality/ime_quality/conditions.py
 Tools/IMEQuality/ime_quality/diagnose.py
 Tools/IMEQuality/ime_quality/errors.py
 Tools/IMEQuality/ime_quality/evaluate.py
@@ -92,6 +94,7 @@ Tools/IMEQuality/ime_quality/sample.py
 Tools/IMEQuality/ime_quality/schema.py
 Tools/IMEQuality/ime_quality/sentences.py
 Tools/IMEQuality/ime_quality/stages.py
+Tools/IMEQuality/ime_quality/stats.py
 Tools/IMEQuality/ime_quality/store.py
 Tools/IMEQuality/ime_quality/validate.py
 Tools/serve-ime-fixture.py
