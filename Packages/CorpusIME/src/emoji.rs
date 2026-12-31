@@ -1,4 +1,4 @@
-//! Emoji for exact readings, from the table Scripts/generate-emoji.py writes.
+//! Emoji for exact readings, from the table that `cargo xtask generate-emoji` writes.
 use std::{collections::HashMap, sync::OnceLock};
 
 const TABLE: &str = include_str!("../../../Data/emoji.tsv");
