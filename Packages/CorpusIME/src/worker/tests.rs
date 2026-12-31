@@ -231,6 +231,38 @@ fn a_request_given_up_is_answered_shortly_and_not_kept() {
     assert!(begun.elapsed() < PATIENCE);
 }
 
+#[test]
+fn the_words_that_hidden_input_looked_up_are_not_kept() {
+    let world = World::new();
+    let mut worker = world.settled();
+    converted(&mut worker, "やま");
+    let before = crate::tests::left(&worker.engine);
+    assert!(
+        before.contains("やま") && !before.contains("かわ"),
+        "{before}"
+    );
+    let requests = [
+        json!({"reading": "やまかわ", "limit": 9}),
+        json!({"reading": "やまかわ", "limit": 9, "trace": true}),
+        json!({"reading": "川", "limit": 9, "written": true}),
+        json!({"reading": "やま", "limit": 2, "among": ["かわ"]}),
+    ];
+    let mut hidden = Vec::new();
+    for request in &requests {
+        for flag in ["protected", "private"] {
+            let mut request = request.clone();
+            request[flag] = true.into();
+            hidden.push(ask(&mut worker, request));
+            assert_eq!(crate::tests::left(&worker.engine), before, "{flag}");
+        }
+    }
+    for (request, hidden) in requests.iter().zip(hidden.chunks(2)) {
+        let plain = ask(&mut worker, request.clone());
+        assert!(hidden.iter().all(|h| *h == plain), "{request}");
+    }
+    assert!(crate::tests::left(&worker.engine).contains("かわ"));
+}
+
 /// Only the kernels whose rows are exact hold anything: not Apple's.
 #[test]
 fn what_the_model_holds_is_never_of_hidden_input() {
