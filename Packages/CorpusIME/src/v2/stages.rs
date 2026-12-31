@@ -48,8 +48,7 @@ pub trait Decoder {
     ) -> Result<Decoded, V2Error>;
 }
 /// What a decoder found. `paths` is empty when its search does not give them;
-/// `lattice` is the typed lattice it searched, when it searched v2's and was
-/// asked to keep it (a lattice is large; nothing after the decoder needs it yet).
+/// `lattice` is the typed lattice it searched, when it searched v2's.
 #[derive(Debug, Default)]
 pub struct Decoded {
     pub paths: Vec<CandidatePath>,

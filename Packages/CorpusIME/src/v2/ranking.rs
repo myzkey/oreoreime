@@ -67,7 +67,7 @@ pub struct PathWord<'a> {
 fn edge_of<'l>(lattice: &'l Lattice, at: usize, word: &PathWord) -> Option<&'l LatticeEdge> {
     lattice.starting_at(at).find(|e| {
         e.span.end() == at + word.length
-            && e.surface == word.surface
+            && &*e.surface == word.surface
             && word.made.fits(e, word.left)
     })
 }
@@ -117,7 +117,7 @@ pub fn typed(lattice: &Lattice, words: &[PathWord]) -> [f64; TYPED_FEATURES.len(
 mod tests {
     use super::*;
     use crate::v2::{
-        candidate::{AnalyzedInput, EdgeId, LocalFeatures, Offer, Pos},
+        candidate::{AnalyzedInput, EdgeFeatures, EdgeId, Offer, Pos},
         request::{ConversionRequest, Fields},
     };
 
@@ -147,7 +147,7 @@ mod tests {
             fallback,
             offer: Offer::Always,
             cost: 1.0,
-            features: LocalFeatures::default(),
+            features: EdgeFeatures::default(),
         }
     }
     fn word(length: usize, surface: &str, made: Made) -> PathWord<'_> {

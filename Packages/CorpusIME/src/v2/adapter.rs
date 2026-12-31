@@ -198,15 +198,10 @@ impl Route {
 /// v1's search as a v2 decoder, over v2's lattice or v1's own edges. It
 /// keeps what v1 found for the protocol, and what v1 said if it failed, since
 /// v1 would only say it again.
-///
-/// The search takes the lattice's edges in its own form, so the lattice is
-/// let go before it searches, and only kept for `Decoded` when `keep_lattice`
-/// asks: both at once would be what one long input needs twice over.
 struct V1Decoder<'a> {
     engine: &'a mut Engine,
     alternatives: Vec<Alternative>,
     failed: Option<String>,
-    keep_lattice: bool,
 }
 impl Decoder for V1Decoder<'_> {
     fn decode(
@@ -220,7 +215,7 @@ impl Decoder for V1Decoder<'_> {
         let lattice = if settings.lattice {
             let (_, lattice) = lattice(self.engine, request, settings.loanwords, cancel)?;
             self.engine.given_edges = Some(given_edges(&lattice));
-            self.keep_lattice.then_some(lattice)
+            Some(lattice)
         } else {
             None
         };
@@ -319,8 +314,6 @@ fn through_v2(
         engine,
         alternatives: Vec::new(),
         failed: None,
-        // Nothing after the decoder looks at the lattice yet.
-        keep_lattice: false,
     };
     let found = Pipeline {
         analyzer: &Analyzer,
@@ -695,7 +688,6 @@ mod tests {
             engine: &mut engine,
             alternatives: Vec::new(),
             failed: None,
-            keep_lattice: false,
         };
         let found = decoder
             .decode(&request, &input, &|| false)
@@ -738,7 +730,6 @@ mod tests {
             engine: &mut engine,
             alternatives: Vec::new(),
             failed: None,
-            keep_lattice: true,
         };
         let decoded = decoder.decode(&request, &input, &|| false).unwrap();
         let surfaces: Vec<String> = decoded
@@ -814,7 +805,7 @@ mod tests {
         let rain = |engine: &mut Engine, reading: &str| {
             let request = ConversionRequest::new(0, reading, 10, &Fields::default()).unwrap();
             let (_, lattice) = lattice(engine, &request, Offer::Analysis, &|| false).unwrap();
-            let edge = lattice.edges().iter().find(|e| e.surface == "雨").cloned();
+            let edge = lattice.edges().find(|e| &*e.surface == "雨").cloned();
             edge.unwrap().cost
         };
         // A long reading first, then a short one: the short one is not corrected.
