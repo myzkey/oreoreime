@@ -1,4 +1,8 @@
 {
+ "Data/validity-next.json": {
+  "bytes": 19650,
+  "sha256": "95c5a550442c7e05d3421e0e1e191c197e0bbfab707c58f72dfede5ad9f791bc"
+ },
  "build/data/engine/dictionary/content-lefts.json": {
   "bytes": 127331,
   "sha256": "2f5b66d3972f2ee934547dadfdcd3ac23ac563d0f79ec8e7cd772d45cd4855dc"
