@@ -1,4 +1,4 @@
-"""Words shared by every part: what a candidate is and what may be said of it."""
+"""What the generator shares with the app: readings, and texts that may be stored."""
 from __future__ import annotations
 
 import hashlib
@@ -6,19 +6,6 @@ import json
 import unicodedata
 
 from .errors import RefusedData
-
-LABELS = ('valid', 'valid_variant', 'invalid', 'low_quality', 'context_dependent', 'unknown')
-#: Labels that could take a candidate away from someone.
-NEGATIVE = ('invalid', 'low_quality')
-# As in Tools/QualityProbe/Observation/Messages.swift.
-STAGES = ('decoder', 'ranked', 'presented', 'corrected')
-MODES = ('diagnostic', 'suggestion', 'conversion', 'handover')
-SPLITS = ('train', 'development', 'holdout')
-STATUSES = ('ok', 'empty', 'error')
-DECISIONS = ('approved', 'rejected', 'abstained', 'withdrawn')
-#: How far a negative label reaches. None: not decided, so it is applied nowhere.
-SCOPES = ('everywhere', 'suggestions', 'ranking')
-FINGERPRINTS = ('engine', 'model', 'dictionary', 'profile', 'commit', 'input', 'config')
 
 MAX_TEXT = 1_000
 MAX_FILE = 64 << 20
@@ -60,21 +47,10 @@ def number(value: object, field: str, low: int, high: int) -> int:
     return value
 
 
-def choice(value: object, field: str, choices: tuple[str, ...]) -> str:
-    if value not in choices:
-        raise RefusedData(f'{field}: {value!r} is none of {", ".join(choices)}')
-    return value
-
-
 def normalized_reading(value: str) -> str:
     """As CandidateKey in Domain/Models.swift; both are tested with the same cases."""
     value = unicodedata.normalize('NFC', value)
     return unicodedata.normalize('NFC', ''.join(map(_kana, value)))
-
-
-def candidate_key(reading: object, surface: object) -> tuple[str, str]:
-    """The basic unit. NFC only: NFKC would make different spellings the same."""
-    return (normalized_reading(text(reading, 'reading')), unicodedata.normalize('NFC', text(surface, 'surface')))
 
 
 def canonical(value: object) -> str:
@@ -84,15 +60,3 @@ def canonical(value: object) -> str:
 def digest(value: object) -> str:
     data = value if isinstance(value, bytes) else canonical(value).encode()
     return hashlib.sha256(data).hexdigest()
-
-
-def excluded(exclusion: tuple[str, str, str], reading: str, surface: str) -> bool:
-    """Whether a rule (reading, surface, match) takes this candidate away, as
-    DefaultCandidateExclusions in the app does."""
-    rule_reading, rule_surface, match = exclusion
-    if match == 'exact':
-        return (rule_reading, rule_surface) == (reading, surface)
-    literal = normalized_reading(rule_surface)
-    if literal != rule_reading and literal in reading:
-        return False
-    return rule_reading in reading and rule_surface in surface

@@ -25,6 +25,14 @@ pub fn now() -> String {
     format!("{date}T{hour:02}:{minute:02}:{second:02}+00:00")
 }
 
+/// This moment in UTC for the name of a file, as 20261231T235959000001.
+pub fn stamp() -> String {
+    let part = SystemTime::now().duration_since(UNIX_EPOCH);
+    let part = part.map_or(0, |time| time.subsec_micros());
+    let plain = now().replace(['-', ':'], "");
+    format!("{}{part:06}", plain.trim_end_matches("+0000"))
+}
+
 /// The date of a day counted from 1970-01-01, in the Gregorian calendar.
 fn civil(days: i64) -> String {
     let z = days + 719_468;
