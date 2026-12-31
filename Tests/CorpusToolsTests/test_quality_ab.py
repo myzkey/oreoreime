@@ -10,7 +10,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'Tools/IMEQuality'))
-from ime_quality import ab, fingerprints  # noqa: E402
+from ime_quality import ab, conditions, fingerprints, sample  # noqa: E402
 from ime_quality.errors import RefusedData  # noqa: E402
 
 RULES = ab.adoption()
@@ -39,14 +39,21 @@ for number, line in enumerate(sys.stdin):
 class AdoptionTests(unittest.TestCase):
     def test_the_file_of_this_repository(self):
         self.assertEqual(RULES['default'], 'v1')
-        self.assertEqual(RULES['improvement']['set'], 'holdout')
-        self.assertEqual(RULES['benchmark']['side'], 'holdout')
-        self.assertIn('security', RULES['contracts'])
+        self.assertEqual(set(RULES['hard']['contracts']), set(conditions.CONTRACTS))
+        # Used up before these conditions were written, or not made yet: nothing may be judged by it.
+        self.assertTrue({'holdout.json', 'fresh-holdout.json', 'fresh-holdout-2.json'}.isdisjoint(RULES[name]['file'] for name in ('development', 'regression', 'release')))
+
+    def test_the_sizes_are_those_the_margins_need(self):
+        needed, least = conditions.planned(RULES), RULES['release']['minimum']
+        self.assertEqual({**least, 'judged': RULES['purpose']['inputs']}, needed)
 
     def test_wrong_conditions_are_refused(self):
-        changes = [lambda r: r.update(version=2), lambda r: r['contracts'].append('anything'), lambda r: r['improvement'].update(set='development'),
-                   lambda r: r['benchmark'].update(no_worse=[]), lambda r: r['sentences'].pop('holdout'), lambda r: r.pop('latency'),
-                   lambda r: r['ci'].update(fixture='Tests/Fixtures/no-such-file.json'), lambda r: r.update(default='v3')]
+        changes = [lambda r: r.update(version=1), lambda r: r['hard']['contracts'].append('anything'), lambda r: r['hard']['contracts'].remove('security'),
+                   lambda r: r['release']['minimum'].update(sentences=100), lambda r: r['release'].update(sha256='x'), lambda r: r['release'].update(file='development.json'),
+                   lambda r: r['non_inferiority']['recall@8'].update(margin=.2), lambda r: r['non_inferiority']['recall@8'].update(margin=0), lambda r: r['non_inferiority'].pop('recall@100'),
+                   lambda r: r['safety'].pop('prefix_stability'), lambda r: r['purpose'].pop('invalid@1'), lambda r: r['purpose']['invalid@8'].update(margin=.01),
+                   lambda r: r['purpose'].update(judged_share=.1), lambda r: r['superiority'].clear(), lambda r: r.pop('latency'), lambda r: r['ci'].update(no_worse=['top1']),
+                   lambda r: r['ci'].update(fixture='Tests/Fixtures/no-such-file.json'), lambda r: r.update(default='v3'), lambda r: r.update(confidence=.5)]
         for number, change in enumerate(changes):
             with self.subTest(number), tempfile.TemporaryDirectory() as folder:
                 rules = copy.deepcopy(RULES)
@@ -57,10 +64,94 @@ class AdoptionTests(unittest.TestCase):
                     ab.adoption(path)
 
     def test_what_was_not_measured_does_not_pass(self):
-        found = ab._no_worse('x', None, {'top1': 1}, ['top1'], ['empty'])
+        found = conditions.no_worse('x', None, {'top1': 1}, ['top1'], ['empty'])
         self.assertEqual({c['status'] for c in found}, {'not-run'})
-        found = ab._no_worse('x', {'top1': 2, 'empty': 0}, {'top1': 1, 'empty': 1}, ['top1'], ['empty'])
+        found = conditions.no_worse('x', {'top1': 2, 'empty': 0}, {'top1': 1, 'empty': 1}, ['top1'], ['empty'])
         self.assertEqual([c['status'] for c in found], ['failed', 'failed'])
+        self.assertFalse(conditions.decide(found, RULES)['passed'])
+        self.assertFalse(conditions.decide([], RULES)['passed'])
+
+
+class JudgingTests(unittest.TestCase):
+    def found(self, only_v1, only_v2, count=20000, families=None):
+        v1 = [i < only_v1 for i in range(count)]
+        v2 = [only_v1 <= i < only_v1 + only_v2 for i in range(count)]
+        return conditions.shares(v1, v2, families or [str(i) for i in range(count)], RULES)
+
+    def status(self, found, **more):
+        return conditions.judge('x', found, RULES, 'test', **more)['status']
+
+    def test_better_is_more_than_one_more(self):
+        self.assertEqual(self.status(self.found(100, 101)), 'failed')
+        self.assertEqual(self.status(self.found(100, 200)), 'passed')
+        self.assertEqual(self.status(self.found(200, 100)), 'failed')
+
+    def test_not_worse_is_by_the_whole_interval(self):
+        self.assertEqual(self.status(self.found(100, 95), margin=.005), 'passed')
+        self.assertEqual(self.status(self.found(200, 120), margin=.005), 'failed')
+        # The same shares of fewer inputs: 0.25 points fewer, and it could be 1.
+        self.assertEqual(self.status(self.found(10, 5, 2000), margin=.005), 'failed')
+
+    def test_of_wrong_ones_fewer_is_better(self):
+        self.assertEqual(self.status(self.found(200, 100), fewer=True), 'passed')
+        self.assertEqual(self.status(self.found(100, 200), fewer=True, margin=.005), 'failed')
+
+    def test_too_little_is_not_judged(self):
+        self.assertEqual(self.status(None), 'not-run')
+        self.assertEqual(self.status(self.found(0, 50, 1000), need=1001), 'not-run')
+        self.assertEqual(self.status(self.found(0, 50, 1000, [str(i % 10) for i in range(1000)])), 'not-run')
+        self.assertEqual(self.status(self.found(0, 50, 1000, [None] * 1000)), 'not-run')
+
+    def test_one_family_does_not_make_it_better(self):
+        alone, together = self.found(0, 12, 1000), self.found(0, 12, 1000, ['one'] * 12 + [str(i) for i in range(988)])
+        self.assertEqual((self.status(alone), self.status(together)), ('passed', 'failed'))
+
+
+class InvalidTests(unittest.TestCase):
+    def setUp(self):
+        self.rules = copy.deepcopy(RULES)
+        self.rules['purpose']['inputs'] = 100
+
+    def invalid(self, v1, v2, labels, count=100):
+        pages = [{'reading': f'r{i:03}', 'family': str(i), 'category': 'word', 'right': ['R'], 'v1': v1, 'v2': v2} for i in range(count)]
+        known = {(page['reading'], surface): label for page in pages for surface, label in labels.items()}
+        return conditions.invalid(pages, known, self.rules)
+
+    def test_a_shorter_list_is_not_a_better_one(self):
+        found = self.invalid(['R', 'x', 'y'], ['R'], {'x': 'invalid', 'y': 'invalid'})
+        self.assertEqual(found['invalid@8']['difference'], 0)
+        self.assertEqual(found['invalid_hit@8']['difference'], 0)
+        self.assertEqual(found['leftFirstPage'], {'right': 0, 'invalid': 200})
+
+    def test_a_longer_list_is_not_free(self):
+        found = self.invalid(['R'], ['R', 'x', 'y'], {'x': 'invalid', 'y': 'invalid'})
+        self.assertEqual(found['invalid@8']['difference'], 0)
+        self.assertEqual(found['invalid_shown@8']['difference'], 2 / 8)
+
+    def test_a_right_one_in_the_place_of_a_wrong_one(self):
+        found = self.invalid(['R', 'x'], ['R', 'a'], {'x': 'invalid', 'a': 'valid'})
+        self.assertEqual(found['invalid@8']['difference'], -1 / 2)
+        self.assertEqual(found['invalid_hit@8']['difference'], -1)
+        self.assertEqual(found['level'], {'v1': .5, 'v2': 0})
+        self.assertEqual(found['judgedShare'], {'v1': 1, 'v2': 1, 'first': 1})
+
+    def test_what_nobody_judged_speaks_against_v2(self):
+        for label in ({}, {'x': 'unsure', 'a': 'unsure'}):
+            found = self.invalid(['x', 'R'], ['a', 'R'], label)
+            self.assertEqual(found['invalid@8']['difference'], 1 / 2)
+            self.assertEqual((found['invalid@1']['onlyV1'], found['invalid@1']['onlyV2']), (0, 100))
+            self.assertEqual(found['judgedShare'], {'v1': .5, 'v2': .5, 'first': 0})
+            self.assertEqual({c['status'] for c in conditions.purpose(found, self.rules)}, {'failed', 'not-run'})
+
+    def test_the_sample_is_the_same_and_does_not_say_whose_it_is(self):
+        pages = [{'reading': f'r{i}', 'family': str(i), 'category': 'word', 'right': ['R'], 'v1': ['R', 'x'], 'v2': ['R', 'a'] if i % 50 else ['b', 'R']} for i in range(300)]
+        chosen, rows = conditions.draw(pages, self.rules)
+        self.assertEqual((chosen, rows), conditions.draw(pages, self.rules))
+        self.assertEqual(len(chosen), 100)
+        self.assertTrue(all(set(row) == set(sample.COLUMNS) for row in rows))
+        self.assertTrue(all((row['label'] == 'valid') == (row['surface'] == 'R') for row in rows))
+        # Every first that differs is judged, drawn or not.
+        self.assertEqual(sum(row['surface'] == 'b' for row in rows), 6)
 
 
 class CountingTests(unittest.TestCase):
@@ -131,28 +222,119 @@ class LargeTests(unittest.TestCase):
             with self.assertRaises(RefusedData):
                 ab.prepare(self.runtime(folder, {'base_arguments': [], 'engine': 'v2'}), folder / 'again')
 
-    def test_what_was_skipped_keeps_v1(self):
+    def compare(self, folder, sets, answers, rules=RULES, **more):
+        """run() with an engine that is made up: answers(engine, reading)."""
         prints = ({'engine': 'e', 'model': 'm', 'dictionary': 'd', 'profile': 'p'}, {'engine': {}, 'model': {}, 'dictionary': {}, 'profile': {'engine': 'v1'}})
+        (folder / 'sets').mkdir()
+        rules = copy.deepcopy(rules)
+        for name, rows in sets.items():
+            path = folder / 'sets' / name
+            path.write_text(json.dumps(rows, ensure_ascii=False))
+            for part in ('regression', 'release'):
+                if rules[part]['file'] == name:
+                    rules[part]['sha256'] = conditions.sha256(path)
+        (folder / 'rules.json').write_text(json.dumps(rules))
+
+        def lists(readings, runtime, say, name):
+            engine = 'v2' if 'engine-v2' in str(runtime) else 'v1'
+            return [{'conversion': (seen := answers(engine, reading)), 'automatic': seen, 'kept': seen, 'milliseconds': 5.0} for reading in readings]
+        with mock.patch.object(fingerprints, 'engine', return_value=prints), mock.patch.object(fingerprints, 'commit', return_value='0' * 40), \
+                mock.patch.object(conditions, 'ADOPTION', folder / 'rules.json'), mock.patch.object(ab, '_benchmark', side_effect=RefusedData('no engine')), \
+                mock.patch.object(ab, '_sentence_lists', side_effect=lists):
+            result = ab.run(folder / 'out', runtime=self.runtime(folder, {'base_arguments': []}), sentence_folder=folder / 'sets', diagnose_count=0,
+                            engine_benchmark=False, contracts=False, say=lambda _: None, **more)
+        return result, {c['name']: c['status'] for c in result['conditions']}
+
+    def test_what_was_skipped_keeps_v1(self):
         sentences = [['きょうはあめ', '今日は雨'], ['ほし', '星']]
         with tempfile.TemporaryDirectory() as folder:
             folder = Path(folder)
-            (folder / 'sets').mkdir()
-            for name in ('development', 'holdout'):
-                (folder / 'sets' / f'{name}.json').write_text(json.dumps(sentences, ensure_ascii=False))
-            same = lambda path, runtime, say: ([tuple(row) for row in sentences], [['今日は雨'], ['星']], [5.0, 6.0])
-            with mock.patch.object(fingerprints, 'engine', return_value=prints), mock.patch.object(fingerprints, 'commit', return_value='0' * 40), \
-                    mock.patch.object(ab, '_benchmark', side_effect=RefusedData('no engine')), mock.patch.object(ab, '_sentence_lists', side_effect=same):
-                result = ab.run(folder / 'out', runtime=self.runtime(folder, {'base_arguments': []}), sentence_folder=folder / 'sets', diagnose_count=0,
-                                engine_benchmark=False, contracts=False, say=lambda _: None)
+            # A holdout of before is there, and is not opened.
+            result, statuses = self.compare(folder, {'development.json': sentences, 'holdout.json': sentences}, lambda engine, reading: ['今日は雨'], change='ranking')
             self.assertTrue((folder / 'out/report.json').is_file() and (folder / 'out/manifest.json').is_file())
-        statuses = {c['name']: c['status'] for c in result['conditions']}
-        self.assertEqual(statuses['sentences holdout approved: top1'], 'passed')
-        self.assertEqual(statuses['benchmark-v1 holdout: top1'], 'not-run')
-        self.assertEqual(statuses['contract tests: security'], 'not-run')
-        self.assertFalse(result['regressionFree'])
-        self.assertFalse(result['improved'])
+            self.assertFalse(any('holdout' in name for name in result['manifest']['data']))
+        self.assertEqual(set(result['sentences']), {'development'})
+        self.assertEqual({name for name, status in statuses.items() if status == 'passed'},
+                         {'judged by the conditions of the repository', 'development: same candidates, in another order at most', 'latency sentences development: v2 not slower than v1'})
+        self.assertNotIn('failed', statuses.values())
+        for name in ('release: top1 better', 'release: word top1 not worse', 'purpose: invalid@8', 'purpose: right_removed', 'safety: prefix_stability', 'safety: fallbacks', 'regression: top1',
+                     'contract tests: security', 'benchmark-v1: errors'):
+            self.assertEqual(statuses[name], 'not-run', name)
+        self.assertFalse(result['passed'])
         self.assertEqual(result['decision'], 'keep v1 as default')
-        self.assertEqual(result['sentences']['holdout']['changed'], {'count': 0, 'listed': [], 'heldOut': 0})
+        top1 = result['sentences']['development']['pairs']['approved']['top1']
+        self.assertEqual((top1['both'], top1['onlyV1'], top1['onlyV2'], top1['neither'], top1['bootstrap']), (1, 0, 0, 1, None))
+
+    def test_a_ranking_that_loses_a_candidate_fails(self):
+        rows = [['あ', '亜'], ['い', '胃']]
+        for change, wanted in (('ranking', 'failed'), (None, None)):
+            with tempfile.TemporaryDirectory() as folder:
+                _, statuses = self.compare(Path(folder), {'development.json': rows}, lambda engine, reading: ['亜', '胃'] if engine == 'v1' else ['胃'], change=change)
+            self.assertEqual(statuses.get('development: same candidates, in another order at most'), wanted)
+            if change is None:
+                self.assertEqual(statuses['same candidates, in another order at most'], 'not-run')
+
+    def test_from_the_sets_to_the_judged_sample(self):
+        rules = copy.deepcopy(RULES)
+        categories = rules['release']['categories']
+        rows = [{'reading': f'よみ{i}', 'surface': '正', 'family': f'f{i}', 'category': categories[i % len(categories)]} for i in range(1200)]
+        rules['release']['minimum'] = {'sentences': 1200, 'sentences_search': 1200, 'per_category': 150}
+        rules['purpose']['inputs'] = 200
+        others = ['一', '二', '三', '四', '五', '六', '七']
+
+        def answers(engine, reading):
+            # v2 puts one in ten right, and a good candidate where v1 has a wrong one.
+            late = reading.endswith('0') and engine == 'v1'
+            return [*(['他', '正'] if late else ['正', '他']), *others[:5], '誤' if engine == 'v1' else '可']
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(conditions, 'planned', return_value={'sentences': 1, 'sentences_search': 1, 'per_category': 1, 'judged': 1}):
+            folder = Path(folder)
+            result, statuses = self.compare(folder, {'release-holdout.json': rows, 'regression.json': rows[:5]}, answers, rules, change='search')
+            for name in ('release: top1 better', 'release: long top1 not worse', 'purpose: right_removed', 'safety: full_page', 'regression: top1', 'release: failed'):
+                self.assertEqual(statuses[name], 'passed', name)
+            # 1200 alike leave 0.3 points open: too many for this margin.
+            self.assertEqual(statuses['release: recall@100 not worse'], 'failed')
+            self.assertEqual(statuses['purpose: invalid@8'], 'not-run')
+            self.assertEqual(result['sentences']['release']['changed']['listed'], [])
+            self.assertNotIn('よみ', (folder / 'out/report.json').read_text())
+            text = (folder / 'out/report.txt').read_text()
+            self.assertIn('only v1 0  only v2 120', text)
+            labels = folder / 'judged.tsv'
+            drawn = sample.read(folder / 'out/invalid-sample.tsv')
+            self.assertEqual(set(drawn.values()), {'valid'})
+            with mock.patch.object(conditions, 'ADOPTION', folder / 'rules.json'):
+                again = {c['name']: c['status'] for c in ab.judged(folder / 'out', folder / 'out/invalid-sample.tsv')['conditions']}
+                self.assertEqual((again['purpose: judged share'], again['purpose: invalid@8']), ('failed', 'not-run'))
+                filled = [line.split('\t') for line in (folder / 'out/invalid-sample.tsv').read_text().splitlines()]
+                labels.write_text('\n'.join('\t'.join(row if n == 0 or row[2] else [row[0], row[1], 'invalid' if row[1] == '誤' else 'valid', '']) for n, row in enumerate(filled)) + '\n')
+                final = ab.judged(folder / 'out', labels)
+                again = {c['name']: c['status'] for c in final['conditions']}
+                self.assertEqual({again[f'purpose: {name}'] for name in ('judged share', 'invalid@8', 'invalid_shown@8', 'invalid@1', 'invalid_hit@8')}, {'passed'})
+                # Still not adopted: stability, fallbacks, times and contracts are open.
+                self.assertFalse(final['passed'])
+                self.assertIn('invalid@8 of what was judged', ab.describe(final))
+                (folder / 'out/release-pages.json').write_text('{}')
+                with self.assertRaises(RefusedData):
+                    ab.judged(folder / 'out', labels)
+
+    def test_a_set_that_decides_says_its_families(self):
+        with tempfile.TemporaryDirectory() as folder:
+            result, statuses = self.compare(Path(folder), {'release-holdout.json': [['ほし', '星']]}, lambda engine, reading: ['星'], change='ranking')
+        self.assertEqual(statuses['release: top1 better'], 'not-run')
+        self.assertNotIn('release', result['sentences'])
+
+    def test_other_conditions_than_those_of_the_repository_decide_nothing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            other = Path(folder) / 'other.json'
+            other.write_text(json.dumps(RULES, indent=3))
+            _, statuses = self.compare(Path(folder), {'development.json': [['ほし', '星']]}, lambda engine, reading: ['星'], change='ranking', rules_file=other)
+        self.assertEqual(statuses['judged by the conditions of the repository'], 'failed')
+
+    def test_time_and_memory_are_apart(self):
+        budgets = {'budgets': 'b', 'set': 's'}
+        found = ab._budgets({'measured': True, 'withinBudgets': False, 'problems': ['SLOWER memory-typed/search: peak 181 MB is over 130 MB']}, budgets)
+        self.assertEqual([c['status'] for c in found], ['passed', 'failed'])
+        self.assertEqual([c['status'] for c in ab._budgets(None, budgets)], ['not-run', 'not-run'])
+        self.assertEqual([c['status'] for c in ab._budgets({'measured': True, 'withinBudgets': False, 'problems': []}, budgets)], ['failed', 'failed'])
 
 
 if __name__ == '__main__':

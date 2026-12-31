@@ -199,15 +199,30 @@ def make_fresh_set(archive: Path, output: Path, tagger, used: Sequence[Path], co
     return {'sentences': len(items), 'short': len(short), 'long': min(count, len(long)), 'sha256': manifest['sha256'], 'file': str(path)}
 
 
-def read_set(path: Path) -> list[tuple[str, str]]:
+def read_items(path: Path) -> list[dict[str, str | None]]:
+    """Each reading with its spelling and, where the set says so, the family
+    (words, template or conversation) it goes with and its category. The sets
+    of Tatoeba are [reading, sentence] and say neither."""
     try:
-        value = json.loads(path.read_text(encoding='utf-8'))
-        items = [(str(reading), str(surface)) for reading, surface in value]
-    except (OSError, ValueError, TypeError) as error:
-        raise RefusedData(f'{path}: not a list of [reading, sentence]') from error
+        items = []
+        for row in json.loads(path.read_text(encoding='utf-8')):
+            if isinstance(row, dict):
+                item = {'reading': row['reading'], 'surface': row['surface'], 'family': row.get('family'), 'category': row.get('category')}
+                if not all(isinstance(item[name], str) and item[name] for name in ('reading', 'surface')) or not all(item[name] is None or isinstance(item[name], str) for name in item):
+                    raise ValueError('a field that is no text')
+            else:
+                reading, surface = row
+                item = {'reading': str(reading), 'surface': str(surface), 'family': None, 'category': None}
+            items.append(item)
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        raise RefusedData(f'{path}: not a list of [reading, sentence], or of reading, surface, family and category') from error
     if not items:
         raise RefusedData(f'{path}: empty')
     return items
+
+
+def read_set(path: Path) -> list[tuple[str, str]]:
+    return [(item['reading'], item['surface']) for item in read_items(path)]
 
 
 def score(items: Sequence[tuple[str, str]], shown: Sequence[Sequence[str] | None], rows: Sequence[dict[str, str]]) -> dict[str, object]:

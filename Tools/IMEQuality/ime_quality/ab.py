@@ -9,19 +9,20 @@ Two ways:
   Tests/Fixtures/v2-ab-fixed.json go through the search program as v1 and as v2.
   Seconds, and the same each time.
 - run(): the large comparison, by hand, with the configured engine: benchmark-v1
-  through the app, the Tatoeba sentence sets, the stage-by-stage diagnosis of the
+  through the app, the sentence sets, the stage-by-stage diagnosis of the
   development sentences, the benchmark of EngineContractTests, and the contract
-  tests.
+  tests. judged() goes on with it once a person has judged the candidates it drew.
 
-Both judge by Data/quality/v2-adoption.json, which was written before anything
-was measured. What was not measured, or failed, never passes. What is held out
-is counted, never listed, and nothing here is for tuning."""
+Both judge by Data/quality/v2-adoption.json (conditions.py). What was not
+measured, or failed, never passes. The small one allows nothing to get worse; the
+large one knows that a count of many sentences has an error of measurement. What
+is held out is counted, never listed, and nothing here is for tuning. A set that
+decides is only opened if the file names it by its hash."""
 from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Callable, Sequence
 import copy
-import hashlib
 import importlib.util
 import json
 import os
@@ -33,84 +34,16 @@ import tempfile
 import threading
 import time
 
+from . import conditions as terms
+from .conditions import CHANGES, CONTRACTS, ENGINES, METRICS, adoption
 from .errors import RefusedData
 from .evaluate import DEEP, PAGE, SHOWN, percentile
 from .paths import ROOT, read_limited
 from .probe import ENGINE, Probe
 
-ADOPTION = ROOT / 'Data/quality/v2-adoption.json'
 SENTENCES = ROOT / 'build/quality/sentences'
-ENGINES = ('v1', 'v2')
-METRICS = ('top1', 'recall@8', 'recall@100')
-#: What may be required to pass. Fixed here, so that the file only chooses among them.
-CONTRACTS = {
-    'engine-choice': [sys.executable, '-m', 'unittest', 'discover', '-s', 'Tests/CorpusToolsTests', '-p', 'test_engine_choice.py'],
-    'v2-rust': ['cargo', 'test', '--locked', '--manifest-path', 'Packages/CorpusIME/Cargo.toml', 'v2'],
-    'security': ['Scripts/test-security.sh'],
-}
+PAIRS_FORMAT = 'oreoreime-ab-pages-1'
 _PREFIX = 'OREOREIME:'
-
-
-# What is required --------------------------------------------------------
-
-def _strings(value: object, allowed: Sequence[str], where: str) -> list[str]:
-    if not isinstance(value, list) or not value or any(item not in allowed for item in value) or len(set(value)) != len(value):
-        raise RefusedData(f'{where}: a list of {", ".join(allowed)}')
-    return value
-
-
-def adoption(path: Path = ADOPTION) -> dict[str, object]:
-    """The conditions, checked: a condition that cannot be read is not one that passes."""
-    try:
-        rules = json.loads(read_limited(path, 1 << 20))
-        if rules.get('version') != 1 or rules.get('baseline') != 'v1' or rules.get('candidate') != 'v2' or rules.get('default') not in ENGINES:
-            raise ValueError('version 1, from v1 to v2')
-        bench = rules['benchmark']
-        if bench['side'] not in ('open', 'holdout') or not isinstance(bench['dataset'], str):
-            raise ValueError('benchmark')
-        _strings(bench['modes'], ('suggestion', 'conversion', 'handover'), 'benchmark.modes')
-        _strings(bench['no_worse'], METRICS, 'benchmark.no_worse')
-        _strings(bench['no_more'], ('errors', 'empty', 'short'), 'benchmark.no_more')
-        if set(rules['sentences']) != {'development', 'holdout'}:
-            raise ValueError('sentences: development and holdout')
-        for name, part in rules['sentences'].items():
-            _strings(part['ways'], ('exact', 'approved'), f'sentences.{name}.ways')
-            _strings(part['no_worse'], METRICS, f'sentences.{name}.no_worse')
-            _strings(part['no_more'], ('failed',), f'sentences.{name}.no_more')
-        better = rules['improvement']
-        if better['set'] != 'holdout' or better['way'] not in ('exact', 'approved') or better['metric'] not in METRICS:
-            raise ValueError('improvement: on the held-out sentences only')
-        latency = rules['latency']
-        if not (ROOT / latency['budgets']).is_file() or set(latency['relative']) - {'p50', 'p95'} or not isinstance(latency['set'], str):
-            raise ValueError('latency')
-        _strings(rules['contracts'], tuple(CONTRACTS), 'contracts')
-        ci = rules['ci']
-        if not (ROOT / ci['fixture']).is_file() or not 0 < ci['timeout_seconds'] <= 60:
-            raise ValueError('ci')
-        _strings(ci['no_worse'], METRICS, 'ci.no_worse')
-        _strings(ci['no_more'], ('failed', 'empty', 'short', 'fallbacks'), 'ci.no_more')
-    except RefusedData:
-        raise
-    except (ValueError, KeyError, TypeError, AttributeError, RecursionError) as error:
-        raise RefusedData(f'{path.name}: not conditions of adoption ({error})') from error
-    return rules
-
-
-def _condition(name: str, passed: bool | None, detail: str) -> dict[str, object]:
-    """None is not measured, and counts as not passed."""
-    return {'name': name, 'status': 'not-run' if passed is None else 'passed' if passed else 'failed', 'detail': detail}
-
-
-def _no_worse(name: str, before: dict[str, int] | None, after: dict[str, int] | None, metrics: Sequence[str], fewer: Sequence[str]) -> list[dict[str, object]]:
-    if before is None or after is None:
-        return [_condition(f'{name}: {metric}', None, 'not measured') for metric in (*metrics, *fewer)]
-    found = [_condition(f'{name}: {metric}', after[metric] >= before[metric], f'v1 {before[metric]}, v2 {after[metric]}') for metric in metrics]
-    return found + [_condition(f'{name}: {metric}', after[metric] <= before[metric], f'v1 {before[metric]}, v2 {after[metric]}') for metric in fewer]
-
-
-def _sha256(path: Path) -> str:
-    with path.open('rb') as stream:
-        return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
 def _name(path: Path) -> str:
@@ -278,16 +211,16 @@ def fixed(program: Path, *, rules: dict[str, object] | None = None) -> dict[str,
     diff = changed(items, lists['v1'], lists['v2'])
     # Not by bytes: v2 says who answered, which v1 never does.
     plain_diff = sum(_plain(one) != _plain(other) for (one, _), (other, _) in zip(raw['v1'], raw['v2']))
-    conditions = _no_worse('fixed', measured['v1']['groups']['all'], measured['v2']['groups']['all'], ci['no_worse'], ci['no_more'])
+    conditions = terms.no_worse('fixed', measured['v1']['groups']['all'], measured['v2']['groups']['all'], ci['no_worse'], ci['no_more'])
     conditions += [
-        _condition('fixed: every reading answered by both', all(seen is not None for engine in ENGINES for seen in lists[engine]),
+        terms.condition('fixed: every reading answered by both', all(seen is not None for engine in ENGINES for seen in lists[engine]),
                    f'v1 {sum(x is None for x in lists["v1"])} failed, v2 {sum(x is None for x in lists["v2"])} failed'),
-        _condition('fixed: v2 answered for itself', answered_by == Counter({'v2': len(items)}), ', '.join(f'{name} {count}' for name, count in sorted(answered_by.items()))),
-        _condition('rollback: "engine": "v1" gives the arguments v1 always had', back == base and chosen['v1'] == base and chosen['v2'] == [*base, '--engine', 'v2'], 'profile engine v1 -> base arguments'),
-        _condition('rollback: v1 named and unnamed answer alike, byte for byte', [a for a, _ in unnamed] == [a for a, _ in named] == [a for a, _ in raw['v1']]
+        terms.condition('fixed: v2 answered for itself', answered_by == Counter({'v2': len(items)}), ', '.join(f'{name} {count}' for name, count in sorted(answered_by.items()))),
+        terms.condition('rollback: "engine": "v1" gives the arguments v1 always had', back == base and chosen['v1'] == base and chosen['v2'] == [*base, '--engine', 'v2'], 'profile engine v1 -> base arguments'),
+        terms.condition('rollback: v1 named and unnamed answer alike, byte for byte', [a for a, _ in unnamed] == [a for a, _ in named] == [a for a, _ in raw['v1']]
                    and all(a is not None for a, _ in unnamed), f'{len(items)} readings'),
     ]
-    result = {'fixture': {'file': _name(fixture), 'sha256': _sha256(fixture), 'readings': len(items)}, 'adoption': {'file': _name(ADOPTION), 'sha256': _sha256(ADOPTION)},
+    result = {'fixture': {'file': _name(fixture), 'sha256': terms.sha256(fixture), 'readings': len(items)}, 'adoption': {'file': _name(terms.ADOPTION), 'sha256': terms.sha256(terms.ADOPTION)},
               'metrics': measured, 'answeredBy': dict(answered_by), 'changed': diff, 'answersThatDiffer': plain_diff, 'conditions': conditions}
     result['passed'] = all(condition['status'] == 'passed' for condition in conditions)
     return result
@@ -367,31 +300,37 @@ def _shown_lists(value: dict[str, object]) -> list[tuple[dict[str, object], str,
     return found
 
 
-def _sentence_lists(path: Path, runtime: Path, say: Callable[[str], None]) -> tuple[list[tuple[str, str]], list[list[str] | None], list[float | None]]:
-    from . import sentences
-    items = sentences.read_set(path)
-    shown, times = [], []
-    probe = Probe(engine=runtime)
+def _sentence_lists(readings: Sequence[str], runtime: Path, say: Callable[[str], None], name: str) -> list[dict[str, object]]:
+    """For each reading: `conversion`, the list after the conversion key, timed;
+    `automatic`, the one while typing; and `kept`, what the engine answers to the
+    app, whatever its order. None is a list that could not be had."""
+    found, probe = [], Probe(engine=runtime)
+
+    def ask(identity: str, reading: str, modes: list[str]) -> list[dict[str, object]]:
+        nonlocal probe
+        try:
+            return [o for o in probe.ask(identity, reading=reading, modes=modes).get('observations', []) if not o.get('error')]
+        except Exception:  # noqa: BLE001 - one reading fails, and is counted as failed.
+            probe.close()
+            probe = Probe(engine=runtime)
+            return []
+
+    def pick(seen: list[dict[str, object]], *places: tuple[str, str]) -> list[str] | None:
+        return next(([c['surface'] for c in o['candidates']] for mode, stage in places for o in seen if (o['mode'], o['stage']) == (mode, stage)), None)
     try:
-        for number, (reading, _) in enumerate(items):
+        for number, reading in enumerate(readings):
             started = time.perf_counter()
-            try:
-                answer = probe.ask(f's{number}', reading=reading, modes=['conversion'])
-            except Exception:  # noqa: BLE001 - one reading fails, and is counted as failed.
-                probe.close()
-                probe = Probe(engine=runtime)
-                shown.append(None)
-                times.append(None)
-                continue
+            conversion = pick(ask(f's{number}', reading, ['conversion']), ('conversion', 'presented'))
             spent = (time.perf_counter() - started) * 1000
-            found = [o['candidates'] for o in answer.get('observations', []) if o.get('stage') == 'presented' and not o.get('error')]
-            shown.append([c['surface'] for c in found[0]] if found else None)
-            times.append(spent if found else None)
+            # After the time was taken: it asks the engine for the same again.
+            more = ask(f'a{number}', reading, ['diagnostic', 'suggestion'])
+            found.append({'conversion': conversion, 'milliseconds': None if conversion is None else spent,
+                          'automatic': pick(more, ('suggestion', 'corrected'), ('suggestion', 'presented')), 'kept': pick(more, ('diagnostic', 'ranked'))})
             if (number + 1) % 500 == 0:
-                say(f'  {path.stem}: {number + 1}/{len(items)}')
+                say(f'  {name}: {number + 1}/{len(readings)}')
     finally:
         probe.close()
-    return items, shown, times
+    return found
 
 
 def _engine_benchmark(runtime: Path, output: Path, budgets: dict[str, object]) -> dict[str, object]:
@@ -409,11 +348,13 @@ def _engine_benchmark(runtime: Path, output: Path, budgets: dict[str, object]) -
             'conditions': {key: report['conditions'].get(key) for key in ('machine', 'memoryBytes', 'build')}, 'scenarios': scenarios}
 
 
-def _contracts(names: Sequence[str], say: Callable[[str], None]) -> dict[str, object]:
+def _contracts(names: Sequence[str], runtime: Path, folder: Path, say: Callable[[str], None]) -> dict[str, object]:
     found = {}
     for name in names:
         say(f'contract tests: {name}')
-        done = subprocess.run(CONTRACTS[name], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        output = folder / f'contract-{name}.json'
+        done = subprocess.run([part.replace('{output}', str(output)) for part in CONTRACTS[name]], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                              env={**os.environ, 'OREOREIME_ENGINE_CONFIG': str(runtime)} if '{output}' in CONTRACTS[name] else None)
         found[name] = done.returncode == 0
     return found
 
@@ -429,11 +370,142 @@ def _slower(before: dict[str, object], after: dict[str, object], relative: dict[
     return problems
 
 
-def run(folder: Path, *, runtime: Path = ENGINE, rules_file: Path = ADOPTION, sentence_folder: Path = SENTENCES, diagnose_count: int = 200,
-        engine_benchmark: bool = True, contracts: bool = True, labels: Path | None = None, jobs: int = 1,
+def _registered(path: Path, part: dict[str, object]) -> str | None:
+    """Why this set may not be opened. One that decides is named by its hash in
+    the conditions, so that no set that was used before is judged again."""
+    if part['sha256'] is None:
+        return f'{path.name} is not made yet: the conditions name no hash for it (#136)'
+    if not path.is_file():
+        return f'{path.name} is not there'
+    return None if terms.sha256(path) == part['sha256'] else f'{path.name} is another one than the conditions name'
+
+
+def _measure(items: Sequence[dict[str, str | None]], runtimes: dict[str, Path], rows: Sequence[dict[str, str]], rules: dict[str, object], name: str,
+             say: Callable[[str], None]) -> tuple[dict[str, object], list[dict[str, object]]]:
+    """Both engines on one set: the part for the report, which lists nothing
+    unless it is of development, and the first pages with what is right."""
+    from . import sentences
+    seen = {}
+    for engine in ENGINES:
+        say(f'sentences {name} with {engine}')
+        seen[engine] = _sentence_lists([item['reading'] for item in items], runtimes[engine], say, name)
+    lists = {engine: [one['conversion'] for one in seen[engine]] for engine in ENGINES}
+    pairs = [(item['reading'], item['surface']) for item in items]
+    families = [item['family'] for item in items]
+    result: dict[str, object] = {'inputs': len(items), 'scores': {}, 'milliseconds': {}, 'pairs': {}, 'categories': {}}
+    for engine in ENGINES:
+        value = sentences.score(pairs, lists[engine], rows)
+        value.pop('misses')
+        result['scores'][engine] = {**value, 'empty': sum(one == [] for one in lists[engine])}
+        result['milliseconds'][engine] = tally([{'reading': r, 'expect': s} for r, s in pairs], lists[engine], [one['milliseconds'] for one in seen[engine]])['milliseconds']
+    allowed = {'exact': [], 'approved': [row for row in rows if row['status'] == 'approved']}
+    for way, variants in allowed.items():
+        rights = [sentences.spellings(surface, variants) for _, surface in pairs]
+        right = {engine: terms.hits(rights, lists[engine]) for engine in ENGINES}
+        result['pairs'][way] = {metric: terms.shares(right['v1'][metric], right['v2'][metric], families, rules) for metric in METRICS}
+        for category in sorted({item['category'] for item in items if item['category']}):
+            places = [index for index, item in enumerate(items) if item['category'] == category]
+            result['categories'].setdefault(category, {})[way] = terms.shares(*([right[engine]['top1'][index] for index in places] for engine in ENGINES), [families[index] for index in places], rules)
+    # `rights` is now by the approved spellings.
+    automatic = {engine: [one['automatic'] is not None and bool(right & set(one['automatic'])) for one, right in zip(seen[engine], rights)] for engine in ENGINES}
+    full = {engine: [one is not None and len(one) >= PAGE for one in lists[engine]] for engine in ENGINES}
+    result['rightWhileTyping'] = terms.shares(automatic['v1'], automatic['v2'], families, rules)
+    result['fullPage'] = terms.shares(full['v1'], full['v2'], families, rules)
+    kept = [(a['kept'], b['kept']) for a, b in zip(seen['v1'], seen['v2'])]
+    result['candidates'] = {'unknown': sum(a is None or b is None for a, b in kept), 'another': sum(a is not None and b is not None and set(a) != set(b) for a, b in kept),
+                            'mean': {engine: {mode: sum(len(one[mode] or ()) for one in seen[engine]) / len(items) for mode in ('conversion', 'automatic', 'kept')} for engine in ENGINES}}
+    result['changed'] = changed([{'reading': reading} for reading, _ in pairs], lists['v1'], lists['v2'], held=lambda _: name != 'development')
+    pages = [{'reading': item['reading'], 'family': item['family'], 'category': item['category'], 'right': sorted(right), **{engine: (lists[engine][index] or [])[:PAGE] for engine in ENGINES}}
+             for index, (item, right) in enumerate(zip(items, rights))]
+    return result, pages
+
+
+def _regression(found: dict[str, object] | None, rules: dict[str, object], reason: str) -> list[dict[str, object]]:
+    """Not one of them may be lost, whatever else is gained."""
+    names = [f'regression: {metric}' for metric in rules['hard']['regression']]
+    if found is None:
+        return [terms.condition(name, None, reason) for name in names]
+    failed = found['scores']['v2']['failed']
+    result = []
+    for name, metric in zip(names, rules['hard']['regression']):
+        one = found['pairs'][rules['release']['way']][metric]
+        result.append(terms.condition(name, not one['onlyV1'] and not failed, f'{one["onlyV1"]} of {one["inputs"]} right with v1 only, {failed} failed'))
+    return result
+
+
+def _release(found: dict[str, object] | None, rules: dict[str, object], change: str | None, reason: str) -> list[dict[str, object]]:
+    release, limits, safety = rules['release'], rules['non_inferiority'], rules['safety']
+    pairs = found['pairs'][release['way']] if found else {}
+    least = release['minimum']
+    result = []
+    for name in rules['hard']['release']:
+        counts = [found['scores'][engine][name] for engine in ENGINES] if found else None
+        result.append(terms.condition(f'release: {name}', counts and counts[1] <= counts[0], f'v1 {counts[0]}, v2 {counts[1]}' if counts else reason))
+    ask = lambda *arguments, **more: result.append(terms.judge(*arguments, **more) if found else terms.condition(arguments[0], None, reason, arguments[3]))
+    ask('release: top1 better', pairs.get('top1'), rules, 'superiority', need=least['sentences'])
+    ask('release: recall@8 not worse', pairs.get('recall@8'), rules, 'non-inferiority', margin=limits['recall@8']['margin'], need=least['sentences'])
+    if change != 'ranking':
+        ask('release: recall@100 not worse', pairs.get('recall@100') if change else None, rules, 'non-inferiority', margin=limits['recall@100']['margin'], need=least['sentences_search'])
+    # Those the conditions name, whether the set has them or not, and any other it has.
+    for category in dict.fromkeys([*release['categories'], *(found['categories'] if found else ())]):
+        one = found['categories'].get(category, {}).get(release['way']) if found else None
+        ask(f'release: {category} top1 not worse', one, rules, 'non-inferiority', margin=limits['category:top1']['margin'], need=least['per_category'])
+    ask('purpose: right_removed', found and found['rightWhileTyping'], rules, 'purpose', margin=rules['purpose']['right_removed']['margin'], need=least['sentences'])
+    ask('safety: full_page', found and found['fullPage'], rules, 'safety', margin=safety['full_page']['margin'], need=least['sentences'])
+    return result
+
+
+def _same_candidates(sets: dict[str, dict[str, object]], change: str | None) -> list[dict[str, object]]:
+    """A change of the ranking only orders: what the search found is all there.
+    That is how it is built (#132), not a matter of how often."""
+    name = 'same candidates, in another order at most'
+    if change is None:
+        return [terms.condition(name, None, 'say with --change whether v2 changes only the ranking or the search too')]
+    if change != 'ranking':
+        return []
+    found = []
+    for part in ('development', 'regression', 'release'):
+        if part not in sets:
+            found.append(terms.condition(f'{part}: {name}', None, 'not measured'))
+            continue
+        counts = sets[part]['candidates']
+        found.append(terms.condition(f'{part}: {name}', not counts['another'] and not counts['unknown'], f'{counts["another"]} of {sets[part]["inputs"]} lists hold others, {counts["unknown"]} not known'))
+    return found
+
+
+def _benchmark_pairs(measured: dict[str, dict[str, object]], modes: Sequence[str], dataset: str, rules: dict[str, object]) -> dict[str, object]:
+    """The four counts of the open part of the made-up inputs: looked at, and tuned with, so for information."""
+    from . import evaluate
+    families = {record['id']: record['family'] for record in evaluate.dataset(dataset)[0]}
+    found = {}
+    for mode in modes:
+        flags, group = {metric: ([], []) for metric in METRICS}, []
+        for both in zip(measured['v1']['inputs'], measured['v2']['inputs']):
+            shown = [evaluate._shown(item, mode) for item in both]
+            if both[0]['split'] == 'holdout' or not both[0]['answers'] or not any(asked for asked, _ in shown):
+                continue
+            group.append(families.get(both[0]['id']))
+            for side, (item, (_, seen)) in enumerate(zip(both, shown)):
+                rank = evaluate._rank(item, seen)
+                for metric, last in zip(METRICS, (1, PAGE, DEEP)):
+                    flags[metric][side].append(rank is not None and rank <= last)
+        found[mode] = {metric: terms.shares(*flags[metric], group, rules) for metric in METRICS}
+    return found
+
+
+def _write(path: Path, value: object) -> None:
+    with path.open('x', encoding='utf-8') as stream:
+        stream.write(json.dumps(value, ensure_ascii=False, indent=1) + '\n')
+
+
+def run(folder: Path, *, runtime: Path = ENGINE, rules_file: Path | None = None, sentence_folder: Path = SENTENCES, diagnose_count: int = 200,
+        engine_benchmark: bool = True, contracts: bool = True, labels: Path | None = None, jobs: int = 1, change: str | None = None,
         say: Callable[[str], None] = lambda message: print(message, file=sys.stderr, flush=True)) -> dict[str, object]:
     """Everything of the large comparison, in folder; the result is also report.json there."""
     from . import diagnose, evaluate, fingerprints, sample, sentences
+    rules_file = rules_file or terms.ADOPTION
+    if change is not None and change not in CHANGES:
+        raise RefusedData(f'{change}: one of {", ".join(CHANGES)}')
     rules = adoption(rules_file)
     folder.mkdir(parents=True, exist_ok=False)
     runtimes = prepare(runtime, folder)
@@ -443,22 +515,25 @@ def run(folder: Path, *, runtime: Path = ENGINE, rules_file: Path = ADOPTION, se
     differing = _same_but_engine(details)
     if differing:
         raise RefusedData(f'v1 and v2 would differ in {", ".join(differing)}, not only in the engine setting')
-    sets = {name: sentence_folder / f'{name}.json' for name in rules['sentences']}
-    data = {_name(path): _sha256(path) for path in (ROOT / 'Data/engine-profile.json', sentences.VARIANTS, ROOT / 'Data/candidate-validity.json', evaluate.DATASETS, rules_file)}
+    paths = {name: sentence_folder / rules[name]['file'] for name in ('development', 'regression', 'release')}
+    closed = {'development': None if paths['development'].is_file() else 'development.json is not there; make it with "ime-quality sentence-sets"',
+              **{name: _registered(paths[name], rules[name]) for name in ('regression', 'release')}}
+    data = {_name(path): terms.sha256(path) for path in (ROOT / 'Data/engine-profile.json', sentences.VARIANTS, ROOT / 'Data/candidate-validity.json', evaluate.DATASETS, rules_file)}
     # v2's ranking model, which only v2 uses (#82).
-    data |= {_name(path): _sha256(path) for path in [ROOT / 'Data/v2-ranking.json'] if path.is_file()}
-    data |= {f'sentences/{name}.json': _sha256(path) for name, path in sets.items() if path.is_file()}
+    data |= {_name(path): terms.sha256(path) for path in [ROOT / 'Data/v2-ranking.json'] if path.is_file()}
+    data |= {f'sentences/{path.name}': terms.sha256(path) for name, path in paths.items() if closed[name] is None}
     if labels is not None:
-        data[f'labels/{labels.name}'] = _sha256(labels)
-    manifest = {'commit': fingerprints.commit(), 'engines': prints, 'sameButEngine': True, 'data': data, 'environment': evaluate.environment(),
+        data[f'labels/{labels.name}'] = terms.sha256(labels)
+    manifest = {'commit': fingerprints.commit(), 'engines': prints, 'sameButEngine': True, 'data': data, 'environment': evaluate.environment(), 'change': change,
+                'rules': {'file': _name(rules_file), 'sha256': terms.sha256(rules_file)},
                 'settings': {'profile': {name: value for name, value in details['v1']['profile'].items() if name != 'engine'}, 'engine': {e: e for e in ENGINES},
                              'personalised': False, 'benchmarkJobs': jobs, 'diagnosed': diagnose_count}}
-    (folder / 'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + '\n')
+    _write(folder / 'manifest.json', manifest)
     result: dict[str, object] = {'manifest': manifest, 'benchmark': {}, 'sentences': {}, 'diagnosis': {}, 'latency': {}, 'contracts': {}}
-    conditions: list[dict[str, object]] = []
+    conditions = [terms.condition('judged by the conditions of the repository', manifest['rules']['sha256'] == terms.sha256(terms.ADOPTION), manifest['rules']['file'])]
 
-    # benchmark-v1 through the app.
-    bench = rules['benchmark']
+    # benchmark-v1 through the app. It is made up and was looked at, so it decides nothing about shares.
+    bench = rules['hard']['benchmark']
     measured = {}
     for engine in ENGINES:
         say(f'{bench["dataset"]} with {engine}')
@@ -473,51 +548,50 @@ def run(folder: Path, *, runtime: Path = ENGINE, rules_file: Path = ADOPTION, se
         compared = evaluate.compare(measured['v1'], measured['v2'])
         metrics = {engine: compared['baseline' if engine == 'v1' else 'measured']['metrics'] for engine in ENGINES}
         result['benchmark'] |= {'metrics': metrics, 'regressions': compared['regressions'], 'differences': {name: len(rows) for name, rows in compared['differences'].items()},
-                                'heldOutDifferences': compared['held_out']}
+                                'heldOutDifferences': compared['held_out'], 'openPairs': _benchmark_pairs(measured, bench['modes'], bench['dataset'], rules)}
         if labels is not None:
-            judged = sample.read(labels)
-            result['benchmark']['invalid@8Estimate'] = {engine: sample.estimate(measured[engine], 'conversion', judged)['invalid@8'] for engine in ENGINES}
+            judged_labels = sample.read(labels)
+            result['benchmark']['invalid@8Estimate'] = {engine: sample.estimate(measured[engine], 'conversion', judged_labels)['invalid@8'] for engine in ENGINES}
         lists = {engine: _shown_lists(measured[engine]) for engine in ENGINES}
         flat = [{'reading': item['reading'], 'category': f'{item["category"]}/{mode}', 'split': item['split']} for item, mode, _ in lists['v1']]
         result['benchmark']['changed'] = changed(flat, [w for *_, w in lists['v1']], [w for *_, w in lists['v2']], held=lambda item: item['split'] == 'holdout')
         for mode in bench['modes']:
-            pick = lambda engine: (metrics[engine][bench['side']]['places'].get(f'{mode}/{SHOWN}') or {}).get('all')
-            parts = [pick(engine) for engine in ENGINES]
-            counts = [None if part is None else {name: part[name]['part'] for name in (*METRICS, 'errors', 'empty', 'short')} for part in parts]
-            conditions += _no_worse(f'{bench["dataset"]} {bench["side"]} {mode}', counts[0], counts[1], bench['no_worse'], bench['no_more'])
-        conditions.append(_condition(f'{bench["dataset"]}: no input failed', all(not item['failed'] for e in ENGINES for item in measured[e]['inputs']),
-                                     ', '.join(f'{e} {sum(item["failed"] for item in measured[e]["inputs"])}' for e in ENGINES)))
+            parts = {engine: [(metrics[engine][side]['places'].get(f'{mode}/{SHOWN}') or {}).get('all') for side in ('open', 'holdout')] for engine in ENGINES}
+            counts = [None if None in parts[engine] else {name: sum(part[name]['part'] for part in parts[engine]) for name in bench['no_more']} for engine in ENGINES]
+            conditions += terms.no_worse(f'{bench["dataset"]} {mode}', counts[0], counts[1], (), bench['no_more'])
+        conditions.append(terms.condition(f'{bench["dataset"]}: no input failed', all(not item['failed'] for e in ENGINES for item in measured[e]['inputs']),
+                                          ', '.join(f'{e} {sum(item["failed"] for item in measured[e]["inputs"])}' for e in ENGINES)))
     else:
-        conditions += _no_worse(f'{bench["dataset"]} {bench["side"]}', None, None, bench['no_worse'], bench['no_more'])
+        conditions += terms.no_worse(bench['dataset'], None, None, (), bench['no_more'])
+        conditions.append(terms.condition(f'{bench["dataset"]}: no input failed', None, 'not measured'))
 
-    # The sentences: those of development listed where they changed, those held out counted.
+    # The sentences: those of development listed where they changed, the others counted.
     rows = sentences.variants()
-    for name, path in sets.items():
-        part = rules['sentences'][name]
-        if not path.is_file():
-            say(f'{path.name}: not there; make it with "ime-quality sentence-sets"')
-            for way in part['ways']:
-                conditions += _no_worse(f'sentences {name} {way}', None, None, part['no_worse'], part['no_more'])
+    pages = None
+    for name, path in paths.items():
+        if closed[name] is not None:
+            say(f'sentences {name}: {closed[name]}')
             continue
-        shown, timed, scored = {}, {}, {}
-        for engine in ENGINES:
-            say(f'sentences {name} with {engine}')
-            items, shown[engine], times = _sentence_lists(path, runtimes[engine], say)
-            value = sentences.score(items, shown[engine], rows)
-            value.pop('misses')
-            scored[engine] = value
-            timed[engine] = tally([{'reading': r, 'expect': s} for r, s in items], shown[engine], times)['milliseconds']
-        listed = [{'reading': reading} for reading, _ in items]
-        result['sentences'][name] = {'scores': scored, 'milliseconds': timed,
-                                     'changed': changed(listed, shown['v1'], shown['v2'], held=lambda _: name == 'holdout')}
-        for way in part['ways']:
-            counts = [{**{metric: scored[e][way][metric]['count'] for metric in METRICS}, 'failed': scored[e]['failed']} for e in ENGINES]
-            conditions += _no_worse(f'sentences {name} {way}', counts[0], counts[1], part['no_worse'], part['no_more'])
+        items = sentences.read_items(path)
+        if name == 'release' and any(item['family'] is None or item['category'] is None for item in items):
+            closed[name] = f'{path.name} does not say the family and category of every sentence'
+            continue
+        result['sentences'][name], found = _measure(items, runtimes, rows, rules, name, say)
+        if name == 'release':
+            pages = found
+    conditions += _regression(result['sentences'].get('regression'), rules, closed['regression'])
+    conditions += _same_candidates(result['sentences'], change)
+    conditions += _release(result['sentences'].get('release'), rules, change, closed['release'])
+    if pages is not None:
+        # Kept in the folder, under build/: a person has to see the candidates to judge them.
+        _write(folder / 'release-pages.json', {'format': PAIRS_FORMAT, 'pages': pages})
+        result['releasePages'] = terms.sha256(folder / 'release-pages.json')
+        sample.write(terms.draw(pages, rules)[1], folder / 'invalid-sample.tsv')
+    conditions += terms.purpose(None, rules, closed['release'] or 'invalid-sample.tsv is to be judged: ime-quality ab --judged FOLDER --labels FILE')
 
     # Where the wanted spelling is lost, step by step: development only.
-    development = sets.get('development')
-    if diagnose_count and development is not None and development.is_file():
-        items = sentences.read_set(development)[:diagnose_count]
+    if diagnose_count and closed['development'] is None:
+        items = sentences.read_set(paths['development'])[:diagnose_count]
         found = {}
         for engine in ENGINES:
             say(f'diagnosis of {len(items)} development sentences with {engine}')
@@ -532,42 +606,75 @@ def run(folder: Path, *, runtime: Path = ENGINE, rules_file: Path = ADOPTION, se
 
     # Times: through the app here, and the benchmark of the engine against the budgets.
     latency = rules['latency']
-    timings = [('benchmark', lambda e: (result['benchmark'].get('metrics') or {}).get(e, {}).get(bench['side'], {}).get('milliseconds'))]
-    timings += [(f'sentences {name}', lambda e, name=name: (result['sentences'].get(name) or {}).get('milliseconds', {}).get(e)) for name in sets]
+    timings = [('benchmark', lambda e: (result['benchmark'].get('metrics') or {}).get(e, {}).get('open', {}).get('milliseconds'))]
+    timings += [(f'sentences {name}', lambda e, name=name: (result['sentences'].get(name) or {}).get('milliseconds', {}).get(e)) for name in ('development', 'release')]
     for label, get in timings:
         before, after = get('v1'), get('v2')
         slower = None if before is None or after is None else _slower(before, after, latency['relative'])
-        conditions.append(_condition(f'latency {label}: v2 not slower than v1', None if slower is None else not slower, '; '.join(slower or []) or ('not measured' if slower is None else 'within')))
+        conditions.append(terms.condition(f'latency {label}: v2 not slower than v1', None if slower is None else not slower, '; '.join(slower or []) or ('not measured' if slower is None else 'within'), 'safety'))
+    budgets = {'budgets': latency['budgets'], 'set': latency['set']}
     if engine_benchmark:
-        budgets = {'budgets': latency['budgets'], 'set': latency['set']}
         for engine in ENGINES:
             say(f'engine benchmark with {engine}')
             result['latency'][engine] = _engine_benchmark(runtimes[engine], folder / f'engine-{engine}' / 'benchmark.json', budgets)
-        v2 = result['latency']['v2']
-        conditions.append(_condition(f'latency: v2 within {latency["budgets"]} ({latency["set"]})', v2.get('withinBudgets') if v2['measured'] else None,
-                                     '; '.join(v2.get('problems') or []) or ('within' if v2.get('withinBudgets') else 'not measured')))
-    else:
-        conditions.append(_condition(f'latency: v2 within {latency["budgets"]} ({latency["set"]})', None, 'not measured: --no-engine-benchmark'))
+    conditions += _budgets(result['latency'].get('v2'), budgets)
 
-    # The contracts: protected input, the engine setting, v2 against v1.
+    # The contracts: protected input, the engine setting, v2 against v1, fixed conversions.
     if contracts:
-        result['contracts'] = _contracts(rules['contracts'], say)
-    for name in rules['contracts']:
-        conditions.append(_condition(f'contract tests: {name}', result['contracts'].get(name), 'passed' if result['contracts'].get(name) else 'not run' if name not in result['contracts'] else 'failed'))
+        result['contracts'] = _contracts(rules['hard']['contracts'], runtimes['v2'], folder, say)
+    for name in rules['hard']['contracts']:
+        done = result['contracts'].get(name)
+        conditions.append(terms.condition(f'contract tests: {name}', done, 'not run' if done is None else 'passed' if done else 'failed'))
 
-    # What it comes to.
-    better = rules['improvement']
-    scored = (result['sentences'].get(better['set']) or {}).get('scores')
-    improved = None if not scored else scored['v2'][better['way']][better['metric']]['count'] > scored['v1'][better['way']][better['metric']]['count']
-    passed = all(condition['status'] == 'passed' for condition in conditions)
-    reasons = [f'{c["name"]}: {c["status"]} ({c["detail"]})' for c in conditions if c['status'] != 'passed']
-    if passed and not improved:
-        reasons.append(f'no improvement on the held-out sentences ({better["way"]} {better["metric"]}): nothing to gain from switching')
-    result |= {'conditions': conditions, 'regressionFree': passed, 'improved': improved,
-               'decision': 'adopt v2 as default' if passed and improved else f'keep {rules["default"]} as default', 'reasons': reasons}
-    (folder / 'report.json').write_text(json.dumps(result, ensure_ascii=False, indent=1) + '\n')
+    # Said here so that they are not forgotten: nothing measures them, so nothing is adopted yet.
+    for name in ('prefix_stability', 'fallbacks'):
+        conditions.append(terms.condition(f'safety: {name}', None, 'there is no way to measure it yet (#85)', 'safety'))
+
+    result |= terms.decide(conditions, rules)
+    _write(folder / 'report.json', result)
     (folder / 'report.txt').write_text(describe(result) + '\n')
     return result
+
+
+def _budgets(found: dict[str, object] | None, budgets: dict[str, str]) -> list[dict[str, object]]:
+    """Time, time-outs and memory apart: the scenarios for memory are named so."""
+    made = []
+    where = f'v2 within {budgets["budgets"]} ({budgets["set"]})'
+    for label, of_memory in (('latency and time-outs', False), ('memory', True)):
+        if not found or not found['measured']:
+            made.append(terms.condition(f'{label}: {where}', None, 'not measured', 'safety'))
+            continue
+        problems = [line for line in found['problems'] if line.startswith('SLOWER memory-') == of_memory]
+        # A check that failed without saying why fails both.
+        passed = not problems and (found['withinBudgets'] or bool(found['problems']))
+        made.append(terms.condition(f'{label}: {where}', passed, '; '.join(problems) or ('within' if passed else 'the check failed'), 'safety'))
+    return made
+
+
+def judged(folder: Path, labels: Path) -> dict[str, object]:
+    """Goes on with a comparison whose drawn candidates a person has judged. The
+    conditions, and what was measured, have to be those of that time."""
+    from . import sample
+    try:
+        report = json.loads(read_limited(folder / 'report.json', 1 << 28))
+        if report['manifest']['rules']['sha256'] != terms.sha256(terms.ADOPTION):
+            raise RefusedData(f'{folder.name}: it was judged by other conditions than those of today')
+        if 'releasePages' not in report or terms.sha256(folder / 'release-pages.json') != report['releasePages']:
+            raise RefusedData(f'{folder.name}: no release holdout was measured, or its pages were changed')
+        kept = json.loads(read_limited(folder / 'release-pages.json', 1 << 28))
+        if kept['format'] != PAIRS_FORMAT:
+            raise RefusedData(f'{folder.name}: pages of another version')
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise RefusedData(f'{folder.name}: not a comparison to go on with') from error
+    rules = adoption()
+    found = terms.invalid(kept['pages'], sample.read(labels), rules)
+    fresh = {one['name']: one for one in terms.purpose(found, rules)}
+    if missing := fresh.keys() - {one['name'] for one in report['conditions']}:
+        raise RefusedData(f'{folder.name}: it knows nothing of {", ".join(sorted(missing))}')
+    conditions = [fresh.get(one['name'], one) for one in report['conditions']]
+    report |= {'invalid': found, 'labels': {'file': labels.name, 'sha256': terms.sha256(labels)}, **terms.decide(conditions, rules)}
+    _write(folder / f'report-judged-{report["labels"]["sha256"][:12]}.json', report)
+    return report
 
 
 # Words ------------------------------------------------------------------------
@@ -587,6 +694,13 @@ def _status(conditions: Sequence[dict[str, object]]) -> list[str]:
     return [f'  {c["status"]:8} {c["name"]}: {c["detail"]}' for c in conditions]
 
 
+def _pairs(name: str, found: dict[str, object]) -> str:
+    """The four counts and the intervals. The p of McNemar decides nothing."""
+    ends = lambda value: 'not known' if value is None else f'{terms.points(value[0])} to {terms.points(value[1])}'
+    return (f'    {name:28} both {found["both"]}  only v1 {found["onlyV1"]}  only v2 {found["onlyV2"]}  neither {found["neither"]}  difference {terms.points(found["difference"])} points'
+            f'  score {ends(found["interval"])}  families {ends(found["bootstrap"])}  (McNemar p {found["mcnemar"]:.3g})')
+
+
 def describe_fixed(result: dict[str, object]) -> str:
     lines = [f'v1 against v2, fixed: {result["fixture"]["readings"]} made-up readings of {result["fixture"]["file"]}']
     for engine in ENGINES:
@@ -602,7 +716,7 @@ def describe_fixed(result: dict[str, object]) -> str:
 
 def describe(result: dict[str, object]) -> str:
     manifest = result['manifest']
-    lines = [f'v1 against v2 at {manifest["commit"][:12]}; engine, model and dictionary alike, profile alike but for "engine"; nothing personal']
+    lines = [f'v1 against v2 at {manifest["commit"][:12]}; engine, model and dictionary alike, profile alike but for "engine"; nothing personal; change: {manifest["change"] or "not said"}']
     bench = result['benchmark']
     if 'metrics' in bench:
         for side in ('open', 'holdout'):
@@ -616,12 +730,25 @@ def describe(result: dict[str, object]) -> str:
         lines.append(f'  benchmark: changed lists {bench["changed"]["count"]} ({bench["changed"]["heldOut"]} held out, only counted)')
         for engine, value in (bench.get('invalid@8Estimate') or {}).items():
             lines.append(f'  benchmark {engine} invalid@8 estimated ' + ('not known' if value['estimate'] is None else f'{value["estimate"]:.1%} ({value["low"]:.1%} to {value["high"]:.1%})'))
+    for mode, found in (bench.get('openPairs') or {}).items():
+        lines += [f'  benchmark open {mode}, for information'] + [_pairs(metric, one) for metric, one in found.items()]
     for name, part in result['sentences'].items():
         for engine in ENGINES:
             scores = part['scores'][engine]
             lines.append(f'  sentences {name:11} {engine} ' + '  '.join(f'{way} ' + ' '.join(f'{metric} {scores[way][metric]["count"]}' for metric in METRICS) for way in ('exact', 'approved'))
-                         + f'  of {scores["sentences"]}, failed {scores["failed"]}  {_time(part["milliseconds"][engine])}')
-        lines.append(f'  sentences {name}: changed {part["changed"]["count"]}' + (' (held out, only counted)' if name == 'holdout' else ''))
+                         + f'  of {scores["sentences"]}, failed {scores["failed"]}, empty {scores["empty"]}  {_time(part["milliseconds"][engine])}')
+        lines += [_pairs(f'{way} {metric}', one) for way, found in part['pairs'].items() for metric, one in found.items()]
+        lines += [_pairs(f'{category} top1', found['approved']) for category, found in part['categories'].items()]
+        lines += [_pairs('right while typing', part['rightWhileTyping']), _pairs('full first page', part['fullPage'])]
+        mean = part['candidates']['mean']
+        lines.append(f'  sentences {name}: other candidates in {part["candidates"]["another"]} lists; on average ' + ', '.join(f'{engine} {mean[engine]["conversion"]:.1f} and {mean[engine]["automatic"]:.1f} while typing' for engine in ENGINES))
+        lines.append(f'  sentences {name}: changed {part["changed"]["count"]}' + ('' if name == 'development' else ' (only counted)'))
+    if 'invalid' in result:
+        found = result['invalid']
+        for name in ('invalid@1', 'invalid_hit@8'):
+            lines.append(_pairs(name + ', only what differs', found[name]))
+        lines.append('  invalid@8 of what was judged: ' + ', '.join(f'{engine} {"?" if share is None else f"{share:.1%}"}' for engine, share in found['level'].items())
+                     + f'; gone from the first page: {found["leftFirstPage"]["right"]} right, {found["leftFirstPage"]["invalid"]} wrong')
     if result['diagnosis']:
         for engine in ENGINES:
             lines.append(f'  diagnosis {engine}: lost at ' + ', '.join(f'{stage} {count}' for stage, count in result['diagnosis'][engine]['stages'].items()))
