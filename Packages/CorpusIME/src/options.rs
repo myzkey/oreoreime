@@ -1,7 +1,10 @@
 //! The engine's settings, given in the same words on the command line and to `ffi`.
 use crate::{
-    language_model::LanguageModel, local_costs::LocalCosts, rarity::Rarity, Engine, Features,
-    SemanticModel, WordCache, WordModel,
+    language_model::LanguageModel,
+    local_costs::LocalCosts,
+    rarity::Rarity,
+    reference::{Adaptive, Exactness},
+    Engine, Features, SemanticModel, WordCache, WordModel,
 };
 use std::path::Path;
 
@@ -39,6 +42,36 @@ pub fn open(args: &[String]) -> Result<Engine, String> {
         engine.nodes = value.parse().map_err(|_| "Invalid search size")?;
         if !(10_000..=8_000_000).contains(&engine.nodes) {
             return Err("Invalid search size".into());
+        }
+    }
+    // A beam that narrows to a margin of its best path; without one it is fixed.
+    let margin = |flag: &str| -> Result<Option<f64>, String> {
+        match argument(args, flag) {
+            None => Ok(None),
+            Some(value) => match value.parse::<f64>() {
+                Ok(v) if v.is_finite() && (0.0..=1000.0).contains(&v) => Ok(Some(v)),
+                _ => Err(format!("Invalid {flag}")),
+            },
+        }
+    };
+    let floor = |flag: &str, default: usize, least: usize| -> Result<usize, String> {
+        let value = argument(args, flag).map_or(Ok(default), |v| v.parse().map_err(|_| ()));
+        match value {
+            Ok(v) if (least..=8192).contains(&v) => Ok(v),
+            _ => Err(format!("Invalid {flag}")),
+        }
+    };
+    engine.adaptive = Adaptive {
+        margin: margin("--beam-margin")?,
+        floor: floor("--beam-floor", 64, 1)?,
+        pool_margin: margin("--pool-margin")?,
+        pool_floor: floor("--pool-floor", 128, 100)?,
+    };
+    // Only to measure the beam: see `reference`.
+    if let Some(value) = argument(args, "--reference") {
+        match value.parse() {
+            Ok(k) if (1..=1000).contains(&k) => engine.exactness = Exactness::Reference(k),
+            _ => return Err("Invalid reference size".into()),
         }
     }
     engine.unknown_runs = args.iter().any(|v| v == "--unknown-runs");

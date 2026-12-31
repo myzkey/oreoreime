@@ -51,7 +51,9 @@
     "--short-weights",
     "[1,1.5,4,2,2,2,-1,0,0]",
     "--short-length",
-    "8"
+    "8",
+    "--pool-margin",
+    "40"
   ],
   "consensus": {
     "name": "lemma-4-2-same-pos",

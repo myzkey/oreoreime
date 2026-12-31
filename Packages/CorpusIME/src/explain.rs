@@ -50,6 +50,9 @@ pub struct Found {
     pub kept: bool,
 }
 impl Diagnosis {
+    pub fn held(&self) -> bool {
+        self.held
+    }
     pub fn looking(&self) -> bool {
         self.wanted.is_some()
     }
