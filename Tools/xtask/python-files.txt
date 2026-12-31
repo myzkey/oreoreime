@@ -65,6 +65,7 @@ Tests/NeuralToolsTests/test_neural_contracts.py
 Tests/NeuralToolsTests/test_ranking_weights.py
 Tests/NeuralToolsTests/test_v2_ranking.py
 Tests/NeuralToolsTests/test_validity.py
+Tests/NeuralToolsTests/test_validity_parity.py
 Tools/IMEQuality/ime-quality
 Tools/IMEQuality/ime_quality/__init__.py
 Tools/IMEQuality/ime_quality/ab.py
