@@ -22,6 +22,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
     if args.first().map(String::as_str) == Some("validity") {
         return crate::validity::cli::run(&args[1..]);
     }
+    if args.first().map(String::as_str) == Some("arrange") {
+        return crate::arrange::cli::run(&args[1..]);
+    }
     if args.first().map(String::as_str) == Some("validity-lexicon") {
         return crate::validity::cli::make(&args[1..]);
     }

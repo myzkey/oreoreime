@@ -14,6 +14,7 @@ use std::{
     },
 };
 use unicode_normalization::UnicodeNormalization;
+mod arrange;
 mod cli;
 mod corrections;
 mod emoji;
@@ -33,6 +34,7 @@ mod options;
 mod patchwork;
 mod phrases;
 mod protocol;
+mod python;
 mod rarity;
 mod readings;
 mod reference;
@@ -1126,14 +1128,8 @@ impl Engine {
         limit: usize,
     ) -> Result<(Vec<String>, Vec<Alternative>), String> {
         let (surfaces, alternatives) = self.candidate_paths(input, limit)?;
-        Ok((
-            emoji::merge(
-                &normalize(input),
-                symbols::merge(&normalize(input), surfaces, limit),
-                limit,
-            ),
-            alternatives,
-        ))
+        let surfaces = finish::with_added(surfaces, &normalize(input), limit);
+        Ok((surfaces, alternatives))
     }
     /// Use the weights for a reading of this length, which is returned.
     fn weigh(&mut self, normalized: &str) -> usize {
