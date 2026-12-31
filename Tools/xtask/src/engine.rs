@@ -136,9 +136,6 @@ fn configured(
         if next.preference {
             config["preference"] = recorded(root, PREFERENCE)?;
         }
-        if let Some(ranking) = config.get_mut("v2_ranking") {
-            resolve(root, ranking, "model")?;
-        }
         let arguments = config["base_arguments"]
             .as_array_mut()
             .ok_or("No list in the field base_arguments")?;
@@ -236,8 +233,7 @@ mod tests {
 
     const PROFILE: &str = r#"{"weights": [1, 0.5], "dictionary": "build/data/d", "model": "build/data/m",
         "orthography_model": "build/data/o", "base_arguments": ["--dictionary", "build/data/d", "--rarity", "[1.5,1e7,9]"],
-        "validity": {"weights": "Data/v.json", "morphology": "build/data/o", "lexicon": "build/data/l.npz", "lexicon_table": "build/data/l.bin", "threshold": 0.9},
-        "v2_ranking": {"model": "Data/r.json"}}"#;
+        "validity": {"weights": "Data/v.json", "morphology": "build/data/o", "lexicon": "build/data/l.npz", "lexicon_table": "build/data/l.bin", "threshold": 0.9}}"#;
 
     fn repository() -> Folder {
         let folder = Folder::new();
@@ -251,7 +247,6 @@ mod tests {
             "build/data/o/a",
             "build/data/l.npz",
             "Data/v.json",
-            "Data/r.json",
             "python",
             PROGRAM,
         ] {
@@ -298,7 +293,6 @@ mod tests {
             profile["validity"],
             json!({"weights": at("Data/v.json"), "morphology": at("build/data/o"), "lexicon": at("build/data/l.npz"), "threshold": 0.9})
         );
-        assert_eq!(profile["v2_ranking"]["model"], at("Data/r.json"));
         assert_eq!(profile["weights"], json!([1, 0.5]));
     }
 
@@ -414,13 +408,7 @@ mod tests {
     #[test]
     fn missing_data_and_dictionaries_of_others_are_refused() {
         let folder = repository();
-        for name in [
-            "build/data/m/a",
-            "build/data/l.npz",
-            "Data/r.json",
-            "python",
-            PROGRAM,
-        ] {
+        for name in ["build/data/m/a", "build/data/l.npz", "python", PROGRAM] {
             let path = folder.path(name);
             let away = folder.path("away");
             // The directory of the model, not a file in it.

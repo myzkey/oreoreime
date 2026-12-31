@@ -1,1 +1,1 @@
-"""What training and the Python worker still use. The quality tool is Packages/IMEQuality."""
+"""What the Python worker still uses. The quality tool is Packages/IMEQuality."""

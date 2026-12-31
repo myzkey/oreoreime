@@ -45,8 +45,8 @@ protocol, cli, ffi   要求を受けて、v1かv2へ渡す
 | InputAnalyzer | `ConversionRequest` | `AnalyzedInput`（読みと、区切ってよい位置）。生成器には`Analysis`（文字の種類の並びと、入力の種類の仮説） | `Analyzer`、`Analysis::of` |
 | Generators | 要求、`Analysis`、ラティス | ラティスに型付きの辺（`LatticeEdge`）を足す | `Lexical`・`UnknownRuns`・`AsTyped`・`Verbatim`・`Numbers`・`Loanword`（[7](#7-入力解析生成器型付きラティス78)） |
 | Lattice/Decoder | 要求と`AnalyzedInput` | `Decoded`（経路`CandidatePath`、候補`Candidate`（良い順）、探索したラティス） | `V1Decoder`（v2のラティスの上でv1の探索） |
-| Validator | 候補 | 各候補の`scores.validity` | Rustの中は`Unjudged`。並べ替えのプロセス（`worker.py`）で`v2_ranking.py`の妥当性（[v2の並べ替え](v2-ranking.md)。プロファイルに`v2_ranking`があるときだけ。今は入れていない） |
-| Ranker | 候補 | 各候補の`scores.rank` | Rustの中は`DecoderOrder`。並べ替えのプロセスで`v2_ranking.py`の好み。どちらも経路の型の特徴（`v2/ranking.rs`）を使う |
+| Validator | 候補 | 各候補の`scores.validity` | Rustの中は`Unjudged`。並べ替えの部分でv1の判定、頼んだときは[新しい判定](validity-next.md) |
+| Ranker | 候補 | 各候補の`scores.rank` | Rustの中は`DecoderOrder`。並べ替えの部分で、頼んだときだけ[好み](preference.md)。経路の型の特徴（`v2/ranking.rs`）を使う段階は、今はない |
 | Selector | 候補 | 表示する候補（予算の件数まで） | `Best` |
 | InferenceBackend | 文字列の列 | 文字列ごとのスコア | `NoBackend` |
 

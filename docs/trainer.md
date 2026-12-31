@@ -18,7 +18,7 @@
 | --- | --- |
 | `logistic.rs` | ロジスティック回帰。`train_validity.py`と同じ決まり |
 | `layer.rs` | tanhの隠れ層を1つ持つモデル。Adamで学ぶ |
-| `softmax.rs` | 同じ読みの候補の中でどれが先かを学ぶ。`train_v2_ranking.py`の好みと同じ計算もできる |
+| `softmax.rs` | 同じ読みの候補の中でどれが先かを学ぶ。前にあった`train_v2_ranking.py`の好みと同じ計算もできる |
 | `calibration.rs` | 点数を確率に直す（Plattの方法） |
 | `folds.rs` | 交差検証。同じ家族（同じ入力や同じ文から作ったもの）は、学ぶ側と測る側に分かれない |
 | `measure.rs` | AUC、読みの長さごとの割合 |

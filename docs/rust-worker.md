@@ -26,7 +26,7 @@ Scripts/build.sh --engine python
 - 語彙の表（下）がなければ、`Scripts/build.sh`が1度だけ作ります。
 - アプリに入るのは`oreoreime-corpus`と`profile.json`だけです。Pythonのファイルは入らず、`build/data/wiki-tools`がなくても作れます。
 - アプリを作らずに試すときは、`cargo build --release --features accelerate --manifest-path Packages/CorpusIME/Cargo.toml`のあと、`cargo xtask configure-engine`で`build/engine`に設定を書きます。`accelerate`を付けないと、採点が数倍遅くなります。
-- v2の並べ替え（`v2_ranking`）は移していません。`engine`が`v2`で`v2_ranking`もある設定では、理由を出して起動しません。v2の並べ替えの学習にも、`--engine python`の設定が必要です。
+- 前のv2の並べ替え（`v2_ranking`）は、もうありません。`engine`が`v2`で`v2_ranking`もある設定では、理由を出して起動しません。
 
 ### 語彙の表
 
@@ -487,18 +487,17 @@ cargo xtask compare-engines build/engine-python/EngineRuntime.json build/engine-
 
 ## Pythonのファイルを消せる時期
 
-既定をRustにしましたが、すぐに消せるファイルはありません。学習と比較が、まだ`worker.py`の関数を使うためです。残っている使い道がなくなった順に消せます。
+既定をRustにしましたが、すぐに消せるファイルはありません。診断と比較が、まだ`worker.py`の関数を使うためです。残っている使い道がなくなった順に消せます。
 
 | ファイル（`Packages/CorpusIME/Python/`） | アプリのほかに、まだ使うもの |
 | --- | --- |
 | `benchmark.py` | 自分のテストだけ（`test_benchmark_parity.py`、`test_reranking.py`の一部）。最初に消せる |
 | `reranking.py` | `worker.py`、`benchmark.py` |
-| `worker.py` | 学習（`train_ranking.py`、`train_local_costs.py`、`train_v2_ranking.py`）、診断（`Tools/IMEQuality/ime_quality/stages.py`）、`benchmark.py`、一致の試験 |
+| `worker.py` | 診断（`Tools/IMEQuality/ime_quality/stages.py`）、`benchmark.py`、一致の試験 |
 | `orthography.py` | `worker.py`、`benchmark.py`、`stages.py`、一致の試験 |
 | `contracts.py` | `worker.py`、`benchmark.py`、`ime-quality-rs ab --fixed`（`Packages/IMEQuality/src/ab/fixed.rs`） |
-| `scorer.py` | `worker.py`、`benchmark.py`、上の3つの学習、`stages.py`、文字モデルの一致の試験 |
-| `v2_ranking.py` | `worker.py`、`train_v2_ranking.py`。Rustに移していないので、v2の並べ替えを使うなら必要 |
-| `validity.py` | `worker.py`、`v2_ranking.py`、`train_validity.py`、`train_v2_ranking.py`、`stages.py`、一致の試験 |
+| `scorer.py` | `worker.py`、`benchmark.py`、`stages.py`、文字モデルの一致の試験 |
+| `validity.py` | `worker.py`、`train_validity.py`、`stages.py`、一致の試験 |
 | `model.py` | `train.py`、`scorer.py`。Rustの試験も、モデルの記録と合うかを確かめるために読む |
 
 - 一致の試験は、`Tests/NeuralToolsTests/`の`test_arrange_parity.py`・`test_validity_parity.py`・`test_inference_parity.py`・`test_morphology_parity.py`です。作った答えは`Tests/Fixtures`にあるので、Pythonを消しても`cargo test`での比較は残ります。
