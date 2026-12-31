@@ -60,6 +60,7 @@ Scripts/compare-benchmarks.py build/qa/benchmark.json \
 | `metal_cache_bytes` | 64MB | 計算後に取っておく領域。小さくすると遅くなることがあります |
 | `base_arguments`の`--cache-megabytes` | 24 | 調べた単語のキャッシュ（推定容量、1〜1024）。古い半分から捨てます。結果は同じです |
 | `base_arguments`の`--search-nodes` | 1000000 | 探索中に持つ候補の数（10000〜8000000）。足りないときは候補を絞って探し直すので、結果の質が少し下がることがあります |
+| `base_arguments`の`--pool-margin` | 40 | 並べ替えに渡す候補を、一番安い候補からこの費用の差までに絞る（下限は`--pool-floor`の128件）。[探索の幅](search-beam.md)を参照 |
 
 iOS向けの上限は、実機で測れるようになってから決めます。
 
