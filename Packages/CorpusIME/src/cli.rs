@@ -13,6 +13,9 @@ use std::{
 };
 
 pub fn run(args: &[String]) -> Result<(), String> {
+    if args.first().map(String::as_str) == Some("worker") {
+        return crate::worker::server::run(&args[1..]);
+    }
     if args.first().map(String::as_str) == Some("score-texts") {
         return crate::inference::cli::run(&args[1..]);
     }

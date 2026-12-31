@@ -4,12 +4,20 @@ cd "${0:A:h:h}"
 cargo build --quiet --locked --manifest-path Tools/xtask/Cargo.toml
 task_xtask=Tools/xtask/target/debug/xtask
 $task_xtask generate-default-exclusions --check
-cargo build --locked --release --manifest-path Packages/CorpusIME/Cargo.toml
+# Scripts/build.sh [--engine rust | --lattice]: without, the worker in Python.
+task_engine_flags=()
+if [[ " $* " == *" --engine rust "* || " $* " == *" --engine=rust "* ]]; then
+    # Its character model runs in this program, on Apple's kernels.
+    task_engine_flags=(--engine rust)
+    cargo build --locked --release --features accelerate --manifest-path Packages/CorpusIME/Cargo.toml
+else
+    cargo build --locked --release --manifest-path Packages/CorpusIME/Cargo.toml
+fi
 $task_xtask configure-engine "$@"
 $task_xtask supply-chain check
-task_sbom_flags=()
+task_sbom_flags=("${task_engine_flags[@]}")
 if (( ${@[(I)--lattice]} )); then task_sbom_flags+=(--lattice)
-elif ! $task_xtask supply-chain assets; then
+elif ! $task_xtask supply-chain assets "${task_engine_flags[@]}"; then
     if [[ "${RELEASE_BUILD:-0}" == "1" ]]; then print -u2 'Release builds use only the recorded dictionaries and models'; exit 1; fi
     print -u2 'Continuing with other dictionaries or models than recorded'
 fi
@@ -29,9 +37,11 @@ cp Data/postal-codes.tsv "$task_app/Contents/Resources/postal-codes.tsv"
 cp Data/loanwords.tsv "$task_app/Contents/Resources/loanwords.tsv"
 mkdir -p "$task_app/Contents/Resources/Engine"
 cp Packages/CorpusIME/target/release/oreoreime-corpus "$task_app/Contents/Resources/Engine/"
-for task_module in worker.py model.py scorer.py orthography.py contracts.py reranking.py validity.py v2_ranking.py; do
-    cp "Packages/CorpusIME/Python/$task_module" "$task_app/Contents/Resources/Engine/"
-done
+if (( ! ${#task_engine_flags} )); then
+    for task_module in worker.py model.py scorer.py orthography.py contracts.py reranking.py validity.py v2_ranking.py; do
+        cp "Packages/CorpusIME/Python/$task_module" "$task_app/Contents/Resources/Engine/"
+    done
+fi
 $task_xtask embed-engine "$task_app"
 codesign --force --sign "${SIGNING_IDENTITY:--}" "$task_app/Contents/Resources/Engine/oreoreime-corpus"
 $task_xtask collect-licenses

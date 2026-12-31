@@ -24,8 +24,10 @@ mod system {
         fn munmap(address: *mut c_void, length: usize) -> c_int;
     }
     pub fn map(file: &File, length: usize) -> Option<*mut c_void> {
-        // SAFETY: a new private, read-only mapping of an open file.
-        let address = unsafe { mmap(std::ptr::null_mut(), length, 1, 2, file.as_raw_fd(), 0) };
+        // Shared, not private: nobody can write through it either way, and macOS
+        // takes milliseconds to prepare a private mapping of a large file.
+        // SAFETY: a new read-only mapping of an open file.
+        let address = unsafe { mmap(std::ptr::null_mut(), length, 1, 1, file.as_raw_fd(), 0) };
         (address as isize != -1).then_some(address)
     }
     pub unsafe fn unmap(address: *mut c_void, length: usize) {
@@ -80,7 +82,7 @@ pub struct MappedFile {
     address: *mut c_void,
     length: usize,
 }
-// The mapping is private, read-only and valid until it is dropped.
+// The mapping is read-only and valid until it is dropped.
 unsafe impl Send for MappedFile {}
 unsafe impl Sync for MappedFile {}
 impl MappedFile {

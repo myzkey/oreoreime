@@ -1,6 +1,6 @@
 //! From what the search found and what the character model says of it to the list
-//! that is shown, as `worker.py` does it for v1 (#132). Not used by any
-//! conversion yet; see `docs/rust-arrange.md`.
+//! that is shown, as `worker.py` does it for v1 (#132). Used by `worker`; see
+//! `docs/rust-arrange.md`.
 //!
 //! Three kinds of steps, which stay apart:
 //!
@@ -35,7 +35,7 @@ use crate::{
     },
     Alternative,
 };
-pub use display::{shown, Shown};
+pub use display::{doubts, origins, shown, Shown};
 use order::{ByCost, Doubted, Invalid, Names};
 use retain::List;
 pub use settings::Settings;
@@ -103,7 +103,7 @@ pub struct Found<'a> {
 }
 
 /// The whole list of an answer. It may have one candidate more than is ever shown.
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Default, PartialEq)]
 pub struct Arranged {
     pub surfaces: Vec<String>,
     pub phrases: Vec<Option<Vec<(usize, String)>>>,
@@ -116,6 +116,19 @@ pub struct Arranged {
     /// The list before it was judged, and before anything was added for the
     /// reading as a whole. For comparison.
     pub(crate) ranked: Vec<String>,
+}
+
+impl Arranged {
+    /// What the search says is best, SURFACES, with what every list gets: the
+    /// answer when nothing can rank.
+    pub fn unranked(surfaces: Vec<String>, found: &Found) -> Self {
+        let surfaces = finish::ordered(surfaces, found.reading);
+        Self {
+            phrases: finish::phrases(&surfaces, found.alternatives),
+            surfaces,
+            ..Self::default()
+        }
+    }
 }
 
 pub struct Arranger {
