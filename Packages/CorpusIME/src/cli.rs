@@ -14,6 +14,21 @@ use std::{
 
 pub fn run(args: &[String]) -> Result<(), String> {
     let mut engine = open(args)?;
+    if let Some(set) = argument(args, "--oracle") {
+        // For development only: is each wanted spelling in the lattice at all?
+        let items: Vec<(String, String)> =
+            serde_json::from_slice(&fs::read(set).map_err(|e| e.to_string())?)
+                .map_err(|e| e.to_string())?;
+        let output = argument(args, "--output").ok_or("--output required")?;
+        if Path::new(&output).exists() {
+            return Err("Refusing overwrite".into());
+        }
+        let found = crate::v2::adapter::oracle_set(&mut engine, &items)?;
+        eprintln!("{} {}", found["counts"], found["edges"]);
+        fs::write(output, serde_json::to_vec(&found).unwrap()).map_err(|e| e.to_string())?;
+        return Ok(());
+    }
+    let chosen = EngineChoice::from_args(args)?;
     if let Some(corpus) = argument(args, "--corpus") {
         let items: Vec<serde_json::Value> =
             serde_json::from_slice(&fs::read(corpus).map_err(|e| e.to_string())?)
@@ -31,7 +46,15 @@ pub fn run(args: &[String]) -> Result<(), String> {
             let reading = item["reading"].as_str().ok_or("Missing reading")?;
             let start = Instant::now();
             // The reference may run out of room for one text; the rest still count.
-            let (candidates, alternatives) = match engine.candidates(reading, 100) {
+            let searched = match chosen {
+                EngineChoice::V1 => engine.candidates(reading, 100),
+                EngineChoice::V2 => {
+                    let mut route = crate::v2::Route::new(chosen, None)?;
+                    let fields = crate::v2::Fields::default();
+                    crate::v2::search(&mut engine, reading, &fields, 100, &mut route)
+                }
+            };
+            let (candidates, alternatives) = match searched {
                 Err(e) if engine.exactness != Exactness::Beam => {
                     rows.push(serde_json::json!({"item":item,"error":e}));
                     continue;
@@ -60,7 +83,6 @@ pub fn run(args: &[String]) -> Result<(), String> {
         eprintln!("{} cases: {:?}", rows.len(), counts);
     } else {
         let trace = args.iter().any(|v| v == "--trace");
-        let chosen = EngineChoice::from_args(args)?;
         let input = io::BufReader::new(io::stdin());
         for request in requests(input, engine.given_up.clone()) {
             let mut request = request?;

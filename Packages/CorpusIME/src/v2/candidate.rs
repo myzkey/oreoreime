@@ -85,17 +85,24 @@ impl Span {
 }
 
 /// Where an edge or a candidate comes from.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Source {
     /// A word of the system dictionary.
     Dictionary,
+    /// A product, service or company name of `Data/names.tsv`, given the
+    /// grammar of a proper noun and looked up with the dictionary.
+    Name,
     /// A word of the user's dictionary.
     User,
     /// A word learned from what was chosen.
     Learned,
-    /// Kana or other text not in a dictionary.
-    Unknown,
-    /// A number written out.
+    /// The reading as typed, in hiragana: not a word of any dictionary.
+    Kana,
+    /// The reading in katakana, as a borrowed or otherwise unknown word.
+    Katakana,
+    /// Letters, digits and symbols as typed, kept as they are.
+    Verbatim,
+    /// A number, with the grammar of a numeral.
     Number,
     /// Another reading than the one typed, as for a typing mistake.
     Correction,
@@ -104,6 +111,30 @@ pub enum Source {
     Special,
     /// v1's search, whose edges v2 does not see yet.
     V1Search,
+}
+impl Source {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Dictionary => "dictionary",
+            Self::Name => "name",
+            Self::User => "user",
+            Self::Learned => "learned",
+            Self::Kana => "kana",
+            Self::Katakana => "katakana",
+            Self::Verbatim => "verbatim",
+            Self::Number => "number",
+            Self::Correction => "correction",
+            Self::Special => "special",
+            Self::V1Search => "v1",
+        }
+    }
+    /// Whether the edge is a word of some dictionary, with its grammar.
+    pub fn is_word(self) -> bool {
+        matches!(
+            self,
+            Self::Dictionary | Self::Name | Self::User | Self::Learned | Self::Number
+        )
+    }
 }
 
 /// Grammar of a word: the context ids of the dictionary, and a label if known.
@@ -130,7 +161,19 @@ pub struct PathId(pub u32);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct CandidateId(pub u32);
 
-/// One word over part of the input.
+/// When the search may take an edge.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Offer {
+    /// Always.
+    Always,
+    /// Only when the search asks for unknown words, as v1 does for a reading
+    /// that the dictionary does not have and that costs too much otherwise.
+    Unknown,
+    /// Never: the edge is there to be measured and analysed only.
+    Analysis,
+}
+
+/// One word over part of the input, with where it comes from.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LatticeEdge {
     pub id: EdgeId,
@@ -139,9 +182,32 @@ pub struct LatticeEdge {
     /// The reading it was found by, if not that of its span.
     pub corrected: Option<String>,
     pub source: Source,
+    /// The generator that made it.
+    pub generator: &'static str,
+    /// The id of the word in its dictionary, if it is one.
+    pub word: Option<u32>,
     pub pos: Option<Pos>,
+    /// Its place among the spellings of its reading, commonest first; 0 for
+    /// edges that are not dictionary words.
+    pub rank: usize,
+    /// The input kept as typed, there so that every input has a way through.
+    pub fallback: bool,
+    pub offer: Offer,
+    /// The lexical cost of the word, lower being commoner.
     pub cost: f64,
     pub features: LocalFeatures,
+}
+
+/// The size of the lattice, to be compared between inputs and engines.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct LatticeStats {
+    pub edges: usize,
+    /// Exact duplicates that were not added again.
+    pub duplicates: usize,
+    pub by_source: std::collections::BTreeMap<&'static str, usize>,
+    pub by_generator: std::collections::BTreeMap<&'static str, usize>,
+    /// Positions where no edge starts: nothing reaches past them but fallbacks.
+    pub bare_positions: usize,
 }
 
 /// The edges of one input, by where they start.
@@ -150,20 +216,47 @@ pub struct Lattice {
     input: AnalyzedInput,
     edges: Vec<LatticeEdge>,
     starting: Vec<Vec<usize>>,
+    seen: std::collections::HashMap<EdgeKey, usize>,
+    duplicates: usize,
+    limit: usize,
 }
+/// What makes two edges the same: all but their ids, offers and generators.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+struct EdgeKey {
+    start: usize,
+    end: usize,
+    surface: String,
+    source: Source,
+    word: Option<u32>,
+    grammar: Option<(u16, u16)>,
+    costs: Vec<u64>,
+}
+/// The cheapest way to a state of the oracle: cost, start, spelled before, edge.
+type Step = (f64, usize, usize, usize);
+/// The most edges one lattice may hold. More is a contract broken, and v1
+/// answers instead.
+pub const MOST_EDGES: usize = 1 << 20;
 impl Lattice {
     pub fn new(input: AnalyzedInput) -> Self {
+        Self::with_limit(input, MOST_EDGES)
+    }
+    pub fn with_limit(input: AnalyzedInput, limit: usize) -> Self {
         let starting = vec![Vec::new(); input.len() + 1];
         Self {
             input,
             edges: Vec::new(),
             starting,
+            seen: Default::default(),
+            duplicates: 0,
+            limit,
         }
     }
     pub fn input(&self) -> &AnalyzedInput {
         &self.input
     }
-    /// Adds an edge and returns its id. Special candidates are not edges.
+    /// Adds an edge and returns its id. Special candidates are not edges. An
+    /// edge the lattice has already is not added again: the one there is
+    /// offered as often as either, and its id is returned.
     pub fn add(&mut self, mut edge: LatticeEdge) -> Result<EdgeId, V2Error> {
         let span = self.input.span(edge.span.start, edge.span.end)?;
         if edge.surface.is_empty() || !edge.cost.is_finite() || edge.source == Source::Special {
@@ -172,14 +265,52 @@ impl Lattice {
         if edge.corrected.is_some() != (edge.source == Source::Correction) {
             return Err(V2Error::Contract("corrected reading"));
         }
+        if edge.features.0.iter().any(|(_, v)| !v.is_finite()) {
+            return Err(V2Error::Contract("edge"));
+        }
+        let key = EdgeKey {
+            start: span.start,
+            end: span.end,
+            surface: edge.surface.clone(),
+            source: edge.source,
+            word: edge.word,
+            grammar: edge.pos.as_ref().map(|p| (p.left, p.right)),
+            costs: std::iter::once(edge.cost)
+                .chain(edge.features.0.iter().map(|(_, v)| *v))
+                .map(f64::to_bits)
+                .collect(),
+        };
+        if let Some(&found) = self.seen.get(&key) {
+            self.duplicates += 1;
+            let kept = &mut self.edges[found];
+            let rank = |offer| match offer {
+                Offer::Always => 0,
+                Offer::Unknown => 1,
+                Offer::Analysis => 2,
+            };
+            // The generator that has it offered more often is the one it is from.
+            if rank(edge.offer) < rank(kept.offer) {
+                kept.offer = edge.offer;
+                kept.generator = edge.generator;
+            }
+            kept.fallback &= edge.fallback;
+            return Ok(kept.id);
+        }
+        if self.edges.len() >= self.limit {
+            return Err(V2Error::Contract("lattice size"));
+        }
         let id = EdgeId(self.edges.len() as u32);
         edge.id = id;
+        self.seen.insert(key, self.edges.len());
         self.starting[span.start].push(self.edges.len());
         self.edges.push(edge);
         Ok(id)
     }
     pub fn edge(&self, id: EdgeId) -> Option<&LatticeEdge> {
         self.edges.get(id.0 as usize)
+    }
+    pub fn edges(&self) -> &[LatticeEdge] {
+        &self.edges
     }
     pub fn starting_at(&self, at: usize) -> impl Iterator<Item = &LatticeEdge> {
         let found = self.starting.get(at).map(|v| v.as_slice()).unwrap_or(&[]);
@@ -190,6 +321,71 @@ impl Lattice {
     }
     pub fn is_empty(&self) -> bool {
         self.edges.is_empty()
+    }
+    pub fn stats(&self) -> LatticeStats {
+        let mut stats = LatticeStats {
+            edges: self.edges.len(),
+            duplicates: self.duplicates,
+            ..Default::default()
+        };
+        for edge in &self.edges {
+            *stats.by_source.entry(edge.source.name()).or_default() += 1;
+            *stats.by_generator.entry(edge.generator).or_default() += 1;
+        }
+        stats.bare_positions = (0..self.input.len())
+            .filter(|&at| self.input.is_boundary(at) && self.starting[at].is_empty())
+            .count();
+        stats
+    }
+    /// The oracle: the cheapest way through the edges that `offered` keeps
+    /// that spells `wanted` (NFC, as written), if there is one. Cheapest by
+    /// lexical cost alone, to say only whether the lattice can make it.
+    pub fn spell(
+        &self,
+        wanted: &str,
+        offered: impl Fn(&LatticeEdge) -> bool,
+    ) -> Option<Vec<EdgeId>> {
+        use unicode_normalization::UnicodeNormalization;
+        let wanted: Vec<char> = wanted.nfc().collect();
+        let (n, m) = (self.input.len(), wanted.len());
+        if n == 0 || m == 0 {
+            return None;
+        }
+        // best[pos][done]: reading `pos` characters as `done` of the spelling.
+        let mut best: Vec<Vec<Option<Step>>> = vec![vec![None; m + 1]; n + 1];
+        best[0][0] = Some((0.0, 0, 0, usize::MAX));
+        for pos in 0..n {
+            for done in 0..m {
+                let Some((cost, ..)) = best[pos][done] else {
+                    continue;
+                };
+                for &index in &self.starting[pos] {
+                    let edge = &self.edges[index];
+                    if !offered(edge) {
+                        continue;
+                    }
+                    let text: Vec<char> = edge.surface.nfc().collect();
+                    if !wanted[done..].starts_with(&text) {
+                        continue;
+                    }
+                    let (end, next) = (edge.span.end, done + text.len());
+                    let total = cost + edge.cost;
+                    if best[end][next].is_none_or(|(c, ..)| total < c) {
+                        best[end][next] = Some((total, pos, done, index));
+                    }
+                }
+            }
+        }
+        let (mut pos, mut done) = (n, m);
+        best[pos][done]?;
+        let mut path = Vec::new();
+        while pos > 0 {
+            let (_, start, before, index) = best[pos][done]?;
+            path.push(self.edges[index].id);
+            (pos, done) = (start, before);
+        }
+        path.reverse();
+        Some(path)
     }
 }
 
@@ -341,7 +537,12 @@ mod tests {
             surface: surface.into(),
             corrected: None,
             source: Source::Dictionary,
+            generator: "test",
+            word: None,
             pos: None,
+            rank: 0,
+            fallback: false,
+            offer: Offer::Always,
             cost: 1.0,
             features: LocalFeatures(vec![("lexical", 1.0)]),
         }
