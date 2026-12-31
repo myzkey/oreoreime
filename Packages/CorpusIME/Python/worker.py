@@ -37,16 +37,19 @@ def neural_costs(scorer, alternatives, weights, limit=None, check=lambda: None):
     return [scored[i] if i in scored else a['features'][3] + offset for i, a in enumerate(alternatives)]
 
 
-def ranked(alternatives, costs, weights, reading, orthography=None, temperature=1, consensus_configuration=None):
-    values = sorted(zip(alternatives, costs), key=lambda pair: (
-        sum(a * b for a, b in zip([*pair[0]['features'], pair[1]], weights)), pair[0]['surface']))
+def ranked(alternatives, costs, weights, reading, orthography=None, temperature=1, consensus_configuration=None, totals=None):
+    """TOTALS, one for each alternative, stand for the weighted sum when given:
+    v2's ranking stage gives them."""
+    if totals is None:
+        totals = [sum(a * b for a, b in zip([*value['features'], cost], weights)) for value, cost in zip(alternatives, costs)]
+    values = sorted(zip(alternatives, totals), key=lambda pair: (pair[1], pair[0]['surface']))
     result, seen, items = [], set(), []
-    for value, cost in values:
+    for value, total in values:
         surface = unicodedata.normalize('NFC', value['surface'])
         if surface not in seen:
             result.append(surface)
             seen.add(surface)
-            items.append((surface, sum(a * b for a, b in zip([*value['features'], cost], weights))))
+            items.append((surface, total))
         if len(result) == 100:
             break
     if orthography is not None and temperature < 1:
@@ -216,6 +219,14 @@ def main():
     if config.get('validity'):
         from validity import Validity
         doubts = Validity(config['validity'])
+    # v2's ranking stage (v2_ranking.py), only when the profile chooses v2.
+    stage = stage_doubts = None
+    if config.get('engine') == 'v2' and config.get('v2_ranking'):
+        import v2_ranking
+        if doubts is None:
+            raise ValueError('The v2 ranking needs the validity settings')
+        stage = v2_ranking.Stage(config['v2_ranking'], config['validity'], scorer)
+        stage_doubts = v2_ranking.Doubts(stage.model)
     cache = OrderedDict()
     worker = subprocess.Popen([str(args.worker), *engine_arguments(config), '--trace'], stdin=subprocess.PIPE,
                               stdout=subprocess.PIPE, stderr=sys.stderr, text=True, bufsize=1)
@@ -241,11 +252,20 @@ def main():
             return json.loads(requests.ask({'reading': reading, 'limit': limit, 'written': True, 'id': identity})[10:])
         started, stages = time.perf_counter(), {}
         key = normalized(reading)
+        context, cached = None, key
+        if stage is not None:
+            mode = request.get('mode', 'automatic')
+            if mode not in ('automatic', 'manual', 'reconversion'):
+                raise ValueError('Invalid mode')
+            hidden = request.get('protected') is True or request.get('private') is True
+            # Protected and private input: no context, and nothing kept, not even in the cache.
+            context = v2_ranking.usable_context(request.get('context'), hidden, hidden)
+            cached = None if hidden else stage.key(key, mode, context)
         # What the search found is not kept, so it is asked again.
         traced = {} if request.get('trace') is True else None
-        if key in cache and traced is None:
-            result = cache.pop(key)
-            cache[key] = result
+        if cached is not None and cached in cache and traced is None:
+            result = cache.pop(cached)
+            cache[cached] = result
         else:
             payload = json.loads(requests.ask({'reading': reading, 'limit': 100, 'id': identity})[10:])
             asked = time.perf_counter()
@@ -258,10 +278,30 @@ def main():
             costs = neural_costs(scorer, alternatives, active, neural_limit, check)
             scored = time.perf_counter()
             check()
+            totals = judge = fallback = None
+            if stage is not None:
+                try:
+                    totals, judge = stage.run(alternatives, costs, active, key, context, check)
+                except Cancelled:
+                    raise
+                except v2_ranking.Timeout:
+                    fallback = 'timeout'
+                except Exception as error:  # the present ranking answers instead
+                    fallback = 'error'
+                    print(f'v2 ranking failed: {type(error).__name__}', file=sys.stderr, flush=True)
             result = ranked(alternatives, costs, active, key, orthography, config['orthography_temperature'],
-                            None if payload.get('symbolCandidates') else config.get('consensus'))
-            doubted = {}
-            if doubts is not None:
+                            None if payload.get('symbolCandidates') else config.get('consensus'), totals)
+            doubted, judged = {}, doubts
+            if judge is not None:
+                try:
+                    doubted, judged = judge(result), stage_doubts
+                    result = stage_doubts.reorder(result, doubted)
+                except Cancelled:
+                    raise
+                except Exception as error:
+                    fallback = 'timeout' if isinstance(error, v2_ranking.Timeout) else 'error'
+                    doubted, judged = {}, doubts
+            if judged is doubts and doubts is not None:
                 doubted = doubts.judge(result, key)
                 result = doubts.reorder(result, key, doubted)
             result = order_names(result, payload.get('nameSpellings', []))
@@ -270,18 +310,21 @@ def main():
             result = merge_emoji(result, payload.get('emojiCandidates', []))
             if traced is not None:
                 traced = {'decoder': payload['surfaces'][:limit], 'origins': origins(result[:limit], alternatives, payload)}
+                if stage is not None:
+                    traced['ranking'] = fallback or 'v2'
             known = phrase_table(alternatives)
-            result = result, [known.get(surface) for surface in result], doubted
-            cache[key] = result
-            if len(cache) > 256:
-                cache.popitem(last=False)
+            result = result, [known.get(surface) for surface in result], doubted, judged
+            if cached is not None and fallback is None:
+                cache[cached] = result
+                if len(cache) > 256:
+                    cache.popitem(last=False)
             search = payload.get('searchMilliseconds', 0)
             stages = {'search': search, 'searchTransport': max(0, (asked - started) * 1000 - search),
                       'neural': (scored - asked) * 1000, 'rank': (time.perf_counter() - scored) * 1000}
         found = {'surfaces': result[0][:limit], 'phrases': result[1][:limit], **(traced or {})}
-        if doubts is not None:
+        if result[3] is not None:
             # What the list shown while typing leaves out; conversion shows it all.
-            found['doubted'] = doubts.doubted(found['surfaces'], result[2])
+            found['doubted'] = result[3].doubted(found['surfaces'], result[2])
             if traced is not None:
                 found['doubts'] = [round(result[2][s], 4) if s in result[2] else None for s in found['surfaces']]
         if request.get('timed') is True:

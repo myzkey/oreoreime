@@ -445,6 +445,8 @@ def run(folder: Path, *, runtime: Path = ENGINE, rules_file: Path = ADOPTION, se
         raise RefusedData(f'v1 and v2 would differ in {", ".join(differing)}, not only in the engine setting')
     sets = {name: sentence_folder / f'{name}.json' for name in rules['sentences']}
     data = {_name(path): _sha256(path) for path in (ROOT / 'Data/engine-profile.json', sentences.VARIANTS, ROOT / 'Data/candidate-validity.json', evaluate.DATASETS, rules_file)}
+    # v2's ranking model, which only v2 uses (#82).
+    data |= {_name(path): _sha256(path) for path in [ROOT / 'Data/v2-ranking.json'] if path.is_file()}
     data |= {f'sentences/{name}.json': _sha256(path) for name, path in sets.items() if path.is_file()}
     if labels is not None:
         data[f'labels/{labels.name}'] = _sha256(labels)

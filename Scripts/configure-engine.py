@@ -34,6 +34,8 @@ def main():
         if 'validity' in config:
             for field in ['weights', 'morphology', 'lexicon']:
                 config['validity'][field] = artifact(config['validity'][field])
+        if 'v2_ranking' in config:
+            config['v2_ranking']['model'] = artifact(config['v2_ranking']['model'])
         for index, value in enumerate(config['base_arguments']):
             if value.startswith('build/data/'):
                 config['base_arguments'][index] = artifact(value)

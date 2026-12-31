@@ -269,8 +269,12 @@ mod tests {
         assert!(!named.1.contains("engine"));
         for value in [&mut old, &mut new] {
             let value = value.as_object_mut().unwrap();
-            for key in ["searchMilliseconds", "engine", "adapter"] {
+            for key in ["searchMilliseconds", "engine", "adapter", "typedFeatures"] {
                 value.remove(key);
+            }
+            // v2 says how each path is made, for its ranking.
+            for alternative in value["alternatives"].as_array_mut().into_iter().flatten() {
+                alternative.as_object_mut().unwrap().remove("typed");
             }
         }
         assert_eq!(old, new);
