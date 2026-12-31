@@ -1,6 +1,6 @@
 # Rustで動かす並べ替えモデル（InferenceBackend）
 
-- 状態: [Rustのworker](rust-worker.md)を選んだときだけ使います。既定ではPythonのworkerが今までどおり動きます
+- 状態: 既定の変換worker（[Rustのworker](rust-worker.md)）が使います
 - 関連: #84（この文書）、#75（親）、[CorpusIME v2の構成](corpus-ime-v2.md)、[共通コアとほかのOS](portable-core.md)
 
 並べ替えに使っている文字のTransformer（`Python/model.py`）を、Pythonを使わずにRustの中で動かせるようにしました。v2の`InferenceBackend`として`Packages/CorpusIME/src/inference/`にあります。最終的な一致と速さの判定は、v2で使うモデルが決まってからです。
@@ -11,7 +11,7 @@
 - 新しいRustのライブラリは足していません。行列の積は自前のRustで書き、macOSではAccelerate（OS付属）も選べます。
 - 候補どうしで共通する先頭を一度だけ計算し、CPUのベクトル命令を使うようにして、大きく速くなりました。実際の探索が出した候補では、採点のp95が、純粋なRustの4スレッドで64→16ms、8スレッドで39→10ms、Accelerateの1スレッドで24→7msです（[速くしたこと](#速くしたこと)）。
 - 先に決めた[速さの目標](#速さの目標測る前に決めたもの)のうち、純粋なRustの1スレッド（p95 50ms以下）は、初めての読みでは56msで届いていません。入力中に直前の読みの計算を使い回せば26msです。
-- 製品の経路と既定は、まだ何も切り替えていません。
+- これを測ったあと、既定の変換workerがこれを使うようになりました（[Rustのworker](rust-worker.md)）。
 
 ## モデルの調べ
 
@@ -93,7 +93,7 @@ oreoreime-corpus score-texts --model build/data/engine/neural --bench pools.json
 - `cpu`（既定）は、そのCPUで使える一番速い純粋なRustです。`portable`は、どのCPUでも動く基準のコードに固定します。
 - `--typing`は、直前の組の計算を使い回します（下の「入力中の使い回し」）。
 
-`accelerate` featureは、`Accelerate.framework`をリンクします。既定のビルド（アプリが使う静的ライブラリやworker）には入りません。
+`accelerate` featureは、`Accelerate.framework`をリンクします。`Scripts/build.sh`は、これを付けてworkerをビルドします。静的ライブラリや、featureを付けないビルドには入りません。
 
 ## 安全のために
 
@@ -268,7 +268,7 @@ MLXと比べた結果です。許容誤差は変えていません。ランダ�
 
 - 確認していない環境には、既定で配りません。
 - モデルが読めない・壊れている・予算を超えるときは、`RustBackend`を作れません。v2はモデルなし（`NoBackend`）で動き、並べ替えはデコーダーの順番のままです。v2そのものが答えられないときは、今までどおりv1が答えます。
-- Python workerとMLX（GPU）がある環境では、今までどおりそれが既定です。
+- 既定の変換workerはRustです。Python workerとMLX（GPU）は、`Scripts/build.sh --engine python`で選んだときだけ使います。
 
 ## まだしていないこと
 

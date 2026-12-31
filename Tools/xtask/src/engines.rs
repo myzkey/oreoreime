@@ -422,9 +422,10 @@ pub fn run(root: &Path, arguments: &[String]) -> Result<()> {
     };
     let mut sets = Vec::new();
     for name in names {
-        let mut items = match &rule["sets"][name] {
-            Value::Null => set(root, name, options.value("--benchmark"), seed)?,
-            of_rule => drawn(root, of_rule)?,
+        let of_rule = ["sets", "earlier sets"].map(|sets| &rule[sets][name]);
+        let mut items = match of_rule.into_iter().find(|set| set.is_object()) {
+            Some(of_rule) => drawn(root, of_rule)?,
+            None => set(root, name, options.value("--benchmark"), seed)?,
         };
         items.truncate(most);
         let outcome = compared(configurations, &items, limit, jobs)?;

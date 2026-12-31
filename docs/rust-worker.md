@@ -1,40 +1,43 @@
 # Rustだけで動く変換worker
 
-- 状態: 明示して選んだときだけ使います。既定は今までどおりPythonの`worker.py`です
+- 状態: 既定です。Pythonの`worker.py`は、`--engine python`で戻せるように残しています
 - 関連: #134（この文書）、#130（親）、[並べ替えの後段](rust-arrange.md)、[妥当性の判定](rust-validity.md)、[文字モデルの採点](rust-inference.md)、[形態素解析](rust-morphology.md)
 
 ## 結論
 
 - 探索・採点・並べ替え・仕上げを、1つのRustのプロセスで行えます。変換にPythonは要りません。
-- 正解の数は、測った5組のどれでもPythonと同じでした。
-- 速さ・メモリ・CPUの時間は条件を満たしました。最初の変換は約398msから約120msに、入力途中のp95は35msから31msに、メモリの最大は約4分の1になりました。CPUの時間はPythonとほぼ同じです。
-- **候補の一致は、先に決めた条件を満たしていません。** [改めた条件](#次の比較のために改めた条件)と、まだ使っていない文で1回だけ測り直しましたが、1件も許さないと決めた`other`が、67,000件のうち1件ありました。その前の2回も満たしていません（66,786件のうち6件と3件）。
-- 原因は点数の最後の桁だけです。Pythonのworkerのままで、MLXをGPUからCPUに変えただけでも、同じ種類の違いが同じくらい出ます（[参考](#参考-pythonのまま-mlxをcpuで動かしたとき)）。
-- 結果を見てから条件を緩めることはしません。既定はPythonのままにします。
+- **候補の一致、速さ、メモリは、測る前に決めた条件をすべて満たしました**（4回目の比較、2027-01-01）。そこで既定にしました。
+- まだ使っていない67,000件で、違った一覧は73件（0.11%）です。どれも16番目より後の、隣どうしの入れ替わりでした。正解の数はPythonと同じです。
+- 最初の変換は約383msから約126msに、入力途中のp95は39msから32msに、メモリの最大は513MBから144MBになりました。CPUの時間はほぼ同じです。
+- **前の3回の比較は、条件を満たしていません**（1件も許さない`other`が6件、3件、1件）。3回目の結果を見たあと、アプリに届かない疑わしさの数を数えないことを、プロジェクトの持ち主が決めました（[詳細](#アプリに届かない数は数えない2027-01-01)）。4回目は、その条件で新しい文を測ったものです。
+- 違いの原因は点数の最後の桁だけです。Pythonのworkerのままで、MLXをGPUからCPUに変えただけでも、同じ種類の違いが同じくらい出ます（[参考](#参考-pythonのままmlxをcpuで動かしたとき)）。
 
 ## 使い方
 
 ```sh
-# 1度だけ。語彙の表を作る（下の「語彙の表」）
-cargo build --locked --release --manifest-path Packages/CorpusIME/Cargo.toml
-Packages/CorpusIME/target/release/oreoreime-corpus validity-lexicon \
-  --vocabulary build/data/engine/dictionary/vocabulary.json \
-  --word-model build/data/engine/everyday/word/wordlm.bin \
-  --output build/data/engine/validity/lexicon.bin
-
 # Rustのworkerを入れたアプリを作る
-Scripts/build.sh --engine rust
+Scripts/build.sh
+
+# Pythonのworkerに戻す
+Scripts/build.sh --engine python
 ```
 
-- 戻すときは、`--engine rust`を付けずに`Scripts/build.sh`を実行します。
-- アプリに入るのは`oreoreime-corpus`と`profile.json`だけです。Pythonのファイルは入りません。
-- アプリを作らずに試すときは、`cargo xtask configure-engine --engine rust`で`build/engine`に設定を書きます。先に`cargo build --release --features accelerate --manifest-path Packages/CorpusIME/Cargo.toml`でビルドします。`accelerate`を付けないと、採点が数倍遅くなります。
-- `build/engine`がRustの設定のとき、`Tools/IMEQuality`の一部（変換の記録）はその設定を読めず、`Scripts/test.sh`もそこで止まります。既定にする前に直します。今は`cargo xtask configure-engine`で戻してから実行します。
+- `Scripts/install.sh`も同じ指定を受け取ります。
+- 語彙の表（下）がなければ、`Scripts/build.sh`が1度だけ作ります。
+- アプリに入るのは`oreoreime-corpus`と`profile.json`だけです。Pythonのファイルは入らず、`build/data/wiki-tools`がなくても作れます。
+- アプリを作らずに試すときは、`cargo build --release --features accelerate --manifest-path Packages/CorpusIME/Cargo.toml`のあと、`cargo xtask configure-engine`で`build/engine`に設定を書きます。`accelerate`を付けないと、採点が数倍遅くなります。
 - 前のv2の並べ替え（`v2_ranking`）は、もうありません。`engine`が`v2`で`v2_ranking`もある設定では、理由を出して起動しません。
 
 ### 語彙の表
 
-`lexicon.bin`は、Pythonが使う`lexicon.npz`と同じ中身を、Rustがそのまま参照できる形にしたものです。作ったデータなのでGitには入れません。同じ辞書からは同じファイルができ、SHA-256は`Data/engine-assets.lock.json`にあります。`cargo xtask supply-chain assets --engine rust`で確かめられます。Pythonのworkerだけを使うなら、なくても構いません。
+`lexicon.bin`は、Pythonが使う`lexicon.npz`と同じ中身を、Rustがそのまま参照できる形にしたものです。作ったデータなのでGitには入れません。同じ辞書からは同じファイルができ、SHA-256は`Data/engine-assets.lock.json`にあります。`cargo xtask supply-chain assets`で確かめられます。Pythonのworkerだけを使うなら、なくても構いません。手で作るときは次のようにします。
+
+```sh
+Packages/CorpusIME/target/release/oreoreime-corpus validity-lexicon \
+  --vocabulary build/data/engine/dictionary/vocabulary.json \
+  --word-model build/data/engine/everyday/word/wordlm.bin \
+  --output build/data/engine/validity/lexicon.bin
+```
 
 ## 動き
 
@@ -177,7 +180,48 @@ PythonとRustのworkerに同じ読みを同じ順で送り、100件ずつ答え�
 - 選ぶ順は、残りを読みの順に並べ、Pythonの`random.Random(138)`で混ぜます。`training.json`の残り、長い文の残りの順です。先頭から組に入れ、`new-typing`は、両方の続きから交互に取り、同じ読みは1度だけ入れます。
 - 残っていたのは、`training.json`が18,801文、長い文が128,954文でした。選んだ組のSHA-256は`Data/quality/rust-worker-acceptance.json`にあり、違うファイルでは比べません。
 
+### 4回目の比較の文
+
+今度も、変換の一覧の比較に一度も使っていないものだけを使い、1回だけ測ります。選び方は、選ぶ前にコミットしました。数は3回目と同じです。
+
+| 組 | 数 | 中身 |
+| --- | --- | --- |
+| `fourth-short` | 12,000 | 読みが4〜16字。`training.json`でまだ使っていない文のすべてと、足りない分は長い文の節 |
+| `fourth-long` | 10,000 | 読みが17字以上の文 |
+| `fourth-typing` | 45,000 | 上の2つに使わなかった節と文の、先頭の1〜12文字 |
+
+- 出どころ、ライセンス、読みの付け方は[3回目](#3回目の比較の文)と同じです。Tatoebaの、学習に使った側だけです。確認用の組は開きません。
+- **3回目と違うのは、節を使うことです。** 使っていない短い文は4,000文ほどしか残っていません。そこで、使っていない長い文を「、。！？」で切り、読みが4〜16字で漢字を含むものを短い文の代わりにします。節の正解は、元の文の表記です。
+- 除くのは、3回目に除いたものと、3回目の3つの組、その`new-typing`を作った文です。読みか文が同じもの、前に聞いた先頭と同じ読みも除きます。確認用の組は開かないので、節の読みがそこにある読みと偶然同じかどうかは調べられません。文そのものは、確認用とは別の側のものです。
+- 順は、短い文の残りと、長い文の残りを、それぞれ読みの順に並べ、`random.Random(139)`でこの順に混ぜます。長い文は、先頭の10,000文を`fourth-long`に、続く文を、短い組が12,000になるまで節に切って使います。その続きは、1文おきに、節に切って先頭を取るものと、文のまま先頭を取るものにします。同じ読みは1度だけ入れます。
+- 選んだ結果、`fourth-short`は文が3,752件、節が8,248件でした。残っていた長い文は115,913文です。
+
 ## 一致の結果
+
+4回目の比較（`a9dd5df`のプログラム、2027-01-01、Apple M4 Pro、Python 3.14.6）です。条件は[もう一度改めたもの](#アプリに届かない数は数えない2027-01-01)、文は[使っていないもの](#4回目の比較の文)で、測ったのは1回だけです。
+
+| 組 | 一覧 | 違い | 内訳 | 1番目 / 8番目まで / 100番目まで（PythonもRustも同じ） |
+| --- | --- | --- | --- | --- |
+| `fourth-short` | 12,000 | 11 | `swapped` 11 | 10,004 / 11,842 / 11,971 |
+| `fourth-long` | 10,000 | 16 | `swapped` 16 | 7,315 / 9,472 / 9,846 |
+| `fourth-typing` | 45,000 | 46 | `swapped` 46 | 正解なし |
+| 合計 | 67,000 | 73（0.11%） | `swapped` 73 | |
+
+| 条件 | 上限 | 結果 |
+| --- | --- | --- |
+| すべての違い、`swapped` | 0.5% | 0.11% 満たす |
+| `moved`、`first` | 0.05% | 0件 満たす |
+| `edge` | 0.1% | 0件 満たす |
+| `cut` | 0.02% | 0件 満たす |
+| `other` | 0件 | 0件 満たす |
+| 正解の数 | Pythonより少なくない | すべて同じ 満たす |
+| Pythonの点数を渡したとき | 0件 | 違った73件のうち0件 満たす |
+
+- 順位が入れ替わった一番上は16番目です。
+- 参考: 数えないことにした疑わしさの数が違った一覧は2件です。2件とも、16番目より後の隣どうしの入れ替わりなので、`swapped`に入っています。前の条件なら2件とも`doubt`で、その上限（0.03%）にも収まります。
+- 比べたあとに、`main`の変更（#160、#163）を取り込みました。取り込んだあとのプログラムは、4回目の文から等間隔に選んだ3,350件で、比べたプログラムと答えがすべて同じでした（`trace`も含む）。
+
+## 3回目の結果
 
 3回目の比較（`8774880`のプログラム、2027-01-01、Apple M4 Pro、Python 3.14.6）です。条件は[改めたもの](#次の比較のために改めた条件)、文は[使っていないもの](#3回目の比較の文)で、測ったのは1回だけです。
 
@@ -258,7 +302,34 @@ PythonとRustのworkerに同じ読みを同じ順で送り、100件ずつ答え�
 
 ## 速さとメモリ
 
-Apple M4 Pro・メモリ24GB。`EngineContractTests --benchmark`を、PythonとRustで交互に5回ずつ、順番も入れ替えて実行しました。ほかの作業も動いているMacで測りました（負荷は5〜12）。値は5回の中央値、括弧の中はp95の最小と最大です。
+既定にしたプログラム（`a2f4ea2`）の結果です。Apple M4 Pro・メモリ24GB。`EngineContractTests --benchmark`を、PythonとRustで交互に5回ずつ、順番も入れ替えて実行しました。ほかの作業も動いているMacで測りました（負荷は4〜12）。値は5回の中央値、括弧の中はp95の最小と最大です。
+
+| 場面 | Python p50 / p95 | Rust p50 / p95 | 基準値 |
+| --- | --- | --- | --- |
+| 起動から最初の変換 | 383 / 429（403〜481）ms | 126 / 130（120〜146）ms | 2500 |
+| 短い読み | 9.6 / 14.0（13.8〜14.2）ms | 6.7 / 11.1（10.8〜11.7）ms | 50 |
+| 曖昧な読み | 10.1 / 16.8（16.0〜17.7）ms | 7.5 / 13.8（13.6〜15.0）ms | 40 |
+| 文 | 30.4 / 45.2（40.7〜46.5）ms | 31.6 / 43.0（41.3〜45.1）ms | 90 |
+| 英数字混じり | 32.7 / 42.1（36.5〜44.1）ms | 29.8 / 35.6（34.8〜37.4）ms | 60 |
+| 入力の途中 | 21.2 / 38.7（34.1〜39.1）ms | 18.1 / 31.9（31.4〜31.9）ms | 45 |
+| 60文字 | 109 / 118（110〜123）ms | 107 / 119（117〜128）ms | 140 |
+| 256文字 | 401 / 434（409〜443）ms | 341 / 351（345〜356）ms | 500 |
+| 取り消し | 1.5 / 3.6（2.7〜4.9）ms | 1.3 / 5.0（2.5〜5.5）ms | 40 |
+| 打った直後の変換 | 11.8 / 21.2（11.4〜22.3）ms | 3.0 / 16.6（13.9〜22.5）ms | 50 |
+
+| workerのプロセスの合計 | Python | Rust |
+| --- | --- | --- |
+| 使用量の最大（`footprint`） | 513（505〜519）MB | 144（141〜145）MB |
+| 常駐の量（`resident`） | 703MB | 705MB |
+| 測定を通したCPUの時間 | 27.5（26.8〜28.4）秒 | 28.1（27.7〜28.9）秒 |
+
+- Rustは5回とも、すべての基準値に収まりました。Pythonの1.35倍かつ4msを超えて遅くなった場面はありません。
+- 常駐の量には、参照しているファイルのページも入ります。システムがいつでも手放せる分です。使用量には入らず、条件は使用量で見ます。
+- PythonのCPUの時間に、GPUの仕事は入っていません。電力は測っていません。
+
+### 1つ前の測定
+
+既定にする前のプログラム（`b50107d`）の結果です。Apple M4 Pro・メモリ24GB。`EngineContractTests --benchmark`を、PythonとRustで交互に5回ずつ、順番も入れ替えて実行しました。ほかの作業も動いているMacで測りました（負荷は5〜12）。値は5回の中央値、括弧の中はp95の最小と最大です。
 
 | 場面 | Python p50 / p95 | Rust p50 / p95 | 基準値 |
 | --- | --- | --- | --- |
@@ -387,8 +458,8 @@ Apple M4 Pro・メモリ24GB。`EngineContractTests --benchmark`を、PythonとR
 ### 比べ直すとき
 
 ```sh
-cargo xtask configure-engine --output build/engine-python
-cargo xtask configure-engine --engine rust --output build/engine-rust
+cargo xtask configure-engine --engine python --output build/engine-python
+cargo xtask configure-engine --output build/engine-rust
 cargo xtask compare-engines build/engine-python/EngineRuntime.json build/engine-rust/EngineRuntime.json \
   --benchmark build/quality/datasets-input/benchmark-v1.jsonl --jobs 4 --output build/qa/compare-engines.json
 ```
@@ -399,23 +470,22 @@ cargo xtask compare-engines build/engine-python/EngineRuntime.json build/engine-
 
 ## Pythonのファイルを消せる時期
 
-既定をRustにしても、すぐに消せるファイルはありません。学習と比較が、まだ`worker.py`の関数を使うためです。残っている使い道がなくなった順に消せます。
+既定をRustにしましたが、すぐに消せるファイルはありません。診断と比較が、まだ`worker.py`の関数を使うためです。残っている使い道がなくなった順に消せます。
 
 | ファイル（`Packages/CorpusIME/Python/`） | アプリのほかに、まだ使うもの |
 | --- | --- |
 | `benchmark.py` | 自分のテストだけ（`test_benchmark_parity.py`、`test_reranking.py`の一部）。最初に消せる |
 | `reranking.py` | `worker.py`、`benchmark.py` |
-| `worker.py` | 学習（`train_ranking.py`、`train_local_costs.py`、`train_v2_ranking.py`）、診断（`Tools/IMEQuality/ime_quality/stages.py`）、`benchmark.py`、一致の試験 |
+| `worker.py` | 診断（`Tools/IMEQuality/ime_quality/stages.py`）、`benchmark.py`、一致の試験 |
 | `orthography.py` | `worker.py`、`benchmark.py`、`stages.py`、一致の試験 |
 | `contracts.py` | `worker.py`、`benchmark.py`、`ime-quality-rs ab --fixed`（`Packages/IMEQuality/src/ab/fixed.rs`） |
-| `scorer.py` | `worker.py`、`benchmark.py`、上の3つの学習、`stages.py`、文字モデルの一致の試験 |
-| `v2_ranking.py` | `worker.py`、`train_v2_ranking.py`。Rustに移していないので、v2の並べ替えを使うなら必要 |
-| `validity.py` | `worker.py`、`v2_ranking.py`、`train_validity.py`、`train_v2_ranking.py`、`stages.py`、一致の試験 |
+| `scorer.py` | `worker.py`、`benchmark.py`、`stages.py`、文字モデルの一致の試験 |
+| `validity.py` | `worker.py`、`train_validity.py`、`stages.py`、一致の試験 |
 | `model.py` | `train.py`、`scorer.py`。Rustの試験も、モデルの記録と合うかを確かめるために読む |
 
 - 一致の試験は、`Tests/NeuralToolsTests/`の`test_arrange_parity.py`・`test_validity_parity.py`・`test_inference_parity.py`・`test_morphology_parity.py`です。作った答えは`Tests/Fixtures`にあるので、Pythonを消しても`cargo test`での比較は残ります。
 - `train.py`、`train_validity.py`、`add_sentences.py`、`prepare_dictionary.py`は、アプリの変換とは別の、学習とデータ作りのプログラムです。
-- 変換の記録（`collect`）は[#163](https://github.com/myzkey/oreoreime/pull/163)でRustに移り、Rustの設定も読めるようになります。
+- `--engine python`をやめるまでは、一致の試験を続けます。CIが確かめるのは、保存してあるPythonの答えとRustの答えが同じことです。CIにはMLXなどがないので、`worker.py`を実際に動かす試験は飛ばします。`worker.py`を変えたら、手元で`build/data/wiki-tools/bin/python -m unittest discover -s Tests/NeuralToolsTests`を実行してください。
 
 ## 次に使うために
 
