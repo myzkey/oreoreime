@@ -37,6 +37,9 @@ if scenario in ('cancellable', 'ignores-cancel'):
 for line in sys.stdin:
     request = json.loads(line)
     answer = {'surfaces': [request['reading'] + '候補']}
+    if scenario == 'echo':
+        count = 1 + len(request.get('among', []))
+        answer = {'surfaces': [json.dumps(request, ensure_ascii=False, sort_keys=True)] * count, 'costs': [0] * count}
     if scenario == 'phrases':
         answer = {'surfaces': ['今日は雨', '京は雨', '教派雨', 'きょうはあめ', '今日は飴'],
                   'phrases': [[[4, '今日は'], [2, '雨']], [[9, '京は'], [2, '雨']], [[4, '違う'], [2, '雨']], None,

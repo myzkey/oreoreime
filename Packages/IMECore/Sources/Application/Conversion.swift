@@ -2,20 +2,20 @@ import Foundation
 import Domain
 
 public protocol ConversionEngine: Sendable {
-    func candidates(reading: String, limit: Int) async throws -> [Candidate]
+    func candidates(reading: String, limit: Int, privacy: RequestPrivacy) async throws -> [Candidate]
     /// How written text may be read, likeliest first; none when that is not known.
-    func readings(of text: String, limit: Int) async throws -> [String]
+    func readings(of text: String, limit: Int, privacy: RequestPrivacy) async throws -> [String]
     /// The best spelling of each reading and its cost, lower being more natural.
     /// Costs are only comparable within one call; none when that is not known.
-    func compare(_ readings: [String]) async throws -> [ReadingCost]
+    func compare(_ readings: [String], privacy: RequestPrivacy) async throws -> [ReadingCost]
 }
 public struct ReadingCost: Equatable, Sendable {
     public let surface: String, cost: Double
     public init(surface: String, cost: Double) { self.surface = surface; self.cost = cost }
 }
 public extension ConversionEngine {
-    func readings(of text: String, limit: Int) async throws -> [String] { [] }
-    func compare(_ readings: [String]) async throws -> [ReadingCost] { [] }
+    func readings(of text: String, limit: Int, privacy: RequestPrivacy) async throws -> [String] { [] }
+    func compare(_ readings: [String], privacy: RequestPrivacy) async throws -> [ReadingCost] { [] }
 }
 public struct ConversionResult: Sendable {
     public let candidates: [Candidate]
@@ -25,15 +25,17 @@ public struct ConversionResult: Sendable {
 public struct ConversionService: Sendable {
     public let engine: any ConversionEngine
     public let store: any PolicySnapshotReading
+    private let privacy: RequestPrivacy
     private let clock: LocalClock
     private let addresses: (any AddressLookup)?
     private let loanwords: (any LoanwordLookup)?
     private let personal: PersonalData
     private let options: ConversionOptions
     /// `options` are those of the application; they narrow `personal` further.
-    public init(engine: any ConversionEngine, store: any PolicySnapshotReading, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil, personal: PersonalData = .all, options: ConversionOptions = .all) {
+    /// `privacy` goes to the engine with every request.
+    public init(engine: any ConversionEngine, store: any PolicySnapshotReading, privacy: RequestPrivacy, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil, personal: PersonalData = .all, options: ConversionOptions = .all) {
         self.personal = personal; self.options = options
-        self.engine = engine; self.store = store; self.clock = clock; self.addresses = addresses; self.loanwords = loanwords
+        self.engine = engine; self.store = store; self.privacy = privacy; self.clock = clock; self.addresses = addresses; self.loanwords = loanwords
     }
     public func policy() async throws -> PolicySnapshot {
         try await store.snapshot().limited(to: personal).limited(by: options)
@@ -46,7 +48,7 @@ public struct ConversionService: Sendable {
         let chosen = snapshot.useLearning ? snapshot.statistics.values.filter { $0.key.surface == written && $0.positiveCount > 0 } : []
         let own = snapshot.dictionary.map(\.key).filter { $0.surface == written }.map(\.reading)
             + chosen.sorted { ($1.positiveCount, $0.key.reading) < ($0.positiveCount, $1.key.reading) }.map(\.key.reading)
-        let known = try await engine.readings(of: written, limit: 5)
+        let known = try await engine.readings(of: written, limit: 5, privacy: privacy)
         var seen = Set<String>()
         return (own + known).filter { seen.insert($0).inserted }
     }
@@ -78,7 +80,7 @@ public struct ConversionService: Sendable {
         let momentary = try offered(made), faces = try offered(options.offersKaomoji ? Kaomoji.candidates(for: normalized) : [])
         var pool: [Candidate] = []
         for limit in [30, 60, 100] {
-            pool = try await engine.candidates(reading: normalized, limit: limit)
+            pool = try await engine.candidates(reading: normalized, limit: limit, privacy: privacy)
             // An imported dictionary may have any number of words for one reading.
             pool += snapshot.dictionary.lazy.filter { $0.key.reading == normalized }.prefix(500).map {
                 Candidate(key: $0.key, span: TextSpan(count: normalized.count), engineRank: 100, isDictionary: true)
@@ -128,7 +130,7 @@ public struct ConversionService: Sendable {
         let snapshot = try await policy()
         guard !snapshot.dictionary.contains(where: { $0.key.reading == normalized }),
               !snapshot.useLearning || !snapshot.statistics.values.contains(where: { $0.key.reading == normalized && $0.positiveCount > 0 }) else { return [] }
-        let costs = try await engine.compare([normalized] + likely.map(\.reading))
+        let costs = try await engine.compare([normalized] + likely.map(\.reading), privacy: privacy)
         guard costs.count == likely.count + 1, let original = costs.first else { return [] }
         // The engine lets letters pass, but here they are what went wrong.
         let letters = Double(normalized.filter(\.isASCII).count)

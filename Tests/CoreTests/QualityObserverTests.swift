@@ -17,11 +17,11 @@ private actor MadeUpEngine: TraceableEngine {
         let ranked = words(reading, limit)
         return EngineTrace(decoder: ranked.reversed(), ranked: ranked, origins: ranked.indices.map { $0 == 1 ? "emoji" : "search" }, milliseconds: ["search": 1, "worker": 2])
     }
-    func candidates(reading: String, limit: Int) throws -> [Candidate] {
+    func candidates(reading: String, limit: Int, privacy: RequestPrivacy) throws -> [Candidate] {
         if trouble == .noAnswer { throw EngineError.timedOut }
         return try words(reading, limit).enumerated().map { Candidate(key: try CandidateKey(reading: reading, surface: $1), span: TextSpan(count: reading.count), engineRank: $0) }
     }
-    func compare(_ readings: [String]) -> [ReadingCost] {
+    func compare(_ readings: [String], privacy: RequestPrivacy) -> [ReadingCost] {
         readings.map { ReadingCost(surface: $0 == "うろおぼえ" ? "うろ覚え" : $0, cost: $0 == "うろおぼえ" ? 10 : 200) }
     }
 }

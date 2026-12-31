@@ -795,7 +795,7 @@ private struct CandidatePageSnapshot {
         highlight.move(to: nil, animated: false); highlightedPage = []; poppedEmoji = nil
         shownList = ([], 0); stopTurning()
         panel.orderOut(nil)
-        allCandidates = []; browsingPage = false
+        allCandidates = []; lastReading = ""; browsingPage = false
     }
     func selectionMatches(_ index: Int) -> Bool {
         panel.isVisible && selectedIndex == index && (browsingPage || table.selectedRow == index - pageStart)

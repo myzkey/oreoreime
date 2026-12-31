@@ -11,7 +11,7 @@ if CommandLine.arguments.contains("--engine-worker") {
     defer { try? FileManager.default.removeItem(at: temp) }
     let store = try SQLiteStore(url: temp.appendingPathComponent("probe.sqlite3"))
     let engine = EngineAdapter()
-    let service = ConversionService(engine: engine, store: store)
+    let service = ConversionService(engine: engine, store: store, privacy: .ordinary)
     let reading = CommandLine.arguments.dropFirst().first ?? "そしき"
     let start = ContinuousClock.now
     let result = try await service.convert(reading)

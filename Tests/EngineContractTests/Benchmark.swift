@@ -91,13 +91,13 @@ private actor CountingEngine: ConversionEngine {
         catch is CancellationError { cancelled += 1; throw CancellationError() }
         catch { failed += 1; throw error }
     }
-    func candidates(reading: String, limit: Int) async throws -> [Candidate] { try await counted { try await self.engine.candidates(reading: reading, limit: limit) } }
-    func compare(_ readings: [String]) async throws -> [ReadingCost] { try await counted { try await self.engine.compare(readings) } }
+    func candidates(reading: String, limit: Int, privacy: RequestPrivacy) async throws -> [Candidate] { try await counted { try await self.engine.candidates(reading: reading, limit: limit, privacy: privacy) } }
+    func compare(_ readings: [String], privacy: RequestPrivacy) async throws -> [ReadingCost] { try await counted { try await self.engine.compare(readings, privacy: privacy) } }
     func counts() -> [String: Int] { ["requests": asked, "cancelled": cancelled, "failed": failed] }
 }
 /// Answers at once, so that what remains is the time of everything else.
 private struct FixedEngine: ConversionEngine {
-    func candidates(reading: String, limit: Int) async throws -> [Candidate] {
+    func candidates(reading: String, limit: Int, privacy: RequestPrivacy) async throws -> [Candidate] {
         try (0..<limit).map { Candidate(key: try CandidateKey(reading: reading, surface: "\(reading)候補\($0)"), span: TextSpan(count: reading.count), engineRank: $0) }
     }
 }
@@ -153,7 +153,7 @@ private struct FixedEngine: ConversionEngine {
             start = .now; let opened = try SQLiteStore(url: url); times.append(milliseconds(start)); await opened.close()
         }
         scenarios.append(Scenario(id: "history-open-\(size)", scope: "Opening a real database with \(size) learned words", milliseconds: Distribution(times)))
-        let store = try SQLiteStore(url: url), service = ConversionService(engine: FixedEngine(), store: store)
+        let store = try SQLiteStore(url: url), service = ConversionService(engine: FixedEngine(), store: store, privacy: .ordinary)
         times = []
         for i in 0..<100 {
             start = .now

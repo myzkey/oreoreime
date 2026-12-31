@@ -27,6 +27,16 @@ func testCandidate(_ surface: String, reading: String = "そしき", rank: Int =
     try FileManager.default.removeItem(at: directory)
 }
 
+/// Most tests are about ordinary input. The app itself has to say it each time.
+extension ConversionEngine {
+    func candidates(reading: String, limit: Int) async throws -> [Candidate] { try await candidates(reading: reading, limit: limit, privacy: .ordinary) }
+}
+extension ConversionService {
+    init(engine: any ConversionEngine, store: any PolicySnapshotReading, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil, personal: PersonalData = .all) {
+        self.init(engine: engine, store: store, privacy: .ordinary, clock: clock, addresses: addresses, loanwords: loanwords, personal: personal)
+    }
+}
+
 enum TestFailure: Error { case engine, store }
 
 actor MemoryPolicyStore: PolicyStore {
@@ -50,7 +60,7 @@ actor ScriptedEngine: ConversionEngine {
     private let fail: Bool
     private(set) var calls: [Call] = []
     init(_ batches: [[Candidate]] = [[]], fail: Bool = false) { self.batches = batches; self.fail = fail }
-    func candidates(reading: String, limit: Int) throws -> [Candidate] {
+    func candidates(reading: String, limit: Int, privacy: RequestPrivacy) throws -> [Candidate] {
         calls.append(Call(reading: reading, limit: limit))
         if fail { throw TestFailure.engine }
         return batches[min(calls.count - 1, batches.count - 1)]
@@ -62,7 +72,7 @@ actor SuspendedEngine: ConversionEngine {
     private var started = false
     private var startWaiters: [CheckedContinuation<Void, Never>] = []
     private var response: CheckedContinuation<[Candidate], Never>?
-    func candidates(reading: String, limit: Int) async -> [Candidate] {
+    func candidates(reading: String, limit: Int, privacy: RequestPrivacy) async -> [Candidate] {
         await withCheckedContinuation { continuation in
             response = continuation
             started = true
