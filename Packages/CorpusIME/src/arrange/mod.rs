@@ -29,15 +29,19 @@ use crate::{
         stages::{Cancel, InferenceBackend},
         V2Error,
     },
-    validity::{Doubts, Validity, ValidityError},
+    validity::{
+        next::{self, Costs, Entry, Judgements},
+        Doubts, Validity, ValidityError,
+    },
     Alternative,
 };
 pub use display::{shown, Shown};
-use order::{ByCost, Doubted, Names};
+use order::{ByCost, Doubted, Invalid, Names};
 use retain::List;
 pub use settings::Settings;
 use spelling::Spelling;
 use std::{fmt, sync::Arc};
+use unicode_normalization::{is_nfc, UnicodeNormalization};
 
 /// The most candidates that the search hands over.
 const LARGEST_POOL: usize = 8192;
@@ -105,17 +109,51 @@ pub struct Arranged {
     pub phrases: Vec<Option<Vec<(usize, String)>>>,
     /// None without a judge, or when it failed.
     pub doubts: Option<Doubts>,
+    /// The same of the next judge, which then judged in place of v1's.
+    pub judgements: Option<Judgements>,
     /// Why nothing was judged although there is a judge.
     pub failed: Option<ValidityError>,
     /// The list before it was judged, and before anything was added for the
     /// reading as a whole. For comparison.
-    ranked: Vec<String>,
+    pub(crate) ranked: Vec<String>,
 }
 
 pub struct Arranger {
     settings: Settings,
     spelling: Option<Spelling>,
     judge: Option<Validity>,
+    next: Option<next::Judge>,
+}
+
+/// What the search and the character model said of the first of these SURFACES,
+/// from the cheapest path of each, as `List::best` keeps it.
+fn entries<'a>(
+    surfaces: &'a [String],
+    found: &Found<'a>,
+    costs: &'a [f64],
+    totals: &[f64],
+) -> Vec<Entry<'a>> {
+    let surfaces = &surfaces[..next::WINDOW.min(surfaces.len())];
+    let mut places: Vec<Option<usize>> = vec![None; surfaces.len()];
+    for (at, alternative) in found.alternatives.iter().enumerate() {
+        let written = &alternative.surface;
+        let normal = |s: &String| s == written || !is_nfc(written) && written.nfc().eq(s.chars());
+        if let Some(place) = surfaces.iter().position(normal) {
+            let known = &mut places[place];
+            if known.is_none_or(|other| totals[at] < totals[other]) {
+                *known = Some(at);
+            }
+        }
+    }
+    let entry = |(surface, place): (&'a String, Option<usize>)| Entry {
+        surface,
+        costs: place.map(|at| Costs {
+            search: &found.alternatives[at].features,
+            neural: costs[at],
+            phrases: &found.alternatives[at].phrases,
+        }),
+    };
+    surfaces.iter().zip(places).map(entry).collect()
 }
 
 impl Arranger {
@@ -137,7 +175,14 @@ impl Arranger {
             settings,
             spelling,
             judge,
+            next: None,
         })
+    }
+
+    /// With this judge in place of v1's. Without it nothing here changes.
+    pub fn with_next(mut self, judge: next::Judge) -> Self {
+        (self.judge, self.next) = (None, Some(judge));
+        self
     }
 
     /// Which candidates the character model is to score, in this order.
@@ -204,8 +249,15 @@ impl Arranger {
         check()?;
 
         // From here to the extras only the order changes.
-        let (mut doubts, mut failed) = (None, None);
-        if let Some(judge) = &mut self.judge {
+        let (mut doubts, mut judgements, mut failed) = (None, None, None);
+        if let Some(judge) = &mut self.next {
+            let entries = entries(&ranked, found, costs, &totals);
+            // The app itself keeps what the user registered or chose.
+            match judge.judge(&entries, reading, &|_| false) {
+                Ok(found) => judgements = Some(found),
+                Err(error) => failed = Some(error),
+            }
+        } else if let Some(judge) = &mut self.judge {
             match judge.judge(&ranked, reading) {
                 Ok(found) => doubts = Some(found),
                 Err(error) => failed = Some(error),
@@ -213,6 +265,9 @@ impl Arranger {
         }
         if let (Some(judge), Some(doubts)) = (&self.judge, &doubts) {
             list.arrange(&Doubted(judge, doubts))?;
+        }
+        if let Some(judgements) = &judgements {
+            list.arrange(&Invalid(judgements))?;
         }
         list.arrange(&Names(&extras.names))?;
         // Retention a last time: each addition pushes out one of the last.
@@ -223,9 +278,22 @@ impl Arranger {
             phrases: finish::phrases(&surfaces, found.alternatives),
             surfaces,
             doubts,
+            judgements,
             failed,
             ranked,
         })
+    }
+
+    /// The costs of the first of SURFACES, for training.
+    pub(crate) fn entries<'a>(
+        &self,
+        surfaces: &'a [String],
+        found: &Found<'a>,
+        costs: &'a [f64],
+    ) -> Result<Vec<Entry<'a>>, ArrangeError> {
+        let weights = self.settings.weights(found.reading);
+        let totals = costs::totals(found.alternatives, costs, weights)?;
+        Ok(entries(surfaces, found, costs, &totals))
     }
 
     pub fn judge(&self) -> Option<&Validity> {

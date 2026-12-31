@@ -9,7 +9,8 @@
 mod blake2b;
 pub(crate) mod cli;
 pub(crate) mod features;
-mod lexicon;
+pub(crate) mod lexicon;
+pub mod next;
 #[cfg(test)]
 mod tests;
 
@@ -227,6 +228,11 @@ impl Validity {
                 lexicon: Lexicon::open(lexicon)?,
             },
         })
+    }
+
+    /// From where on a doubted candidate goes after the others.
+    pub fn threshold(&self) -> f64 {
+        self.settings.threshold
     }
 
     /// None for a text that is too long to be analysed: it is not judged by it.
