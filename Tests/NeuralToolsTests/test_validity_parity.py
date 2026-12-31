@@ -19,7 +19,7 @@ it anew, with the answers of validity.py. With the real data, by hand:
     test_validity_parity.py --rows LEXICON.bin LABELS.tsv    # one row at a time, as for training
     test_validity_parity.py --bench LISTS.json [PASSES]    # times and memory of validity.py
 
-CONFIGURATION is the profile that Scripts/configure-engine.py writes. SET.json is
+CONFIGURATION is the profile that cargo xtask configure-engine writes. SET.json is
 a training or development set of `[reading, sentence]`, never a hold-out one;
 what is written stays in build/.
 """

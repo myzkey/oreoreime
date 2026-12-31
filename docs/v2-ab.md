@@ -35,7 +35,7 @@ v1とv2の違いは、エンジンのプロファイルの`"engine"`だけです
 ### 大きな比較（手動）
 
 ```sh
-python3 Scripts/configure-engine.py            # v1の構成。"engine"を書かない
+cargo xtask configure-engine                  # v1の構成。"engine"を書かない
 swift build -c release --product QualityProbe
 Tools/IMEQuality/ime-quality ab --change ranking      # 並べ替えだけを変えたとき。探索も変えたらsearch
 # 1. モデルが invalid-sample.tsv にラベルを付ける。2. そのラベルから、人が確かめる標本を選ぶ

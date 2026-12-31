@@ -310,7 +310,7 @@ Tools/IMEQuality/ime-quality estimate MEASUREMENT --labels build/quality/evaluat
 | 何を | どこで | 何が分かるか |
 | --- | --- | --- |
 | `ime-quality validate --repository` | CI（`Scripts/test.sh`） | 除外リストと正例の矛盾、重複、形の誤り |
-| `Scripts/generate-default-exclusions.py --check` | CI | 除外リストと、アプリに入るSwiftのファイルの食い違い |
+| `cargo xtask generate-default-exclusions --check` | CI | 除外リストと、アプリに入るSwiftのファイルの食い違い |
 | `ime-quality gate` | CI | アプリの変更で、誤りの候補が戻る、正しい候補が消える、候補が減る |
 | `ime-quality ab --fixed` | CI | CorpusIME v2がv1より1件も悪くなっていないか、v1に戻せるか（[比較と切り替え](v2-ab.md)） |
 | `Scripts/test-quality.sh` | エンジンのあるMac | エンジン、モデル、辞書を変えたときの候補の質 |

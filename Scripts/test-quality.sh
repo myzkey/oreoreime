@@ -11,7 +11,7 @@ case "${1:-}" in
 esac
 task_tool=Tools/IMEQuality/ime-quality
 if [[ ! -f build/engine/EngineRuntime.json ]]; then
-  print -u2 'Nothing was measured: no engine is configured. See Scripts/configure-engine.py.'
+  print -u2 'Nothing was measured: no engine is configured. See cargo xtask configure-engine.'
   exit 6
 fi
 if [[ -n "$task_baseline" && ! -f "build/quality/baselines/$task_baseline.json.gz" ]]; then

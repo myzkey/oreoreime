@@ -1,0 +1,158 @@
+//! Files, directories and the commands of the system.
+use crate::failure::{Failure, Result};
+use sha2::{Digest, Sha256};
+use std::fs::{self, File};
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+fn at(path: &Path) -> impl Fn(std::io::Error) -> Failure + '_ {
+    move |error| Failure::from(format!("{}: {error}", path.display()))
+}
+
+pub fn read(path: &Path) -> Result<String> {
+    fs::read_to_string(path).map_err(at(path))
+}
+
+pub fn read_bytes(path: &Path) -> Result<Vec<u8>> {
+    fs::read(path).map_err(at(path))
+}
+
+pub fn write(path: &Path, contents: impl AsRef<[u8]>) -> Result<()> {
+    fs::write(path, contents).map_err(at(path))
+}
+
+/// The contents only: what is copied may be read-only where it comes from.
+pub fn copy(from: &Path, to: &Path) -> Result<()> {
+    write(to, read_bytes(from)?)
+}
+
+pub fn create_directory(path: &Path) -> Result<()> {
+    fs::create_dir_all(path).map_err(at(path))
+}
+
+pub fn sha256(path: &Path) -> Result<String> {
+    let mut file = File::open(path).map_err(at(path))?;
+    let mut hash = Sha256::new();
+    let mut buffer = vec![0; 1 << 20];
+    loop {
+        let read = file.read(&mut buffer).map_err(at(path))?;
+        if read == 0 {
+            return Ok(crate::text::hex(&hash.finalize()));
+        }
+        hash.update(&buffer[..read]);
+    }
+}
+
+/// Everything below a directory, sorted. Links to directories are listed, not
+/// followed. A directory that does not exist holds nothing.
+pub fn below(directory: &Path) -> Result<Vec<PathBuf>> {
+    let mut found = Vec::new();
+    let mut waiting = vec![directory.to_path_buf()];
+    while let Some(next) = waiting.pop() {
+        if !next.is_dir() {
+            continue;
+        }
+        for entry in fs::read_dir(&next).map_err(at(&next))? {
+            let entry = entry.map_err(at(&next))?;
+            if entry.file_type().map_err(at(&next))?.is_dir() {
+                waiting.push(entry.path());
+            }
+            found.push(entry.path());
+        }
+    }
+    found.sort();
+    Ok(found)
+}
+
+/// A path below the root, with `/` on every system.
+pub fn name_in(root: &Path, path: &Path) -> Result<String> {
+    let relative = path
+        .strip_prefix(root)
+        .map_err(|_| Failure::from(format!("{}: not in the repository", path.display())))?;
+    let parts: Option<Vec<&str>> = relative.iter().map(|part| part.to_str()).collect();
+    parts
+        .map(|parts| parts.join("/"))
+        .ok_or_else(|| Failure::from(format!("{}: not UTF-8", path.display())))
+}
+
+pub fn path_text(path: &Path) -> Result<String> {
+    path.to_str()
+        .map(str::to_string)
+        .ok_or_else(|| Failure::from(format!("{}: not UTF-8", path.display())))
+}
+
+/// What a command prints. Its own messages go to the standard error.
+pub fn output(command: &mut Command) -> Result<String> {
+    let name = command.get_program().to_string_lossy().into_owned();
+    let done = command
+        .stderr(std::process::Stdio::inherit())
+        .output()
+        .map_err(|error| Failure::from(format!("{name}: {error}")))?;
+    if !done.status.success() {
+        return Err(format!("{name} failed: {}", done.status).into());
+    }
+    String::from_utf8(done.stdout).map_err(|_| format!("{name}: the output is not UTF-8").into())
+}
+
+pub fn succeed(command: &mut Command) -> Result<()> {
+    let name = command.get_program().to_string_lossy().into_owned();
+    let status = command
+        .status()
+        .map_err(|error| Failure::from(format!("{name}: {error}")))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!("{name} failed: {status}").into())
+    }
+}
+
+/// The files of the repository, with new ones that Git does not know yet and
+/// without those it ignores.
+pub fn of_repository(root: &Path) -> Result<Vec<String>> {
+    let names = output(Command::new("git").current_dir(root).args([
+        "ls-files",
+        "-z",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+    ]))?;
+    let mut names: Vec<String> = names
+        .split('\0')
+        .filter(|name| !name.is_empty() && root.join(name).symlink_metadata().is_ok())
+        .map(str::to_string)
+        .collect();
+    names.sort();
+    names.dedup();
+    Ok(names)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::Folder;
+
+    #[test]
+    fn hashes_are_sha256() {
+        let folder = Folder::new();
+        folder.write("empty", "");
+        folder.write("abc", "abc");
+        assert_eq!(
+            sha256(&folder.path("empty")).unwrap(),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+        assert_eq!(
+            sha256(&folder.path("abc")).unwrap(),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        assert!(sha256(&folder.path("none")).is_err());
+    }
+
+    #[test]
+    fn a_failing_command_is_an_error() {
+        assert_eq!(output(Command::new("echo").arg("a")).unwrap(), "a\n");
+        assert!(output(&mut Command::new("false")).is_err());
+        assert!(succeed(&mut Command::new("false")).is_err());
+        assert!(succeed(&mut Command::new("no-such-command")).is_err());
+    }
+}

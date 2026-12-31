@@ -1,0 +1,22 @@
+[package]
+name = "xtask"
+description = "Checks and build steps of OreoreIME. For development only; nothing of it goes into the app."
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+regex = { version = "1", default-features = false, features = ["std", "unicode-perl"] }
+serde_core = "1.0"
+serde_json = { version = "1.0", features = ["preserve_order"] }
+sha2 = { version = "0.11", default-features = false }
+unicode-normalization = "0.1"
+
+# Built by every script that needs it: quick to build matters more than the program.
+[profile.dev]
+debug = false
+
+# A gigabyte of dictionaries and models is hashed.
+[profile.dev.package.sha2]
+opt-level = 3
