@@ -1,0 +1,20 @@
+{
+ "status": "complete",
+ "pretrained_weights_used": false,
+ "external_engine_assets_used": false,
+ "note": "Random weights for tests; trained on nothing.",
+ "artifacts": {
+  "best.safetensors": {
+   "sha256": "85424fcd81877f53da359a63d626102359c1aca207e992e729aaa2af73bfb333",
+   "bytes": 29768
+  },
+  "characters.json": {
+   "sha256": "dc84d7199d31b750a46e7aa4a0be062f383cef80c1af7469aec8511c2e05a4e6",
+   "bytes": 276
+  },
+  "config.json": {
+   "sha256": "9249e58a2e1cbde0c017bde4345af8e264b3cdac2a27ce40be3fff68125c5c31",
+   "bytes": 71
+  }
+ }
+}

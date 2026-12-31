@@ -18,6 +18,11 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 unicode-normalization = "0.1"
 
+[features]
+# Apple's BLAS for the Rust character model (`src/inference`). Off by default:
+# it links the Accelerate framework, which other builds do not need.
+accelerate = []
+
 [profile.release]
 lto = "thin"
 codegen-units = 1

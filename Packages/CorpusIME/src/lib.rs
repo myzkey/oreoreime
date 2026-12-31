@@ -22,6 +22,7 @@ mod explain;
 mod fast_hash;
 mod ffi;
 mod finish;
+mod inference;
 mod kana;
 mod language_model;
 mod local_costs;
