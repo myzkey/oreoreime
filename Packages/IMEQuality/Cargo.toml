@@ -6,8 +6,8 @@ license = "MIT"
 publish = false
 description = "Development tools of OreoreIME. Never part of the app."
 
-# `ime-quality` is still the Python program in Tools/IMEQuality; docs/quality-tool.md
-# says which commands it has. This one takes over its name when that is gone.
+# The Python `ime-quality` that was before it is gone; the name stays until the
+# documents and pull requests that are open have moved on.
 [[bin]]
 name = "ime-quality-rs"
 path = "src/main.rs"

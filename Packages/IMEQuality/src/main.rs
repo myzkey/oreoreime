@@ -1,10 +1,10 @@
-//! `ime-quality-rs`: the quality tools in Rust. They take over from the Python
-//! `ime-quality` one command after another; docs/quality-tool.md says which has what.
+//! `ime-quality-rs`: the quality tools; docs/quality-tool.md.
 mod ab;
 mod arguments;
 mod bzip2;
 mod candidate;
 mod child;
+mod classify;
 mod collect;
 mod commands;
 mod dataset;
@@ -12,6 +12,8 @@ mod diagnose;
 mod error;
 mod evaluate;
 mod explain;
+mod export;
+mod filter;
 mod fingerprints;
 mod gate;
 mod generate;
@@ -20,12 +22,14 @@ mod hash;
 mod importers;
 mod json;
 mod keys;
+mod lexicon;
 mod order;
 mod parquet;
 mod paths;
 mod probe;
 mod random;
 mod report;
+mod review;
 mod runtime;
 mod sample;
 mod sentences;
@@ -45,7 +49,7 @@ fn main() {
     };
     std::process::exit(match done {
         Ok(true) => 0,
-        // Something was found, as `validate` of the Python tool says it.
+        // Something was found, as `validate` says it.
         Ok(false) => 1,
         Err(error) => {
             eprintln!("ime-quality: {error}");

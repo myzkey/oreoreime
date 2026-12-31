@@ -49,7 +49,7 @@ Packages/IMEQuality/target/release/ime-quality-rs probe --reading でーた   # 
 {"cancel": "1"}
 ```
 
-エンジンが時間内に答えないと、その入力だけを失敗にして次へ進みます。入力を閉じると終わります。Rustからは`Packages/IMEQuality/src/probe.rs`、まだPythonにある命令からは`Tools/IMEQuality/ime_quality/probe.py`を使います。
+エンジンが時間内に答えないと、その入力だけを失敗にして次へ進みます。入力を閉じると終わります。品質ツールは`Packages/IMEQuality/src/probe.rs`から使います。
 
 ## 欲しい表記がどこで消えたかを見る
 

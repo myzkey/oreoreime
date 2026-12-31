@@ -1,1 +1,1 @@
-"""Development tools that measure and improve candidates. Not part of the app."""
+"""What training and the Python worker still use. The quality tool is Packages/IMEQuality."""

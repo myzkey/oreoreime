@@ -22,7 +22,7 @@ v1の変換は、`Packages/CorpusIME/src/lib.rs`の探索と、`Python/worker.py
 - 既定はv1です。v2を使うのは、次のどれかで指定したときだけです。
   - 要求のJSONに`"engine": "v2"`
   - コマンドラインまたはC ABIの設定に`--engine v2`
-  - エンジンのプロファイル（`build/engine/profile.json`）に`"engine": "v2"`。`worker.py`と`ime-quality`の診断（`stages.py`）が`--engine v2`を付けて探索を起動します
+  - エンジンのプロファイル（`build/engine/profile.json`）に`"engine": "v2"`。`worker.py`と`ime-quality-rs`の診断が`--engine v2`を付けて探索を起動します
 - 要求の指定が、設定の指定より優先します。
 - 設定、ユーザー辞書、学習データの形式は変えていません。
 
@@ -243,6 +243,6 @@ cargo test --manifest-path Packages/CorpusIME/Cargo.toml v2
 
 - `v1_and_v2_answer_made_up_input_alike`: 作った読み（結合文字・記号・数字・長い読みを含む）を、`final`あり・なし、traceあり・なしで、v1とv2に投げ、答えが同じことを確かめます。
 - 古い要求の互換、知らない版の拒否、制限時間を超えたときのv1への切り替え、取り消し、保護入力で文脈が渡らないこと、spanの境界も、`src/v2/`のテストにあります。
-- C ABIの`--engine v2`は`ffi.rs`のテスト、プロファイルの`engine`は`Tests/CorpusToolsTests/test_engine_choice.py`が確かめます。
+- C ABIの`--engine v2`は`ffi.rs`のテスト、プロファイルの`engine`は`Packages/IMEQuality/src/runtime.rs`のテスト（`engine_choice`）が確かめます。
 
 実データで比べるには、プロファイルに`"engine": "v2"`を足した写しを作り、`worker.py --configuration`にその写しを渡します。答えの`surfaces`と`phrases`がv1と同じになります。
