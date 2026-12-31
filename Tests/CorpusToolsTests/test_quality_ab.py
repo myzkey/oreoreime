@@ -52,7 +52,8 @@ class AdoptionTests(unittest.TestCase):
                    lambda r: r['release']['minimum'].update(sentences=100), lambda r: r['release'].update(sha256='x'), lambda r: r['release'].update(file='development.json'),
                    lambda r: r['non_inferiority']['recall@8'].update(margin=.2), lambda r: r['non_inferiority']['recall@8'].update(margin=0), lambda r: r['non_inferiority'].pop('recall@100'),
                    lambda r: r['safety'].pop('prefix_stability'), lambda r: r['purpose'].pop('invalid@1'), lambda r: r['purpose']['invalid@8'].update(margin=.01),
-                   lambda r: r['purpose'].update(judged_share=.1), lambda r: r['superiority'].clear(), lambda r: r.pop('latency'), lambda r: r['ci'].update(no_worse=['top1']),
+                   lambda r: r['purpose'].update(judged_share=.1), lambda r: r['superiority'].clear(), lambda r: r['purpose'].pop('audit'), lambda r: r['purpose']['audit'].update(per_label=10),
+                   lambda r: r['purpose']['audit'].update(agreement=.5), lambda r: r.pop('guardrail'), lambda r: r['release']['minimum'].update(per_category=100), lambda r: r.pop('latency'), lambda r: r['ci'].update(no_worse=['top1']),
                    lambda r: r['ci'].update(fixture='Tests/Fixtures/no-such-file.json'), lambda r: r.update(default='v3'), lambda r: r.update(confidence=.5)]
         for number, change in enumerate(changes):
             with self.subTest(number), tempfile.TemporaryDirectory() as folder:
@@ -107,6 +108,72 @@ class JudgingTests(unittest.TestCase):
         self.assertEqual((self.status(alone), self.status(together)), ('passed', 'failed'))
 
 
+    def test_a_category_is_stopped_when_worse_and_not_for_want_of_proof(self):
+        guard = lambda *counts, **more: conditions.guard('x', self.found(*counts, 600), RULES, margin=.03, **{'need': 600, **more})['status']
+        self.assertEqual(guard(21, 21), 'passed')
+        # A drop of 1.7 points, by which it is neither shown to be worse nor shown not to be.
+        self.assertEqual(guard(40, 30), 'passed')
+        self.assertEqual(self.status(self.found(40, 30, 600), margin=.03), 'failed')
+        # The whole interval below zero, though the drop is under the margin.
+        self.assertEqual(guard(12, 0), 'failed')
+        # Over the margin, though the interval reaches zero.
+        self.assertEqual(guard(60, 41), 'failed')
+        self.assertIsNotNone(conditions.limits(self.found(60, 41, 600)))
+        self.assertGreater(conditions.limits(self.found(60, 41, 600))[1], 0)
+        self.assertEqual(guard(0, 50, need=601), 'not-run')
+        self.assertEqual(conditions.guard('x', None, RULES, margin=.03, need=1)['status'], 'not-run')
+
+
+class AuditTests(unittest.TestCase):
+    def setUp(self):
+        self.pages = [{'reading': f'r{i:03}', 'family': str(i), 'category': 'word', 'right': ['R'], 'v1': ['R', 'same', 'x'], 'v2': ['R', 'same', 'a']} for i in range(400)]
+        self.labels = {(f'r{i:03}', surface): label for i in range(400) for surface, label in (('x', 'invalid'), ('a', 'valid'), ('same', 'valid'))}
+
+    def answers(self, wrong_of=(), missing=0):
+        rows, _ = conditions.draw_audit(self.pages, self.labels, RULES)
+        found = {(row['reading'], row['surface']): self.labels[row['reading'], row['surface']] for row in rows}
+        for label, count in wrong_of:
+            for key in [key for key, value in found.items() if value == label][:count]:
+                found[key] = 'unsure' if label == 'invalid' else 'invalid'
+        return dict(list(found.items())[missing:])
+
+    def status(self, answers):
+        return conditions.audited(conditions.audit(self.pages, self.labels, answers, RULES), RULES, '')['status']
+
+    def test_both_labels_are_drawn_and_not_said(self):
+        rows, taken = conditions.draw_audit(self.pages, self.labels, RULES)
+        self.assertEqual(taken, {'invalid': 150, 'valid': 150})
+        self.assertEqual({(row['label'], row['note']) for row in rows}, {('', '')})
+        # Only what one engine shows and the other does not makes a difference.
+        self.assertEqual({row['surface'] for row in rows}, {'x', 'a'})
+        self.assertNotEqual([row['surface'] for row in rows], sorted(row['surface'] for row in rows))
+        self.assertEqual((rows, taken), conditions.draw_audit(self.pages, self.labels, RULES))
+        other = self.labels | {('r000', 'same'): 'unsure'}
+        self.assertNotEqual(rows, conditions.draw_audit(self.pages, other, RULES)[0])
+
+    def test_agreement_is_asked_of_each_label(self):
+        self.assertEqual(self.status(self.answers()), 'passed')
+        # 130 of 150 give a lower end of 80.3%, 129 one of 79.5%.
+        self.assertEqual(self.status(self.answers([('invalid', 20), ('valid', 20)])), 'passed')
+        self.assertEqual(self.status(self.answers([('invalid', 21)])), 'failed')
+        self.assertEqual(self.status(self.answers([('valid', 21)])), 'failed')
+
+    def test_an_audit_that_is_not_done_is_none(self):
+        self.assertEqual(self.status(self.answers(missing=1)), 'not-run')
+        with self.assertRaises(RefusedData):
+            conditions.audit(self.pages, self.labels, self.answers() | {('r000', 'same'): 'valid'}, RULES)
+        # A model that calls everything right has nothing to show for it.
+        self.labels = dict.fromkeys(self.labels, 'valid')
+        self.assertEqual(self.status(self.answers()), 'not-run')
+
+    def test_without_it_nothing_is_judged(self):
+        found = conditions.invalid(self.pages, self.labels, RULES)
+        for checked in (None, conditions.audit(self.pages, self.labels, self.answers([('valid', 50)]), RULES)):
+            statuses = [one['status'] for one in conditions.purpose(found, RULES, 'no audit', checked)]
+            self.assertEqual(set(statuses[1:]), {'not-run'})
+            self.assertNotEqual(statuses[0], 'passed')
+
+
 class InvalidTests(unittest.TestCase):
     def setUp(self):
         self.rules = copy.deepcopy(RULES)
@@ -141,7 +208,7 @@ class InvalidTests(unittest.TestCase):
             self.assertEqual(found['invalid@8']['difference'], 1 / 2)
             self.assertEqual((found['invalid@1']['onlyV1'], found['invalid@1']['onlyV2']), (0, 100))
             self.assertEqual(found['judgedShare'], {'v1': .5, 'v2': .5, 'first': 0})
-            self.assertEqual({c['status'] for c in conditions.purpose(found, self.rules)}, {'failed', 'not-run'})
+            self.assertEqual({c['status'] for c in conditions._purpose(found, self.rules, '')}, {'failed', 'not-run'})
 
     def test_the_sample_is_the_same_and_does_not_say_whose_it_is(self):
         pages = [{'reading': f'r{i}', 'family': str(i), 'category': 'word', 'right': ['R'], 'v1': ['R', 'x'], 'v2': ['R', 'a'] if i % 50 else ['b', 'R']} for i in range(300)]
@@ -257,7 +324,7 @@ class LargeTests(unittest.TestCase):
         self.assertEqual({name for name, status in statuses.items() if status == 'passed'},
                          {'judged by the conditions of the repository', 'development: same candidates, in another order at most', 'latency sentences development: v2 not slower than v1'})
         self.assertNotIn('failed', statuses.values())
-        for name in ('release: top1 better', 'release: word top1 not worse', 'purpose: invalid@8', 'purpose: right_removed', 'safety: prefix_stability', 'safety: fallbacks', 'regression: top1',
+        for name in ('release: top1 better', 'release: word top1 guardrail', 'purpose: invalid@8', 'purpose: right_removed', 'safety: prefix_stability', 'safety: fallbacks', 'regression: top1',
                      'contract tests: security', 'benchmark-v1: errors'):
             self.assertEqual(statuses[name], 'not-run', name)
         self.assertFalse(result['passed'])
@@ -289,7 +356,7 @@ class LargeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(conditions, 'planned', return_value={'sentences': 1, 'per_category': 1, 'judged': 1}):
             folder = Path(folder)
             result, statuses = self.compare(folder, {'release-holdout.json': rows, 'regression.json': rows[:5]}, answers, rules, change='search')
-            for name in ('release: top1 better', 'release: long top1 not worse', 'purpose: right_removed', 'safety: full_page', 'regression: top1', 'release: failed'):
+            for name in ('release: top1 better', 'release: long top1 guardrail', 'purpose: right_removed', 'safety: full_page', 'regression: top1', 'release: failed'):
                 self.assertEqual(statuses[name], 'passed', name)
             # 1200 alike leave 0.3 points open: too many for this margin.
             self.assertEqual((statuses['release: recall@100 not worse'], statuses['release: listed not worse']), ('failed', 'failed'))
@@ -298,23 +365,52 @@ class LargeTests(unittest.TestCase):
             self.assertNotIn('よみ', (folder / 'out/report.json').read_text())
             text = (folder / 'out/report.txt').read_text()
             self.assertIn('only v1 0  only v2 120', text)
-            labels = folder / 'judged.tsv'
+            labels = folder / 'labels.tsv'
             drawn = sample.read(folder / 'out/invalid-sample.tsv')
             self.assertEqual(set(drawn.values()), {'valid'})
+            filled = [line.split('\t') for line in (folder / 'out/invalid-sample.tsv').read_text().splitlines()]
+            fill = lambda path, rows, label: path.write_text('\n'.join('\t'.join(row if n == 0 or row[2] else [row[0], row[1], label(row[1]), '']) for n, row in enumerate(rows)) + '\n')
+            says = lambda surface: 'invalid' if surface == '誤' else 'valid'
+            fill(labels, filled, says)
+            of = lambda report: {c['name']: c['status'] for c in report['conditions'] if c['name'].startswith('purpose: ')}
+            judged = {f'purpose: {name}' for name in ('audit by a person', 'judged share', 'invalid@8', 'invalid_shown@8', 'invalid@1', 'invalid_hit@8')}
             with mock.patch.object(conditions, 'ADOPTION', folder / 'rules.json'):
-                again = {c['name']: c['status'] for c in ab.judged(folder / 'out', folder / 'out/invalid-sample.tsv')['conditions']}
-                self.assertEqual((again['purpose: judged share'], again['purpose: invalid@8']), ('failed', 'not-run'))
-                filled = [line.split('\t') for line in (folder / 'out/invalid-sample.tsv').read_text().splitlines()]
-                labels.write_text('\n'.join('\t'.join(row if n == 0 or row[2] else [row[0], row[1], 'invalid' if row[1] == '誤' else 'valid', '']) for n, row in enumerate(filled)) + '\n')
-                final = ab.judged(folder / 'out', labels)
-                again = {c['name']: c['status'] for c in final['conditions']}
-                self.assertEqual({again[f'purpose: {name}'] for name in ('judged share', 'invalid@8', 'invalid_shown@8', 'invalid@1', 'invalid_hit@8')}, {'passed'})
+                with self.assertRaises(RefusedData):
+                    ab.judged(folder / 'out', labels, ' ')
+                with self.assertRaises(RefusedData):  # Not drawn yet.
+                    ab.judged(folder / 'out', labels, 'a model', labels)
+                first = ab.judged(folder / 'out', labels, 'a model')
+                self.assertEqual({of(first)[name] for name in judged}, {'not-run'})
+                # Whoever audits must not know how it stands.
+                self.assertNotIn('invalid', first)
+                with self.assertRaises(RefusedData):
+                    ab.judged(folder / 'out', labels, 'a model')
+                made = next((folder / 'out').glob('audit-*.tsv'))
+                self.assertNotIn('valid', made.read_text())
+                rows_of = [line.split('\t') for line in made.read_text().splitlines()]
+                self.assertEqual(len(rows_of), 301)
+                audit = folder / 'audited.tsv'
+                self.assertEqual(of(ab.judged(folder / 'out', labels, 'a model', made))['purpose: audit by a person'], 'not-run')
+                fill(audit, rows_of, lambda surface: 'valid')
+                failed = ab.judged(folder / 'out', labels, 'a model', audit)
+                self.assertEqual((of(failed)['purpose: audit by a person'], of(failed)['purpose: invalid@8']), ('failed', 'not-run'))
+                self.assertNotIn('invalid', failed)
+                fill(audit, rows_of, says)
+                final = ab.judged(folder / 'out', labels, 'a model', audit)
+                self.assertEqual({of(final)[name] for name in judged}, {'passed'})
                 # Still not adopted: stability, fallbacks, times and contracts are open.
                 self.assertFalse(final['passed'])
                 self.assertIn('invalid@8 of what was judged', ab.describe(final))
+                self.assertIn('labels by a model', ab.describe(final))
+                with self.assertRaises(RefusedData):  # Another model than the audit was drawn for.
+                    ab.judged(folder / 'out', labels, 'another model', audit)
+                changed = folder / 'changed.tsv'
+                changed.write_text(labels.read_text().replace('\tinvalid\t', '\tvalid\t', 1))
+                with self.assertRaises(RefusedData):  # Labels changed after the audit.
+                    ab.judged(folder / 'out', changed, 'a model', audit)
                 (folder / 'out/release-pages.json').write_text('{}')
                 with self.assertRaises(RefusedData):
-                    ab.judged(folder / 'out', labels)
+                    ab.judged(folder / 'out', labels, 'a model', audit)
 
     def test_what_can_be_reached_is_what_the_engine_keeps(self):
         seen = [{'conversion': ['他'], 'automatic': None, 'kept': ['他', '星'], 'milliseconds': 1.0}]

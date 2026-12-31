@@ -35,6 +35,7 @@ CONTRACTS = {
     'symbol-corpus': ['swift', 'run', '-c', 'release', 'EngineContractTests', '--corpus', 'Tests/Fixtures/symbol-corpus.json', '--output', '{output}'],
 }
 PRIMARY = ('top1', 'recall@8', 'invalid@8')
+AUDIT_FORMAT = 'oreoreime-ab-audit-1'
 PURPOSE = ('invalid@8', 'invalid_shown@8', 'invalid@1', 'invalid_hit@8', 'right_removed')
 SAFETY = ('full_page', 'prefix_stability', 'fallbacks')
 #: No margin may be so wide that it means nothing.
@@ -87,15 +88,19 @@ def _check(rules: dict[str, object]) -> None:
     if hard['same_candidates'] != 'ranking' or not isinstance(hard['benchmark']['dataset'], str):
         raise ValueError('hard')
     _exactly(rules['superiority'], ('top1',), 'superiority')
-    _exactly(rules['non_inferiority'], ('recall@8', 'listed', 'recall@100', 'category:top1'), 'non_inferiority')
+    _exactly(rules['non_inferiority'], ('recall@8', 'listed', 'recall@100'), 'non_inferiority')
+    _exactly(rules['guardrail'], ('category:top1',), 'guardrail')
     if rules['non_inferiority']['recall@100']['when'] != 'search':
         raise ValueError('recall@100: when the search changes')
-    for name, part in rules['non_inferiority'].items():
+    for name, part in (rules['non_inferiority'] | rules['guardrail']).items():
         _margin(part, name)
     purpose, safety = rules['purpose'], rules['safety']
-    _exactly(purpose, ('inputs', 'seed', 'judged_share', *PURPOSE), 'purpose')
+    _exactly(purpose, ('inputs', 'seed', 'judged_share', 'audit', *PURPOSE), 'purpose')
     if not .9 <= purpose['judged_share'] <= 1 or 'margin' in purpose['invalid@8'] or not isinstance(purpose['seed'], int):
         raise ValueError('purpose: most of it judged, and invalid@8 has to fall')
+    audit = purpose['audit']
+    if not 100 <= audit['per_label'] <= 200 or not .75 <= audit['agreement'] < 1 or not isinstance(audit['seed'], int) or not audit['why']:
+        raise ValueError('purpose.audit: a few hundred at most, most of them agreed on, and why')
     for name in PURPOSE[1:]:
         _margin(purpose[name], name)
     _exactly(safety, SAFETY, 'safety')
@@ -141,7 +146,7 @@ def planned(rules: dict[str, object]) -> dict[str, int]:
     return {'sentences': max(stats.sample_size(share['top1'], difference=gain['top1'], **common), size('recall@8', margins['recall@8']['margin']),
                              size('listed', margins['listed']['margin']), size('recall@100', margins['recall@100']['margin']),
                              size('invalid@1', purpose['invalid@1']['margin']), size('right_removed', purpose['right_removed']['margin'])),
-            'per_category': size('top1', margins['category:top1']['margin']),
+            'per_category': stats.guard_size(share['category:top1'], margin=rules['guardrail']['category:top1']['margin'], drop=plan['category_drop'], **common),
             'judged': max(stats.mean_size(plan['deviation']['invalid@8'], gain['invalid@8'], **common), size('invalid_hit@8', purpose['invalid_hit@8']['margin']))}
 
 
@@ -204,6 +209,18 @@ def judge(name: str, found: dict[str, object] | None, rules: dict[str, object], 
         return condition(name, None, 'the families of the inputs are not known' if found['families'] is None else f'{found["families"]} families, too few to judge by', kind)
     passed = ends[1] < margin if fewer else ends[0] > -margin
     return condition(name, passed, f'{points(found["difference"])} points ({points(ends[0])} to {points(ends[1])}), all of it has to be {wanted}', kind)
+
+
+def guard(name: str, found: dict[str, object] | None, rules: dict[str, object], *, margin: float, need: int) -> dict[str, object]:
+    """Stops what is shown to be worse, or looks worse by more than the margin.
+    Passing says no more than that neither was seen."""
+    one = judge(name, found, rules, 'guardrail', margin=margin, need=need)
+    if one['status'] == 'not-run':
+        return one
+    low, high = limits(found)
+    seen = found['difference']
+    why = 'shown to be worse' if high < 0 else f'a drop over {margin * 100:.2f} seen' if seen < -margin else 'not shown to be worse'
+    return condition(name, not (high < 0 or seen < -margin), f'{points(seen)} points ({points(low)} to {points(high)}): {why}', 'guardrail')
 
 
 def hits(rights: Sequence[set[str]], lists: Sequence[Sequence[str] | None]) -> dict[str, list[bool]]:
@@ -300,8 +317,99 @@ def invalid(pages: Sequence[dict[str, object]], labels: dict[tuple[str, str], st
             'level': {engine: part(wrong, judged) for engine, (_, judged, wrong) in levels.items()}, 'leftFirstPage': gone}
 
 
-def purpose(found: dict[str, object] | None, rules: dict[str, object], reason: str = 'not measured') -> list[dict[str, object]]:
-    """The conditions of what v2 is for, from invalid(); right_removed is judged with the sentences."""
+# The audit of labels that a model made ------------------------------------------
+
+def _digest(value: object) -> str:
+    return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+
+
+def deciding(pages: Sequence[dict[str, object]], rules: dict[str, object]) -> dict[tuple[str, str], str]:
+    """The candidates whose labels make the difference, and which engine they
+    speak for: on the first page of one engine only, or first with one only.
+    Whatever is shown alike by both cancels out. Known answers were not labelled."""
+    chosen, _ = draw(pages, rules)
+    found: dict[tuple[str, str], set[str]] = {}
+
+    def note(page: dict[str, object], one: Iterable[str], other: Iterable[str]) -> None:
+        one, other = set(one), set(other)
+        for engine, only in (('v1', one - other), ('v2', other - one)):
+            for surface in only - set(page['right']):
+                found.setdefault((page['reading'], surface), set()).add(engine)
+    for index in chosen:
+        note(pages[index], pages[index]['v1'][:PAGE], pages[index]['v2'][:PAGE])
+    for page in pages:
+        if page['v1'] and page['v2']:
+            note(page, page['v1'][:1], page['v2'][:1])
+    return {key: engines.pop() if len(engines) == 1 else 'both' for key, engines in found.items()}
+
+
+def draw_audit(pages: Sequence[dict[str, object]], labels: dict[tuple[str, str], str], rules: dict[str, object]) -> tuple[list[dict[str, str]], dict[str, int]]:
+    """What a person judges again: as many of those the model called wrong as of
+    those it called right, mixed, and without the label. Other labels draw
+    others, so that a model cannot be tried until it suits one sample."""
+    wanted = rules['purpose']['audit']
+    keys = sorted(deciding(pages, rules))
+    chance = random.Random(f'{wanted["seed"]}|{_digest(sorted([*key, label] for key, label in labels.items()))}')
+    drawn, taken = [], {}
+    for label in ('invalid', 'valid'):
+        group = [key for key in keys if labels.get(key) == label]
+        some = chance.sample(group, min(wanted['per_label'], len(group)))
+        taken[label] = len(some)
+        drawn += some
+    chance.shuffle(drawn)
+    return [{'reading': reading, 'surface': surface, 'label': '', 'note': ''} for reading, surface in drawn], taken
+
+
+def audit_manifest(rows: Sequence[dict[str, str]], taken: dict[str, int], *, pages: str, labels: str, by: str, conditions: str) -> dict[str, object]:
+    """What the drawn sample belongs to, by hash. It does not say which row has which label."""
+    return {'format': AUDIT_FORMAT, 'pages': pages, 'labels': labels, 'labelledBy': by, 'conditions': conditions, 'rows': _digest([[row['reading'], row['surface']] for row in rows]), 'drawn': taken}
+
+
+def audit(pages: Sequence[dict[str, object]], labels: dict[tuple[str, str], str], answers: dict[tuple[str, str], str], rules: dict[str, object]) -> dict[str, object]:
+    """How often the person agrees, for each label of the model apart: together, a
+    model that calls nearly everything right would look good. Unsure is no
+    agreement. By engine it is only told: the sample is too small to judge that."""
+    from .sample import interval
+    rows, taken = draw_audit(pages, labels, rules)
+    drawn = {(row['reading'], row['surface']) for row in rows}
+    if stray := len(answers.keys() - drawn):
+        raise RefusedData(f'the audit has {stray} candidates that were not drawn')
+    speaks = deciding(pages, rules)
+    found: dict[str, object] = {'missing': len(drawn - answers.keys()), 'labels': {}, 'engines': {}}
+    for label in ('invalid', 'valid'):
+        same = sum(answers.get(key) == label for key in drawn if labels[key] == label)
+        found['labels'][label] = {'drawn': taken[label], 'agreed': same, 'interval': interval(same, taken[label])}
+    for engine in ENGINES:
+        its = [key for key in drawn if speaks[key] == engine]
+        found['engines'][engine] = {'drawn': len(its), 'agreed': sum(answers.get(key) == labels[key] for key in its)}
+    return found
+
+
+def audited(found: dict[str, object] | None, rules: dict[str, object], reason: str) -> dict[str, object]:
+    name, wanted = 'purpose: audit by a person', rules['purpose']['audit']['agreement']
+    if found is None:
+        return condition(name, None, reason, 'purpose')
+    if found['missing']:
+        return condition(name, None, f'{found["missing"]} candidates of the audit are not judged yet', 'purpose')
+    parts = found['labels']
+    detail = ', '.join(f'{label} {one["agreed"]}/{one["drawn"]}' + (f' (from {one["interval"][0]:.1%})' if one['interval'] else '') for label, one in parts.items())
+    if any(one['interval'] is None for one in parts.values()):
+        return condition(name, None, f'{detail}: a label the model never gave cannot be checked', 'purpose')
+    return condition(name, all(one['interval'][0] >= wanted for one in parts.values()), f'{detail}; each interval from at least {wanted:.0%}', 'purpose')
+
+
+def purpose(found: dict[str, object] | None, rules: dict[str, object], reason: str = 'not measured', checked: dict[str, object] | None = None) -> list[dict[str, object]]:
+    """The conditions of what v2 is for, from invalid() and audit(); without the
+    audit the labels are one model's opinion and nothing is judged by them.
+    right_removed is judged with the sentences."""
+    first = audited(checked, rules, reason)
+    if first['status'] != 'passed':
+        why = reason if checked is None else 'the audit of the labels did not pass'
+        return [first, *_purpose(None, rules, why)]
+    return [first, *_purpose(found, rules, reason)]
+
+
+def _purpose(found: dict[str, object] | None, rules: dict[str, object], reason: str) -> list[dict[str, object]]:
     wanted, result = rules['purpose'], []
     minimum = rules['release']['minimum']['sentences']
     names = ('invalid@8', 'invalid_shown@8', 'invalid@1', 'invalid_hit@8')

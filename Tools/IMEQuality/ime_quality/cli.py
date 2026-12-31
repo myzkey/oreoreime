@@ -406,10 +406,10 @@ def _ab(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
         arguments.exit_code = 0 if result['passed'] else 1
         return result, ab.describe_fixed(result)
     if arguments.judged:
-        if not arguments.labels:
-            raise RefusedData('--judged needs --labels, the invalid-sample.tsv of that comparison filled in')
+        if not arguments.labels or not arguments.labelled_by:
+            raise RefusedData('--judged needs --labels, the invalid-sample.tsv of that comparison filled in, and --labelled-by')
         writable(arguments.judged / 'report-judged.json', new=True)
-        result = ab.judged(arguments.judged, readable(arguments.labels))
+        result = ab.judged(arguments.judged, readable(arguments.labels), arguments.labelled_by, readable(arguments.audit) if arguments.audit else None)
         arguments.exit_code = 0 if result['passed'] else 1
         return result, ab.describe(result)
     import time
@@ -596,7 +596,9 @@ def parser() -> argparse.ArgumentParser:
     item.add_argument('--engine', type=Path, default=ROOT / 'build/engine/EngineRuntime.json', help='a configuration of v1; default: build/engine/EngineRuntime.json')
     item.add_argument('--sentences', type=Path, default=ROOT / 'build/quality/sentences', help='where development.json, regression.json and release-holdout.json are')
     item.add_argument('--change', choices=('ranking', 'search'), help='what v2 changes: only the order of the candidates, or what is found too; without it nothing passes')
-    item.add_argument('--judged', type=Path, metavar='FOLDER', help='go on with that comparison: --labels is its invalid-sample.tsv, filled in by a person')
+    item.add_argument('--judged', type=Path, metavar='FOLDER', help='go on with that comparison: --labels is its invalid-sample.tsv, filled in, as a rule by a model')
+    item.add_argument('--labelled-by', metavar='WHO', help='with --judged: the model and version that made the labels')
+    item.add_argument('--audit', type=Path, metavar='FILE', help='with --judged: the audit-*.tsv it drew, filled in by a person who has not seen the labels')
     item.add_argument('--diagnose', type=int, default=200, metavar='N', help='diagnose the first N development sentences with both (default: 200; 0 for none)')
     item.add_argument('--labels', type=Path, help='a judged sample: with --judged the one of that comparison, otherwise to estimate invalid@8 on benchmark-v1')
     item.add_argument('--jobs', type=int, default=1, help='probes at once for benchmark-v1 (default: 1)')

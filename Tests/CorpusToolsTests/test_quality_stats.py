@@ -159,6 +159,21 @@ class PlanningTests(unittest.TestCase):
             count = stats.sample_size(.06, difference=difference, margin=margin, power=.85)
             self.assertAlmostEqual(stats.power(count, .06, difference=difference, margin=margin), .85, 3)
 
+    def test_a_guardrail(self):
+        # By hand: with 1200 inputs one standard error is sqrt(0.1 * 1.2 / 1200) = 0.01, so
+        # the interval stops first, at 1.96 points: 2.5% of equal ones. A true drop of 5
+        # points is (5 - 1.96) / (sqrt(0.0975 / 1000) * 100 = 0.98742) = 3.0787 errors beyond.
+        self.assertAlmostEqual(stats.flagged(1200, .1, difference=0, margin=.03, design_effect=1.2), .025, 6)
+        self.assertAlmostEqual(stats.flagged(1200, .1, difference=-.05, margin=.03, design_effect=1.2), .99896, 4)
+        # With few inputs the margin stops first: 3 points are 1.5 errors of 2.
+        self.assertAlmostEqual(stats.flagged(250, .1, difference=0, margin=.03), .0668, 4)
+        size = stats.guard_size(.1, margin=.03, drop=.05, design_effect=1.2)
+        self.assertEqual(size, 513)
+        self.assertLessEqual(stats.flagged(size, .1, difference=0, margin=.03, design_effect=1.2), .025 + 1e-9)
+        self.assertGreater(stats.flagged(size, .1, difference=-.05, margin=.03, design_effect=1.2), .9)
+        with self.assertRaises(ValueError):
+            stats.guard_size(.1, margin=.05, drop=.03)
+
     def test_the_size_gives_the_power_it_promises(self):
         """Made-up engines, asked as often as planned: the interval clears the margin
         about nine times in ten, and at the margin itself only one time in forty."""
