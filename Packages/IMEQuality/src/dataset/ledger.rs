@@ -1,6 +1,6 @@
 //! Which set was used when, for what and at which commit. A Release Holdout decides
 //! once; after that it is only good for development, and only when somebody says so.
-//! `ime-quality ab` (Python) reads and writes the same file: see `ab._open_release`.
+//! `ime-quality ab` (Python) reads and writes the same file: see `ab._ledger`.
 use crate::{
     error::{refused, Result},
     json, paths, today,
@@ -100,7 +100,7 @@ impl Ledger {
     }
 
     /// Notes that a set is about to be opened, or refuses. A run that stopped before
-    /// it reported anything may be done again, but only at the same commit.
+    /// it reported anything may be done again, but only for the same at the same commit.
     pub fn open(&mut self, sha256: &str, commit: &str, purpose: &str, by: &str) -> Result<()> {
         let set = self.set(sha256)?;
         if set.role == "reserve" {
@@ -108,7 +108,8 @@ impl Ledger {
         }
         if set.role == "release" {
             let other = |one: &&Use| {
-                one.sha256 == sha256 && (one.status == "finished" || one.commit != commit)
+                one.sha256 == sha256
+                    && (one.status == "finished" || one.commit != commit || one.purpose != purpose)
             };
             if let Some(before) = self.uses.iter().find(other) {
                 return refused(format!(

@@ -19,6 +19,8 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
 CARGO, PYTHON, SWIFT = 'Packages/CorpusIME/Cargo.lock', 'Packages/CorpusIME/Python/requirements.txt', 'Package.resolved'
+# Development tools: checked and audited too, but not in the bill of materials of the app.
+TOOLS = 'Packages/IMEQuality/Cargo.lock'
 SOURCES, ASSETS, EXCEPTIONS = 'Data/sources.lock.json', 'Data/engine-assets.lock.json', 'Configuration/audit-exceptions.json'
 LONGEST_EXCEPTION = timedelta(days=90)
 # In the directories of the engine's data, but never read by the app.
@@ -29,8 +31,8 @@ def read(root, name):
     return (root / name).read_text(encoding='utf-8')
 
 
-def crates(root):
-    return [p for p in tomllib.loads(read(root, CARGO))['package'] if 'source' in p]
+def crates(root, lock=CARGO):
+    return [p for p in tomllib.loads(read(root, lock))['package'] if 'source' in p]
 
 
 def wheels(root):
@@ -68,9 +70,10 @@ def exceptions(root, today):
 
 def check(root=ROOT, today=None):
     problems = exceptions(root, today or date.today())[0]
-    for crate in crates(root):
-        if not crate['source'].startswith('registry+https://github.com/rust-lang/crates.io-index') or not re.fullmatch('[0-9a-f]{64}', crate.get('checksum', '')):
-            problems.append(f'{CARGO}: {crate["name"]} has no checksum from crates.io')
+    for lock in (CARGO, TOOLS):
+        for crate in crates(root, lock):
+            if not crate['source'].startswith('registry+https://github.com/rust-lang/crates.io-index') or not re.fullmatch('[0-9a-f]{64}', crate.get('checksum', '')):
+                problems.append(f'{lock}: {crate["name"]} has no checksum from crates.io')
     try:
         wheels(root)
     except ValueError as error:
@@ -120,7 +123,7 @@ def ask(url, body=None):
 def audit(root=ROOT, ask=ask, today=None):
     """Only names and versions of public packages are sent."""
     problems, known = exceptions(root, today or date.today())
-    packages = [('crates.io', c['name'], c['version']) for c in crates(root)] + [('PyPI', w['name'], w['version']) for w in wheels(root)]
+    packages = [('crates.io', *crate) for crate in sorted({(c['name'], c['version']) for lock in (CARGO, TOOLS) for c in crates(root, lock)})] + [('PyPI', w['name'], w['version']) for w in wheels(root)]
     queries = [{'package': {'ecosystem': system, 'name': name}, 'version': version} for system, name, version in packages]
     swift = swift_packages(root)
     queries += [{'package': {'ecosystem': 'SwiftURL', 'name': p['url'].removeprefix('https://').removesuffix('.git')}, 'version': p['version']} for p in swift]

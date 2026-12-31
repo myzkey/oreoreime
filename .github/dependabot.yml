@@ -8,6 +8,10 @@ updates:
     directory: /Packages/CorpusIME
     schedule: { interval: monthly }
     groups: { rust: { patterns: ['*'] } }
+  - package-ecosystem: cargo
+    directory: /Packages/IMEQuality
+    schedule: { interval: monthly }
+    groups: { rust: { patterns: ['*'] } }
   - package-ecosystem: pip
     directory: /Packages/CorpusIME/Python
     schedule: { interval: monthly }

@@ -19,7 +19,7 @@ class SupplyChainTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
-        for name in [chain.CARGO, chain.PYTHON, chain.SWIFT, chain.SOURCES, chain.ASSETS, chain.EXCEPTIONS, 'Licenses/rust/manifest.json', 'Data/engine-profile.json']:
+        for name in [chain.CARGO, chain.TOOLS, chain.PYTHON, chain.SWIFT, chain.SOURCES, chain.ASSETS, chain.EXCEPTIONS, 'Licenses/rust/manifest.json', 'Data/engine-profile.json']:
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, self.root / name)
 

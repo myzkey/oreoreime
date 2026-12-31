@@ -7,6 +7,7 @@ OreoreIMEが外から取り入れているものと、その確かめ方です�
 | もの | 固定している場所 | 内容 |
 | --- | --- | --- |
 | Rustのライブラリ | `Packages/CorpusIME/Cargo.lock` | バージョンとSHA-256 |
+| 評価用の開発の道具のRustのライブラリ（アプリには入らない） | `Packages/IMEQuality/Cargo.lock` | バージョンとSHA-256 |
 | Sparkle | `Package.resolved` | コミット。配布ファイルのハッシュは、そのコミットの`Package.swift`にあります |
 | Pythonのライブラリ | `Packages/CorpusIME/Python/requirements.txt` | バージョンとSHA-256（Apple silicon・Python 3.14） |
 | 元データ | `Data/sources.lock.json` | URL、版、SHA-256、ライセンス、用途 |

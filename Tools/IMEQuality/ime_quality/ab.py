@@ -43,6 +43,7 @@ from .paths import ROOT, read_limited
 from .probe import ENGINE, Probe
 
 SENTENCES = ROOT / 'build/quality/sentences'
+LEDGER = ROOT / 'Data/quality/dataset-uses.json'
 PAIRS_FORMAT = 'oreoreime-ab-pages-1'
 _PREFIX = 'OREOREIME:'
 
@@ -51,6 +52,41 @@ def _name(path: Path) -> str:
     """No path of this computer in what is written."""
     path = Path(path).resolve()
     return path.relative_to(ROOT).as_posix() if path.is_relative_to(ROOT) else path.name
+
+
+# The ledger of which set was used, shared with `ime-quality-rs dataset` ------
+
+def _ledger(sha: str, commit: str, purpose: str, *, write: bool = False) -> str | None:
+    """Why the release holdout must stay closed, or None. It decides once; only a run
+    that stopped may be done again, for the same at the same commit. With `write`
+    that it is opened now is noted."""
+    value = json.loads(read_limited(LEDGER, 1 << 24))
+    known = value['sets'].get(sha)
+    if value['version'] != 1 or known is None or known['role'] != 'release':
+        return f'{LEDGER.name} does not have it as a release holdout; see docs/quality-datasets.md'
+    commit = commit.split('+')[0]
+    for use in value['uses']:
+        if use['sha256'] == sha and (use['status'] != 'started' or (use['commit'], use['purpose']) != (commit, purpose)):
+            return f'{known["name"]} was spent on {use["date"]} for: {use["purpose"]}'
+    if write:
+        value['uses'].append({'sha256': sha, 'date': time.strftime('%Y-%m-%d', time.gmtime()), 'commit': commit, 'purpose': purpose, 'by': 'ime-quality ab', 'status': 'started'})
+        _write_ledger(value)
+    return None
+
+
+def _finish_use(sha: str) -> None:
+    value = json.loads(read_limited(LEDGER, 1 << 24))
+    for use in value['uses']:
+        if use['sha256'] == sha and use['status'] == 'started':
+            use['status'] = 'finished'
+    _write_ledger(value)
+
+
+def _write_ledger(value: dict[str, object]) -> None:
+    """As ime-quality-rs writes it, and never half of it."""
+    new = LEDGER.with_suffix('.new')
+    new.write_text(json.dumps(value, ensure_ascii=False, indent=1, sort_keys=True) + '\n', encoding='utf-8')
+    new.replace(LEDGER)
 
 
 # Counting -----------------------------------------------------------------
@@ -527,13 +563,17 @@ def run(folder: Path, *, runtime: Path = ENGINE, rules_file: Path | None = None,
     paths = {name: sentence_folder / rules[name]['file'] for name in ('development', 'regression', 'release')}
     closed = {'development': None if paths['development'].is_file() else 'development.json is not there; make it with "ime-quality sentence-sets"',
               **{name: _registered(paths[name], rules[name]) for name in ('regression', 'release')}}
+    commit = fingerprints.commit()
+    purpose = f'v1 against v2 (change: {change or "not said"}; engines {prints["v1"]["engine"][:12]} {prints["v2"]["engine"][:12]})'
+    if closed['release'] is None:
+        closed['release'] = _ledger(rules['release']['sha256'], commit, purpose)
     data = {_name(path): terms.sha256(path) for path in (ROOT / 'Data/engine-profile.json', sentences.VARIANTS, ROOT / 'Data/candidate-validity.json', evaluate.DATASETS, rules_file)}
     # v2's ranking model, which only v2 uses (#82).
     data |= {_name(path): terms.sha256(path) for path in [ROOT / 'Data/v2-ranking.json'] if path.is_file()}
     data |= {f'sentences/{path.name}': terms.sha256(path) for name, path in paths.items() if closed[name] is None}
     if labels is not None:
         data[f'labels/{labels.name}'] = terms.sha256(labels)
-    manifest = {'commit': fingerprints.commit(), 'engines': prints, 'sameButEngine': True, 'data': data, 'environment': evaluate.environment(), 'change': change,
+    manifest = {'commit': commit, 'engines': prints, 'sameButEngine': True, 'data': data, 'environment': evaluate.environment(), 'change': change,
                 'rules': {'file': _name(rules_file), 'sha256': terms.sha256(rules_file)},
                 'settings': {'profile': {name: value for name, value in details['v1']['profile'].items() if name != 'engine'}, 'engine': {e: e for e in ENGINES},
                              'personalised': False, 'benchmarkJobs': jobs, 'diagnosed': diagnose_count}}
@@ -585,6 +625,10 @@ def run(folder: Path, *, runtime: Path = ENGINE, rules_file: Path | None = None,
         if name == 'release' and any(item['family'] is None or item['category'] is None for item in items):
             closed[name] = f'{path.name} does not say the family and category of every sentence'
             continue
+        if name == 'release':
+            closed[name] = _ledger(rules['release']['sha256'], commit, purpose, write=True)
+            if closed[name] is not None:
+                continue
         result['sentences'][name], found = _measure(items, runtimes, rows, rules, name, say)
         if name == 'release':
             pages = found
@@ -642,6 +686,8 @@ def run(folder: Path, *, runtime: Path = ENGINE, rules_file: Path | None = None,
     result |= terms.decide(conditions, rules)
     _write(folder / 'report.json', result)
     (folder / 'report.txt').write_text(describe(result) + '\n')
+    if 'release' in result['sentences']:
+        _finish_use(rules['release']['sha256'])
     return result
 
 
