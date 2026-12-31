@@ -44,35 +44,9 @@ pub fn placed(reading: &str) -> Vec<(usize, &'static str)> {
     output
 }
 
-pub fn merge(reading: &str, ordinary: Vec<String>, limit: usize) -> Vec<String> {
-    let emoji = placed(reading);
-    if emoji.is_empty() {
-        return ordinary;
-    }
-    // An emoji the dictionary also knows moves to its place in the plan.
-    let words: Vec<String> = ordinary
-        .into_iter()
-        .filter(|word| !emoji.iter().any(|(_, e)| e == word))
-        .collect();
-    let mut output = Vec::with_capacity(words.len() + emoji.len());
-    let mut next = 0;
-    for (before, emoji) in emoji {
-        let end = before.clamp(next, words.len().max(next));
-        output.extend_from_slice(&words[next..end]);
-        next = end;
-        output.push(emoji.to_owned());
-    }
-    output.extend_from_slice(&words[next..]);
-    output.truncate(limit);
-    output
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn words(count: usize) -> Vec<String> {
-        (0..count).map(|n| format!("word-{n}")).collect()
-    }
     #[test]
     fn everyday_readings_have_emoji() {
         for (reading, emoji) in [
@@ -87,27 +61,5 @@ mod tests {
             assert!(candidates(reading).contains(&emoji), "{reading}");
         }
         assert!(candidates("このねこ").is_empty());
-    }
-    #[test]
-    fn words_stay_ahead_and_limits_hold() {
-        let result = merge("ねこ", words(100), 100);
-        assert_eq!(&result[..5], &words(5)[..]);
-        assert_eq!(result[5], "🐱");
-        assert_eq!(&result[8..23], &words(20)[5..]);
-        assert_eq!(result.len(), 100);
-        assert_eq!(merge("ねこ", vec!["猫".into()], 100)[..2], ["猫", "🐱"]);
-        assert_eq!(merge("えもじ", words(9), 100)[1], "😀");
-        assert_eq!(merge("てすと", words(9), 100), words(9));
-        for limit in 1..=100 {
-            assert!(merge("ねこ", words(100), limit).len() <= limit);
-        }
-    }
-    #[test]
-    fn emoji_from_the_dictionary_appear_once() {
-        let mut ordinary = words(30);
-        ordinary.insert(8, "🍣".into());
-        let result = merge("すし", ordinary, 100);
-        assert_eq!(result.iter().filter(|s| *s == "🍣").count(), 1);
-        assert_eq!(result[5], "🍣");
     }
 }

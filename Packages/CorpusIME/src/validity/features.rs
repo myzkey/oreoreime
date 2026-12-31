@@ -1,7 +1,11 @@
 //! The 25 numbers that a candidate is judged by, as `describe` and `features`
 //! of `validity.py` give them, down to the order in which floats are added.
 use super::{lexicon::Lexicon, Result};
-use crate::morphology::{Analyser, Lattice};
+use crate::{
+    morphology::{Analyser, Lattice},
+    python::{hiragana, sum},
+};
+use std::sync::Arc;
 
 pub const COUNT: usize = 25;
 /// The order of the weights. What comes before `rank` describes one spelling.
@@ -64,28 +68,6 @@ pub fn japanese(surface: &str) -> bool {
         .any(|c| matches!(kind(c), Kind::Hiragana | Kind::Katakana | Kind::Kanji))
 }
 
-fn shifted(c: char, by: i32) -> char {
-    char::from_u32((c as i32 + by) as u32).unwrap_or(c)
-}
-
-pub fn hiragana(text: &str) -> String {
-    text.chars()
-        .map(|c| match c {
-            'ァ'..='ヶ' => shifted(c, -96),
-            _ => c,
-        })
-        .collect()
-}
-
-pub fn katakana(text: &str) -> String {
-    text.chars()
-        .map(|c| match c {
-            'ぁ'..='ゖ' => shifted(c, 96),
-            _ => c,
-        })
-        .collect()
-}
-
 /// The reading without the letters at its end that are still being typed.
 /// Python's `$` also matches before a line break that ends the text.
 pub fn typed(reading: &str) -> String {
@@ -99,27 +81,12 @@ pub fn typed(reading: &str) -> String {
     )
 }
 
-/// Python's `sum` of floats, which since 3.12 carries what each addition loses.
-fn sum(values: &[f64]) -> f64 {
-    let (mut total, mut lost) = (0.0f64, 0.0f64);
-    for value in values {
-        let next = total + value;
-        lost += if total.abs() >= value.abs() {
-            (total - next) + value
-        } else {
-            (value - next) + total
-        };
-        total = next;
-    }
-    total + lost
-}
-
 /// What one spelling is like, by itself.
 pub struct Description([f64; OWN]);
 
 /// What `validity.py` calls `tagger` and `words`, with room to work in.
 pub struct Tools {
-    pub analyser: Analyser,
+    pub analyser: Arc<Analyser>,
     pub lattice: Lattice,
     pub lexicon: Lexicon,
 }
@@ -166,7 +133,11 @@ pub fn describe(tools: &mut Tools, reading: &str, surface: &str) -> Result<Descr
             0.0,
             logs.iter().copied().fold(f64::INFINITY, f64::min),
         ),
-        or(logs.is_empty(), 0.0, sum(&logs) / logs.len() as f64),
+        or(
+            logs.is_empty(),
+            0.0,
+            sum(logs.iter().copied()) / logs.len() as f64,
+        ),
         or(both.is_empty(), 1.0, paired as f64 / both.len() as f64),
         (both.len() - paired) as f64,
         f64::from(said == typed(reading) || said == reading),
@@ -212,12 +183,6 @@ mod tests {
     }
 
     #[test]
-    fn kana_is_folded_only_where_both_have_it() {
-        assert_eq!(hiragana("ァアヴヵヶヷー゛ヽ漢a"), "ぁあゔゕゖヷー゛ヽ漢a");
-        assert_eq!(katakana("ぁあゔゕゖ゛ゝ漢a"), "ァアヴヵヶ゛ゝ漢a");
-    }
-
-    #[test]
     fn kinds_have_the_edges_of_the_ranges() {
         for (c, wanted) in [
             ('\u{3040}', false),
@@ -239,12 +204,5 @@ mod tests {
             assert_eq!(japanese(&c.to_string()), wanted, "{c}");
         }
         assert!(!japanese(""));
-    }
-
-    #[test]
-    fn floats_are_added_as_python_adds_them() {
-        assert_eq!(sum(&[]), 0.0);
-        assert_eq!(sum(&[0.1; 10]), 1.0);
-        assert_eq!(sum(&[1.0, 1e100, 1.0, -1e100]), 2.0);
     }
 }
