@@ -71,8 +71,8 @@ CSV・TSVファイル（UTF-8）、SKK辞書（UTF-8かEUC-JP）、Appleのユ�
 | [Tatoeba](https://tatoeba.org)の日本語例文（CC BY 2.0 FR） | 日常的な文での言葉のつながり。回数だけを使い、文は含めません。 |
 | 日本語Wikipediaの2023-11-01アーカイブの一部 | 自前の言語モデルの学習 |
 | Unicode CLDR 48の日本語アノテーション | 絵文字の読み（`Data/emoji.tsv`）。「ねこ」「たんじょうび」などの変換候補に絵文字を加えます。「えもじ」では代表的な絵文字を並べます。 |
-| 日本郵便の郵便番号データ | 郵便番号から住所への変換（`Data/postal-codes.tsv`）。更新手順は`Scripts/generate-postal-codes.py`の冒頭にあります。 |
-| UniDicの外来語の語源表記 | カタカナ語の読みから英語の綴りへの変換（`Data/loanwords.tsv`）。生成手順は`Scripts/generate-loanwords.py`の冒頭にあります。 |
+| 日本郵便の郵便番号データ | 郵便番号から住所への変換（`Data/postal-codes.tsv`）。更新手順は`Tools/xtask/src/postal_codes.rs`の冒頭にあります。 |
+| UniDicの外来語の語源表記 | カタカナ語の読みから英語の綴りへの変換（`Data/loanwords.tsv`）。生成手順は`Tools/xtask/src/loanwords.rs`の冒頭にあります。 |
 | `Data/names.tsv`（独自に作成） | 有名な製品・サービス・会社名の表記。「すらっく」で「スラック」と「Slack」の両方を候補に出します。 |
 | `Data/everyday.tsv`（独自に作成） | 日常語の読みと、ふつう先頭に来る表記。「きのせい」で「気のせい」を最初に出します。 |
 | `Data/candidate-validity.json`（独自に学習） | 2番目以降の候補が壊れた日本語に見えるかの判定。疑わしい候補を1ページ目の後ろへ回します。[docs/candidate-validity.md](docs/candidate-validity.md) |
