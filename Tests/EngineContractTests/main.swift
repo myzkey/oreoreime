@@ -124,6 +124,16 @@ if CommandLine.arguments.contains("--engine-worker") {
         await engine.shutdown()
         let fresh = try await engine.candidates(reading: long, limit: 100)
         checks.append(EngineCheck(id: "ENGTYPE", passed: last == fresh && last.first?.span.count == long.count, detail: "Requests that were given up leave nothing behind", milliseconds: milliseconds(start)))
+        // What was typed in private is not kept: only an ordinary request is answered from memory later.
+        start = ContinuousClock.now
+        var kept: [Bool] = []
+        for privacy in [RequestPrivacy(isProtected: true, isPrivate: false), RequestPrivacy(isProtected: false, isPrivate: true)] {
+            let reading = privacy.isPrivate ? "ひみつのことば" : "ひみつのかぎ"
+            let hidden = try await engine.candidates(reading: reading, limit: 100, privacy: privacy)
+            let ordinary = try await engine.timedCandidates(reading: reading, limit: 100), again = try await engine.timedCandidates(reading: reading, limit: 100)
+            kept.append(hidden != ordinary.candidates || ordinary.stages["search"] == nil || again.stages["search"] != nil)
+        }
+        checks.append(EngineCheck(id: "ENGPRIVATE", passed: kept == [false, false], detail: "Protected and private input gives the same candidates and is not kept", milliseconds: milliseconds(start)))
         // One process does it all, or a Python that has the search as its child.
         let runtime = ProcessInfo.processInfo.environment["OREOREIME_ENGINE_CONFIG"].flatMap { try? String(contentsOfFile: $0, encoding: .utf8) } ?? ""
         let expected = runtime.contains("\"worker\"") ? ["ranker+search"] : runtime.contains("worker.py") ? ["ranker", "search"] : processes
