@@ -4,7 +4,9 @@ use sha2::{Digest, Sha256};
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, ExitStatus, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
 
 fn at(path: &Path) -> impl Fn(std::io::Error) -> Failure + '_ {
     move |error| Failure::from(format!("{}: {error}", path.display()))
@@ -107,6 +109,77 @@ pub fn succeed(command: &mut Command) -> Result<()> {
     }
 }
 
+/// Ends the command when it takes longer. Its output has to go elsewhere than to
+/// a pipe, which nobody reads meanwhile.
+pub fn within(limit: Duration, command: &mut Command) -> Result<ExitStatus> {
+    let name = command.get_program().to_string_lossy().into_owned();
+    let mut running = command
+        .spawn()
+        .map_err(|error| Failure::from(format!("{name}: {error}")))?;
+    let started = Instant::now();
+    loop {
+        if let Some(status) = running.try_wait()? {
+            return Ok(status);
+        }
+        if started.elapsed() > limit {
+            running.kill()?;
+            running.wait()?;
+            return Err(format!("{name}: no end after {} seconds", limit.as_secs()).into());
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// What a command prints for this input.
+pub fn answer(command: &mut Command, input: &str) -> Result<String> {
+    let folder = Temporary::new()?;
+    let file = folder.root().join("input");
+    write(&file, input)?;
+    output(command.stdin(Stdio::from(File::open(&file).map_err(at(&file))?)))
+}
+
+#[cfg(unix)]
+fn private_directory(path: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::DirBuilderExt;
+    fs::DirBuilder::new().mode(0o700).create(path)
+}
+
+/// Windows gives what is in the temporary directory to its user alone.
+#[cfg(not(unix))]
+fn private_directory(path: &Path) -> std::io::Result<()> {
+    fs::create_dir(path)
+}
+
+/// A directory for this user only, which goes with everything in it.
+pub struct Temporary(PathBuf);
+
+impl Temporary {
+    pub fn new() -> Result<Self> {
+        static COUNT: AtomicUsize = AtomicUsize::new(0);
+        let number = COUNT.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!("xtask-{}-{number}", std::process::id()));
+        // Fails where something is already, so nobody can have prepared it.
+        private_directory(&path).map_err(at(&path))?;
+        // Swift and the linker of Windows do not know the form that it resolves to.
+        let resolved = if cfg!(windows) {
+            path
+        } else {
+            path.canonicalize().map_err(at(&path))?
+        };
+        Ok(Self(resolved))
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for Temporary {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
 /// The files of the repository, with new ones that Git does not know yet and
 /// without those it ignores.
 pub fn of_repository(root: &Path) -> Result<Vec<String>> {
@@ -154,5 +227,30 @@ mod tests {
         assert!(output(&mut Command::new("false")).is_err());
         assert!(succeed(&mut Command::new("false")).is_err());
         assert!(succeed(&mut Command::new("no-such-command")).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_command_ends_in_time_or_is_ended() {
+        let limit = Duration::from_millis(100);
+        assert!(within(limit, Command::new("sleep").arg("60")).is_err());
+        assert!(!within(Duration::from_secs(60), &mut Command::new("false"))
+            .unwrap()
+            .success());
+        assert_eq!(answer(&mut Command::new("cat"), "a\n").unwrap(), "a\n");
+    }
+
+    #[test]
+    fn temporary_directories_are_private_and_go_away() {
+        let folder = Temporary::new().unwrap();
+        let path = folder.root().to_path_buf();
+        write(&path.join("a"), "").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            assert_eq!(fs::metadata(&path).unwrap().mode() & 0o777, 0o700);
+        }
+        drop(folder);
+        assert!(!path.exists());
     }
 }

@@ -4,7 +4,7 @@ cd "${0:A:h:h}"
 if (( $# > 1 )) || { (( $# == 1 )) && [[ "$1" != "--stability" ]]; }; then
     print -u2 "Usage: Scripts/test-candidate-panel.sh [--stability]"; exit 2
 fi
-python3 Scripts/check-ui-session.py
+cargo run --quiet --locked --manifest-path Tools/xtask/Cargo.toml -- check-ui-session
 rm -f build/qa/candidate-panel-tests.json
 task_dir="$PWD/build/qa/candidate-panel-tests"
 task_app="$task_dir/CandidatePanelTests.app"

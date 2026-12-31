@@ -7,15 +7,23 @@ mod engines;
 mod exclusions;
 mod failure;
 mod files;
+mod input_sources;
+#[cfg(unix)]
+mod install;
 mod json;
 mod licenses;
 mod options;
+mod plist;
+mod portable;
 mod python_files;
 mod sparkle;
 mod supply_chain;
+mod test_dictionary;
 #[cfg(test)]
 mod testing;
 mod text;
+mod ui;
+mod update_packaging;
 mod updates;
 
 use failure::{Failure, Result};
@@ -50,10 +58,35 @@ Steps of Scripts/build.sh
   configure-update-bundle APP           public update configuration; UPDATE_FEED_URL, UPDATE_PUBLIC_KEY_FILE
   embed-sparkle APP                     the updater, signed with SIGNING_IDENTITY
   supply-chain sbom OUTPUT [--engine python|rust | --lattice]
-                                        a CycloneDX list of everything in a build";
+                                        a CycloneDX list of everything in a build
+
+Steps of Scripts/install.sh
+  install-transaction begin STAGED DESTINATION BACKUP RECORD
+  install-transaction rollback | commit RECORD
+                                        exchange the installed app, or put the old one back
+  check-saved-input-source APP          exit code 3: the input menu still has names of an old version;
+                                        4: the input source was not added yet
+
+Tests
+  test-update-packaging                 sign updates with throwaway keys and refuse changed ones
+  test-portable-core [macos | ios-simulator | windows] [--record]
+                                        the engine in another process and in this one, against
+                                        Tests/Fixtures/portable-candidates.json
+  build-core-library macos | ios | ios-simulator | windows | xcframework
+                                        the engine as a library, into build/portable
+  make-test-dictionary NEW_DIRECTORY    a few made-up words
+  check-ui-session                      exit code 77: the screen is locked
+  run-test-app APP REPORT               open an app that tests itself, and read its report";
 
 fn run(arguments: &[String]) -> Result<()> {
-    let root = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).canonicalize()?;
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let root = root.ancestors().nth(2).ok_or("Not in the repository")?;
+    // On Windows the resolved form of a path is one that Swift does not know.
+    let root = if cfg!(windows) {
+        root.to_path_buf()
+    } else {
+        root.canonicalize()?
+    };
     let Some((command, rest)) = arguments.split_first() else {
         return Err(Failure::usage(USAGE));
     };
@@ -70,6 +103,15 @@ fn run(arguments: &[String]) -> Result<()> {
         "embed-engine" => engine::embed(&root, rest),
         "configure-update-bundle" => updates::run(&root, rest),
         "embed-sparkle" => sparkle::run(&root, rest),
+        #[cfg(unix)]
+        "install-transaction" => install::run(rest),
+        "check-saved-input-source" => input_sources::run(rest),
+        "test-update-packaging" => update_packaging::run(&root, rest),
+        "test-portable-core" => portable::test(&root, rest),
+        "build-core-library" => portable::build_library(&root, rest),
+        "make-test-dictionary" => test_dictionary::run(rest),
+        "check-ui-session" => ui::check_session(&root, rest),
+        "run-test-app" => ui::run_app(rest),
         "help" | "--help" | "-h" => {
             println!("{USAGE}");
             Ok(())

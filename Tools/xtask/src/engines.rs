@@ -485,6 +485,7 @@ mod tests {
         assert_eq!(readings, ["train", "development"]);
     }
 
+    #[cfg(unix)]
     #[test]
     fn both_are_asked_the_same_in_the_same_order() {
         let folder = Folder::new();

@@ -5,7 +5,7 @@ and inputs, and nothing personal. The two differ in one setting only, the
 Two ways:
 
 - fixed(): a small comparison for every change, without engine data. The
-  made-up dictionary of Scripts/make-test-dictionary.py and the readings of
+  made-up dictionary of `cargo xtask make-test-dictionary` and the readings of
   Tests/Fixtures/v2-ab-fixed.json go through the search program as v1 and as v2.
   Seconds, and the same each time.
 - run(): the large comparison, by hand, with the configured engine: benchmark-v1
@@ -226,7 +226,7 @@ def fixed(program: Path, *, rules: dict[str, object] | None = None) -> dict[str,
     contracts = _contracts_module()
     with tempfile.TemporaryDirectory() as folder:
         dictionary = Path(folder) / 'dictionary'
-        subprocess.run([sys.executable, str(ROOT / 'Scripts/make-test-dictionary.py'), str(dictionary)], check=True, stdout=subprocess.DEVNULL)
+        subprocess.run(['cargo', 'run', '--quiet', '--locked', '--manifest-path', str(ROOT / 'Tools/xtask/Cargo.toml'), '--', 'make-test-dictionary', str(dictionary)], check=True)
         base = ['--dictionary', str(dictionary), '--context-model', str(dictionary / 'context.bin'), '--word-model', str(dictionary / 'words.bin'),
                 '--weights', '[1,1,0.5,0.5,0.5,0,0,0,0]']
         profile = {'base_arguments': base}
@@ -543,9 +543,10 @@ def _write(path: Path, value: object) -> None:
 
 
 def run(folder: Path, *, runtime: Path = ENGINE, rules_file: Path | None = None, sentence_folder: Path = SENTENCES, diagnose_count: int = 200,
-        engine_benchmark: bool = True, contracts: bool = True, labels: Path | None = None, jobs: int = 1, change: str | None = None,
+        engine_benchmark: bool = True, contracts: bool = True, labels: Path | None = None, jobs: int = 1, change: str | None = None, release: bool = False,
         say: Callable[[str], None] = lambda message: print(message, file=sys.stderr, flush=True)) -> dict[str, object]:
-    """Everything of the large comparison, in folder; the result is also report.json there."""
+    """Everything of the large comparison, in folder; the result is also report.json there.
+    The release holdout is spent by one look, so it stays closed unless `release` asks for it."""
     from . import diagnose, evaluate, fingerprints, sample, sentences
     rules_file = rules_file or terms.ADOPTION
     if change is not None and change not in CHANGES:
@@ -564,6 +565,8 @@ def run(folder: Path, *, runtime: Path = ENGINE, rules_file: Path | None = None,
               **{name: _registered(paths[name], rules[name]) for name in ('regression', 'release')}}
     commit = fingerprints.commit()
     purpose = f'v1 against v2 (change: {change or "not said"}; engines {prints["v1"]["engine"][:12]} {prints["v2"]["engine"][:12]})'
+    if closed['release'] is None and not release:
+        closed['release'] = f'{paths["release"].name} was not asked for: it can be opened once, with --release'
     if closed['release'] is None:
         closed['release'] = _ledger(rules['release']['sha256'], commit, purpose)
     data = {_name(path): terms.sha256(path) for path in (ROOT / 'Data/engine-profile.json', sentences.VARIANTS, ROOT / 'Data/candidate-validity.json', evaluate.DATASETS, rules_file)}
