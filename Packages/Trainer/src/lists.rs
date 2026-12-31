@@ -46,7 +46,12 @@ impl List {
     fn written(&self) -> Value {
         let costs = self.costs.iter().map(|costs| {
             let costs = costs.as_ref()?;
-            Some(json!([costs.search, costs.neural, costs.phrases]))
+            Some(json!([
+                costs.search,
+                costs.neural,
+                costs.phrases,
+                costs.total
+            ]))
         });
         json!({
             "id": self.item.id, "family": self.item.family, "group": self.item.group,
@@ -74,6 +79,8 @@ impl List {
                 search,
                 neural: costs[1].as_f64()?,
                 phrases: phrases.collect::<Option<_>>()?,
+                // Lists that were made before this was written have none.
+                total: costs[3].as_f64().unwrap_or(f64::NAN),
             }))
         };
         Some(Self {
@@ -147,6 +154,7 @@ mod tests {
             search: [0.1, 1e-9, -3.5, 1.0 / 3.0, 0.0, 6.0, 7.0, 8.0, 123456.789],
             neural: 45.678901234567,
             phrases: vec![(1, "蚊".into()), (2, "が\"、".into())],
+            total: 71.25,
         };
         let list = List {
             item: Item {

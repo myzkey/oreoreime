@@ -25,6 +25,7 @@ mod quality;
 #[allow(dead_code)]
 #[path = "../../IMEQuality/src/random.rs"]
 mod random;
+pub mod softmax;
 pub mod standard;
 // The intervals of the quality tools: both say the same of the same results.
 #[path = "../../IMEQuality/src/stats.rs"]

@@ -97,6 +97,23 @@ pub(crate) fn next(
     judge.map(Some).map_err(|e| e.to_string())
 }
 
+/// Preference, when PROFILE asks for it with `"preference": {"model": FILE}`. It
+/// uses the lexicon and dictionary of the judges.
+pub(crate) fn preference(
+    profile: &Value,
+    args: &[String],
+) -> Result<Option<crate::arrange::preference::Preference>, String> {
+    let Some(part) = profile.get("preference").filter(|part| !part.is_null()) else {
+        return Ok(None);
+    };
+    let lexicon = argument(args, "--lexicon").ok_or("--lexicon required")?;
+    let analyser = analyser(&profile["validity"], "morphology", args)?;
+    let opened =
+        crate::arrange::preference::Preference::open(file(part, "model")?, part["sha256"].as_str());
+    let opened = opened.and_then(|p| p.describing(Path::new(&lexicon), analyser));
+    opened.map(Some).map_err(|e| e.to_string())
+}
+
 fn open(args: &[String]) -> Result<Validity, String> {
     let profile = &profile(args)?["validity"];
     judge(profile, analyser(profile, "morphology", args)?, args)

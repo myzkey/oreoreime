@@ -18,6 +18,7 @@ use crate::{
 use serde_json::Value;
 use std::{path::Path, sync::Arc};
 
+pub use crate::arrange::preference;
 pub use crate::validity::{
     features::{COUNT, NAMES},
     next, Doubts, Validity,
@@ -34,6 +35,8 @@ pub struct Costed {
     pub search: [f64; next::features::SEARCHED],
     pub neural: f64,
     pub phrases: Vec<(usize, String)>,
+    /// What all of it came to, with the spellings of the same words brought together.
+    pub total: f64,
 }
 
 /// A list as it is before anything is judged, and the costs of its beginning.
@@ -98,17 +101,21 @@ impl Converter {
             .costs(&found, &chosen, &scores)
             .map_err(said)?;
         let ranked = self.arranger.arrange(&found, &costs, &never);
-        let surfaces = ranked.map_err(said)?.ranked;
+        let ranked = ranked.map_err(said)?;
+        let (surfaces, totals) = (ranked.ranked, ranked.costs);
         let entries = self
             .arranger
             .entries(&surfaces, &found, &costs)
             .map_err(said)?;
-        let costed = |costs: next::Costs| Costed {
+        let costed = |costs: next::Costs, total: Option<f64>| Costed {
             search: *costs.search,
             neural: costs.neural,
             phrases: costs.phrases.to_vec(),
+            total: total.unwrap_or(f64::NAN),
         };
-        let costs = entries.iter().map(|e| e.costs.map(costed)).collect();
+        let costs = entries.iter().zip(totals);
+        let costs = costs.map(|(e, total)| e.costs.map(|costs| costed(costs, total)));
+        let costs = costs.collect();
         Ok(Listed { surfaces, costs })
     }
 }
