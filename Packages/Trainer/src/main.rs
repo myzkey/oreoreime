@@ -1,10 +1,11 @@
 //! `oreoreime-trainer COMMAND --name value ...`; see `docs/trainer.md`.
 use oreoreime_trainer::{
-    held_lexicon, lists, texts, validity_compare, validity_next, validity_v1, Result,
+    character, held_lexicon, lists, texts, validity_compare, validity_next, validity_v1, Result,
 };
 
 const HELP: &str = "Usage: oreoreime-trainer COMMAND --name value ...
 
+  character-model  the character transformer of train.py, on the CPU
   texts         sentences to train the next judge with
   lists         what the engine finds for each reading
   lexicon       a lexicon without the pairs of words that were found once
@@ -19,6 +20,7 @@ fn run(words: &[String]) -> Result<()> {
         Some((command, rest)) if command == "validity-next" => validity_next::run(rest),
         Some((command, rest)) if command == "validity-compare" => validity_compare::run(rest),
         Some((command, rest)) if command == "lexicon" => held_lexicon::run(rest),
+        Some((command, rest)) if command == "character-model" => character::run(rest),
         Some((command, rest)) if command == "texts" => texts::run(rest),
         Some((command, rest)) if command == "lists" => lists::run(rest),
         _ => Err(HELP.into()),

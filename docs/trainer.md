@@ -23,6 +23,7 @@
 | `measure.rs` | AUC、読みの長さごとの割合 |
 | `stats` | Wilsonの区間、家族単位のbootstrap。品質を測る道具の`Packages/IMEQuality/src/stats.rs`をそのまま使う |
 | `manifest.rs` | データ、設定、コードのハッシュ |
+| `character-model` | 変換の候補を採点する文字のモデルの学習。[文字のモデルをRustで学習する](character-model-trainer.md) |
 
 - 勾配は手で書いています。損失の傾きを数値で測ったものと、差が1e-8以内であることをテストしています。
 - 1つのスレッドで計算し、乱数は種から作ります。同じデータ・設定・コードなら、同じ結果になります。

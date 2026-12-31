@@ -5,8 +5,11 @@
 //!
 //! For development only. Nothing of the app depends on it; see `docs/trainer.md`.
 pub mod arguments;
+pub mod blas;
 pub mod calibration;
 pub mod chance;
+pub mod character;
+pub mod character_model;
 #[allow(dead_code)]
 #[path = "../../IMEQuality/src/error.rs"]
 mod error;
@@ -20,6 +23,7 @@ pub mod manifest;
 pub mod measure;
 #[path = "../../IMEQuality/src/parquet.rs"]
 mod parquet;
+pub mod pcg;
 #[allow(dead_code)]
 mod quality;
 #[allow(dead_code)]
