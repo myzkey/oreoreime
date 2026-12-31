@@ -393,5 +393,5 @@ $P $T fit --train build/v2r/train.json.gz build/v2r/train-split.json.gz build/v2
 ## 確かめ方
 
 - `Tests/NeuralToolsTests/test_v2_ranking.py`: 補正なしで順が変わらないこと、好みが上位の候補だけを動かしてほかが後ろに続くこと、文脈を渡したときだけ文脈の費用を計算すること、妥当性が別の出力で1番目と読みを判定しないこと、片方だけ止められること、時間切れと取り消し、キャッシュの鍵、壊れたモデルを読まないこと、保護・プライベートの入力に文脈がないこと、好みを読みの長さ・倍率・幅で弱められること。作った候補300組で、並べ替えありとなしの候補の集合が30件以上のどの件数でも同じこと、30がアプリの最初に頼む件数と同じこと。
-- `Tests/CorpusToolsTests/test_quality_sentences.py`: 次の新しい確認用の組が、前の組の読みを含まず、`--longest`までの読みだけを取ること。
+- `Packages/IMEQuality/src/sentences.rs`のテスト: 次の新しい確認用の組が、前の組の読みを含まず、`--longest`までの読みだけを取ること。
 - `cargo test v2`: 経路の型の特徴（`a_path_is_described_by_the_edges_it_takes`）、v2の候補が経路の型を持つこと、v1とv2の答えが（経路の型を除いて）同じこと。
