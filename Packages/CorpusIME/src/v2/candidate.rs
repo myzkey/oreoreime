@@ -6,6 +6,7 @@
 //! boundary: never before a combining mark, a variation selector, an emoji
 //! modifier or a joiner, and never after a joiner.
 use super::{request::ConversionRequest, V2Error};
+use std::sync::Arc;
 use unicode_normalization::char::is_combining_mark;
 
 /// Characters that belong to the one before them.
@@ -154,6 +155,28 @@ impl LocalFeatures {
     }
 }
 
+/// The costs of an edge besides its lexical cost, by name as in
+/// `LocalFeatures`. Held inline: a lattice has many edges, and each has these.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct EdgeFeatures {
+    /// The cost of this spelling among the spellings of the word.
+    pub prior: f64,
+    /// The extra cost of kana where kanji is usual.
+    pub kana: f64,
+}
+impl EdgeFeatures {
+    pub fn get(&self, name: &str) -> Option<f64> {
+        match name {
+            "prior" => Some(self.prior),
+            "kana" => Some(self.kana),
+            _ => None,
+        }
+    }
+    fn values(&self) -> [f64; 2] {
+        [self.prior, self.kana]
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct EdgeId(pub u32);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -178,9 +201,10 @@ pub enum Offer {
 pub struct LatticeEdge {
     pub id: EdgeId,
     pub span: Span,
-    pub surface: String,
+    /// Shared with the dictionary's own words, so that an edge copies none.
+    pub surface: Arc<str>,
     /// The reading it was found by, if not that of its span.
-    pub corrected: Option<String>,
+    pub corrected: Option<Box<str>>,
     pub source: Source,
     /// The generator that made it.
     pub generator: &'static str,
@@ -195,7 +219,7 @@ pub struct LatticeEdge {
     pub offer: Offer,
     /// The lexical cost of the word, lower being commoner.
     pub cost: f64,
-    pub features: LocalFeatures,
+    pub features: EdgeFeatures,
 }
 
 /// The size of the lattice, to be compared between inputs and engines.
@@ -210,29 +234,88 @@ pub struct LatticeStats {
     pub bare_positions: usize,
 }
 
+/// Edges in blocks of one size, in the order they were added. One vector
+/// that doubled as it grew would leave blocks of every size behind it, which
+/// the allocator keeps, larger with each long input; blocks of one size are
+/// taken again by the next lattice.
+#[derive(Clone, Debug, Default)]
+struct EdgeStore {
+    blocks: Vec<Vec<LatticeEdge>>,
+    len: usize,
+}
+/// Edges in a block: about 80 KB.
+const BLOCK: usize = 512;
+impl EdgeStore {
+    fn push(&mut self, edge: LatticeEdge) {
+        if self.len.is_multiple_of(BLOCK) {
+            self.blocks.push(Vec::with_capacity(BLOCK));
+        }
+        self.blocks[self.len / BLOCK].push(edge);
+        self.len += 1;
+    }
+    fn get(&self, index: usize) -> Option<&LatticeEdge> {
+        self.blocks.get(index / BLOCK)?.get(index % BLOCK)
+    }
+    fn get_mut(&mut self, index: usize) -> Option<&mut LatticeEdge> {
+        self.blocks.get_mut(index / BLOCK)?.get_mut(index % BLOCK)
+    }
+    fn iter(&self) -> impl ExactSizeIterator<Item = &LatticeEdge> + Clone + '_ {
+        Counted {
+            inner: self.blocks.iter().flatten(),
+            left: self.len,
+        }
+    }
+}
+impl std::ops::Index<usize> for EdgeStore {
+    type Output = LatticeEdge;
+    fn index(&self, index: usize) -> &LatticeEdge {
+        &self.blocks[index / BLOCK][index % BLOCK]
+    }
+}
+/// An iterator that knows how many it has left.
+#[derive(Clone)]
+struct Counted<I> {
+    inner: I,
+    left: usize,
+}
+impl<'a, I: Iterator<Item = &'a LatticeEdge>> Iterator for Counted<I> {
+    type Item = &'a LatticeEdge;
+    fn next(&mut self) -> Option<Self::Item> {
+        let next = self.inner.next()?;
+        self.left -= 1;
+        Some(next)
+    }
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        (self.left, Some(self.left))
+    }
+}
+impl<'a, I: Iterator<Item = &'a LatticeEdge>> ExactSizeIterator for Counted<I> {}
+
 /// The edges of one input, by where they start.
 #[derive(Clone, Debug)]
 pub struct Lattice {
     input: AnalyzedInput,
-    edges: Vec<LatticeEdge>,
-    starting: Vec<Vec<usize>>,
-    seen: std::collections::HashMap<EdgeKey, usize>,
+    edges: EdgeStore,
+    starting: Vec<Vec<u32>>,
+    /// What finds duplicates while edges are added; `None` once `finish`ed.
+    seen: Option<std::collections::HashMap<EdgeKey, u32>>,
     duplicates: usize,
     limit: usize,
 }
 /// What makes two edges the same: all but their ids, offers and generators.
+/// The surface is the edge's own, shared: a key copies no text.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 struct EdgeKey {
-    start: usize,
-    end: usize,
-    surface: String,
+    start: u32,
+    end: u32,
+    surface: Arc<str>,
     source: Source,
     word: Option<u32>,
     grammar: Option<(u16, u16)>,
-    costs: Vec<u64>,
+    costs: [u64; 3],
 }
 /// The cheapest way to a state of the oracle: cost, start, spelled before, edge.
-type Step = (f64, usize, usize, usize);
+type Step = (f64, usize, usize, u32);
 /// The most edges one lattice may hold. More is a contract broken, and v1
 /// answers instead.
 pub const MOST_EDGES: usize = 1 << 20;
@@ -244,9 +327,9 @@ impl Lattice {
         let starting = vec![Vec::new(); input.len() + 1];
         Self {
             input,
-            edges: Vec::new(),
+            edges: EdgeStore::default(),
             starting,
-            seen: Default::default(),
+            seen: Some(Default::default()),
             duplicates: 0,
             limit,
         }
@@ -258,6 +341,9 @@ impl Lattice {
     /// edge the lattice has already is not added again: the one there is
     /// offered as often as either, and its id is returned.
     pub fn add(&mut self, mut edge: LatticeEdge) -> Result<EdgeId, V2Error> {
+        let Some(seen) = &mut self.seen else {
+            return Err(V2Error::Contract("lattice finished"));
+        };
         let span = self.input.span(edge.span.start, edge.span.end)?;
         if edge.surface.is_empty() || !edge.cost.is_finite() || edge.source == Source::Special {
             return Err(V2Error::Contract("edge"));
@@ -265,24 +351,25 @@ impl Lattice {
         if edge.corrected.is_some() != (edge.source == Source::Correction) {
             return Err(V2Error::Contract("corrected reading"));
         }
-        if edge.features.0.iter().any(|(_, v)| !v.is_finite()) {
+        let [prior, kana] = edge.features.values();
+        if !prior.is_finite() || !kana.is_finite() {
             return Err(V2Error::Contract("edge"));
         }
         let key = EdgeKey {
-            start: span.start,
-            end: span.end,
-            surface: edge.surface.clone(),
+            start: span.start as u32,
+            end: span.end as u32,
+            surface: Arc::clone(&edge.surface),
             source: edge.source,
             word: edge.word,
             grammar: edge.pos.as_ref().map(|p| (p.left, p.right)),
-            costs: std::iter::once(edge.cost)
-                .chain(edge.features.0.iter().map(|(_, v)| *v))
-                .map(f64::to_bits)
-                .collect(),
+            costs: [edge.cost, prior, kana].map(f64::to_bits),
         };
-        if let Some(&found) = self.seen.get(&key) {
+        if let Some(&found) = seen.get(&key) {
             self.duplicates += 1;
-            let kept = &mut self.edges[found];
+            let kept = self
+                .edges
+                .get_mut(found as usize)
+                .ok_or(V2Error::Contract("edge"))?;
             let rank = |offer| match offer {
                 Offer::Always => 0,
                 Offer::Unknown => 1,
@@ -296,39 +383,46 @@ impl Lattice {
             kept.fallback &= edge.fallback;
             return Ok(kept.id);
         }
-        if self.edges.len() >= self.limit {
+        if self.edges.len >= self.limit {
             return Err(V2Error::Contract("lattice size"));
         }
-        let id = EdgeId(self.edges.len() as u32);
+        let index = self.edges.len as u32;
+        let id = EdgeId(index);
         edge.id = id;
-        self.seen.insert(key, self.edges.len());
-        self.starting[span.start].push(self.edges.len());
+        seen.insert(key, index);
+        self.starting[span.start].push(index);
         self.edges.push(edge);
         Ok(id)
+    }
+    /// No more edges: lets go of what found duplicates, about as large as the
+    /// edges themselves. `add` refuses edges after it.
+    pub fn finish(&mut self) {
+        self.seen = None;
     }
     pub fn edge(&self, id: EdgeId) -> Option<&LatticeEdge> {
         self.edges.get(id.0 as usize)
     }
-    pub fn edges(&self) -> &[LatticeEdge] {
-        &self.edges
+    /// Every edge, in the order of their ids.
+    pub fn edges(&self) -> impl ExactSizeIterator<Item = &LatticeEdge> + Clone + '_ {
+        self.edges.iter()
     }
     pub fn starting_at(&self, at: usize) -> impl Iterator<Item = &LatticeEdge> {
         let found = self.starting.get(at).map(|v| v.as_slice()).unwrap_or(&[]);
-        found.iter().map(|&i| &self.edges[i])
+        found.iter().map(|&i| &self.edges[i as usize])
     }
     pub fn len(&self) -> usize {
-        self.edges.len()
+        self.edges.len
     }
     pub fn is_empty(&self) -> bool {
-        self.edges.is_empty()
+        self.edges.len == 0
     }
     pub fn stats(&self) -> LatticeStats {
         let mut stats = LatticeStats {
-            edges: self.edges.len(),
+            edges: self.edges.len,
             duplicates: self.duplicates,
             ..Default::default()
         };
-        for edge in &self.edges {
+        for edge in self.edges.iter() {
             *stats.by_source.entry(edge.source.name()).or_default() += 1;
             *stats.by_generator.entry(edge.generator).or_default() += 1;
         }
@@ -353,14 +447,14 @@ impl Lattice {
         }
         // best[pos][done]: reading `pos` characters as `done` of the spelling.
         let mut best: Vec<Vec<Option<Step>>> = vec![vec![None; m + 1]; n + 1];
-        best[0][0] = Some((0.0, 0, 0, usize::MAX));
+        best[0][0] = Some((0.0, 0, 0, u32::MAX));
         for pos in 0..n {
             for done in 0..m {
                 let Some((cost, ..)) = best[pos][done] else {
                     continue;
                 };
                 for &index in &self.starting[pos] {
-                    let edge = &self.edges[index];
+                    let edge = &self.edges[index as usize];
                     if !offered(edge) {
                         continue;
                     }
@@ -381,7 +475,7 @@ impl Lattice {
         let mut path = Vec::new();
         while pos > 0 {
             let (_, start, before, index) = best[pos][done]?;
-            path.push(self.edges[index].id);
+            path.push(self.edges[index as usize].id);
             (pos, done) = (start, before);
         }
         path.reverse();
@@ -421,7 +515,7 @@ impl CandidatePath {
     }
     pub fn surface(&self, lattice: &Lattice) -> String {
         let edges = self.edges.iter().filter_map(|e| lattice.edge(*e));
-        edges.map(|e| e.surface.as_str()).collect()
+        edges.map(|e| &*e.surface).collect()
     }
 }
 
@@ -544,7 +638,7 @@ mod tests {
             fallback: false,
             offer: Offer::Always,
             cost: 1.0,
-            features: LocalFeatures(vec![("lexical", 1.0)]),
+            features: EdgeFeatures::default(),
         }
     }
     #[test]
@@ -603,8 +697,19 @@ mod tests {
         corrected.corrected = Some("あめ".into());
         assert!(lattice.add(corrected).is_ok());
         let mut empty = edge(&input, 0, 2, "雨");
-        empty.surface.clear();
+        empty.surface = "".into();
         assert!(lattice.add(empty).is_err());
+        let (count, ids) = (
+            lattice.len(),
+            lattice.edges().map(|e| e.id).collect::<Vec<_>>(),
+        );
+        lattice.finish();
+        assert_eq!(
+            lattice.add(edge(&input, 0, 1, "あ")),
+            Err(V2Error::Contract("lattice finished"))
+        );
+        assert_eq!(lattice.len(), count);
+        assert_eq!(lattice.edges().map(|e| e.id).collect::<Vec<_>>(), ids);
     }
     #[test]
     fn candidates_cover_their_spans() {

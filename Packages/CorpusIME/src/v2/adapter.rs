@@ -12,7 +12,8 @@
 use super::{
     analysis::Analysis,
     candidate::{
-        AnalyzedInput, Candidate, CandidateId, Lattice, LocalFeatures, Offer, PathId, Source,
+        AnalyzedInput, Candidate, CandidateId, Lattice, LatticeEdge, LocalFeatures, Offer, PathId,
+        Source,
     },
     generators::{
         self, AsTyped, Entries, Entry, Lexical, Lexicon, Loanword, Numbers, UnknownRuns, Verbatim,
@@ -112,8 +113,12 @@ pub fn lattice(
 }
 
 /// The edges of a lattice as v1's search takes them, by where they start.
+/// Each position's are counted first, so that none grows as it is filled.
 fn given_edges(lattice: &Lattice) -> Vec<Vec<GivenEdge>> {
-    let mut given: Vec<Vec<GivenEdge>> = (0..=lattice.input().len()).map(|_| Vec::new()).collect();
+    let searched = |e: &&LatticeEdge| e.offer != Offer::Analysis;
+    let mut given: Vec<Vec<GivenEdge>> = (0..=lattice.input().len())
+        .map(|at| Vec::with_capacity(lattice.starting_at(at).filter(searched).count()))
+        .collect();
     for edge in lattice.edges() {
         if edge.offer == Offer::Analysis {
             continue;
@@ -129,7 +134,7 @@ fn given_edges(lattice: &Lattice) -> Vec<Vec<GivenEdge>> {
         given[edge.span.start()].push(GivenEdge {
             end: edge.span.end(),
             word: Word {
-                surface: Arc::from(edge.surface.as_str()),
+                surface: Arc::clone(&edge.surface),
                 left,
                 right,
                 lexical: edge.cost,
@@ -401,7 +406,7 @@ pub fn oracle(engine: &mut Engine, reading: &str, wanted: &str) -> Result<Value,
             .map(|e| {
                 json!([
                     analysis.input.text(e.span),
-                    e.surface,
+                    &*e.surface,
                     e.source.name(),
                     e.generator
                 ])
@@ -435,8 +440,8 @@ pub fn oracle(engine: &mut Engine, reading: &str, wanted: &str) -> Result<Value,
             "all": path.is_some(),
             "path": path.as_deref().map(describe),
             "fragments": fragments,
-            "edges": plain.edges().iter().filter(|e| searched(e)).count(),
-            "edgesWithLoanwords": promoted.edges().iter().filter(|e| searched(e)).count(),
+            "edges": plain.edges().filter(|e| searched(e)).count(),
+            "edgesWithLoanwords": promoted.edges().filter(|e| searched(e)).count(),
             "allEdges": stats.edges,
             "duplicates": stats.duplicates,
             "bySource": stats.by_source,
@@ -760,7 +765,7 @@ mod tests {
         let typed: Vec<(&str, Source)> = path
             .iter()
             .map(|id| lattice.edge(*id).unwrap())
-            .map(|e| (e.surface.as_str(), e.source))
+            .map(|e| (&*e.surface, e.source))
             .collect();
         assert_eq!(
             typed[..3],
@@ -800,7 +805,7 @@ mod tests {
         let rain = |engine: &mut Engine, reading: &str| {
             let request = ConversionRequest::new(0, reading, 10, &Fields::default()).unwrap();
             let (_, lattice) = lattice(engine, &request, Offer::Analysis, &|| false).unwrap();
-            let edge = lattice.edges().iter().find(|e| e.surface == "雨").cloned();
+            let edge = lattice.edges().find(|e| &*e.surface == "雨").cloned();
             edge.unwrap().cost
         };
         // A long reading first, then a short one: the short one is not corrected.
