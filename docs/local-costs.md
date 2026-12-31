@@ -9,12 +9,16 @@
 ## 使い方
 
 ```sh
-build/data/wiki-tools/bin/python Packages/CorpusIME/Python/train_local_costs.py sentences
-build/data/wiki-tools/bin/python Packages/CorpusIME/Python/train_local_costs.py pools build/data/local-costs/training.json build/data/local-costs/training-pools.json.gz
-build/data/wiki-tools/bin/python Packages/CorpusIME/Python/train_local_costs.py pools build/quality/sentences/development.json build/data/local-costs/development-pools.json.gz
-build/data/wiki-tools/bin/python Packages/CorpusIME/Python/train_local_costs.py fit build/data/local-costs/training-pools.json.gz \
-  --dev build/data/local-costs/development-pools.json.gz --l2 1e-6 1e-5 --cap 1.5 3 --support 2 4
+cargo build --release --manifest-path Packages/Trainer/Cargo.toml
+T=Packages/Trainer/target/release/oreoreime-trainer
+$T local-costs-sentences --output build/data/local-costs/training.json
+$T local-costs-pools --set build/data/local-costs/training.json --output build/data/local-costs/training-pools.json.gz
+$T local-costs-pools --set build/quality/sentences/development.json --output build/data/local-costs/development-pools.json.gz
+$T local-costs-fit --train build/data/local-costs/training-pools.json.gz --dev build/data/local-costs/development-pools.json.gz \
+  --l2 1e-6,1e-5 --cap 1.5,3 --support 2,4 --output build/data/local-costs/local-costs.json
 ```
+
+すでにあるファイルは上書きしません。この文書の結果は、Pythonの`train_local_costs.py`で学んだ表のものです。同じ計算をRustに移してあります（[比較](trainer.md#pythonとの比較)）。
 
 できた表（`build/data/local-costs/local-costs.json`）を使うには、`base_arguments`に`--local-costs`と表のパスを加えます。表がなければ、探索は今までと1文字も変わりません（開発用の300文で、候補・特徴量・費用がすべて同じことを確かめました）。
 
@@ -32,7 +36,7 @@ build/data/wiki-tools/bin/python Packages/CorpusIME/Python/train_local_costs.py 
 
 ## 学習のしかた
 
-- **文**：Tatoebaの日本語の文（CC BY 2.0 FR）のうち、モデルの学習から外した20分の1（`add_sentences.py`の`is_left_out`）を**除いた**文から、`make_sets`と同じ決め方で読みを作り（4〜16字、漢字を含む）、開発用・確認用と同じ読みも除いた79,331文です（seed 79）。開発用と確認用の文は1つも入りません（`sentences`が確かめて、入っていれば止まります）。これらの文はモデルが見ているので、特徴量が実際より良く見えます。そのぶん補正は小さめに出ます。
+- **文**：Tatoebaの日本語の文（CC BY 2.0 FR）のうち、モデルの学習から外した20分の1（`oreoreime-trainer everyday-models`の決め方）を**除いた**文から、`make_sets`と同じ決め方で読みを作り（4〜16字、漢字を含む）、開発用・確認用と同じ読みも除いた79,331文です（seed 79）。開発用と確認用の文は1つも入りません（`sentences`が確かめて、入っていれば止まります）。これらの文はモデルが見ているので、特徴量が実際より良く見えます。そのぶん補正は小さめに出ます。
 - **候補**：今のプロファイル（`build/engine/profile.json`）で探索し、ニューラルの費用を足して並べた、安い順の128件です。正解は必ず残します。正解の表記は、Tatoebaの表記と`Data/orthographic-variants.tsv`で承認された書き換えです。探索は1つの表記に一番安い道を1つだけ残すので、正解の道がいくつもあっても1つとして扱います。
 - **損失**：候補全体のsoftmaxのうち、正解の表記の割合の負の対数（固定の候補に対するCRF型の損失）。補正×並べ替えの`lexical`の重みが各候補の費用に足されます。L1とL2で0へ引き戻し、上限（`--cap`）で切ります。
 - **学ぶ語**：一番安い正解と一番安い誤りの、どちらか一方だけに出る語で、そういう文が`--support`文以上あるものだけ。すべての候補に出る語は動きません。負例は探索が実際に出した誤りの候補だけで、候補に出なかった語や辞書にない語を負例にはしません。

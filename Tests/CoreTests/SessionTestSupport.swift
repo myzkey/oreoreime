@@ -129,6 +129,9 @@ actor SessionStore: SessionPolicyStore {
 
 actor BarrierEngine: ConversionEngine {
     private(set) var calls: [(reading: String, limit: Int)] = [], marks: [RequestPrivacy] = []
+    /// After how many calls it was told to forget, and how many had an answer then.
+    private(set) var forgotten: [[Int]] = []
+    func forgetRequests() { forgotten.append([calls.count, calls.count - responses.count]) }
     private var responses: [Int: CheckedContinuation<[Candidate], any Error>] = [:]
     private var waiters: [(Int, CheckedContinuation<Void, Never>)] = []
     func candidates(reading: String, limit: Int, privacy: RequestPrivacy) async throws -> [Candidate] {

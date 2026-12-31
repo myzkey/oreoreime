@@ -16,7 +16,7 @@ v1とv2の違いは、エンジンのプロファイルの`"engine"`だけです
 
 ### 変換の本体はどちらか一方
 
-変換の本体（ワーカー）は、Pythonのものと、Rustのもの（`cargo xtask configure-engine --engine rust`、[#152](https://github.com/myzkey/oreoreime/pull/152)）があります。`ab`は、設定されているほうでv1とv2の両方を動かします。片方ずつ別の本体で動かすことはできません。どちらで測ったかは、`manifest.json`の`worker`と報告の2行目に出ます。本体、モデル、辞書、語の表（`lexicon.bin`）、プロファイルのハッシュも記録します。
+変換の本体（ワーカー）は、Rustのもの（既定。[詳細](rust-worker.md)）と、Pythonのもの（`cargo xtask configure-engine --engine python`）があります。`ab`は、設定されているほうでv1とv2の両方を動かします。片方ずつ別の本体で動かすことはできません。どちらで測ったかは、`manifest.json`の`worker`と報告の2行目に出ます。本体、モデル、辞書、語の表（`lexicon.bin`）、プロファイルのハッシュも記録します。
 
 Rustの本体は、モデルを開けないと、エラーにせず辞書だけで答えます。そのまま測ると、違うものを比べてしまいます。そこで、始める前と、一度しか使えない組を開く直前に、モデルが動いていることを確かめ、動いていなければ止まります。
 

@@ -1,7 +1,7 @@
 //! What the program does: answer requests line by line, or measure a corpus.
 use crate::{
     options::{argument, open},
-    protocol::{requests, respond},
+    protocol::{requests, respond, Asked},
     reference::Exactness,
     v2::EngineChoice,
 };
@@ -103,7 +103,13 @@ pub fn run(args: &[String]) -> Result<(), String> {
         let trace = args.iter().any(|v| v == "--trace");
         let input = io::BufReader::new(io::stdin());
         for request in requests(input, engine.given_up.clone()) {
-            let mut request = request?;
+            let mut request = match request? {
+                Asked::Answer(request) => request,
+                Asked::Forget => {
+                    engine.forget();
+                    continue;
+                }
+            };
             request.engine.get_or_insert(chosen);
             let payload = respond(&mut engine, request, trace)?;
             println!("OREOREIME:{payload}");

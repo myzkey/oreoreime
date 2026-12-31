@@ -145,6 +145,10 @@ class NeuralContractTests(unittest.TestCase):
         os.close(writer)
         self.assertEqual([r['reading'] for r in requests],['あ','い'])
         os.close(source)
+        source,writer=os.pipe()
+        os.write(writer,'{"id":1,"reading":"あ"}\n{"cancel":0,"forget":true}\n{"id":2,"reading":"い"}\n'.encode());os.close(writer)
+        self.assertEqual([r.get('forget',False) for r in runtime.Requests(source,search)],[False,True,False])
+        os.close(source)
 
     def test_scoring_stops_between_batches(self):
         runtime=load('worker.py')
@@ -212,6 +216,38 @@ class NeuralContractTests(unittest.TestCase):
         self.assertEqual(set(before),set(after))
 
 
+    def test_how_much_is_doubted_is_only_in_a_trace(self):
+        """What the comparison with the Rust worker does not count (Data/quality/rust-worker-acceptance.json)."""
+        import contextlib
+        import io
+        import types
+        from unittest import mock
+        runtime=load('worker.py')
+        judge=types.SimpleNamespace(judge=lambda result,_:{s:0.95 for s in result[1:]},reorder=lambda result,*_:result,doubted=lambda shown,doubts:[i for i,s in enumerate(shown) if s in doubts])
+        class Requests:
+            def __init__(self,*_):pass
+            def check(self,_):pass
+            def ask(self,request):return 'OREOREIME:'+json.dumps(dict(surfaces=['亜','伊'],alternatives=[dict(surface=s,features=[0]*9) for s in '亜伊']))
+            def __iter__(self):
+                for more in [{},{},{'timed':True},{'protected':True},{'trace':True}]:yield dict(reading='あ',limit=9,id=3,**more)
+        scorer=types.SimpleNamespace(scores=lambda texts,_=None:[float(i) for i,_ in enumerate(texts)])
+        search=types.SimpleNamespace(stdin=io.StringIO(),wait=lambda timeout=None:0)
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            (root/'manifest.json').write_text(json.dumps(dict(model_source_sha256=runtime.sha(ROOT/'Packages/CorpusIME/Python/model.py'))))
+            (root/'profile.json').write_text(json.dumps(dict(base_arguments=['--dictionary',directory],short_weights=[0]*9+[1],long_weights=[0]*9+[1],short_length=8,model=directory,
+                metal_cache_bytes=0,orthography_temperature=1,orthography_mode='lemma',validity={'threshold':0.9})))
+            output=io.StringIO()
+            with mock.patch.multiple(runtime,Scorer=lambda *_,**__:scorer,Requests=Requests,mx=mock.Mock()),mock.patch.dict(sys.modules,validity=types.SimpleNamespace(Validity=lambda _:judge)), \
+                    mock.patch.object(runtime.subprocess,'Popen',lambda *_,**__:search),contextlib.redirect_stdout(output), \
+                    mock.patch.object(sys,'argv',['worker.py','--worker','x','--configuration',str(root/'profile.json')]):
+                runtime.main()
+        found=[json.loads(line[10:]) for line in output.getvalue().splitlines()]
+        plain={'surfaces','phrases','doubted','id'}
+        self.assertEqual([set(f) for f in found],[plain,plain,plain|{'timings'},plain,plain|{'decoder','origins','doubts'}])
+        self.assertEqual({len(f['doubted']) for f in found},{len(found[0]['surfaces'])-1})
+
+
     def test_nothing_is_kept_of_protected_and_private_input(self):
         import contextlib
         import io
@@ -224,6 +260,7 @@ class NeuralContractTests(unittest.TestCase):
         class Requests:
             def __init__(self,*_):pass
             def check(self,_):pass
+            def send(self,message):self.sent.append(message)
             def ask(self,request):
                 asked.append(request)
                 if request.get('among') or request.get('written'):return 'OREOREIME:'+json.dumps(dict(surfaces=['亜']))
@@ -236,7 +273,10 @@ class NeuralContractTests(unittest.TestCase):
                 self.kept.extend(kept)
                 for more in [{'among':['い']},{'written':True}]:
                     for mark in [{},{'protected':True},{'private':True}]:yield dict(reading='あ',limit=9,**more,**mark)
-        Requests.kept=[]
+                yield {'cancel':0,'forget':True}
+                self.kept.append(list(words[0].cache))
+                yield dict(reading='あ',limit=9,timed=True)
+        Requests.kept=[];Requests.sent=[]
         scorer=types.SimpleNamespace(scores=lambda texts,_=None:[float(i) for i,_ in enumerate(texts)])
         search=types.SimpleNamespace(stdin=io.StringIO(),wait=lambda timeout=None:0)
         with tempfile.TemporaryDirectory() as directory:
@@ -253,11 +293,14 @@ class NeuralContractTests(unittest.TestCase):
         # Only an answer from the cache was not searched for.
         self.assertEqual(['search' in f['timings'] for f in found[:8]],[True,False,True,True,True,True,True,False])
         self.assertEqual([f['surfaces'] for f in found[:8]],[found[0]['surfaces']]*4+[found[4]['surfaces']]*4)
-        self.assertEqual([len(asked),len(found)],[12,14])
+        self.assertEqual([len(asked),len(found)],[13,15])
         # The search is told, so that it does not keep the words it looked up.
-        self.assertEqual([r.get('protected') for r in asked],[None,True,True,True,True,None]+[None,True,True]*2)
+        self.assertEqual([r.get('protected') for r in asked],[None,True,True,True,True,None]+[None,True,True]*2+[None])
         # Nor is it seen from the spellings that were looked up.
-        self.assertEqual(Requests.kept,[['あ亜','あ伊']]*6+[['あ亜','あ伊','い亜','い伊']]*2)
+        self.assertEqual(Requests.kept,[['あ亜','あ伊']]*6+[['あ亜','あ伊','い亜','い伊']]*2+[[]])
+        # Told to forget, it has no answer to that, tells the search, and searches again.
+        self.assertEqual(Requests.sent,[{'cancel':0,'forget':True}])
+        self.assertIn('search',found[-1]['timings'])
 
 
 if __name__=='__main__':unittest.main()

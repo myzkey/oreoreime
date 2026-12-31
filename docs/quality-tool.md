@@ -31,7 +31,7 @@ Pythonの`Tools/IMEQuality/ime_quality`に残っているのは、学習とPytho
 
 | ファイル | 使うもの | なくす課題 |
 | --- | --- | --- |
-| `generate.py`、`keys.py`、`model.py`、`paths.py`、`errors.py`、`evaluate.py`、`sentences.py` | 学習（`train_local_costs.py`、`train_v2_ranking.py`） | [#140](https://github.com/myzkey/oreoreime/issues/140) |
+| `generate.py`、`keys.py`、`model.py`、`paths.py`、`errors.py`、`evaluate.py`、`sentences.py` | 学習（`train_v2_ranking.py`） | [#140](https://github.com/myzkey/oreoreime/issues/140) |
 | `stages.py` | 変換の本体がPythonのときの`diagnose` | [#134](https://github.com/myzkey/oreoreime/issues/134) |
 
 `Tools/IMEQuality/vocabulary.tsv`と`datasets.json`は、Rustのほうも読みます。生成器を変えるときは、#140が終わるまで両方をそろえます。どちらも同じ`Tests/Fixtures/quality-inputs-smoke.manifest.json`と比べてテストします。

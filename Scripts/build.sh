@@ -4,19 +4,32 @@ cd "${0:A:h:h}"
 cargo build --quiet --locked --manifest-path Tools/xtask/Cargo.toml
 task_xtask=Tools/xtask/target/debug/xtask
 $task_xtask generate-default-exclusions --check
-# Scripts/build.sh [--engine rust | --lattice]: without, the worker in Python.
+# Scripts/build.sh [--engine python | --lattice]: without, one program in Rust.
+# The worker in Python is the way back for now (docs/rust-worker.md).
+task_engine=rust
+if [[ " $* " == *" --engine python "* || " $* " == *" --engine=python "* ]]; then task_engine=python; fi
+if (( ${@[(I)--lattice]} )); then task_engine=lattice; fi
 task_engine_flags=()
-if [[ " $* " == *" --engine rust "* || " $* " == *" --engine=rust "* ]]; then
+task_features=()
+case $task_engine in
     # Its character model runs in this program, on Apple's kernels.
-    task_engine_flags=(--engine rust)
-    cargo build --locked --release --features accelerate --manifest-path Packages/CorpusIME/Cargo.toml
-else
-    cargo build --locked --release --manifest-path Packages/CorpusIME/Cargo.toml
+    rust) task_features=(--features accelerate) ;;
+    python) task_engine_flags=(--engine python) ;;
+esac
+cargo build --locked --release "${task_features[@]}" --manifest-path Packages/CorpusIME/Cargo.toml
+task_table=build/data/engine/validity/lexicon.bin
+if [[ $task_engine == rust && ! -e $task_table && -d build/data/engine/dictionary ]]; then
+    # Made from data that is there anyway; its hash is in Data/engine-assets.lock.json.
+    print "Making $task_table"
+    mkdir -p "${task_table:h}"
+    Packages/CorpusIME/target/release/oreoreime-corpus validity-lexicon --output "$task_table" \
+        --vocabulary build/data/engine/dictionary/vocabulary.json \
+        --word-model build/data/engine/everyday/word/wordlm.bin
 fi
 $task_xtask configure-engine "$@"
 $task_xtask supply-chain check
 task_sbom_flags=("${task_engine_flags[@]}")
-if (( ${@[(I)--lattice]} )); then task_sbom_flags+=(--lattice)
+if [[ $task_engine == lattice ]]; then task_sbom_flags+=(--lattice)
 elif ! $task_xtask supply-chain assets "${task_engine_flags[@]}"; then
     if [[ "${RELEASE_BUILD:-0}" == "1" ]]; then print -u2 'Release builds use only the recorded dictionaries and models'; exit 1; fi
     print -u2 'Continuing with other dictionaries or models than recorded'
@@ -37,7 +50,7 @@ cp Data/postal-codes.tsv "$task_app/Contents/Resources/postal-codes.tsv"
 cp Data/loanwords.tsv "$task_app/Contents/Resources/loanwords.tsv"
 mkdir -p "$task_app/Contents/Resources/Engine"
 cp Packages/CorpusIME/target/release/oreoreime-corpus "$task_app/Contents/Resources/Engine/"
-if (( ! ${#task_engine_flags} )); then
+if [[ $task_engine == python ]]; then
     for task_module in worker.py model.py scorer.py orthography.py contracts.py reranking.py validity.py v2_ranking.py; do
         cp "Packages/CorpusIME/Python/$task_module" "$task_app/Contents/Resources/Engine/"
     done

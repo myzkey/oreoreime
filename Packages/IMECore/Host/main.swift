@@ -79,6 +79,8 @@ let afterwards = try await engine.candidates(reading: "きょう", limit: 1, pri
 check("the next conversion works", afterwards.first?.key.surface == "今日")
 let marked = try await engine.candidates(reading: "きょう", limit: 1, privacy: RequestPrivacy(isProtected: true, isPrivate: true))
 check("protected and private input is converted the same", marked == afterwards)
+await engine.forgetRequests()
+check("the engine answers the same after it was told to forget", try await engine.candidates(reading: "きょう", limit: 1, privacy: .ordinary) == afterwards)
 
 let directory = FileManager.default.temporaryDirectory.appendingPathComponent("oreoreime-portable-\(UUID().uuidString)")
 let store = try SQLiteStore(url: directory.appendingPathComponent("personal.sqlite3"))
