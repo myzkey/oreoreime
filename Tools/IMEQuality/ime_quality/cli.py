@@ -382,6 +382,31 @@ def _sentences(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
     return result, sentences.describe(result, arguments.show)
 
 
+def _ab(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
+    from . import ab
+    rules = ab.adoption(readable(arguments.rules))
+    if arguments.fixed:
+        program = readable(arguments.program)
+        result = ab.fixed(program, rules=rules)
+        if arguments.output:
+            path = writable(arguments.output)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(result, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+        arguments.exit_code = 0 if result['passed'] else 1
+        return result, ab.describe_fixed(result)
+    import time
+    folder = arguments.output or DEFAULT_DATABASE.parent / 'ab' / time.strftime('%Y%m%d-%H%M%S')
+    # Only a folder that is not there yet, inside build/.
+    writable(folder / 'report.json', new=True)
+    if folder.exists():
+        raise RefusedData(f'{folder}: exists already')
+    result = ab.run(folder, runtime=readable(arguments.engine), rules_file=readable(arguments.rules), sentence_folder=arguments.sentences,
+                    diagnose_count=max(0, arguments.diagnose), engine_benchmark=not arguments.no_engine_benchmark, contracts=not arguments.no_contracts,
+                    labels=readable(arguments.labels) if arguments.labels else None, jobs=arguments.jobs)
+    arguments.exit_code = 0 if result['regressionFree'] else 1
+    return result, ab.describe(result) + f'\nWrote {folder}'
+
+
 def _sample(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
     from . import sample
     rows = sample.draw(_measurement(arguments.measurement), arguments.mode, arguments.count, arguments.seed)
@@ -538,6 +563,18 @@ def parser() -> argparse.ArgumentParser:
     item = command('explain', _explain, 'say where the spelling wanted for one made-up reading is lost; keeps nothing')
     item.add_argument('reading', help='text to convert')
     item.add_argument('surface', help='the spelling that is wanted')
+    item = command('ab', _ab, 'compare CorpusIME v1 and v2 under the same dictionary, data, settings and inputs, and judge by Data/quality/v2-adoption.json')
+    item.add_argument('--fixed', action='store_true', help='the small comparison of every change: made-up dictionary and readings, no engine data')
+    item.add_argument('--program', type=Path, default=ROOT / 'Packages/CorpusIME/target/release/oreoreime-corpus', help='with --fixed: the search program')
+    item.add_argument('--rules', type=Path, default=ROOT / 'Data/quality/v2-adoption.json', help='default: Data/quality/v2-adoption.json')
+    item.add_argument('--engine', type=Path, default=ROOT / 'build/engine/EngineRuntime.json', help='a configuration of v1; default: build/engine/EngineRuntime.json')
+    item.add_argument('--sentences', type=Path, default=ROOT / 'build/quality/sentences', help='where development.json and holdout.json are')
+    item.add_argument('--diagnose', type=int, default=200, metavar='N', help='diagnose the first N development sentences with both (default: 200; 0 for none)')
+    item.add_argument('--labels', type=Path, help='a judged sample, to estimate invalid@8 of both')
+    item.add_argument('--jobs', type=int, default=1, help='probes at once for benchmark-v1 (default: 1)')
+    item.add_argument('--no-engine-benchmark', action='store_true', help='leave out EngineContractTests --benchmark; latency then does not pass')
+    item.add_argument('--no-contracts', action='store_true', help='leave out the contract tests; they then do not pass')
+    item.add_argument('--output', type=Path, help='a new folder under build/ (default: build/quality/ab/TIME); with --fixed a JSON file')
     item = command('diagnose', _diagnose, 'say stage by stage where, and why, the spelling wanted for made-up readings is lost; keeps nothing')
     item.add_argument('reading', nargs='?', help='text to convert')
     item.add_argument('--expect', help='the spelling that is wanted for the reading')

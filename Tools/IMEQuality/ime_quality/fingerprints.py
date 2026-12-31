@@ -43,11 +43,11 @@ def commit() -> str:
     return _output('git', 'rev-parse', 'HEAD').strip() + (f'+{digest(changed.encode())[:16]}' if changed else '')
 
 
-def engine() -> tuple[dict[str, str], dict[str, object]]:
+def engine(configuration_file: Path = ENGINE) -> tuple[dict[str, str], dict[str, object]]:
     """One hash for each part, and what they were made of, without any path of
     this computer."""
     try:
-        runtime = json.loads(ENGINE.read_text())
+        runtime = json.loads(configuration_file.read_text())
         arguments = runtime['arguments']
         worker, search, configuration = Path(arguments[0]), Path(arguments[arguments.index('--worker') + 1]), Path(arguments[arguments.index('--configuration') + 1])
         profile = json.loads(configuration.read_text())
@@ -56,7 +56,7 @@ def engine() -> tuple[dict[str, str], dict[str, object]]:
         folders |= {name.strip('-'): Path(base[base.index(name) + 1]).parent for name in ('--context-model', '--word-model', '--content-word-model')}
         model = Path(profile['model'])
     except (OSError, ValueError, KeyError, IndexError, TypeError) as error:
-        raise ProbeFailed(f'{ENGINE}: not a configuration that can be told apart') from error
+        raise ProbeFailed(f'{configuration_file}: not a configuration that can be told apart') from error
     program = {'probe': _file(BINARY), 'search': _file(search), 'packages': digest(json.loads(_output(runtime['executable'], '-c', _PACKAGES))),
                **{path.name: _file(path) for path in sorted(worker.parent.glob('*.py'))}}
     data = {name: _folder(folder) for name, folder in folders.items()} | {name: _file(ROOT / name) for name in _LOOKUPS}
