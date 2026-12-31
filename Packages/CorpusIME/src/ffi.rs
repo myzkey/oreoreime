@@ -128,6 +128,17 @@ pub unsafe extern "C" fn oreoreime_core_give_up(handle: *const Handle, request: 
     }
 }
 /// # Safety
+/// `handle` is open.
+#[no_mangle]
+pub unsafe extern "C" fn oreoreime_core_forget(handle: *const Handle) {
+    if let Some(handle) = handle.as_ref() {
+        let mut slot = handle.engine.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(engine) = slot.as_mut() {
+            engine.forget();
+        }
+    }
+}
+/// # Safety
 /// `text` was written by this library and not freed since.
 #[no_mangle]
 pub unsafe extern "C" fn oreoreime_core_free(text: *mut Text) {
@@ -228,6 +239,13 @@ mod tests {
             assert_eq!(ask(handle, request.as_bytes()).0, OK);
             assert_eq!(left(), before);
         }
+        // Nor of ordinary input once it is asked to forget.
+        assert!(before.contains('あ'));
+        unsafe {
+            oreoreime_core_forget(handle);
+            oreoreime_core_forget(std::ptr::null());
+        }
+        assert!(!left().contains('あ'));
         // Mistakes are reported, and the next request works.
         for wrong in [
             &b"nonsense"[..],

@@ -217,7 +217,8 @@ public extension CandidatePresenting {
     /// is awaited. What was found until then does not outlast that; the text does,
     /// as the kana that were typed. Returns whether it is protected.
     @discardableResult private func noticeProtection() -> Bool {
-        noticePrivacy()
+        let now = privateNow
+        noticeShelter(private: now); noticePrivacy(now)
         guard active, let client = currentClient, client.secureInput else { return protected }
         ruleUndoRevision = nil; corrections = nil; previous = nil
         guard !typedProtected, !composer.text.isEmpty else { return true }
@@ -226,6 +227,20 @@ public extension CandidatePresenting {
         leaveSelection(); panel.setPhrases([], focus: nil)
         if shown { updateMarked(client) }
         return true
+    }
+    /// Whether the field was protected or private when that was last looked at.
+    private var sheltered = false
+    private var forgetting: Task<Void, Never>?
+    /// What was asked until the field became so had no mark, and the engine may have
+    /// kept it. It is told to forget, once nothing without a mark can follow.
+    private func noticeShelter(private isPrivate: Bool) {
+        guard let client = currentClient else { return }
+        let now = isPrivate || client.secureInput
+        guard now != sheltered else { return }
+        sheltered = now
+        guard now else { return }
+        let earlier = [conversionTask, correctionTask].compactMap { $0 } + actions.values, engine = engine
+        forgetting = Task { for task in earlier { await task.value }; await engine.forgetRequests() }
     }
     /// Like `typedProtected`, for private input: turning it off in the middle of a
     /// word does not release what was typed until then.
@@ -241,8 +256,7 @@ public extension CandidatePresenting {
     private var offersSnippets: Bool { !protected && (!isPrivateInput || privacy().usesSnippets) }
     private var offersClipboard: Bool { clipboard != nil && !protected && !isPrivateInput }
     /// What was found or remembered before the switch belongs to the other side.
-    private func noticePrivacy() {
-        let now = privateNow
+    private func noticePrivacy(_ now: Bool) {
         if now != wasPrivate { wasPrivate = now; confirmed = nil; previous = nil; corrections = nil; ruleUndoRevision = nil }
         if composer.text.isEmpty { typedPrivate = now; return }
         guard now, !typedPrivate else { return }
@@ -289,10 +303,11 @@ public extension CandidatePresenting {
         // Activation is an explicit session boundary. Remote proxy replacement
         // during handle() is not: IMK may create a fresh proxy for each event.
         if active, let previous = currentClient, !composer.text.isEmpty { settle(previous) }
-        reset(); forgetApplication(); restoring = nil; currentClient = client; activity = .editing
+        reset(); forgetApplication(); restoring = nil; currentClient = client; activity = .editing; sheltered = false
     }
     public func deactivate() {
         defer { onActivityChanged?() }
+        noticeShelter(private: privateNow); sheltered = false
         if let client = currentClient, !composer.text.isEmpty { settle(client) }
         reset(); forgetApplication(); restoring = nil; activity = .inactive; currentClient = nil
     }
@@ -1392,5 +1407,6 @@ public extension CandidatePresenting {
             await conversion?.value
             for action in running { await action.value }
         }
+        await forgetting?.value
     }
 }

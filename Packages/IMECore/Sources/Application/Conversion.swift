@@ -8,6 +8,9 @@ public protocol ConversionEngine: Sendable {
     /// The best spelling of each reading and its cost, lower being more natural.
     /// Costs are only comparable within one call; none when that is not known.
     func compare(_ readings: [String], privacy: RequestPrivacy) async throws -> [ReadingCost]
+    /// Nothing is to be left of the requests that were made until now. Their marks
+    /// said that they may be kept, and that has changed.
+    func forgetRequests() async
 }
 public struct ReadingCost: Equatable, Sendable {
     public let surface: String, cost: Double
@@ -16,6 +19,7 @@ public struct ReadingCost: Equatable, Sendable {
 public extension ConversionEngine {
     func readings(of text: String, limit: Int, privacy: RequestPrivacy) async throws -> [String] { [] }
     func compare(_ readings: [String], privacy: RequestPrivacy) async throws -> [ReadingCost] { [] }
+    func forgetRequests() async {}
 }
 public struct ConversionResult: Sendable {
     public let candidates: [Candidate]
