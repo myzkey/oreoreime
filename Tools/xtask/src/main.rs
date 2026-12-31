@@ -1,8 +1,11 @@
 //! The checks and build steps that the scripts, CI and developers run.
 mod architecture;
 mod benchmarks;
+mod csv;
 mod date;
+mod emoji;
 mod engine;
+mod engine_data;
 mod engines;
 mod exclusions;
 mod failure;
@@ -11,10 +14,13 @@ mod input_sources;
 #[cfg(unix)]
 mod install;
 mod json;
+mod kana;
 mod licenses;
+mod loanwords;
 mod options;
 mod plist;
 mod portable;
+mod postal_codes;
 mod python_files;
 mod sparkle;
 mod supply_chain;
@@ -25,6 +31,8 @@ mod text;
 mod ui;
 mod update_packaging;
 mod updates;
+mod word_frequency;
+mod zip;
 
 use failure::{Failure, Result};
 use std::path::PathBuf;
@@ -50,6 +58,14 @@ Made from the repository
                                         the Swift file of the exclusions; --render: from standard input to output
   collect-licenses                      the texts of the application and the updater
   collect-rust-licenses [--development] [--output NEW_DIRECTORY]
+
+Data of the app and the engine, from the sources in Data/sources.lock.json
+  prepare-engine-data [--wikipedia] [--download-only]
+                                        fetch the sources, and build the dictionary
+  generate-word-frequency               build/data/engine/frequency, after the dictionary
+  generate-emoji --annotations FILE --emoji-test FILE --unidic DIRECTORY [--report FILE]
+  generate-loanwords
+  generate-postal-codes --archive FILE [--update-lock]
 
 Steps of Scripts/build.sh
   configure-engine [--engine python|rust | --lattice] [--python FILE] [--output DIRECTORY]
@@ -99,6 +115,11 @@ fn run(arguments: &[String]) -> Result<()> {
         "generate-default-exclusions" => exclusions::run(&root, rest),
         "collect-licenses" => licenses::collect(&root, rest),
         "collect-rust-licenses" => licenses::collect_rust(&root, rest),
+        "prepare-engine-data" => engine_data::run(&root, rest),
+        "generate-word-frequency" => word_frequency::run(&root, rest),
+        "generate-emoji" => emoji::run(&root, rest),
+        "generate-loanwords" => loanwords::run(&root, rest),
+        "generate-postal-codes" => postal_codes::run(&root, rest),
         "configure-engine" => engine::configure(&root, rest),
         "embed-engine" => engine::embed(&root, rest),
         "configure-update-bundle" => updates::run(&root, rest),

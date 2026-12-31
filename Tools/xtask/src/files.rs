@@ -87,6 +87,12 @@ pub fn path_text(path: &Path) -> Result<String> {
 /// What a command prints. Its own messages go to the standard error.
 pub fn output(command: &mut Command) -> Result<String> {
     let name = command.get_program().to_string_lossy().into_owned();
+    String::from_utf8(output_bytes(command)?)
+        .map_err(|_| format!("{name}: the output is not UTF-8").into())
+}
+
+pub fn output_bytes(command: &mut Command) -> Result<Vec<u8>> {
+    let name = command.get_program().to_string_lossy().into_owned();
     let done = command
         .stderr(std::process::Stdio::inherit())
         .output()
@@ -94,7 +100,7 @@ pub fn output(command: &mut Command) -> Result<String> {
     if !done.status.success() {
         return Err(format!("{name} failed: {}", done.status).into());
     }
-    String::from_utf8(done.stdout).map_err(|_| format!("{name}: the output is not UTF-8").into())
+    Ok(done.stdout)
 }
 
 pub fn succeed(command: &mut Command) -> Result<()> {
