@@ -314,7 +314,7 @@ class LargeTests(unittest.TestCase):
                 mock.patch.object(conditions, 'ADOPTION', folder / 'rules.json'), mock.patch.object(ab, '_benchmark', side_effect=RefusedData('no engine')), \
                 mock.patch.object(ab, '_sentence_lists', side_effect=lists), mock.patch.object(ab, 'LEDGER', ledger):
             result = ab.run(folder / 'out', runtime=self.runtime(folder, {'base_arguments': []}), sentence_folder=folder / 'sets', diagnose_count=0,
-                            engine_benchmark=False, contracts=False, say=lambda _: None, **more)
+                            engine_benchmark=False, contracts=False, say=lambda _: None, **{'release': True, **more})
         return result, {c['name']: c['status'] for c in result['conditions']}
 
     def test_what_was_skipped_keeps_v1(self):
@@ -429,6 +429,15 @@ class LargeTests(unittest.TestCase):
             result, statuses = self.compare(Path(folder), {'release-holdout.json': [['ほし', '星']]}, lambda engine, reading: ['星'], change='ranking')
         self.assertEqual(statuses['release: top1 better'], 'not-run')
         self.assertNotIn('release', result['sentences'])
+
+    def test_a_release_holdout_is_opened_only_when_asked_for(self):
+        rows = {'release-holdout.json': [{'reading': 'ほし', 'surface': '星', 'family': 'f', 'category': 'word'}]}
+        with tempfile.TemporaryDirectory() as folder:
+            result, statuses = self.compare(Path(folder), rows, lambda engine, reading: ['星'], change='ranking', release=False)
+            self.assertNotIn('release', result['sentences'])
+            self.assertEqual(statuses['release: top1 better'], 'not-run')
+            self.assertFalse(any('release' in name for name in result['manifest']['data']))
+            self.assertEqual(json.loads((Path(folder) / 'uses.json').read_text())['uses'], [])
 
     def test_a_release_holdout_is_opened_once_and_that_is_written_down(self):
         rows = {'release-holdout.json': [{'reading': 'ほし', 'surface': '星', 'family': 'f', 'category': 'word'}]}

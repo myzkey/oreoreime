@@ -10,10 +10,10 @@
   "confidence": 0.95,
   "bootstrap": {"seed": 135, "resamples": 1999, "minimum_families": 50},
   "development": {"file": "development.json"},
-  "regression": {"file": "regression.json", "sha256": null},
+  "regression": {"file": "regression.json", "sha256": "027245bbbefbfd1a2e435aa75a47834a8ee887f200187913d965c6d5ab159f65"},
   "release": {
     "file": "release-holdout.json",
-    "sha256": null,
+    "sha256": "e8d63505ffa0e9d94d9b6c7287f3024025e5a5cd48ae34bd8ef8e658a9acf3ef",
     "way": "approved",
     "categories": ["conversation", "business", "word", "general", "long", "name", "typo", "mixed"],
     "minimum": {"sentences": 15762, "per_category": 513}
