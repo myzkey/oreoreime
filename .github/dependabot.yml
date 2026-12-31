@@ -13,6 +13,10 @@ updates:
     schedule: { interval: monthly }
     groups: { rust: { patterns: ['*'] } }
   - package-ecosystem: cargo
+    directory: /Packages/Trainer
+    schedule: { interval: monthly }
+    groups: { rust: { patterns: ['*'] } }
+  - package-ecosystem: cargo
     directory: /Tools/xtask
     schedule: { interval: monthly }
     groups: { xtask: { patterns: ['*'] } }

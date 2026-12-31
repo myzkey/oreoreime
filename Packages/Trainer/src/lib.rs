@@ -1,0 +1,20 @@
+//! Training of the small models that rank and judge candidates (#140): logistic
+//! regression and one hidden layer, with gradients written by hand, and what is
+//! needed to choose and measure them honestly. Runs on the CPU in one thread, so
+//! the same data, settings and code give the same bytes.
+//!
+//! For development only. Nothing of the app depends on it; see `docs/trainer.md`.
+pub mod arguments;
+pub mod calibration;
+pub mod chance;
+pub mod folds;
+pub mod layer;
+pub mod logistic;
+pub mod manifest;
+pub mod measure;
+pub mod standard;
+pub mod table;
+pub mod validity_v1;
+
+/// What went wrong, for whoever runs the command.
+pub type Result<T> = std::result::Result<T, String>;
