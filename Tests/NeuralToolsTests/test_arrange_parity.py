@@ -25,7 +25,7 @@ With the real data, by hand:
     test_arrange_parity.py --edges CONFIGURATION LEXICON.bin COUNT    # made-up lists, seed 132
     test_arrange_parity.py --bench CONFIGURATION REQUESTS.jsonl [PASSES]    # times and memory of worker.py
 
-CONFIGURATION is the profile that Scripts/configure-engine.py writes. SET.json is
+CONFIGURATION is the profile that cargo xtask configure-engine writes. SET.json is
 a training or development set of `[reading, sentence]`, never a hold-out one;
 what is written stays in build/.
 """
