@@ -1,0 +1,24 @@
+{
+  "decided": "2027-01-01, before the full run of the Rust trainer",
+  "about": "When the character model that oreoreime-trainer character-model trains counts as not worse than the one in use (build/data/engine/neural, trained by train.py). docs/character-model-trainer.md says why, in Japanese. Not worse does not switch the model in use: that is a decision of its own. Shares are of 1: 0.005 is half a point.",
+  "reference": {"model": "build/data/engine/neural", "best_validation_nll": 2.97188, "best_step": 24000},
+  "run": {"steps": 24000, "batch_size": 64, "checkpoint_every": 2000, "threads": 8, "why": "what the model in use was trained with"},
+  "validation": {
+    "rows": "the first 640 rows of validation.u16 of corpus-neural-data-v5, in batches of 64, the mean of the batch losses, as train.py",
+    "most_above_reference": 0.02,
+    "why": "The starting weights cannot be the same: MLX's generator is not reproduced. MLX run twice gives 3.951057195663452 and 3.951057243347168 after 1000 steps, so float order alone moves it by 5e-8; what remains is the starting point. After 1000 steps the Rust run gave 3.9470 and train.py 3.9511 on the same rows and batches. 0.02 is five times that, and 0.7% of perplexity."
+  },
+  "conversion": {
+    "how": "cargo xtask compare-engines, the Rust worker with the model in use against the same configuration with the new model, limit 100",
+    "sets": {
+      "benchmark-v1": "the rows of benchmark-v1 that are not held out",
+      "sentences": "build/quality/sentences/development.json, all of it",
+      "datasets": "build/quality/datasets/development.json, all of it"
+    },
+    "most_fewer": {"first": 0.005, "within 8": 0.005, "listed": 0.002},
+    "counted": "per set, of its lists, rounded down: with 1500 lists at most 7 fewer first",
+    "why": "The margins of Data/quality/v2-adoption.json for recall@8 and listed, the strictest used for a change that is meant to change conversion; first gets the margin of recall@8. The rule of the Rust worker, no fewer in any set, was for a port that must not change any list; a model with other starting weights changes some by chance in both directions.",
+    "held out": "none: no holdout, no release, reserve or external set, and not the held-out part of benchmark-v1"
+  },
+  "determinism": "The same seed gives the same bytes; checked after 100 steps at 1, 4 and 8 threads (the products of Accelerate and the trainer's own threads included)."
+}
