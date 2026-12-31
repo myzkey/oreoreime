@@ -30,7 +30,6 @@ Tests/CorpusToolsTests/test_quality_diagnose.py
 Tests/CorpusToolsTests/test_quality_evaluate.py
 Tests/CorpusToolsTests/test_quality_explain.py
 Tests/CorpusToolsTests/test_quality_filter.py
-Tests/CorpusToolsTests/test_quality_gate.py
 Tests/CorpusToolsTests/test_quality_inputs.py
 Tests/CorpusToolsTests/test_quality_llm.py
 Tests/CorpusToolsTests/test_quality_probe.py
@@ -67,7 +66,6 @@ Tools/IMEQuality/ime_quality/evaluate.py
 Tools/IMEQuality/ime_quality/explain.py
 Tools/IMEQuality/ime_quality/export.py
 Tools/IMEQuality/ime_quality/fingerprints.py
-Tools/IMEQuality/ime_quality/gate.py
 Tools/IMEQuality/ime_quality/generate.py
 Tools/IMEQuality/ime_quality/importers.py
 Tools/IMEQuality/ime_quality/keys.py
@@ -76,7 +74,6 @@ Tools/IMEQuality/ime_quality/llm.py
 Tools/IMEQuality/ime_quality/model.py
 Tools/IMEQuality/ime_quality/paths.py
 Tools/IMEQuality/ime_quality/probe.py
-Tools/IMEQuality/ime_quality/report.py
 Tools/IMEQuality/ime_quality/review.py
 Tools/IMEQuality/ime_quality/sample.py
 Tools/IMEQuality/ime_quality/schema.py

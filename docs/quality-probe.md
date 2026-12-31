@@ -4,8 +4,9 @@
 
 ```sh
 swift build -c release --product QualityProbe
-Tools/IMEQuality/ime-quality probe --keys de-ta      # キーを1つずつ打つ
-Tools/IMEQuality/ime-quality probe --reading でーた   # 読みをそのまま入れる
+cargo build --release --locked --manifest-path Packages/IMEQuality/Cargo.toml
+Packages/IMEQuality/target/release/ime-quality-rs probe --keys de-ta      # キーを1つずつ打つ
+Packages/IMEQuality/target/release/ime-quality-rs probe --reading でーた   # 読みをそのまま入れる
 ```
 
 変換エンジンの用意（`build/engine/EngineRuntime.json`）が要ります。
@@ -48,7 +49,7 @@ Tools/IMEQuality/ime-quality probe --reading でーた   # 読みをそのまま
 {"cancel": "1"}
 ```
 
-エンジンが時間内に答えないと、その入力だけを失敗にして次へ進みます。入力を閉じると終わります。Pythonからは`Tools/IMEQuality/ime_quality/probe.py`を使います。
+エンジンが時間内に答えないと、その入力だけを失敗にして次へ進みます。入力を閉じると終わります。Rustからは`Packages/IMEQuality/src/probe.rs`、まだPythonにある命令からは`Tools/IMEQuality/ime_quality/probe.py`を使います。
 
 ## 欲しい表記がどこで消えたかを見る
 
