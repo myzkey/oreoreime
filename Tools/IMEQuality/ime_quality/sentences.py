@@ -28,6 +28,9 @@ STATUSES = ('proposed', 'approved', 'rejected')
 #: The first part of the left-out sentences was looked at to find what to improve; the rest was not.
 DEVELOPMENT = 1500
 SHORTEST, LONGEST = 4, 16
+#: The fresh hold-out set: readings the two sets above leave out, long ones up to this.
+FRESH_LONGEST = 24
+FRESH_FORMAT = 'oreoreime-fresh-holdout-1'
 _LIMIT = 512
 _KANJI = re.compile('[\u3400-\u9fff\uf900-\ufaff々]')
 
@@ -86,6 +89,16 @@ def is_left_out(text: str) -> bool:
     return zlib.crc32(bare.encode()) % 20 == 0
 
 
+def _bare(text: str) -> str:
+    return re.sub('[。、！？!?「」 ]', '', unicodedata.normalize('NFKC', text))
+
+
+def _reading(tagger, bare: str) -> str:
+    words = tagger(bare)
+    reading = ''.join(w.feature[20] if len(w.feature) > 20 and w.feature[20] not in ('*', '') else 'X' for w in words)
+    return ''.join(chr(ord(c) - 96) if 'ァ' <= c <= 'ヶ' else c for c in reading)
+
+
 def make_sets(archive: Path, output: Path, tagger) -> dict[str, int]:
     """Readings of the left-out sentences from the dictionary the app writes
     with, cut in two: the development part, which was already looked at, and a
@@ -97,10 +110,8 @@ def make_sets(archive: Path, output: Path, tagger) -> dict[str, int]:
             text = line.split('\t')[2]
             if not is_left_out(text):
                 continue
-            bare = re.sub('[。、！？!?「」 ]', '', unicodedata.normalize('NFKC', text))
-            words = tagger(bare)
-            reading = ''.join(w.feature[20] if len(w.feature) > 20 and w.feature[20] not in ('*', '') else 'X' for w in words)
-            reading = ''.join(chr(ord(c) - 96) if 'ァ' <= c <= 'ヶ' else c for c in reading)
+            bare = _bare(text)
+            reading = _reading(tagger, bare)
             if SHORTEST <= len(reading) <= LONGEST and re.fullmatch('[ぁ-ゖー]+', reading) and _KANJI.search(bare):
                 held[reading] = bare
     keys = sorted(held)
@@ -110,6 +121,74 @@ def make_sets(archive: Path, output: Path, tagger) -> dict[str, int]:
     for name, part in parts.items():
         (output / f'{name}.json').write_text(json.dumps([[key, held[key]] for key in part], ensure_ascii=False) + '\n')
     return {name: len(part) for name, part in parts.items()}
+
+
+def _digest(path: Path) -> str:
+    import hashlib
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def make_fresh_set(archive: Path, output: Path, tagger, used: Sequence[Path], count: int, seed: int) -> dict[str, object]:
+    """A hold-out set that nothing has seen yet: left-out sentences (the models
+    never saw them) whose readings make_sets does not take, shorter than
+    SHORTEST or from LONGEST + 1 to FRESH_LONGEST kana. Every set in `used`
+    (the development and hold-out sets, training sets of tables) is read, and
+    no reading, sentence or Tatoeba number of them may be in the new one:
+    otherwise nothing is written. The short ones are all kept; `count` of the
+    long ones are drawn with `seed`. A manifest beside it tells where every
+    sentence comes from."""
+    import bz2
+    seen_readings, seen_sentences = set(), set()
+    for path in used:
+        for reading, sentence in read_set(path):
+            seen_readings.add(reading)
+            seen_sentences.add(_bare(sentence))
+    held: dict[str, tuple[str, str]] = {}
+    with bz2.open(archive, 'rt', encoding='utf-8') as stream:
+        for line in stream:
+            number, _, text = line.split('\t')[:3]
+            if not is_left_out(text):
+                continue
+            bare = _bare(text)
+            reading = _reading(tagger, bare)
+            size = len(reading)
+            if (size < SHORTEST or LONGEST < size <= FRESH_LONGEST) and re.fullmatch('[ぁ-ゖー]+', reading) and _KANJI.search(bare):
+                held[reading] = (bare, number)
+    # Only readings no set has; a sentence seen with another reading is left out too.
+    fresh = {r: v for r, v in held.items() if r not in seen_readings and v[0] not in seen_sentences}
+    short = sorted(r for r in fresh if len(r) < SHORTEST)
+    long = sorted(r for r in fresh if len(r) > LONGEST)
+    random.Random(seed).shuffle(long)
+    keys = short + long[:count]
+    items = [[key, fresh[key][0]] for key in keys]
+    overlap = [key for key in keys if key in seen_readings or fresh[key][0] in seen_sentences]
+    if overlap or len({fresh[key][1] for key in keys}) != len(keys):
+        raise RefusedData(f'the fresh set shares {len(overlap)} readings or sentences with a used set')
+    output.mkdir(parents=True, exist_ok=True)
+    path = output / 'fresh-holdout.json'
+    if path.exists():
+        raise RefusedData(f'{path}: already there; a fresh set is made once')
+    path.write_text(json.dumps(items, ensure_ascii=False) + '\n')
+    lengths: Counter = Counter(len(key) for key in keys)
+    manifest = {
+        'format': FRESH_FORMAT,
+        'description': 'Tatoeba sentences left out of the models whose readings the development and hold-out sets do not take; '
+                       'kept for deciding once whether a change is taken.',
+        'source': {'name': 'Tatoeba', 'license': 'CC BY 2.0 FR', 'url': 'https://tatoeba.org/', 'archive': archive.name,
+                   'archive_sha256': _digest(archive)},
+        'rule': {'left_out': 'zlib.crc32(bare sentence) % 20 == 0 (add_sentences.py)', 'shortest_kept': SHORTEST, 'longest_kept': LONGEST,
+                 'fresh_longest': FRESH_LONGEST, 'kanji': True, 'reading': 'UniDic in build/data/engine/orthography, as make_sets'},
+        'seed': seed, 'count': count,
+        'excluded': [{'file': p.name, 'sha256': _digest(p)} for p in used],
+        'candidates': {'short': len(short), 'long': len(long)},
+        'sentences': len(items), 'lengths': dict(sorted(lengths.items())),
+        'overlap': {'readings': 0, 'sentences': 0},
+        'tatoeba_ids': [int(fresh[key][1]) for key in keys],
+        'sha256': _digest(path),
+    }
+    (output / 'fresh-holdout.manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + '\n')
+    return {'sentences': len(items), 'short': len(short), 'long': min(count, len(long)), 'sha256': manifest['sha256'], 'file': str(path)}
 
 
 def read_set(path: Path) -> list[tuple[str, str]]:

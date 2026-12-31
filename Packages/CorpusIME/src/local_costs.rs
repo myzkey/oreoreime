@@ -6,6 +6,13 @@
 //! (`Python/train_local_costs.py`) adds a small, capped amount to the lexical
 //! cost of a few words, each known by its reading, spelling and grammar.
 //! Without the file nothing changes.
+//!
+//! The table was learned from sentences, and may push single words or short
+//! phrases toward what fits in a sentence. `--local-costs-min-length N` leaves
+//! readings of fewer than N kana alone, and `--local-costs-ramp R` lets the
+//! correction grow over R more kana: a reading of N + k kana gets
+//! (k + 1) / (R + 1) of it, at most all. By default both are 0: all of it,
+//! always.
 use crate::Word;
 use serde::Deserialize;
 use std::{collections::HashMap, fs, path::Path};
@@ -23,10 +30,17 @@ struct File {
     words: Vec<(String, String, u16, f64)>,
 }
 
+/// The longest reading a length setting may name.
+pub const LONGEST_SETTING: usize = 64;
+
 /// Corrections by reading, then by spelling and left context.
 #[derive(Default)]
 pub struct LocalCosts {
     words: HashMap<String, Vec<(Box<str>, u16, f64)>>,
+    /// Readings shorter than this, in kana, are not corrected.
+    min_length: usize,
+    /// Over how many kana past `min_length` the correction grows to all of it.
+    ramp: usize,
 }
 
 impl LocalCosts {
@@ -51,14 +65,38 @@ impl LocalCosts {
             }
             found.push((surface.into(), left, cost));
         }
-        Ok(Self { words })
+        Ok(Self {
+            words,
+            min_length: 0,
+            ramp: 0,
+        })
+    }
+    /// Corrects only readings of at least `min_length` kana, growing over `ramp` more.
+    pub fn set_length(&mut self, min_length: usize, ramp: usize) -> Result<(), String> {
+        if min_length > LONGEST_SETTING || ramp > LONGEST_SETTING {
+            return Err("Invalid local costs length".into());
+        }
+        (self.min_length, self.ramp) = (min_length, ramp);
+        Ok(())
+    }
+    /// How much of the correction a reading of `size` kana gets, from 0 to 1.
+    pub fn scale(&self, size: usize) -> f64 {
+        if size < self.min_length {
+            0.0
+        } else {
+            ((size - self.min_length + 1) as f64 / (self.ramp + 1) as f64).min(1.0)
+        }
+    }
+    /// Whether any word read `reading` is corrected.
+    pub fn names(&self, reading: &str) -> bool {
+        self.words.contains_key(reading)
     }
     #[cfg(test)]
     pub fn len(&self) -> usize {
         self.words.values().map(Vec::len).sum()
     }
-    /// Adds the corrections of the words read `reading`.
-    pub fn apply(&self, reading: &str, words: &mut [Word]) {
+    /// Adds `scale` times the corrections of the words read `reading`.
+    pub fn apply(&self, reading: &str, words: &mut [Word], scale: f64) {
         let Some(found) = self.words.get(reading) else {
             return;
         };
@@ -67,7 +105,8 @@ impl LocalCosts {
                 .iter()
                 .find(|(s, l, _)| **s == *word.surface && *l == word.left)
             {
-                word.lexical += cost;
+                // Times 1.0 exactly when all of it is used, as before there was a scale.
+                word.lexical += if scale == 1.0 { *cost } else { cost * scale };
             }
         }
     }
@@ -109,18 +148,41 @@ mod tests {
         .unwrap();
         assert_eq!(costs.len(), 2);
         let mut words = [word("下さい", 7), word("下さい", 8), word("ください", 7)];
-        costs.apply("ください", &mut words);
+        costs.apply("ください", &mut words, 1.0);
         let lexical: Vec<f64> = words.iter().map(|w| w.lexical).collect();
         assert_eq!(lexical, [6.5, 5.0, 5.0]);
         let mut other = [word("下さい", 7)];
-        costs.apply("くださいね", &mut other);
+        costs.apply("くださいね", &mut other, 1.0);
         assert_eq!(other[0].lexical, 5.0);
         let mut kana = [Word {
             structural: 1,
             ..word("行く", 3)
         }];
-        costs.apply("いく", &mut kana);
+        costs.apply("いく", &mut kana, 1.0);
         assert_eq!(kana[0].lexical, 5.0);
+    }
+
+    #[test]
+    fn length_settings_scale_the_correction() {
+        let mut costs = table(vec![("いく", "行く", 3, -2.0)]).unwrap();
+        // By default every reading gets all of it.
+        assert!((0..=40).all(|size| costs.scale(size) == 1.0));
+        costs.set_length(6, 0).unwrap();
+        assert_eq!(
+            (1..=8).map(|n| costs.scale(n)).collect::<Vec<_>>(),
+            [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0]
+        );
+        costs.set_length(6, 3).unwrap();
+        assert_eq!(
+            (5..=10).map(|n| costs.scale(n)).collect::<Vec<_>>(),
+            [0.0, 0.25, 0.5, 0.75, 1.0, 1.0]
+        );
+        let mut words = [word("行く", 3)];
+        costs.apply("いく", &mut words, 0.5);
+        assert_eq!(words[0].lexical, 4.0);
+        assert!(costs.names("いく") && !costs.names("いくら"));
+        assert!(costs.set_length(LONGEST_SETTING + 1, 0).is_err());
+        assert!(costs.set_length(0, LONGEST_SETTING + 1).is_err());
     }
 
     #[test]

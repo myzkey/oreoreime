@@ -117,8 +117,24 @@ pub fn open(args: &[String]) -> Result<Engine, String> {
         engine.db.cache.clear();
     }
     if let Some(path) = argument(args, "--local-costs") {
-        engine.db.local = Some(LocalCosts::open(Path::new(&path))?);
+        let mut local = LocalCosts::open(Path::new(&path))?;
+        let length = |flag| {
+            argument(args, flag)
+                .unwrap_or("0".into())
+                .parse()
+                .map_err(|_| "Invalid local costs length".to_string())
+        };
+        local.set_length(
+            length("--local-costs-min-length")?,
+            length("--local-costs-ramp")?,
+        )?;
+        engine.db.local = Some(local);
         engine.db.cache.clear();
+        engine.db.scaled.clear();
+    } else if argument(args, "--local-costs-min-length").is_some()
+        || argument(args, "--local-costs-ramp").is_some()
+    {
+        return Err("--local-costs required".into());
     }
     if let Some(path) = argument(args, "--semantic-model") {
         engine.semantic = Some(SemanticModel::open(Path::new(&path))?);
