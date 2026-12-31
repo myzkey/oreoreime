@@ -1,0 +1,22 @@
+{
+  "decided": "2026-12-31, before anything was compared",
+  "limit": 100,
+  "seed": 134,
+  "sets": {
+    "benchmark-v1": "the rows of benchmark-v1 that are not held out",
+    "sentences": "build/quality/sentences/development.json, all of it",
+    "datasets": "build/quality/datasets/development.json, all of it",
+    "training": "20000 sentences of build/data/local-costs/training.json",
+    "typing": "the beginnings, of 1 to 12 characters, of 5000 sentences of build/data/local-costs/training.json"
+  },
+  "most": {
+    "different": 0.005,
+    "swapped": 0.005,
+    "moved": 0.0005,
+    "first": 0.0005,
+    "edge": 0.001,
+    "other": 0
+  },
+  "accuracy": ["first", "within 8", "listed"],
+  "with the same scores": 0
+}
