@@ -248,9 +248,24 @@ fn pairs(path: &Path) -> Result<Vec<Item>> {
             reading: reading.clone(),
             right: vec![sentence.clone()],
         }),
+        // The beginning of something.
+        (Value::String(reading), Value::Null) => Ok(Item {
+            reading: reading.clone(),
+            right: Vec::new(),
+        }),
         _ => Err("A set holds a reading and a sentence in each row".into()),
     })
     .collect()
+}
+
+/// A set that was drawn once, and is still the same.
+fn drawn(root: &Path, set: &Value) -> Result<Vec<Item>> {
+    let path = root.join(json::text(set, "file")?);
+    allowed(&path)?;
+    if files::sha256(&path)? != json::text(set, "sha256")? {
+        return Err(format!("{RULE} is about another {}", path.display()).into());
+    }
+    pairs(&path)
 }
 
 fn set(root: &Path, name: &str, benchmark: Option<&str>, seed: u64) -> Result<Vec<Item>> {
@@ -426,7 +441,10 @@ pub fn run(root: &Path, arguments: &[String]) -> Result<()> {
     };
     let mut sets = Vec::new();
     for name in names {
-        let mut items = set(root, name, options.value("--benchmark"), seed)?;
+        let mut items = match &rule["sets"][name] {
+            Value::Null => set(root, name, options.value("--benchmark"), seed)?,
+            of_rule => drawn(root, of_rule)?,
+        };
         items.truncate(most);
         let outcome = compared(configurations, &items, limit, jobs)?;
         println!(
@@ -620,6 +638,22 @@ mod tests {
             folder.write(name, "[]");
             assert!(pairs(&folder.path(name)).is_err(), "{name}");
         }
+        let rows = json!([["よみ", "読み"], ["よ", null]]).to_string();
+        folder.write("build/drawn.json", &rows);
+        folder.write("build/holdout-2.json", &rows);
+        let hash = files::sha256(&folder.path("build/drawn.json")).unwrap();
+        let set_of = |file: &str, hash: &str| {
+            let items = drawn(folder.root(), &json!({"file": file, "sha256": hash}));
+            items.map(|items| {
+                items
+                    .iter()
+                    .map(|item| item.right.len())
+                    .collect::<Vec<_>>()
+            })
+        };
+        assert_eq!(set_of("build/drawn.json", &hash).unwrap(), [1, 0]);
+        assert!(set_of("build/drawn.json", &"0".repeat(64)).is_err());
+        assert!(set_of("build/holdout-2.json", &hash).is_err());
         let row = |split: &str| json!({"split": split, "reading": split, "accepted": ["x"]});
         let rows = ["train", "holdout", "development", "new"].map(|split| row(split).to_string());
         folder.write("build/b.jsonl", rows.join("\n"));
