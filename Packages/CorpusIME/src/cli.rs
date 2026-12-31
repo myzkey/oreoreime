@@ -2,6 +2,7 @@
 use crate::{
     options::{argument, open},
     protocol::{requests, respond},
+    reference::Exactness,
     v2::EngineChoice,
 };
 use std::{
@@ -29,7 +30,14 @@ pub fn run(args: &[String]) -> Result<(), String> {
         for item in items {
             let reading = item["reading"].as_str().ok_or("Missing reading")?;
             let start = Instant::now();
-            let (candidates, alternatives) = engine.candidates(reading, 100)?;
+            // The reference may run out of room for one text; the rest still count.
+            let (candidates, alternatives) = match engine.candidates(reading, 100) {
+                Err(e) if engine.exactness != Exactness::Beam => {
+                    rows.push(serde_json::json!({"item":item,"error":e}));
+                    continue;
+                }
+                found => found?,
+            };
             let elapsed = start.elapsed().as_secs_f64() * 1000.0;
             let accepted = item["accepted"].as_array().ok_or("Missing labels")?;
             for (i, k) in [1, 10, 100].iter().enumerate() {
@@ -40,7 +48,13 @@ pub fn run(args: &[String]) -> Result<(), String> {
                         .any(|s| accepted.iter().any(|v| v.as_str() == Some(s.as_str()))),
                 );
             }
-            rows.push(serde_json::json!({"item":item,"candidates":candidates,"milliseconds":elapsed,"alternatives":if args.iter().any(|s|s=="--trace"){alternatives}else{Vec::new()}}));
+            // What the search hands to the ranker, spellings only, to compare searches.
+            let pool: Vec<&str> = if args.iter().any(|s| s == "--trace-pool") {
+                alternatives.iter().map(|a| a.surface.as_str()).collect()
+            } else {
+                Vec::new()
+            };
+            rows.push(serde_json::json!({"item":item,"candidates":candidates,"milliseconds":elapsed,"pool":pool,"widened":engine.widened,"alternatives":if args.iter().any(|s|s=="--trace"){alternatives}else{Vec::new()}}));
         }
         fs::write(output,serde_json::to_vec(&serde_json::json!({"results":rows,"counts":counts,"weights":engine.weights,"beam":engine.beam,"pool":engine.pool,"engine":"corpus-ime-v5","external_engine_assets_used":false})).unwrap()).map_err(|e|e.to_string())?;
         eprintln!("{} cases: {:?}", rows.len(), counts);

@@ -32,6 +32,7 @@ mod phrases;
 mod protocol;
 mod rarity;
 mod readings;
+mod reference;
 mod sqlite;
 mod symbols;
 mod v2;
@@ -39,6 +40,7 @@ pub use cli::run;
 use fast_hash::FastMap;
 use language_model::LanguageModel;
 use mapped::{MappedFile, RowIndex};
+use reference::{Adaptive, Exactness};
 use sqlite::*;
 
 struct MappedMatrix(MappedFile);
@@ -779,6 +781,13 @@ struct Engine {
     /// For a diagnosis only: what the search is held to, what it found that
     /// way, when it must give up, and how the last search was done.
     diagnosis: explain::Diagnosis,
+    /// How exactly the search is done, and how its beam narrows; see `reference`.
+    exactness: Exactness,
+    adaptive: Adaptive,
+    /// How often the last search narrowed its beam, and whether it was done
+    /// again with the fixed beam for want of candidates.
+    narrowings: std::cell::Cell<usize>,
+    widened: bool,
 }
 /// What a search answers when its request was given up. Not a failure.
 const CANCELLED: &str = "Cancelled";
@@ -891,6 +900,10 @@ impl Engine {
             request: 0,
             given_up: Arc::new(AtomicU64::new(0)),
             diagnosis: explain::Diagnosis::default(),
+            exactness: Exactness::Beam,
+            adaptive: Adaptive::default(),
+            narrowings: std::cell::Cell::new(0),
+            widened: false,
         })
     }
     fn cancelled(&self) -> bool {
@@ -965,7 +978,18 @@ impl Engine {
     fn score(&self, features: &Features) -> f64 {
         features.iter().zip(self.weights).map(|(a, b)| a * b).sum()
     }
-    fn prune(&self, ids: Vec<usize>, arena: &[Node], finals: bool) -> Vec<usize> {
+    fn prune(&self, ids: Vec<usize>, arena: &[Node], finals: bool, reading: &[char]) -> Vec<usize> {
+        match self.exactness {
+            // The end is narrowed only once it is complete, so that the search can
+            // still skip paths that a full pool already beats.
+            Exactness::Beam if finals => self.prune_beam(ids, arena, finals),
+            Exactness::Beam => self.narrowed(self.prune_beam(ids, arena, finals), arena, finals),
+            Exactness::Reference(k) => self.prune_exactly(ids, arena, finals, k, reading),
+            #[cfg(test)]
+            Exactness::Every(k) => reference::every(ids, arena, finals, k),
+        }
+    }
+    fn prune_beam(&self, ids: Vec<usize>, arena: &[Node], finals: bool) -> Vec<usize> {
         let mut ordered: Vec<(f64, usize)> = ids.iter().map(|id| (arena[*id].score, *id)).collect();
         ordered.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         // A hash only selects a collision bucket. Exact rendered surfaces decide
@@ -1212,8 +1236,25 @@ impl Engine {
         limit: usize,
     ) -> Result<(Vec<String>, Vec<Alternative>), String> {
         let (beam, homophones) = (self.beam, self.homophones);
+        self.narrowings.set(0);
+        self.widened = false;
         let mut result = self.search_once(input, limit);
-        while self.beam > 8 && result.as_ref().is_err_and(|e| e == TOO_LARGE) {
+        // A narrowed beam that leaves too few candidates searches again, once,
+        // with the fixed beam.
+        if self.narrowings.get() > 0
+            && result.is_ok()
+            && self.diagnosis.finals < self.adaptive.pool_floor
+        {
+            let adaptive = std::mem::take(&mut self.adaptive);
+            self.widened = true;
+            result = self.search_once(input, limit);
+            self.adaptive = adaptive;
+        }
+        // The reference says that it ran out of room instead of answering otherwise.
+        while self.exactness == Exactness::Beam
+            && self.beam > 8
+            && result.as_ref().is_err_and(|e| e == TOO_LARGE)
+        {
             self.beam /= 4;
             self.homophones = self.homophones.min(100);
             result = self.search_once(input, limit);
@@ -1258,6 +1299,8 @@ impl Engine {
         let mut at = vec![Vec::new(); chars.len() + 1];
         at[0].push(0);
         let mut limits = vec![f64::INFINITY; chars.len() + 1];
+        let exact = self.exactness != Exactness::Beam;
+        let mut exact_threshold = vec![reference::FIRST_PRUNE; chars.len() + 1];
         let mut next_collection = 200000;
         for pos in 0..chars.len() {
             // One position is the most that is done after giving up.
@@ -1265,7 +1308,7 @@ impl Engine {
                 self.keep(arena);
                 return Err(CANCELLED.into());
             }
-            let previous = self.prune(std::mem::take(&mut at[pos]), &arena, false);
+            let previous = self.prune(std::mem::take(&mut at[pos]), &arena, false, &chars);
             let homophones = self.homophones;
             let edges = self.edges(&chars, pos, homophones)?;
             let c = chars[pos];
@@ -1415,7 +1458,8 @@ impl Engine {
                 local.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
                 // At most pool distinct prefixes can contribute to the requested
                 // N-best final surfaces for this fixed edge.
-                for (score, id, index, features) in local.iter().take(self.pool) {
+                let distinct = if exact { usize::MAX } else { self.pool };
+                for (score, id, index, features) in local.iter().take(distinct) {
                     let n = &arena[*id];
                     let node = Node {
                         prev: *id,
@@ -1446,16 +1490,19 @@ impl Engine {
                     at[dest].push(arena.len() - 1);
                 }
                 let capacity = if finals { self.pool } else { self.beam };
-                let threshold = if self.diverse_beam {
+                let threshold = if exact {
+                    exact_threshold[dest]
+                } else if self.diverse_beam {
                     self.beam.max(self.pool) * 6
                 } else {
                     capacity * 2
                 };
                 if at[dest].len() > threshold {
-                    at[dest] = self.prune(std::mem::take(&mut at[dest]), &arena, finals);
+                    at[dest] = self.prune(std::mem::take(&mut at[dest]), &arena, finals, &chars);
                     // A full set of distinct, better paths already exists, so a
                     // later path at or beyond its worst score can never survive.
-                    if !self.diverse_beam && at[dest].len() == capacity {
+                    exact_threshold[dest] = reference::FIRST_PRUNE.max(at[dest].len() * 2);
+                    if !exact && !self.diverse_beam && at[dest].len() == capacity {
                         limits[dest] = arena[at[dest][capacity - 1]].score;
                     }
                 }
@@ -1468,7 +1515,7 @@ impl Engine {
                 }
             }
         }
-        let ids = self.prune(std::mem::take(&mut at[chars.len()]), &arena, true);
+        let ids = self.prune(std::mem::take(&mut at[chars.len()]), &arena, true, &chars);
         self.diagnosis.finals = ids.len();
         let watched = self.diagnosis.watched(&ids, &arena);
         let ids = self.whole_words(ids, &arena, &chars)?;
@@ -1482,6 +1529,8 @@ impl Engine {
                 kept: ids.contains(&id),
             });
         }
+        // After the rules, so that the ranker gets the floor of what they leave.
+        let ids = self.narrowed(ids, &arena, true);
         let mut alternatives: Vec<Alternative> = ids
             .iter()
             .map(|id| Alternative {

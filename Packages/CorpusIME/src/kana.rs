@@ -16,8 +16,20 @@ const LARGEST: f64 = 4.0;
 
 /// Places where kana is ordinary: 「〜ていく」「〜てみる」「うまくいく」「わけにはいかない」.
 pub fn is_usual(previous: &str, word: &str) -> bool {
-    matches!(previous, "て" | "で" | "うまく")
-        || (matches!(previous, "は" | "も") && word == "いか")
+    match after(previous) {
+        1 => true,
+        2 => word == "いか",
+        _ => false,
+    }
+}
+/// All that `is_usual` asks of the word before: an exact search merges paths
+/// whose word before is different but the same here.
+pub fn after(previous: &str) -> u8 {
+    match previous {
+        "て" | "で" | "うまく" => 1,
+        "は" | "も" => 2,
+        _ => 0,
+    }
 }
 
 /// `content` holds the contexts of nouns, verbs, adjectives and adverbs.
