@@ -1,6 +1,6 @@
 //! A CycloneDX list of everything in a build. This program is not in it.
 use super::assets;
-use super::pins::{self, ASSETS, ENGINE, SOURCES};
+use super::pins::{self, ASSETS, ENGINE_LICENSES, ENGINE_LOCK, SOURCES};
 use crate::date;
 use crate::failure::{Failure, Result};
 use crate::json;
@@ -9,9 +9,9 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 pub fn sbom(root: &Path, lattice: bool) -> Result<Value> {
-    let licenses = pins::collected(root, &ENGINE)?;
+    let licenses = pins::collected(root, ENGINE_LICENSES)?;
     let mut components = Vec::new();
-    for found in pins::crates(root, ENGINE.lock)? {
+    for found in pins::crates(root, ENGINE_LOCK)? {
         let mut package = package("cargo", &found.name, &found.version);
         package["hashes"] = json!([{"alg": "SHA-256", "content": found.checksum}]);
         if let Some((_, _, license)) = licenses.iter().find(|(name, ..)| *name == found.name) {

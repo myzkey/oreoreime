@@ -37,7 +37,7 @@ Made from the repository
   generate-default-exclusions [--check | --render]
                                         the Swift file of the exclusions; --render: from standard input to output
   collect-licenses                      the texts of the application and the updater
-  collect-rust-licenses [--crate engine|xtask] [--output NEW_DIRECTORY]
+  collect-rust-licenses [--development] [--output NEW_DIRECTORY]
 
 Steps of Scripts/build.sh
   configure-engine [--lattice] [--python FILE] [--output DIRECTORY]

@@ -49,7 +49,7 @@ build/data/wiki-tools/bin/pip install --require-hashes --only-binary :all: -r Pa
 
 Dependabotが毎月、更新のPull Requestを作ります。取り込む前に次を確かめます。
 
-1. 変更点とライセンス。Rustは、`Licenses/rust`を消してから`cargo xtask collect-rust-licenses`でライセンスの一覧も作り直します。開発用のコマンドの分は、`Tools/xtask/Licenses`を消してから`--crate xtask`を付けて実行します。作り直すまで`check`は失敗します。
+1. 変更点とライセンス。Rustは、`Licenses/rust`を消してから`cargo xtask collect-rust-licenses`でライセンスの一覧も作り直します。開発用のコマンドの分は、`Tools/xtask/Licenses`を消してから`--development`を付けて実行します。作り直すまで`check`は失敗します。開発用のRustの道具を増やすときは、`Tools/xtask/src/supply_chain/pins.rs`の`DEVELOPMENT_LOCKS`に1行足します。
 2. `Scripts/test.sh`。Pythonのライブラリを上げるときは、`--engine`で変換の品質と速さも調べます。
 
 ## 配布版を作るとき

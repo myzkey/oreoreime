@@ -1,5 +1,5 @@
 //! Known vulnerabilities of the pinned versions, from osv.dev.
-use super::pins::{self, EXCEPTIONS, WORKSPACES};
+use super::pins::{self, EXCEPTIONS};
 use crate::date::Date;
 use crate::failure::{Failure, Result};
 use crate::json;
@@ -17,8 +17,8 @@ pub fn audit(root: &Path, ask: Ask, today: Date) -> Result<Vec<String>> {
     let (mut problems, known) = pins::exceptions(root, today)?;
     // Name for the report, and ecosystem and name for osv.dev.
     let mut packages: Vec<(String, String, String, String)> = Vec::new();
-    for workspace in &WORKSPACES {
-        for found in pins::crates(root, workspace.lock)? {
+    for lock in pins::cargo_locks() {
+        for found in pins::crates(root, lock)? {
             let system = "crates.io".to_string();
             let package = (
                 system.clone(),

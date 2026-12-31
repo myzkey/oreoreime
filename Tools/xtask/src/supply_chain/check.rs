@@ -1,5 +1,7 @@
 //! Whether what is written down is complete and pinned. Needs no network.
-use super::pins::{self, ASSETS, PYTHON, SOURCES, SWIFT, WORKSPACES};
+use super::pins::{
+    self, ASSETS, DEVELOPMENT_LICENSES, ENGINE_LICENSES, ENGINE_LOCK, PYTHON, SOURCES, SWIFT,
+};
 use super::workflow;
 use crate::date::Date;
 use crate::failure::Result;
@@ -10,10 +12,11 @@ use std::path::Path;
 
 pub fn check(root: &Path, today: Date) -> Result<Vec<String>> {
     let mut problems = pins::exceptions(root, today)?.0;
-    for workspace in &WORKSPACES {
-        let collected = pins::collected(root, workspace)?;
-        for package in pins::crates(root, workspace.lock)? {
-            let (lock, name, version) = (workspace.lock, &package.name, &package.version);
+    let engine = pins::collected(root, ENGINE_LICENSES)?;
+    let development = pins::collected(root, DEVELOPMENT_LICENSES)?;
+    for lock in pins::cargo_locks() {
+        for package in pins::crates(root, lock)? {
+            let (name, version) = (&package.name, &package.version);
             if !package
                 .source
                 .starts_with("registry+https://github.com/rust-lang/crates.io-index")
@@ -21,13 +24,20 @@ pub fn check(root: &Path, today: Date) -> Result<Vec<String>> {
             {
                 problems.push(format!("{lock}: {name} has no checksum from crates.io"));
             }
-            if !collected
+            // The app ships only the notices of the engine, so its crates need them
+            // there. A tool may also use what the engine uses.
+            let others: &[_] = if lock == ENGINE_LOCK {
+                &[]
+            } else {
+                &development
+            };
+            if !engine
                 .iter()
+                .chain(others)
                 .any(|(n, v, license)| n == name && v == version && json::says(Some(license)))
             {
                 problems.push(format!(
-                    "{}: no license of {name} {version}; run cargo xtask collect-rust-licenses",
-                    workspace.licenses
+                    "{lock}: no license of {name} {version}; run cargo xtask collect-rust-licenses"
                 ));
             }
         }
@@ -85,8 +95,9 @@ fn has_origin(key: &str, source: &Value) -> bool {
 
 /// Lock files that nothing here looks at.
 pub fn unknown_locks(names: &[String]) -> Vec<String> {
-    let known =
-        |name: &str| WORKSPACES.iter().any(|w| w.lock == name) || name == PYTHON || name == SWIFT;
+    let known = |name: &str| {
+        pins::cargo_locks().any(|lock| lock == name) || name == PYTHON || name == SWIFT
+    };
     names
         .iter()
         .filter(|name| {
@@ -102,7 +113,7 @@ pub fn unknown_locks(names: &[String]) -> Vec<String> {
 #[cfg(test)]
 pub mod tests {
     use super::*;
-    use crate::supply_chain::pins::{ENGINE, EXCEPTIONS, XTASK};
+    use crate::supply_chain::pins::{DEVELOPMENT_LOCKS, EXCEPTIONS};
     use crate::testing::{repository, Folder};
     use serde_json::json;
 
@@ -113,10 +124,8 @@ pub mod tests {
     pub fn copy() -> Folder {
         let folder = Folder::new();
         folder.take(&[
-            ENGINE.lock,
-            ENGINE.licenses,
-            XTASK.lock,
-            XTASK.licenses,
+            ENGINE_LICENSES,
+            DEVELOPMENT_LICENSES,
             PYTHON,
             SWIFT,
             SOURCES,
@@ -124,6 +133,7 @@ pub mod tests {
             EXCEPTIONS,
             "Data/engine-profile.json",
         ]);
+        folder.take(&pins::cargo_locks().collect::<Vec<_>>());
         folder
     }
 
@@ -142,7 +152,7 @@ pub mod tests {
         assert_eq!(check(&repository(), Date::today()).unwrap(), none);
         assert_eq!(check(copy().root(), today()).unwrap(), none);
         let names = files::of_repository(&repository()).unwrap();
-        assert!(names.iter().any(|name| name == XTASK.lock));
+        assert!(pins::cargo_locks().all(|lock| names.iter().any(|name| name == lock)));
         assert_eq!(unknown_locks(&names), none);
     }
 
@@ -162,19 +172,19 @@ pub mod tests {
     fn missing_pins_are_found() {
         let folder = copy();
         for (name, old, new) in [
-            (ENGINE.lock, "checksum = \"", "checksum = \"x"),
-            (XTASK.lock, "checksum = \"", "checksum = \"x"),
+            (ENGINE_LOCK, "checksum = \"", "checksum = \"x"),
+            (DEVELOPMENT_LOCKS[0], "checksum = \"", "checksum = \"x"),
             (
-                XTASK.lock,
+                DEVELOPMENT_LOCKS[0],
                 "registry+https://github.com/rust-lang/crates.io-index",
                 "git+https://example.org/a",
             ),
             (
-                XTASK.licenses,
+                DEVELOPMENT_LICENSES,
                 "\"declared_license\": \"",
                 "\"declared_license\": \"\", \"x\": \"",
             ),
-            (XTASK.licenses, "\"version\": \"", "\"version\": \"9"),
+            (DEVELOPMENT_LICENSES, "\"version\": \"", "\"version\": \"9"),
             (PYTHON, "numpy==", "numpy>="),
             (PYTHON, "--hash=sha256:", "--hash=md5:"),
             (SWIFT, "\"revision\" : \"", "\"revision\" : \"main"),
@@ -195,7 +205,7 @@ pub mod tests {
             folder.write(name, before);
         }
         // What cannot be read does not pass either.
-        for name in [ENGINE.lock, SWIFT, SOURCES, ASSETS, EXCEPTIONS] {
+        for name in [ENGINE_LOCK, SWIFT, SOURCES, ASSETS, EXCEPTIONS] {
             let before = folder.read(name);
             folder.write(name, "?");
             assert!(check(folder.root(), today()).is_err(), "{name}");

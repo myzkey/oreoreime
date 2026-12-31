@@ -1,6 +1,5 @@
 {
-  "scope": "Development command and its pinned dependencies; not in the app",
-  "cargo_lock_sha256": "6b6a3e918799332952985531153613780503c522d9473a322557d8ba185a727d",
+  "scope": "Tools for development and their pinned dependencies; not in the app",
   "packages": [
     {
       "name": "aho-corasick",

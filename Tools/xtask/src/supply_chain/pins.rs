@@ -9,23 +9,18 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-/// A crate with dependencies of its own, and where their notices are kept.
-pub struct Workspace {
-    pub lock: &'static str,
-    pub licenses: &'static str,
-}
+/// The crates of the engine, which are part of the app.
+pub const ENGINE_LOCK: &str = "Packages/CorpusIME/Cargo.lock";
+pub const ENGINE_LICENSES: &str = "Licenses/rust/manifest.json";
+/// The crates of tools for development: checked and audited like those of the
+/// engine, but not in the app and so not in its SBOM. A new tool is one line here.
+pub const DEVELOPMENT_LOCKS: &[&str] = &["Tools/xtask/Cargo.lock"];
+pub const DEVELOPMENT_LICENSES: &str = "Tools/xtask/Licenses/manifest.json";
 
-/// The engine, part of the app.
-pub const ENGINE: Workspace = Workspace {
-    lock: "Packages/CorpusIME/Cargo.lock",
-    licenses: "Licenses/rust/manifest.json",
-};
-/// This program, not part of the app.
-pub const XTASK: Workspace = Workspace {
-    lock: "Tools/xtask/Cargo.lock",
-    licenses: "Tools/xtask/Licenses/manifest.json",
-};
-pub const WORKSPACES: [Workspace; 2] = [ENGINE, XTASK];
+/// Every Cargo.lock of the repository.
+pub fn cargo_locks() -> impl Iterator<Item = &'static str> {
+    std::iter::once(ENGINE_LOCK).chain(DEVELOPMENT_LOCKS.iter().copied())
+}
 
 pub const PYTHON: &str = "Packages/CorpusIME/Python/requirements.txt";
 pub const SWIFT: &str = "Package.resolved";
@@ -213,8 +208,8 @@ pub fn exceptions(root: &Path, today: Date) -> Result<(Vec<String>, BTreeMap<Str
 }
 
 /// Name, version and license of the crates whose notices were collected.
-pub fn collected(root: &Path, workspace: &Workspace) -> Result<Vec<(String, String, Value)>> {
-    let manifest = json::read(&root.join(workspace.licenses))?;
+pub fn collected(root: &Path, licenses: &str) -> Result<Vec<(String, String, Value)>> {
+    let manifest = json::read(&root.join(licenses))?;
     json::list(&manifest, "packages")?
         .iter()
         .map(|package| {

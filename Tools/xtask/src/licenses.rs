@@ -1,7 +1,7 @@
 //! The notices of what others wrote.
-use crate::failure::{Failure, Result};
+use crate::failure::Result;
 use crate::options::Options;
-use crate::supply_chain::{ENGINE, XTASK};
+use crate::supply_chain::{DEVELOPMENT_LICENSES, DEVELOPMENT_LOCKS, ENGINE_LICENSES, ENGINE_LOCK};
 use crate::{files, json};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -22,49 +22,59 @@ pub fn collect(root: &Path, arguments: &[String]) -> Result<()> {
     Ok(())
 }
 
-/// The complete notices of the crates that a Cargo.lock selects, from their sources.
+/// The complete notices of the crates that the lock files select, from their sources.
 pub fn collect_rust(root: &Path, arguments: &[String]) -> Result<()> {
-    let options = Options::parse(arguments, &["--output", "--crate"], &[], 0)?;
-    let (workspace, scope) = match options.value("--crate") {
-        None | Some("engine") => (ENGINE, "Own Rust worker and its pinned dependencies"),
-        Some("xtask") => (
-            XTASK,
-            "Development command and its pinned dependencies; not in the app",
-        ),
-        Some(other) => return Err(Failure::usage(format!("Unknown crate: {other}"))),
+    let options = Options::parse(arguments, &["--output"], &["--development"], 0)?;
+    let development = options.has("--development");
+    let (locks, manifest) = if development {
+        (DEVELOPMENT_LOCKS, DEVELOPMENT_LICENSES)
+    } else {
+        (&[ENGINE_LOCK][..], ENGINE_LICENSES)
     };
     let output = match options.value("--output") {
         Some(output) => PathBuf::from(output),
-        None => root.join(workspace.licenses).with_file_name(""),
+        None => root.join(manifest).with_file_name(""),
     };
-    let lock = root.join(workspace.lock);
-    let metadata = files::output(
-        Command::new("cargo")
-            .args([
-                "metadata",
-                "--locked",
-                "--format-version",
-                "1",
-                "--manifest-path",
-            ])
-            .arg(lock.with_file_name("Cargo.toml")),
-    )?;
-    let packages = copy_notices(&serde_json::from_str(&metadata)?, &output)?;
+    let mut found: Vec<Value> = Vec::new();
+    for lock in locks {
+        let metadata = files::output(
+            Command::new("cargo")
+                .args([
+                    "metadata",
+                    "--locked",
+                    "--format-version",
+                    "1",
+                    "--manifest-path",
+                ])
+                .arg(root.join(lock).with_file_name("Cargo.toml")),
+        )?;
+        let metadata: Value = serde_json::from_str(&metadata)?;
+        for package in json::list(&metadata, "packages")? {
+            if !found.iter().any(|known| known["id"] == package["id"]) {
+                found.push(package.clone());
+            }
+        }
+    }
+    let packages = copy_notices(&found, &output)?;
     let count = packages.len();
-    let record =
-        json!({"scope": scope, "cargo_lock_sha256": files::sha256(&lock)?, "packages": packages});
+    let record = if development {
+        json!({"scope": "Tools for development and their pinned dependencies; not in the app", "packages": packages})
+    } else {
+        let hash = files::sha256(&root.join(ENGINE_LOCK))?;
+        json!({"scope": "Own Rust worker and its pinned dependencies", "cargo_lock_sha256": hash, "packages": packages})
+    };
     files::write(&output.join("manifest.json"), json::indented(&record, 2))?;
     println!("Copied complete notices for {count} pinned crates");
     Ok(())
 }
 
-fn copy_notices(metadata: &Value, output: &Path) -> Result<Vec<Value>> {
+fn copy_notices(packages: &[Value], output: &Path) -> Result<Vec<Value>> {
     if output.symlink_metadata().is_ok() {
         // Notices of crates that are not used any more must not stay behind.
         return Err(format!("{}: exists already; remove it first", output.display()).into());
     }
     files::create_directory(output)?;
-    let mut packages: Vec<&Value> = json::list(metadata, "packages")?
+    let mut packages: Vec<&Value> = packages
         .iter()
         .filter(|package| !package["source"].is_null())
         .collect();
@@ -121,9 +131,13 @@ mod tests {
     use super::*;
     use crate::testing::Folder;
 
-    fn metadata(folder: &Folder) -> Value {
+    fn metadata(folder: &Folder) -> Vec<Value> {
         let package = |name: &str, source: Value| json!({"name": name, "version": "1.0.0", "license": "MIT", "source": source, "manifest_path": folder.path(&format!("{name}/Cargo.toml"))});
-        json!({"packages": [package("b", json!("registry")), package("own", Value::Null), package("a", json!("registry"))]})
+        vec![
+            package("b", json!("registry")),
+            package("own", Value::Null),
+            package("a", json!("registry")),
+        ]
     }
 
     #[test]
