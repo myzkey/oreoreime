@@ -57,7 +57,7 @@ jobs:
         run: swift build -c release --product OreoreIME
       - if: needs.changes.outputs.only-site != 'true'
         name: Check update signing with throwaway keys
-        run: python3 Scripts/test-update-packaging.py
+        run: cargo xtask test-update-packaging
       - if: always() && needs.changes.outputs.only-site != 'true'
         name: Upload source test reports
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

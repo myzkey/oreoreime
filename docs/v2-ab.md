@@ -23,7 +23,7 @@ v1とv2の違いは、エンジンのプロファイルの`"engine"`だけです
 
 ### 固定の小さな比較（CI）
 
-`Scripts/make-test-dictionary.py`の作り物の辞書と、`Tests/Fixtures/v2-ab-fixed.json`の作った読み23件を、探索プログラムにv1とv2として渡します。モデルも本物の辞書もいらず、毎回同じ結果になります。次のどれかで不合格です。
+`cargo xtask make-test-dictionary`の作り物の辞書と、`Tests/Fixtures/v2-ab-fixed.json`の作った読み23件を、探索プログラムにv1とv2として渡します。モデルも本物の辞書もいらず、毎回同じ結果になります。次のどれかで不合格です。
 
 - v2のTop1・Recall@8・Recall@100がv1より少ない。候補なし・8件未満・答えられなかった入力が多い
 - v2の答えに、v1が代わりに答えた印（`fallback`）がある。v2が自分で答えていなければ、比較になりません

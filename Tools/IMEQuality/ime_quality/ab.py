@@ -5,7 +5,7 @@ and inputs, and nothing personal. The two differ in one setting only, the
 Two ways:
 
 - fixed(): a small comparison for every change, without engine data. The
-  made-up dictionary of Scripts/make-test-dictionary.py and the readings of
+  made-up dictionary of `cargo xtask make-test-dictionary` and the readings of
   Tests/Fixtures/v2-ab-fixed.json go through the search program as v1 and as v2.
   Seconds, and the same each time.
 - run(): the large comparison, by hand, with the configured engine: benchmark-v1
@@ -191,7 +191,7 @@ def fixed(program: Path, *, rules: dict[str, object] | None = None) -> dict[str,
     contracts = _contracts_module()
     with tempfile.TemporaryDirectory() as folder:
         dictionary = Path(folder) / 'dictionary'
-        subprocess.run([sys.executable, str(ROOT / 'Scripts/make-test-dictionary.py'), str(dictionary)], check=True, stdout=subprocess.DEVNULL)
+        subprocess.run(['cargo', 'run', '--quiet', '--locked', '--manifest-path', str(ROOT / 'Tools/xtask/Cargo.toml'), '--', 'make-test-dictionary', str(dictionary)], check=True)
         base = ['--dictionary', str(dictionary), '--context-model', str(dictionary / 'context.bin'), '--word-model', str(dictionary / 'words.bin'),
                 '--weights', '[1,1,0.5,0.5,0.5,0,0,0,0]']
         profile = {'base_arguments': base}
