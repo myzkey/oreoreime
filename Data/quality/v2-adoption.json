@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "written": "2026-12-31",
+  "about": "When CorpusIME v2 may become the default instead of v1 (#85). Written before anything was measured. Change it only in a pull request of its own, never in one that changes v2, and say why. Read by Tools/IMEQuality/ime_quality/ab.py; what was not measured, or failed, never passes.",
+  "baseline": "v1",
+  "candidate": "v2",
+  "default": "v1",
+  "benchmark": {
+    "dataset": "benchmark-v1",
+    "side": "holdout",
+    "modes": ["suggestion", "conversion"],
+    "no_worse": ["top1", "recall@8", "recall@100"],
+    "no_more": ["errors", "empty"]
+  },
+  "sentences": {
+    "development": {"ways": ["exact", "approved"], "no_worse": ["top1", "recall@8", "recall@100"], "no_more": ["failed"]},
+    "holdout": {"ways": ["exact", "approved"], "no_worse": ["top1", "recall@8", "recall@100"], "no_more": ["failed"]}
+  },
+  "improvement": {"set": "holdout", "way": "approved", "metric": "top1"},
+  "latency": {
+    "budgets": "Tests/Fixtures/performance-budgets.json",
+    "set": "reference",
+    "relative": {"p50": [1.25, 2], "p95": [1.35, 4]}
+  },
+  "contracts": ["engine-choice", "v2-rust", "security"],
+  "ci": {
+    "fixture": "Tests/Fixtures/v2-ab-fixed.json",
+    "no_worse": ["top1", "recall@8", "recall@100"],
+    "no_more": ["failed", "empty", "short", "fallbacks"],
+    "timeout_seconds": 10
+  }
+}
