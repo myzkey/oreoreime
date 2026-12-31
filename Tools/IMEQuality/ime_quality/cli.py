@@ -10,19 +10,18 @@ import sqlite3
 import sys
 
 from .errors import QualityError, RefusedData
-from .evaluate import SEEN_BY_PEOPLE
 from . import build_filter, classify, collect, evaluate, export, fingerprints, generate, llm, review
 from .importers import KINDS, import_file, import_inputs, import_repository, manifest_of, write_inputs
 from .lexicon import Lexicon, configured
 from .model import LABELS, MODES, SCOPES, SPLITS, STAGES, digest
-from .paths import DEFAULT_DATABASE, ROOT, read_limited, readable, writable
+from .paths import DEFAULT_DATABASE, read_limited
 from .probe import Probe
 from .schema import MIGRATIONS
 from .store import Store
 
 EXIT_CODES = '''exit codes:
   0  done
-  1  inputs failed in collect, or ab does not pass
+  1  inputs failed in collect
   2  wrong use of the command
   3  data was refused; nothing was changed
   4  a path that is not read or written
@@ -237,126 +236,6 @@ def _build_filter(arguments: argparse.Namespace) -> tuple[dict[str, object], str
     return {'written': arguments.write, **change.summary}, build_filter.describe(change) + ('\nWrote the table and the Swift file; review them with git diff' if arguments.write else '\nNothing was written; use --write')
 
 
-def _measurement(given: str) -> dict[str, object]:
-    """A baseline by its name, or any measurement by its file."""
-    path = Path(given)
-    if path.exists() or '/' in given or given.endswith('.gz'):
-        return evaluate.load(path)
-    if not (path := evaluate.baseline(given)).exists():
-        raise RefusedData(f'{given}: no such baseline; record one with "ime-quality-rs baseline"')
-    return evaluate.load(path)
-
-
-def _explain(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
-    from . import explain
-    found = explain.explain(arguments.reading, arguments.surface)
-    return found, explain.describe(found)
-
-
-def _diagnose(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
-    from . import diagnose, sentences
-    if (arguments.reading is None) == (arguments.set is None):
-        raise RefusedData('give a reading with --expect, or --set, but not both')
-    if arguments.reading is not None and not arguments.expect:
-        raise RefusedData('give the spelling that is wanted with --expect')
-    output = writable(arguments.output, new=True) if arguments.output else None
-    items = sentences.read_set(readable(arguments.set)) if arguments.set else [(arguments.reading, arguments.expect)]
-    if arguments.limit is not None:
-        items = items[:max(0, arguments.limit)]
-    rows = sentences.variants(arguments.variants)
-    session = diagnose.Session(readable(arguments.engine), app=not arguments.no_app)
-    try:
-        if arguments.set is None:
-            found = diagnose.diagnose(arguments.reading, arguments.expect, session=session, budget=arguments.budget, rows=rows)
-            result, message = found, diagnose.describe(found)
-        else:
-            progress = (lambda done, total: print(f'{done}/{total}', file=sys.stderr, flush=True) if done % 50 == 0 else None)
-            result = diagnose.batch(items, session=session, budget=arguments.budget, rows=rows, progress=progress)
-            result['set'] = arguments.set.name
-            message = diagnose.describe_batch(result)
-    finally:
-        session.close()
-    if output:
-        output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding='utf-8')
-        message += f'\nwritten to {output}'
-    return result, message
-
-
-def _sentence_sets(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
-    from . import sentences
-    import fugashi
-    archive = readable(arguments.archive)
-    folder = ROOT / 'build/data/engine/orthography'
-    counts = sentences.make_sets(archive, writable(arguments.output / 'development.json').parent, fugashi.GenericTagger(f'-r "{folder}/dicrc" -d "{folder}"'))
-    return counts, ', '.join(f'{name}: {count} sentences' for name, count in counts.items()) + f' in {arguments.output}'
-
-
-def _fresh_sentences(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
-    from . import sentences
-    import fugashi
-    archive = readable(arguments.archive)
-    used = [readable(path, only_compared=True) for path in arguments.used]
-    folder = ROOT / 'build/data/engine/orthography'
-    found = sentences.make_fresh_set(archive, writable(arguments.output / f'{arguments.name}.json', new=True).parent, fugashi.GenericTagger(f'-r "{folder}/dicrc" -d "{folder}"'), used,
-                                     arguments.count, arguments.seed, name=arguments.name, longest=arguments.longest)
-    return found, f'{found["sentences"]} sentences ({found["short"]} short) in {found["file"]}, sha256 {found["sha256"]}'
-
-
-def _sentences(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
-    from . import sentences
-    result = sentences.measure(readable(arguments.file), readable(arguments.variants))
-    if arguments.output:
-        writable(arguments.output).write_text(json.dumps(result, ensure_ascii=False, indent=1) + '\n')
-    return result, sentences.describe(result, arguments.show)
-
-
-def _ab(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
-    from . import ab
-    rules = ab.adoption(readable(arguments.rules))
-    if arguments.fixed:
-        program = readable(arguments.program)
-        result = ab.fixed(program, rules=rules)
-        if arguments.output:
-            path = writable(arguments.output)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(result, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
-        arguments.exit_code = 0 if result['passed'] else 1
-        return result, ab.describe_fixed(result)
-    if arguments.judged:
-        if not arguments.labels or not arguments.labelled_by:
-            raise RefusedData('--judged needs --labels, the invalid-sample.tsv of that comparison filled in, and --labelled-by')
-        writable(arguments.judged / 'report-judged.json', new=True)
-        result = ab.judged(arguments.judged, readable(arguments.labels), arguments.labelled_by, readable(arguments.audit) if arguments.audit else None)
-        arguments.exit_code = 0 if result['passed'] else 1
-        return result, ab.describe(result)
-    import time
-    folder = arguments.output or DEFAULT_DATABASE.parent / 'ab' / time.strftime('%Y%m%d-%H%M%S')
-    # Only a folder that is not there yet, inside build/.
-    writable(folder / 'report.json', new=True)
-    if folder.exists():
-        raise RefusedData(f'{folder}: exists already')
-    result = ab.run(folder, runtime=readable(arguments.engine), rules_file=readable(arguments.rules), sentence_folder=arguments.sentences,
-                    diagnose_count=max(0, arguments.diagnose), engine_benchmark=not arguments.no_engine_benchmark, contracts=not arguments.no_contracts,
-                    labels=readable(arguments.labels) if arguments.labels else None, jobs=arguments.jobs, change=arguments.change, release=arguments.release)
-    arguments.exit_code = 0 if result['passed'] else 1
-    return result, ab.describe(result) + f'\nWrote {folder}'
-
-
-def _sample(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
-    from . import sample
-    rows = sample.draw(_measurement(arguments.measurement), arguments.mode, arguments.count, arguments.seed)
-    path = writable(arguments.output, new=True)
-    sample.write(rows, path)
-    return {'candidates': len(rows), 'file': str(path)}, f'{len(rows)} candidates to judge in {path}: fill in label as valid, invalid or unsure'
-
-
-def _estimate(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
-    from . import sample
-    found = sample.estimate(_measurement(arguments.measurement), arguments.mode, sample.read(readable(arguments.labels)))
-    return found, sample.describe(found)
-
-
 def parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     # Without a default here, so that both places work: before and after the command.
@@ -364,7 +243,7 @@ def parser() -> argparse.ArgumentParser:
     common.add_argument('--config', type=Path, default=argparse.SUPPRESS, help='JSON file with settings; options win over it')
     common.add_argument('--json', action='store_true', default=argparse.SUPPRESS, help='print the result as JSON')
     top = argparse.ArgumentParser(prog='ime-quality', parents=[common], formatter_class=argparse.RawDescriptionHelpFormatter, epilog=EXIT_CODES,
-                                  description='Measures and improves the candidates of OreoreIME. For development, with made-up input only. validate, evaluate, baseline, compare, report, gate and probe are commands of ime-quality-rs; see docs/quality-tool.md.')
+                                  description='Measures and improves the candidates of OreoreIME. For development, with made-up input only. Everything that checks, measures or compares is in ime-quality-rs; see docs/quality-tool.md.')
     commands = top.add_subparsers(dest='command', required=True, metavar='COMMAND')
 
     def command(name: str, action, help: str) -> argparse.ArgumentParser:
@@ -450,62 +329,6 @@ def parser() -> argparse.ArgumentParser:
     which = item.add_mutually_exclusive_group()
     which.add_argument('--dry-run', action='store_true', help='change nothing (the default)')
     which.add_argument('--write', action='store_true', help='change Data/default-candidate-exclusions.tsv and the Swift file made of it')
-    item = command('sentence-sets', _sentence_sets, 'cut the Tatoeba sentences the models never saw into a development and a hold-out set')
-    item.add_argument('--archive', type=Path, default=ROOT / 'build/data/raw/tatoeba-jpn-20261230.tsv.bz2')
-    item.add_argument('--output', type=Path, default=ROOT / 'build/quality/sentences', help='default: build/quality/sentences')
-    item = command('fresh-sentences', _fresh_sentences, 'make a new hold-out set from left-out Tatoeba sentences no set has used')
-    item.add_argument('--archive', type=Path, default=ROOT / 'build/data/raw/tatoeba-jpn-20261230.tsv.bz2')
-    item.add_argument('--output', type=Path, default=ROOT / 'build/quality/sentences', help='default: build/quality/sentences')
-    item.add_argument('--used', type=Path, nargs='+', required=True, metavar='FILE', help='[reading, sentence] sets that may not overlap, such as development.json')
-    item.add_argument('--count', type=int, default=3000, help='long sentences to draw (default: 3000)')
-    item.add_argument('--seed', type=int, default=2027, help='default: 2027')
-    item.add_argument('--name', default='fresh-holdout', help='of the new set and its manifest (default: fresh-holdout); the next one needs another, with holdout in it')
-    item.add_argument('--longest', type=int, default=24, help='longest reading taken, in kana (default: 24)')
-    item = command('sentences', _sentences, 'convert whole sentences; exact spelling, approved variants and proposed ones apart')
-    item.add_argument('file', type=Path, help='such as build/quality/sentences/development.json')
-    item.add_argument('--variants', type=Path, default=ROOT / 'Data/orthographic-variants.tsv')
-    item.add_argument('--output', type=Path, help='also write the result here as JSON')
-    item.add_argument('--show', type=int, default=20, metavar='N', help='print at most N misses (default: 20)')
-    item = command('sample', _sample, 'draw shown candidates not known yet, for a person to judge; for measuring only')
-    item.add_argument('measurement', help='a baseline name or a measurement file')
-    item.add_argument('--mode', choices=SEEN_BY_PEOPLE, default='conversion', help='default: conversion')
-    item.add_argument('--count', type=int, default=300, help='default: 300')
-    item.add_argument('--seed', type=int, default=1, help='default: 1')
-    item.add_argument('--output', type=Path, required=True, help='a new file, such as build/quality/evaluation-labels/v1.tsv')
-    item = command('estimate', _estimate, 'how many of the shown candidates are wrong, from a judged sample')
-    item.add_argument('measurement', help='a baseline name or a measurement file')
-    item.add_argument('--labels', type=Path, required=True, help='a file made by sample and filled in')
-    item.add_argument('--mode', choices=SEEN_BY_PEOPLE, default='conversion', help='default: conversion')
-    item = command('explain', _explain, 'say where the spelling wanted for one made-up reading is lost; keeps nothing')
-    item.add_argument('reading', help='text to convert')
-    item.add_argument('surface', help='the spelling that is wanted')
-    item = command('ab', _ab, 'compare CorpusIME v1 and v2 under the same dictionary, data, settings and inputs, and judge by Data/quality/v2-adoption.json')
-    item.add_argument('--fixed', action='store_true', help='the small comparison of every change: made-up dictionary and readings, no engine data')
-    item.add_argument('--program', type=Path, default=ROOT / 'Packages/CorpusIME/target/release/oreoreime-corpus', help='with --fixed: the search program')
-    item.add_argument('--rules', type=Path, default=ROOT / 'Data/quality/v2-adoption.json', help='default: Data/quality/v2-adoption.json')
-    item.add_argument('--engine', type=Path, default=ROOT / 'build/engine/EngineRuntime.json', help='a configuration of v1; default: build/engine/EngineRuntime.json')
-    item.add_argument('--sentences', type=Path, default=ROOT / 'build/quality/sentences', help='where development.json, regression.json and release-holdout.json are')
-    item.add_argument('--change', choices=('ranking', 'search'), help='what v2 changes: only the order of the candidates, or what is found too; without it nothing passes')
-    item.add_argument('--release', action='store_true', help='open the release holdout to decide on v2: it can be done once, and is written down in Data/quality/dataset-uses.json')
-    item.add_argument('--judged', type=Path, metavar='FOLDER', help='go on with that comparison: --labels is its invalid-sample.tsv, filled in, as a rule by a model')
-    item.add_argument('--labelled-by', metavar='WHO', help='with --judged: the model and version that made the labels')
-    item.add_argument('--audit', type=Path, metavar='FILE', help='with --judged: the audit-*.tsv it drew, filled in by a person who has not seen the labels')
-    item.add_argument('--diagnose', type=int, default=200, metavar='N', help='diagnose the first N development sentences with both (default: 200; 0 for none)')
-    item.add_argument('--labels', type=Path, help='a judged sample: with --judged the one of that comparison, otherwise to estimate invalid@8 on benchmark-v1')
-    item.add_argument('--jobs', type=int, default=1, help='probes at once for benchmark-v1 (default: 1)')
-    item.add_argument('--no-engine-benchmark', action='store_true', help='leave out EngineContractTests --benchmark; latency then does not pass')
-    item.add_argument('--no-contracts', action='store_true', help='leave out the contract tests; they then do not pass')
-    item.add_argument('--output', type=Path, help='a new folder under build/ (default: build/quality/ab/TIME); with --fixed a JSON file')
-    item = command('diagnose', _diagnose, 'say stage by stage where, and why, the spelling wanted for made-up readings is lost; keeps nothing')
-    item.add_argument('reading', nargs='?', help='text to convert')
-    item.add_argument('--expect', help='the spelling that is wanted for the reading')
-    item.add_argument('--set', type=Path, metavar='FILE', help='[reading, spelling] pairs instead, such as build/quality/sentences/development.json')
-    item.add_argument('--limit', type=int, help='with --set: only the first N')
-    item.add_argument('--budget', type=int, default=20000, metavar='MS', help='time for the search of each reading (default and most: 20000)')
-    item.add_argument('--no-app', action='store_true', help='leave out what the app shows, which needs the probe')
-    item.add_argument('--engine', type=Path, default=ROOT / 'build/engine/EngineRuntime.json', help='default: build/engine/EngineRuntime.json')
-    item.add_argument('--variants', type=Path, default=ROOT / 'Data/orthographic-variants.tsv')
-    item.add_argument('--output', type=Path, help='also write the result here as JSON: a new file under build/')
     return top
 
 

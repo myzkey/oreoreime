@@ -2,28 +2,25 @@
 //! docs/quality-probe.md.
 use crate::{
     candidate::{self, checked, choice, number, MODES, STAGES},
+    child::{Lines, Silence},
     error::{unusable, Error, Result},
     value::{float, Value},
 };
 use std::{
     collections::HashSet,
     ffi::OsString,
-    io::{BufRead, BufReader, Read, Write},
     path::Path,
-    process::{Child, ChildStdin, Command, Stdio},
+    process::Command,
     sync::{
         atomic::{AtomicBool, Ordering},
-        mpsc::{channel, Receiver, RecvTimeoutError},
         Arc,
     },
-    thread,
     time::{Duration, Instant},
 };
 
 const PROTOCOL: i64 = 1;
-const BINARY: &str = ".build/release/QualityProbe";
+pub const BINARY: &str = ".build/release/QualityProbe";
 pub const ENGINE: &str = "build/engine/EngineRuntime.json";
-const MAX_LINE: u64 = 16 << 20;
 
 /// What is typed: a reading, or the keys one by one.
 pub enum Typed<'a> {
@@ -60,9 +57,7 @@ impl Default for Setting<'_> {
 /// One process for any number of inputs. After a failure it is gone: make a new one,
 /// so that no late answer is taken for another input's.
 pub struct Probe {
-    process: Child,
-    input: Option<ChildStdin>,
-    lines: Receiver<Vec<u8>>,
+    lines: Lines,
     timeout: f64,
     stop: Arc<AtomicBool>,
     pub greeting: Value,
@@ -103,33 +98,13 @@ impl Probe {
         timeout: f64,
         stop: Arc<AtomicBool>,
     ) -> Result<Self> {
-        let mut process = Command::new(&words[0])
+        let mut command = Command::new(&words[0]);
+        command
             .args(&words[1..])
-            .env("OREOREIME_ENGINE_CONFIG", engine)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(|e| Error::Unusable(format!("the probe did not start: {e}")))?;
-        let (send, lines) = channel();
-        if let Some(output) = process.stdout.take() {
-            thread::spawn(move || {
-                let mut output = BufReader::new(output);
-                loop {
-                    let mut line = Vec::new();
-                    let read = output.by_ref().take(MAX_LINE).read_until(b'\n', &mut line);
-                    let whole = read.is_ok() && line.ends_with(b"\n");
-                    // The end of the lines is noticed by whoever waits for one.
-                    if !whole || send.send(line).is_err() {
-                        break;
-                    }
-                }
-            });
-        }
+            .env("OREOREIME_ENGINE_CONFIG", engine);
         let mut probe = Self {
-            input: process.stdin.take(),
-            process,
-            lines,
+            lines: Lines::start(&mut command)
+                .map_err(|e| Error::Unusable(format!("the probe did not start: {e}")))?,
             timeout,
             stop,
             greeting: Value::Null,
@@ -152,16 +127,13 @@ impl Probe {
                 return unusable("stopped");
             }
             let left = until.saturating_duration_since(Instant::now());
-            match self
-                .lines
-                .recv_timeout(left.min(Duration::from_millis(200)))
-            {
+            match self.lines.next(left.min(Duration::from_millis(200))) {
                 Ok(line) => break line,
-                Err(RecvTimeoutError::Disconnected) => return unusable("the probe ended"),
-                Err(RecvTimeoutError::Timeout) if left.is_zero() => {
+                Err(Silence::Ended) => return unusable("the probe ended"),
+                Err(Silence::Late) if left.is_zero() => {
                     return unusable(format!("no answer within {} seconds", self.timeout));
                 }
-                Err(RecvTimeoutError::Timeout) => {}
+                Err(Silence::Late) => {}
             }
         };
         let Ok(value) = Value::parse(&line) else {
@@ -174,12 +146,7 @@ impl Probe {
     }
 
     fn answer(&mut self, id: &str, request: &Value) -> Result<Value> {
-        let line = request.line() + "\n";
-        let sent = self
-            .input
-            .as_mut()
-            .is_some_and(|input| input.write_all(line.as_bytes()).is_ok() && input.flush().is_ok());
-        if !sent {
+        if !self.lines.send(request) {
             return unusable("the probe ended");
         }
         let answer = self.next()?;
@@ -191,30 +158,6 @@ impl Probe {
             other => other,
         })?;
         Ok(answer)
-    }
-
-    /// Ends with its input; made to end when it does not.
-    pub fn close(&mut self) {
-        extern "C" {
-            fn kill(process: i32, signal: i32) -> i32;
-        }
-        self.input = None;
-        for attempt in 0..3 {
-            match attempt {
-                0 => {}
-                // SAFETY: a signal to a child that has not been waited for yet, so the
-                // number cannot belong to another process.
-                1 => _ = unsafe { kill(self.process.id() as i32, 15) },
-                _ => _ = self.process.kill(),
-            }
-            let until = Instant::now() + Duration::from_secs(2);
-            while Instant::now() < until {
-                if !matches!(self.process.try_wait(), Ok(None)) {
-                    return;
-                }
-                thread::sleep(Duration::from_millis(5));
-            }
-        }
     }
 }
 
@@ -236,15 +179,9 @@ impl Answers for Probe {
         request.set(name, checked(text, name)?);
         let answer = self.answer(id, &request);
         if answer.is_err() {
-            self.close();
+            self.lines.close();
         }
         answer
-    }
-}
-
-impl Drop for Probe {
-    fn drop(&mut self) {
-        self.close();
     }
 }
 
@@ -306,8 +243,8 @@ mod tests {
         let second = probe.ask("2", typed, &["conversion"], 9).unwrap();
         assert_eq!(second["asked"]["keys"].as_str(), Some("soshiki"));
         assert!(second["asked"].get("reading").is_none());
-        probe.close();
-        assert!(probe.process.wait().unwrap().success());
+        probe.lines.close();
+        assert!(probe.lines.process.wait().unwrap().success());
     }
 
     #[test]
@@ -334,7 +271,7 @@ mod tests {
                 matches!(failed, Err(Error::Unusable(_))),
                 "{body}: {failed:?}"
             );
-            assert!(probe.process.try_wait().unwrap().is_some());
+            assert!(probe.lines.process.try_wait().unwrap().is_some());
             assert!(ask(&mut probe, "1").is_err());
         }
     }
@@ -345,7 +282,7 @@ mod tests {
         let started = Instant::now();
         let failed = ask(&mut probe, "1").unwrap_err().to_string();
         assert_eq!(failed, "no answer within 1 seconds");
-        assert!(probe.process.try_wait().unwrap().is_some());
+        assert!(probe.lines.process.try_wait().unwrap().is_some());
         assert!(started.elapsed() < Duration::from_secs(9));
     }
 

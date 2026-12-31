@@ -45,14 +45,14 @@ def _closed(path: Path) -> str | None:
     return role if role in CLOSED else None
 
 
-def readable(path: Path, *, only_compared: bool = False) -> Path:
-    """Every command names its files here. A held-out set is refused: `ab` alone opens
-    one, and notes it. `only_compared`: to keep its sentences out of a new set."""
+def readable(path: Path) -> Path:
+    """Every command names its files here. A held-out set is refused:
+    `ime-quality-rs ab` alone opens one, and notes it."""
     resolved = _checked(path)
     if not resolved.is_file():
         raise RefusedData(f'{resolved}: no such file')
-    if not only_compared and (role := _closed(resolved)):
-        raise RefusedData(f'{resolved.name}: held out ({role}) by {LEDGER.name}; only "ime-quality ab" may open a release holdout, once')
+    if role := _closed(resolved):
+        raise RefusedData(f'{resolved.name}: held out ({role}) by {LEDGER.name}; only "ime-quality-rs ab" may open a release holdout, once')
     return resolved
 
 

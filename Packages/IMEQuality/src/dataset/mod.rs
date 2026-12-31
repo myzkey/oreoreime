@@ -3,7 +3,7 @@ mod build;
 mod check;
 mod derive;
 mod item;
-mod ledger;
+pub mod ledger;
 mod overlap;
 mod plan;
 mod reading;

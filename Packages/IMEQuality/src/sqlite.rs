@@ -67,9 +67,7 @@ const DONE: c_int = 101;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Access {
     Read,
-    #[allow(dead_code)] // Written by `ab`, the next part of #141.
     Write,
-    #[allow(dead_code)]
     Create,
 }
 

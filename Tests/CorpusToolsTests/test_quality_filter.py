@@ -158,6 +158,10 @@ class FilterTests(unittest.TestCase):
         with self.assertRaisesRegex(RefusedData, 'in the meantime'):
             build_filter.write(change, self.table, self.swift)
 
+    def test_what_was_judged_for_measuring_makes_no_exclusion(self):
+        for name in ('build_filter', 'export', 'importers', 'review'):
+            self.assertNotIn('evaluation-labels', (ROOT / f'Tools/IMEQuality/ime_quality/{name}.py').read_text(), name)
+
     def test_the_repository_is_in_order(self):
         rows = TOOLS.parse(TOOLS.SOURCE.read_text())
         self.assertEqual(TOOLS.OUTPUT.read_text(), TOOLS.render(rows))

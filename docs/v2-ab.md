@@ -7,19 +7,25 @@ v2を既定にしてよいかは、v1と同じ条件で並べて測り、事前�
 
 ## 同じ条件
 
-v1とv2の違いは、エンジンのプロファイルの`"engine"`だけです。`ime-quality ab`は、設定済みのv1の構成（`build/engine/EngineRuntime.json`）を写して、`"engine"`だけを変えた2つの構成を作ります。
+v1とv2の違いは、エンジンのプロファイルの`"engine"`だけです。`ime-quality-rs ab`は、設定済みのv1の構成（`build/engine/EngineRuntime.json`）を写して、`"engine"`だけを変えた2つの構成を作ります。
 
 - 探索プログラム、モデル、辞書、プロファイル（`"engine"`以外）のハッシュが2つで同じことを確かめます。違えば測りません。
 - 入力は、生成したbenchmark-v1、Tatoebaの開発用の文（CC-BY。モデルが見ていない文）、#136で作る評価データだけです。利用者の入力、学習履歴、ほかのIMEの出力は使いません。
 - 学習データを使わない構成（個人化なし）で測ります。
 - 結果には、エンジン・データのハッシュ、設定、環境（機種、コア数）をまとめた`manifest.json`を付けます。手元のパスは書きません。
 
+### 変換の本体はどちらか一方
+
+変換の本体（ワーカー）は、Pythonのものと、Rustのもの（`cargo xtask configure-engine --engine rust`、[#152](https://github.com/myzkey/oreoreime/pull/152)）があります。`ab`は、設定されているほうでv1とv2の両方を動かします。片方ずつ別の本体で動かすことはできません。どちらで測ったかは、`manifest.json`の`worker`と報告の2行目に出ます。本体、モデル、辞書、語の表（`lexicon.bin`）、プロファイルのハッシュも記録します。
+
+Rustの本体は、モデルを開けないと、エラーにせず辞書だけで答えます。そのまま測ると、違うものを比べてしまいます。そこで、始める前と、一度しか使えない組を開く直前に、モデルが動いていることを確かめ、動いていなければ止まります。
+
 ## 2つの比較
 
 | 何を | いつ | 時間 | 何で |
 | --- | --- | --- | --- |
-| 固定の小さな比較 | 変更のたび（CI、`Scripts/test.sh`） | 数秒 | `ime-quality ab --fixed` |
-| 大きな比較 | 手動、v2を変えたとき | 30分ほど | `ime-quality ab` |
+| 固定の小さな比較 | 変更のたび（CI、`Scripts/test.sh`） | 数秒 | `ime-quality-rs ab --fixed` |
+| 大きな比較 | 手動、v2を変えたとき | 30分ほど | `ime-quality-rs ab` |
 
 ### 固定の小さな比較（CI）
 
@@ -37,27 +43,38 @@ v1とv2の違いは、エンジンのプロファイルの`"engine"`だけです
 ```sh
 cargo xtask configure-engine                  # v1の構成。"engine"を書かない
 swift build -c release --product QualityProbe
-Tools/IMEQuality/ime-quality ab --change ranking      # 並べ替えだけを変えたとき。探索も変えたらsearch
+cargo build --release --locked --manifest-path Packages/IMEQuality/Cargo.toml
+Packages/IMEQuality/target/release/ime-quality-rs ab --change ranking      # 並べ替えだけを変えたとき。探索も変えたらsearch
 # 採用を決めるとき。確認用の文（release-holdout.json）を開く。一度しかできない
-Tools/IMEQuality/ime-quality ab --change ranking --sentences build/quality/datasets --release
+Packages/IMEQuality/target/release/ime-quality-rs ab --change ranking --sentences build/quality/datasets --release
 # 1. モデルが invalid-sample.tsv にラベルを付ける。2. そのラベルから、人が確かめる標本を選ぶ
-Tools/IMEQuality/ime-quality ab --judged build/quality/ab/日時 --labels ラベル.tsv --labelled-by モデル名と版
+Packages/IMEQuality/target/release/ime-quality-rs ab --judged build/quality/ab/日時 --labels ラベル.tsv --labelled-by モデル名と版
 # 3. 人が audit-….tsv を判定したあと、合否を出す
-Tools/IMEQuality/ime-quality ab --judged build/quality/ab/日時 --labels ラベル.tsv --labelled-by モデル名と版 --audit 判定した監査.tsv
+Packages/IMEQuality/target/release/ime-quality-rs ab --judged build/quality/ab/日時 --labels ラベル.tsv --labelled-by モデル名と版 --audit 判定した監査.tsv
 ```
 
-`build/quality/ab/日時/`に、`report.txt`、`report.json`、`manifest.json`、両方の測定（`benchmark-v1.json.gz`、`benchmark-v2.json.gz`）が残ります。測るもの:
+`build/quality/ab/日時/`（日時は世界標準時）に、`report.txt`、`report.json`、`manifest.json`、両方の測定（`benchmark-v1.json.gz`、`benchmark-v2.json.gz`）が残ります。測るもの:
 
 - benchmark-v1をアプリに通したもの: Top1、Recall@8/@100、Invalid@1/@8（判定済みの候補）、empty、short、カテゴリ別、自動・手動別、p50/p95/max
 - 文の組（開発用、固定の回帰例、Release Holdout）: v1とv2の両方が正解、v1だけ正解、v2だけ正解、両方不正解の4つの件数と、差の区間
 - 入力中の一覧に正解があるか、1ページ目が8件そろうか、v1とv2で候補の中身が違う読みの数
-- 開発用の文の先頭200件の診断（`ime-quality diagnose`と同じ）: 正解がどの段階で消えたか
+- 開発用の文の先頭200件の診断（`ime-quality-rs diagnose`と同じ）: 正解がどの段階で消えたか
 - EngineContractTestsのベンチマークを両方で測り、`Tests/Fixtures/performance-budgets.json`の`reference`と比べたもの
 - 契約テスト: `test_engine_choice.py`、`cargo test v2`、`Scripts/test-security.sh`（保護入力・プライベート入力を含む）、v2での固定の変換例（`conversion-corpus.json`、`symbol-corpus.json`）
 
 **開発用以外の文とbenchmark-v1のholdoutは、件数を数えるだけです。** 変わった読みも、外れた読みも報告に書き出しません。例外は、候補を判定するための`invalid-sample.tsv`、`audit-….tsv`、`release-pages.json`で、`build/`の中にだけ残ります。候補を見ないと判定できないからです。使った組は、次からは開発用にします。
 
 Release Holdoutと回帰例は、採用条件のファイルにSHA-256が書かれた組だけを開きます。どちらも2026-12-31に登録しました（[評価用の文の組](quality-datasets.md)）。Release Holdoutは一度しか使えないので、`--release`を付けたときだけ開きます。前に使った確認用の文は、フォルダに残っていても読みません。
+
+### ほかの出どころの文（external）
+
+`--external`を付けると、同じフォルダの`external-holdout.json`も測ります。ほかの文章でも同じような結果になるかを見るためのもので、**参考の数字です。合否には使いません。** 合否を出し終えてから測るので、条件に影響しません。
+
+```sh
+Packages/IMEQuality/target/release/ime-quality-rs ab --change ranking --sentences build/quality/datasets --release --external
+```
+
+開いたことは、Release Holdoutと同じく`dataset-uses.json`に残ります。記録にない組、一度使った組は開きません。出すのは件数だけで、文は出しません。`--release`とは別の指定です。付けなければ開きません。
 
 ## 採用条件
 
@@ -129,7 +146,7 @@ Invalid Hit Rateには「減った」ことまでは求めません。今は多�
 
 ### 計算のしかた
 
-コードは`Tools/IMEQuality/ime_quality/stats.py`（計算）と`conditions.py`（判定）です。Pythonの標準ライブラリだけを使います。
+コードは`Packages/IMEQuality/src/`の`stats.rs`（計算）と`ab/`（判定は`conditions.rs`と`purpose.rs`）です。Pythonで書いていたときと、区間も、bootstrapで選び直す家族も、判定する候補の抜き出しも同じです。乱数はPythonの`random`と同じ列を作ります。条件のファイルの説明にある`ab.py`は、この`ab/`のことです。条件のファイルは変えないと決めているので、名前はそのままにしています。
 
 - **差の区間（95%）**: Tangoのスコア区間（Tango 1998, *Statistics in Medicine* 17: 891–908）。食い違う組が少なくても使え、1つもないときも幅が0になりません。Fagerlandほか（2014, 同 33: 2850–2875）がほかの方法と比べています。
 - **家族ごとのbootstrap**: 同じ語の家族、テンプレート、会話の文は、一緒に当たったり外れたりします。そこで、文ではなく家族を単位に1,999回選び直します（seed 135。同じデータなら同じ結果）。家族が50に満たなければ判定しません。
@@ -223,7 +240,7 @@ Invalid Hit Rateには「減った」ことまでは求めません。今は多�
 - アプリに入るのは`build/engine/profile.json`の写しです。変えたら`Scripts/build.sh`とインストールをやり直します。
 - 要求ごとにv1へ戻る経路もあります。v2が答えられないとき（約束違反、時間切れ、段階の失敗）は、v1が答えます（[v2の構成](corpus-ime-v2.md)の5）。
 
-v2を既定にしたあとで問題が出たときは、まず`"engine": "v1"`に戻して出荷し、その後で`ime-quality ab`で原因を調べます。
+v2を既定にしたあとで問題が出たときは、まず`"engine": "v1"`に戻して出荷し、その後で`ime-quality-rs ab`で原因を調べます。
 
 ## 記録
 

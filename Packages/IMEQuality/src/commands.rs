@@ -1,18 +1,24 @@
 //! The commands that the Python `ime-quality` had before, with the same options,
 //! output and exit codes.
 use crate::{
+    ab,
     arguments::{Arguments, Known},
+    diagnose,
     error::{refused, unusable, Error, Result},
     evaluate::{self, Judge},
+    explain,
     gate::Gate,
     importers, object, paths,
-    probe::{Answers, Probe, Setting, Typed},
+    probe::{Answers, Probe, Setting, Typed, ENGINE},
     report,
+    runtime::Runtime,
+    sample,
+    sentences::{self, Fresh, Reader},
     store::{fault, Store},
-    validate,
+    today, validate,
     value::Value,
 };
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub const HELP: &str = "\
 usage: ime-quality-rs [--database FILE] [--config FILE] [--json] COMMAND ...
@@ -31,6 +37,34 @@ compare MEASUREMENT --baseline B [--show N]
                                         say what became better or worse since a baseline
 report MEASUREMENT --output FILE [--baseline B] [--format html|json]
                                         write a measurement, and what changed, as a file
+sample MEASUREMENT --output FILE [--mode M] [--count N] [--seed N]
+                                        draw shown candidates not known yet, for a person to judge; for
+                                        measuring only
+estimate MEASUREMENT --labels FILE [--mode M]
+                                        how many of the shown candidates are wrong, from a judged sample
+sentences FILE [--variants FILE] [--output FILE] [--show N]
+                                        convert whole sentences; exact spelling, approved variants and
+                                        proposed ones apart
+sentence-sets [--archive FILE] [--output FOLDER]
+                                        cut the Tatoeba sentences the models never saw into a development
+                                        and a hold-out set
+fresh-sentences --used FILE... [--archive FILE] [--output FOLDER] [--count N] [--seed N] [--name NAME]
+                [--longest N]           make a new hold-out set from left-out sentences no set has used
+explain READING SURFACE                 say where the spelling wanted for one made-up reading is lost
+diagnose (READING --expect SPELLING | --set FILE [--limit N]) [--budget MS] [--no-app] [--engine FILE]
+         [--variants FILE] [--output FILE]
+                                        say stage by stage where, and why, it is lost; keeps nothing
+ab [--change C] [--release] [--external] [--sentences FOLDER] [--engine FILE] [--rules FILE] [--diagnose N]
+   [--labels FILE] [--jobs N] [--no-engine-benchmark] [--no-contracts] [--output FOLDER]
+                                        compare CorpusIME v1 and v2 under the same dictionary, data, settings
+                                        and inputs, and judge by Data/quality/v2-adoption.json
+ab --fixed [--program FILE] [--rules FILE] [--output FILE]
+                                        the small comparison of every change: made-up dictionary and
+                                        readings, no engine data
+ab --judged FOLDER --labels FILE --labelled-by WHO [--audit FILE]
+                                        go on with that comparison: the labels are its invalid-sample.tsv
+                                        filled in, the audit the audit-*.tsv it drew, filled in by a person
+                                        who has not seen the labels
 
   --repository      check the files of this repository; needs no database
   --show N          print at most N problems (default: 50), or N of each kind of difference (default: 10)
@@ -39,12 +73,23 @@ report MEASUREMENT --output FILE [--baseline B] [--format html|json]
   --baseline B      its name, or a file made by evaluate
   --output FILE     a new file (evaluate: build/quality/measurement-….json.gz)
   --database FILE   working database (default: build/quality/quality.sqlite3)
+  --mode M          suggestion, conversion or handover (default: conversion)
+  --engine FILE     an engine configuration (default: build/engine/EngineRuntime.json); for ab one of v1
+  --sentences FOLDER
+                    where development.json, regression.json and the holdouts are (default: build/quality/sentences)
+  --change C        what v2 changes: ranking, only the order of the candidates, or search, what is found
+                    too; without it nothing passes
+  --release         open the release holdout to decide on v2: it can be done once, and is written down in
+                    Data/quality/dataset-uses.json
+  --external        measure the external holdout too, for information: it decides nothing, and is written
+                    down as well
   --config FILE     JSON file with settings (database); options win over it
   --json            print the result as JSON
 
 exit codes:
   0  done
-  1  validate found errors, inputs failed in evaluate, or compare or gate found something worse
+  1  validate found errors, inputs failed in evaluate, compare or gate found something
+     worse, or ab does not pass
   2  wrong use of the command
   3  data was refused; nothing was changed
   4  a path that is not read or written
@@ -70,37 +115,94 @@ fn known(command: &str) -> Option<Known> {
         "validate" => Known {
             flags: &["repository"],
             values: &["show"],
-            places: 0,
+            ..Known::NONE
         },
         "gate" => Known {
             flags: &["record"],
             values: &["output", "run", "dataset"],
-            places: 0,
+            ..Known::NONE
         },
         "probe" => Known {
-            flags: &[],
             values: &["reading", "keys"],
-            places: 0,
+            ..Known::NONE
         },
         "evaluate" => Known {
-            flags: &[],
             values: &["dataset", "run", "output"],
-            places: 0,
+            ..Known::NONE
         },
         "baseline" => Known {
-            flags: &[],
-            values: &[],
             places: 2,
+            ..Known::NONE
         },
         "compare" => Known {
-            flags: &[],
             values: &["baseline", "show"],
             places: 1,
+            ..Known::NONE
         },
         "report" => Known {
-            flags: &[],
             values: &["baseline", "format", "output"],
             places: 1,
+            ..Known::NONE
+        },
+        "sample" => Known {
+            values: &["mode", "count", "seed", "output"],
+            places: 1,
+            ..Known::NONE
+        },
+        "estimate" => Known {
+            values: &["mode", "labels"],
+            places: 1,
+            ..Known::NONE
+        },
+        "sentences" => Known {
+            values: &["variants", "output", "show"],
+            places: 1,
+            ..Known::NONE
+        },
+        "sentence-sets" => Known {
+            values: &["archive", "output"],
+            ..Known::NONE
+        },
+        "fresh-sentences" => Known {
+            values: &["archive", "output", "count", "seed", "name", "longest"],
+            lists: &["used"],
+            ..Known::NONE
+        },
+        "explain" => Known {
+            places: 2,
+            ..Known::NONE
+        },
+        "diagnose" => Known {
+            flags: &["no-app"],
+            values: &[
+                "expect", "set", "limit", "budget", "engine", "variants", "output",
+            ],
+            places: 1,
+            ..Known::NONE
+        },
+        "ab" => Known {
+            flags: &[
+                "fixed",
+                "release",
+                "external",
+                "no-engine-benchmark",
+                "no-contracts",
+            ],
+            values: &[
+                "program",
+                "rules",
+                "engine",
+                "sentences",
+                "change",
+                "judged",
+                "labelled-by",
+                "audit",
+                "diagnose",
+                "labels",
+                "jobs",
+                "output",
+            ],
+            ..Known::NONE
         },
         _ => return None,
     })
@@ -131,15 +233,7 @@ pub fn run(words: &[String]) -> Result<bool> {
         root: paths::root()?,
         given,
     };
-    let done = match command.as_str() {
-        "validate" => call.validate(),
-        "gate" => call.gate(),
-        "probe" => call.probe(),
-        "evaluate" => call.evaluate(),
-        "baseline" => call.baseline(),
-        "compare" => call.compare(),
-        _ => call.report(),
-    }?;
+    let done = call.run(&command)?;
     println!(
         "{}",
         if json {
@@ -152,6 +246,26 @@ pub fn run(words: &[String]) -> Result<bool> {
 }
 
 impl Call {
+    fn run(&self, command: &str) -> Result<Done> {
+        match command {
+            "validate" => self.validate(),
+            "gate" => self.gate(),
+            "probe" => self.probe(),
+            "evaluate" => self.evaluate(),
+            "baseline" => self.baseline(),
+            "compare" => self.compare(),
+            "sample" => self.sample(),
+            "estimate" => self.estimate(),
+            "sentences" => self.sentences(),
+            "sentence-sets" => self.sentence_sets(),
+            "fresh-sentences" => self.fresh_sentences(),
+            "explain" => self.explain(),
+            "diagnose" => self.diagnose(),
+            "ab" => self.ab(),
+            _ => self.report(),
+        }
+    }
+
     fn database(&self) -> Result<PathBuf> {
         let mut set = None;
         if let Some(path) = self.given.path("config") {
@@ -405,6 +519,295 @@ impl Call {
     }
 }
 
+const SENTENCES: &str = "build/quality/sentences";
+const ARCHIVE: &str = "build/data/raw/tatoeba-jpn-20261230.tsv.bz2";
+const PROGRAM: &str = "Packages/CorpusIME/target/release/oreoreime-corpus";
+
+/// For whoever waits; what was found goes to the standard output.
+fn say(message: &str) {
+    eprintln!("{message}");
+}
+
+impl Call {
+    /// The path that was given, or this one of the repository.
+    fn path(&self, name: &str, otherwise: &str) -> PathBuf {
+        let given = self.given.path(name);
+        given.unwrap_or_else(|| self.root.join(otherwise))
+    }
+
+    fn readable(&self, path: &Path) -> Result<PathBuf> {
+        paths::readable(&self.root, path)
+    }
+
+    fn mode(&self) -> Result<&str> {
+        let mode = self.given.get("mode").unwrap_or("conversion");
+        if evaluate::SEEN_BY_PEOPLE.contains(&mode) {
+            return Ok(mode);
+        }
+        let all = evaluate::SEEN_BY_PEOPLE.join(", ");
+        Err(Error::Usage(format!("--mode: one of {all}")))
+    }
+
+    fn sample(&self) -> Result<Done> {
+        let mode = self.mode()?;
+        let count = self.given.number("count", 300)?;
+        let seed = self.given.number("seed", 1)?;
+        let output = PathBuf::from(self.given.need("output")?);
+        let value = self.measurement(self.given.place(0, "MEASUREMENT")?)?;
+        let rows = sample::draw(&value, mode, count, seed)?;
+        let place = paths::new(&self.root, &output)?;
+        paths::put(&place, sample::text(&rows).as_bytes())?;
+        let (count, place) = (rows.len(), place.display().to_string());
+        Ok(Done {
+            message: format!(
+                "{count} candidates to judge in {place}: fill in label as valid, invalid or unsure"
+            ),
+            result: object! {"candidates": count, "file": place},
+            good: true,
+        })
+    }
+
+    fn estimate(&self) -> Result<Done> {
+        let mode = self.mode()?;
+        let labels = self.given.need("labels")?;
+        let value = self.measurement(self.given.place(0, "MEASUREMENT")?)?;
+        let bytes = paths::limited(&self.root, labels.as_ref(), paths::MAX_FILE)?;
+        let result = sample::estimate(&value, mode, &sample::read(bytes, labels)?)?;
+        Ok(Done {
+            message: sample::describe(&result),
+            result,
+            good: true,
+        })
+    }
+
+    fn sentences(&self) -> Result<Done> {
+        let show = self.given.number("show", 20)?;
+        let set = self.readable(self.given.place(0, "FILE")?.as_ref())?;
+        let rows = self.path("variants", sentences::VARIANTS);
+        let rows = sentences::variants(&self.root, &rows)?;
+        let mut probe = Probe::start(&self.root, Setting::default())?;
+        let result = sentences::measure(&set, &rows, &mut probe)?;
+        if let Some(output) = self.given.path("output") {
+            let place = paths::writable(&self.root, &output)?;
+            paths::put(&place, (result.pretty(1) + "\n").as_bytes())?;
+        }
+        Ok(Done {
+            message: sentences::describe(&result, show),
+            result,
+            good: true,
+        })
+    }
+
+    fn sentence_sets(&self) -> Result<Done> {
+        let archive = self.readable(&self.path("archive", ARCHIVE))?;
+        let output = self.path("output", SENTENCES);
+        for name in ["development.json", "holdout.json"] {
+            paths::writable(&self.root, &output.join(name))?;
+        }
+        let mut reader = Reader::open(&self.root)?;
+        let mut read = |text: &str| reader.read(text);
+        let result = sentences::make_sets(&archive, &output, &mut read)?;
+        let count = |(name, count): &(String, Value)| format!("{name}: {} sentences", count.line());
+        let counts: Vec<String> = result.pairs().map(count).collect();
+        Ok(Done {
+            message: format!("{} in {}", counts.join(", "), output.display()),
+            result,
+            good: true,
+        })
+    }
+
+    fn fresh_sentences(&self) -> Result<Done> {
+        self.given.need("used")?;
+        let wish = Fresh {
+            used: Vec::new(),
+            count: self.given.number("count", 3000)?,
+            seed: self.given.number("seed", 2027)?,
+            name: self.given.get("name").unwrap_or("fresh-holdout"),
+            longest: self.given.number("longest", 24)?,
+        };
+        let archive = self.readable(&self.path("archive", ARCHIVE))?;
+        // Only to keep what they have out of the new set.
+        let used = self.given.all("used").into_iter();
+        let used: Result<_> = used.map(|path| paths::compared(path.as_ref())).collect();
+        let wish = Fresh {
+            used: used?,
+            ..wish
+        };
+        let mut output = self.path("output", SENTENCES);
+        for ending in ["manifest.json", "json"] {
+            let place = output.join(format!("{}.{ending}", wish.name));
+            let place = paths::new(&self.root, &place)?;
+            output = place.parent().map_or(output, Path::to_path_buf);
+        }
+        let mut reader = Reader::open(&self.root)?;
+        let mut read = |text: &str| reader.read(text);
+        let result = sentences::make_fresh_set(&archive, &output, &mut read, &wish)?;
+        Ok(Done {
+            message: format!(
+                "{} sentences ({} short) in {}, sha256 {}",
+                result["sentences"].line(),
+                result["short"].line(),
+                text(&result["file"]),
+                text(&result["sha256"])
+            ),
+            result,
+            good: true,
+        })
+    }
+
+    fn explain(&self) -> Result<Done> {
+        let reading = self.given.place(0, "READING")?;
+        let surface = self.given.place(1, "SURFACE")?;
+        let engine = self.root.join(ENGINE);
+        let search = |request: &Value| explain::search(&Runtime::read(&engine)?, request, 60.0);
+        let probe = || {
+            let probe = Probe::start(&self.root, Setting::default())?;
+            Ok(Box::new(probe) as Box<dyn Answers>)
+        };
+        let result = explain::explain(reading, surface, search, probe)?;
+        Ok(Done {
+            message: explain::describe(&result),
+            result,
+            good: true,
+        })
+    }
+
+    fn diagnose(&self) -> Result<Done> {
+        let (reading, set) = (self.given.place(0, "READING").ok(), self.given.path("set"));
+        let budget = self.given.number("budget", diagnose::BUDGET)?;
+        let limit = self.given.number("limit", usize::MAX)?;
+        let output = self.given.path("output");
+        let output = output
+            .map(|path| paths::new(&self.root, &path))
+            .transpose()?;
+        let mut items = match (reading, &set) {
+            (Some(reading), None) => {
+                let Some(expect) = self.given.get("expect").filter(|text| !text.is_empty()) else {
+                    return refused("give the spelling that is wanted with --expect");
+                };
+                vec![(reading.to_owned(), expect.to_owned())]
+            }
+            (None, Some(set)) => sentences::read_items(&self.readable(set)?)?
+                .into_iter()
+                .map(|item| (item.reading, item.surface))
+                .collect(),
+            _ => return refused("give a reading with --expect, or --set, but not both"),
+        };
+        let rows = self.path("variants", sentences::VARIANTS);
+        let rows = sentences::variants(&self.root, &rows)?;
+        let engine = self.readable(&self.path("engine", ENGINE))?;
+        let app = !self.given.flag("no-app");
+        let mut session = diagnose::Session::start(&self.root, &engine, app)?;
+        let (result, mut message) = if let Some(set) = set {
+            items.truncate(limit);
+            let progress = |done: usize, total: usize| {
+                if done.is_multiple_of(50) {
+                    say(&format!("{done}/{total}"));
+                }
+            };
+            let mut found = diagnose::batch(&mut session, &items, budget, &rows, progress)?;
+            let name = set.file_name().unwrap_or_default().to_string_lossy();
+            found.set("set", name.into_owned());
+            let message = diagnose::describe_batch(&found, 3);
+            (found, message)
+        } else {
+            let (reading, expect) = &items[0];
+            let found = diagnose::diagnose(&mut session, reading, expect, 0, budget, &rows)?;
+            let message = diagnose::describe(&found);
+            (found, message)
+        };
+        if let Some(place) = output {
+            paths::put(&place, result.pretty(1).as_bytes())?;
+            message += &format!("\nwritten to {}", place.display());
+        }
+        Ok(Done {
+            result,
+            message,
+            good: true,
+        })
+    }
+
+    fn ab(&self) -> Result<Done> {
+        let (root, given) = (&self.root, &self.given);
+        let change = given.get("change");
+        if change.is_some_and(|change| !["ranking", "search"].contains(&change)) {
+            return Err(Error::Usage("--change: ranking or search".into()));
+        }
+        let (diagnosed, jobs) = (given.number("diagnose", 200)?, given.number("jobs", 1)?);
+        // What opens a holdout is never passed over in silence.
+        let small = given.flag("fixed") || given.get("judged").is_some();
+        if small && (given.flag("release") || given.flag("external")) {
+            let why = "--release and --external go with the large comparison only";
+            return Err(Error::Usage(why.into()));
+        }
+        let rules_file = self.readable(&self.path("rules", ab::ADOPTION))?;
+        let rules = ab::adoption(root, &rules_file)?;
+        let good = |result: &Value| result["passed"].as_bool() == Some(true);
+        if given.flag("fixed") {
+            let program = self.readable(&self.path("program", PROGRAM))?;
+            let result = ab::fixed(root, &program, &rules)?;
+            if let Some(output) = given.path("output") {
+                let place = paths::writable(root, &output)?;
+                paths::put(&place, (result.pretty(1) + "\n").as_bytes())?;
+            }
+            return Ok(Done {
+                message: ab::describe_fixed(&result),
+                good: good(&result),
+                result,
+            });
+        }
+        let labels = given.path("labels");
+        let labels = labels.map(|path| self.readable(&path)).transpose()?;
+        if let Some(folder) = given.path("judged") {
+            let (Some(labels), Some(by)) = (labels, given.get("labelled-by")) else {
+                return refused("--judged needs --labels, the invalid-sample.tsv of that comparison filled in, and --labelled-by");
+            };
+            let audit = given.path("audit");
+            let audit = audit.map(|path| self.readable(&path)).transpose()?;
+            let result = ab::judged(root, &folder, &labels, by, audit.as_deref())?;
+            return Ok(Done {
+                message: ab::describe(&result),
+                good: good(&result),
+                result,
+            });
+        }
+        let digits: String = today::now()
+            .chars()
+            .filter(char::is_ascii_digit)
+            .take(14)
+            .collect();
+        let own = format!("build/quality/ab/{}-{}", &digits[..8], &digits[8..]);
+        let folder = self.path("output", &own);
+        // Only a folder that is not there yet, inside build/. Other programs, which start
+        // in the repository, write there too: the whole path.
+        let place = paths::new(root, &folder.join("report.json"))?;
+        let folder = place.parent().map_or(folder, Path::to_path_buf);
+        let settings = ab::Settings {
+            root,
+            folder,
+            runtime: self.readable(&self.path("engine", ENGINE))?,
+            rules: rules_file,
+            sentences: self.path("sentences", SENTENCES),
+            diagnose: diagnosed,
+            engine_benchmark: !given.flag("no-engine-benchmark"),
+            contracts: !given.flag("no-contracts"),
+            labels,
+            jobs,
+            change: change.map(str::to_owned),
+            release: given.flag("release"),
+            external: given.flag("external"),
+        };
+        let engines = ab::Real { root, say: &say };
+        let result = ab::run(&engines, &settings, &say)?;
+        let folder = settings.folder.display();
+        Ok(Done {
+            message: format!("{}\nWrote {folder}", ab::describe(&result)),
+            good: good(&result),
+            result,
+        })
+    }
+}
+
 fn text(value: &Value) -> &str {
     value.as_str().unwrap_or_default()
 }
@@ -442,6 +845,14 @@ mod tests {
             "probe",
             "probe --reading a --keys b",
             "compare x",
+            "sample x",
+            "estimate x",
+            "estimate x --labels a --mode diagnostic",
+            "fresh-sentences",
+            "explain a",
+            "ab --change all",
+            "ab --fixed --release",
+            "ab --judged x --external",
         ] {
             assert!(matches!(call(line), Err(Error::Usage(_))), "{line}");
         }
@@ -449,8 +860,69 @@ mod tests {
             call("validate --database build/none"),
             Err(Error::Refused(_))
         ));
+        for line in [
+            "diagnose",
+            "diagnose あ",
+            "diagnose あ --set x",
+            "ab --judged x",
+        ] {
+            assert!(matches!(call(line), Err(Error::Refused(_))), "{line}");
+        }
         assert!(call("--json validate --repository").unwrap());
         assert!(call("validate --help").unwrap());
+    }
+
+    /// Whatever its name and wherever it is given, spent or not.
+    #[test]
+    fn what_is_held_out_is_refused_by_every_command() {
+        let root = std::env::temp_dir().join(format!("ime-quality-held-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("Data/quality")).unwrap();
+        let table = paths::root().unwrap().join(sentences::VARIANTS);
+        std::fs::copy(table, root.join(sentences::VARIANTS)).unwrap();
+        let file = root.join("any-name.json");
+        std::fs::write(&file, r#"[["ほし", "星"]]"#).unwrap();
+        let sha256 = crate::hash::file(&file).unwrap();
+        for role in ["release", "reserve", "external"] {
+            let mut known = Value::map();
+            known.set(&sha256, object! {"role": role});
+            let ledger = object! {"sets": known, "uses": Vec::<Value>::new()};
+            std::fs::write(root.join(paths::LEDGER), ledger.line()).unwrap();
+            for line in [
+                "report FILE --output build/x",
+                "validate --config FILE",
+                "compare FILE --baseline FILE",
+                "sample FILE --output build/x",
+                "estimate FILE --labels FILE",
+                "sentences FILE",
+                "sentence-sets --archive FILE",
+                "fresh-sentences --used x --archive FILE",
+                "diagnose --set FILE",
+                "diagnose a --expect b --engine FILE",
+                "ab --rules FILE",
+            ] {
+                let mut words = line.split(' ').map(|word| match word {
+                    "FILE" => file.display().to_string(),
+                    word => word.to_owned(),
+                });
+                let command = words.next().unwrap();
+                let words: Vec<String> = words.collect();
+                let given = Arguments::of(&words, &known_of(&command)).unwrap();
+                let call = Call {
+                    root: root.clone(),
+                    given,
+                };
+                let error = call.run(&command).err().unwrap().to_string();
+                assert!(
+                    error.contains(&format!("held out ({role})")),
+                    "{line}: {error}"
+                );
+            }
+        }
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    fn known_of(command: &str) -> Known {
+        known(command).unwrap()
     }
 
     /// Scripts/test-quality.sh is no success where there is no engine.

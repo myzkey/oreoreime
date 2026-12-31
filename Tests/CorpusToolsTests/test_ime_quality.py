@@ -333,7 +333,7 @@ class PathTests(Folder):
                 paths.writable(ROOT / name)
         self.assertEqual(paths.writable(ROOT / 'build/quality/none.sqlite3').name, 'none.sqlite3')
 
-    def test_what_is_held_out_is_refused_by_every_command(self):
+    def test_what_is_held_out_is_refused(self):
         file, ledger = self.folder / 'any-name.json', self.folder / 'uses.json'
         file.write_text('[["ほし", "星"]]')
         used = [{'sha256': hashlib.sha256(file.read_bytes()).hexdigest(), 'status': 'finished'}]
@@ -344,12 +344,9 @@ class PathTests(Folder):
                     if not closed:
                         self.assertEqual(paths.readable(file), file)
                         continue
-                    for words in (['diagnose', '--set', file], ['sentences', file], ['estimate', file, '--labels', file]):
-                        with contextlib.redirect_stderr(io.StringIO()) as said:
-                            self.assertEqual(main([str(word) for word in words]), RefusedData.exit_code)
-                        self.assertIn(f'held out ({role})', said.getvalue())
-                    # Its sentences may still be kept out of a new set.
-                    self.assertEqual(paths.readable(file, only_compared=True), file)
+                    for read in (paths.readable, paths.read_limited):
+                        with self.assertRaisesRegex(RefusedData, rf'held out \({role}\)'):
+                            read(file)
 
     def test_large_files_are_refused(self):
         path = self.folder / 'large'
