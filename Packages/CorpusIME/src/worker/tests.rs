@@ -472,6 +472,70 @@ fn the_next_judge_takes_the_place_of_the_first_only_when_asked_for() {
     assert_eq!(next.cache.readings(), ["やまかわ"]);
 }
 
+/// A profile with preference, which likes all others better than the first.
+fn with_preference(world: &World, next: bool) -> Value {
+    let model = crate::arrange::preference::tests::numbers(0.0, &[("kanji", -99.0)]);
+    let model = model.to_string();
+    world.folder.write("preference.json", model.as_bytes());
+    let mut profile = if next {
+        with_next(world)
+    } else {
+        world.profile()
+    };
+    profile["preference"] = json!({
+        "model": world.folder.path("preference.json").to_string_lossy(),
+        "sha256": sha256::hex(model.as_bytes()),
+    });
+    profile
+}
+
+#[test]
+fn preference_orders_only_when_asked_for() {
+    for next in [false, true] {
+        let world = World::new();
+        let profile = with_preference(&world, next);
+        let mut without = profile.clone();
+        without.as_object_mut().unwrap().remove("preference");
+        let request = json!({"reading": "やまかわ", "limit": 100});
+        let [one, other] = [&without, &profile].map(|profile| {
+            let mut worker = settled(Worker::open(profile).unwrap());
+            assert_eq!(worker.unusable(), None);
+            ask(&mut worker, request.clone())
+        });
+        let sorted = |found: &Value| {
+            let mut all: Vec<String> = serde_json::from_value(found["surfaces"].clone()).unwrap();
+            all.sort();
+            all
+        };
+        assert_eq!(sorted(&one), sorted(&other));
+        // This judge calls all others invalid, and those are not for preference.
+        assert_eq!(one["surfaces"] == other["surfaces"], next);
+    }
+}
+
+#[test]
+fn a_preference_that_is_not_the_recorded_one_is_not_used() {
+    for (bytes, wanted) in [(None, "preference"), (Some(b"{}"), "not as recorded")] {
+        let world = World::new();
+        let profile = with_preference(&world, false);
+        match bytes {
+            None => fs::remove_file(world.folder.path("preference.json")).unwrap(),
+            Some(bytes) => world.folder.write("preference.json", bytes),
+        }
+        let mut worker = settled(Worker::open(&profile).unwrap());
+        let why = worker.unusable().expect(wanted).to_string();
+        assert!(why.contains(wanted), "{wanted}: {why}");
+        only_the_dictionary(&world, &mut worker, "unusable");
+    }
+    let world = World::new();
+    let mut profile = with_preference(&world, false);
+    profile["preference"]["sha256"] = Value::Null;
+    assert!(Worker::open(&profile).err().unwrap().contains("no sha256"));
+    let mut profile = with_preference(&world, false);
+    profile.as_object_mut().unwrap().remove("validity");
+    assert!(Worker::open(&profile).err().unwrap().contains("validity"));
+}
+
 #[test]
 fn a_next_judge_that_is_not_the_recorded_one_is_not_used() {
     type Change = fn(&World);
