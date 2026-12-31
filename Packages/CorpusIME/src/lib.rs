@@ -27,6 +27,7 @@ mod kana;
 mod language_model;
 mod local_costs;
 mod mapped;
+mod morphology;
 mod names;
 mod options;
 mod patchwork;

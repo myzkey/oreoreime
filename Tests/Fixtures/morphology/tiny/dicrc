@@ -1,0 +1,6 @@
+; Made-up dictionary for tests
+dictionary-charset = utf8
+config-charset = utf8
+cost-factor = 700
+max-grouping-size = 3
+bos-feature = BOS/EOS
