@@ -20,7 +20,8 @@
 | `layer.rs` | tanhの隠れ層を1つ持つモデル。Adamで学ぶ |
 | `calibration.rs` | 点数を確率に直す（Plattの方法） |
 | `folds.rs` | 交差検証。同じ家族（同じ入力や同じ文から作ったもの）は、学ぶ側と測る側に分かれない |
-| `measure.rs` | AUC、読みの長さごとの割合、Wilsonの区間、家族単位のbootstrap |
+| `measure.rs` | AUC、読みの長さごとの割合 |
+| `stats` | Wilsonの区間、家族単位のbootstrap。品質を測る道具の`Packages/IMEQuality/src/stats.rs`をそのまま使う |
 | `manifest.rs` | データ、設定、コードのハッシュ |
 
 - 勾配は手で書いています。損失の傾きを数値で測ったものと、差が1e-8以内であることをテストしています。
