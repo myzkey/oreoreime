@@ -13,10 +13,13 @@ mod lexicon;
 #[cfg(test)]
 mod tests;
 
-use crate::morphology::{Analyser, Lattice, MorphologyError};
+use crate::{
+    morphology::{Analyser, Lattice, MorphologyError},
+    python,
+};
 use features::{Description, Tools, COUNT, NAMES};
 use serde_json::Value;
-use std::{fmt, fs, io::Read, path::Path};
+use std::{fmt, fs, io::Read, path::Path, sync::Arc};
 
 pub use lexicon::Lexicon;
 
@@ -208,17 +211,18 @@ pub struct Validity {
 }
 
 impl Validity {
+    /// The dictionary may be shared with the stage that finds spelling keys.
     pub fn open(
         weights: &Path,
         lexicon: &Path,
-        analyser: Analyser,
+        analyser: impl Into<Arc<Analyser>>,
         settings: Settings,
     ) -> Result<Self> {
         Ok(Self {
             weights: Weights::parse(&read(weights, "weights", LARGEST_WEIGHTS)?)?,
             settings,
             tools: Tools {
-                analyser,
+                analyser: analyser.into(),
                 lattice: Lattice::default(),
                 lexicon: Lexicon::open(lexicon)?,
             },
@@ -261,7 +265,7 @@ impl Validity {
             return Ok(doubts);
         }
         let first = self.describe(reading, first.as_ref())?;
-        let katakana = features::katakana(reading);
+        let katakana = python::katakana(reading);
         for (surface, rank) in others.iter().zip(2..=self.settings.window) {
             let surface = surface.as_ref();
             if surface == reading || surface == katakana || !features::japanese(surface) {
@@ -275,18 +279,19 @@ impl Validity {
 
     /// The doubted ones of the first `window` go after the others there.
     pub fn reorder(&self, surfaces: Vec<String>, doubts: &Doubts) -> Vec<String> {
-        if surfaces.len() < 3 {
-            return surfaces;
+        let order = self.order(&surfaces, doubts);
+        let mut surfaces: Vec<_> = surfaces.into_iter().map(Some).collect();
+        order.iter().filter_map(|i| surfaces[*i].take()).collect()
+    }
+
+    /// The same, as the places that the candidates come from.
+    pub fn order<S: AsRef<str>>(&self, surfaces: &[S], doubts: &Doubts) -> Vec<usize> {
+        let mut order: Vec<usize> = (0..surfaces.len()).collect();
+        let end = self.settings.window.min(surfaces.len());
+        if let Some(page) = order.get_mut(1..end) {
+            let threshold = self.settings.threshold;
+            page.sort_by_key(|i| self.reaches(surfaces[*i].as_ref(), doubts, threshold));
         }
-        let mut surfaces = surfaces.into_iter();
-        let mut order: Vec<String> = surfaces.by_ref().take(1).collect();
-        let (doubted, others): (Vec<_>, Vec<_>) = surfaces
-            .by_ref()
-            .take(self.settings.window - 1)
-            .partition(|surface| self.reaches(surface, doubts, self.settings.threshold));
-        order.extend(others);
-        order.extend(doubted);
-        order.extend(surfaces);
         order
     }
 

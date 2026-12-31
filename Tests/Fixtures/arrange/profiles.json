@@ -1,0 +1,347 @@
+{
+ "as configured": {
+  "short_weights": [
+   1,
+   1.5,
+   3,
+   1,
+   1,
+   2,
+   -1,
+   0,
+   1,
+   1
+  ],
+  "long_weights": [
+   0.621,
+   1.045,
+   2.64,
+   0.89,
+   0.796,
+   3.461,
+   -0.561,
+   -0.017,
+   0.464,
+   0.626
+  ],
+  "short_length": 8,
+  "neural_limit": 32,
+  "orthography_temperature": 0.93,
+  "orthography_mode": "lemma",
+  "orthography_model": "Tests/Fixtures/morphology/tiny",
+  "consensus": {
+   "name": "made up",
+   "strength": 4,
+   "temperature": 2,
+   "metric": "lemma",
+   "support": 16,
+   "decision": 8,
+   "same_pos": true
+  },
+  "validity": {
+   "weights": "Tests/Fixtures/validity/weights.json",
+   "morphology": "Tests/Fixtures/morphology/tiny",
+   "threshold": 0.75,
+   "automatic_threshold": 0.6,
+   "window": 10
+  }
+ },
+ "no judge": {
+  "short_weights": [
+   1,
+   1.5,
+   3,
+   1,
+   1,
+   2,
+   -1,
+   0,
+   1,
+   1
+  ],
+  "long_weights": [
+   0.621,
+   1.045,
+   2.64,
+   0.89,
+   0.796,
+   3.461,
+   -0.561,
+   -0.017,
+   0.464,
+   0.626
+  ],
+  "short_length": 8,
+  "neural_limit": 32,
+  "orthography_temperature": 0.93,
+  "orthography_mode": "lemma",
+  "orthography_model": "Tests/Fixtures/morphology/tiny",
+  "consensus": {
+   "name": "made up",
+   "strength": 4,
+   "temperature": 2,
+   "metric": "lemma",
+   "support": 16,
+   "decision": 8,
+   "same_pos": true
+  }
+ },
+ "no consensus": {
+  "short_weights": [
+   1,
+   1.5,
+   3,
+   1,
+   1,
+   2,
+   -1,
+   0,
+   1,
+   1
+  ],
+  "long_weights": [
+   0.621,
+   1.045,
+   2.64,
+   0.89,
+   0.796,
+   3.461,
+   -0.561,
+   -0.017,
+   0.464,
+   0.626
+  ],
+  "short_length": 8,
+  "neural_limit": 32,
+  "orthography_temperature": 0.93,
+  "orthography_mode": "lemma",
+  "orthography_model": "Tests/Fixtures/morphology/tiny",
+  "validity": {
+   "weights": "Tests/Fixtures/validity/weights.json",
+   "morphology": "Tests/Fixtures/morphology/tiny",
+   "threshold": 0.75,
+   "automatic_threshold": 0.6,
+   "window": 10
+  }
+ },
+ "all are scored": {
+  "short_weights": [
+   1,
+   1.5,
+   3,
+   1,
+   1,
+   2,
+   -1,
+   0,
+   1,
+   1
+  ],
+  "long_weights": [
+   0.621,
+   1.045,
+   2.64,
+   0.89,
+   0.796,
+   3.461,
+   -0.561,
+   -0.017,
+   0.464,
+   0.626
+  ],
+  "short_length": 8,
+  "orthography_temperature": 0.93,
+  "orthography_mode": "lemma",
+  "orthography_model": "Tests/Fixtures/morphology/tiny",
+  "consensus": {
+   "name": "made up",
+   "strength": 4,
+   "temperature": 2,
+   "metric": "lemma",
+   "support": 16,
+   "decision": 8,
+   "same_pos": true
+  },
+  "validity": {
+   "weights": "Tests/Fixtures/validity/weights.json",
+   "morphology": "Tests/Fixtures/morphology/tiny",
+   "threshold": 0.75,
+   "automatic_threshold": 0.6,
+   "window": 10
+  }
+ },
+ "spellings stay": {
+  "short_weights": [
+   1,
+   1.5,
+   3,
+   1,
+   1,
+   2,
+   -1,
+   0,
+   1,
+   1
+  ],
+  "long_weights": [
+   0.621,
+   1.045,
+   2.64,
+   0.89,
+   0.796,
+   3.461,
+   -0.561,
+   -0.017,
+   0.464,
+   0.626
+  ],
+  "short_length": 8,
+  "neural_limit": 32,
+  "orthography_temperature": 1,
+  "orthography_mode": "lemma",
+  "orthography_model": "Tests/Fixtures/morphology/tiny",
+  "validity": {
+   "weights": "Tests/Fixtures/validity/weights.json",
+   "morphology": "Tests/Fixtures/morphology/tiny",
+   "threshold": 0.75,
+   "automatic_threshold": 0.6,
+   "window": 10
+  }
+ },
+ "full keys": {
+  "short_weights": [
+   1,
+   1.5,
+   3,
+   1,
+   1,
+   2,
+   -1,
+   0,
+   1,
+   1
+  ],
+  "long_weights": [
+   0.621,
+   1.045,
+   2.64,
+   0.89,
+   0.796,
+   3.461,
+   -0.561,
+   -0.017,
+   0.464,
+   0.626
+  ],
+  "short_length": 8,
+  "neural_limit": 32,
+  "orthography_temperature": 0.4,
+  "orthography_mode": "full",
+  "orthography_model": "Tests/Fixtures/morphology/tiny",
+  "consensus": {
+   "name": "made up",
+   "strength": 4,
+   "temperature": 2,
+   "metric": "lemma",
+   "support": 16,
+   "decision": 8,
+   "same_pos": true
+  },
+  "validity": {
+   "weights": "Tests/Fixtures/validity/weights.json",
+   "morphology": "Tests/Fixtures/morphology/tiny",
+   "threshold": 0.75,
+   "automatic_threshold": 0.6,
+   "window": 10
+  }
+ },
+ "characters": {
+  "short_weights": [
+   1,
+   1.5,
+   3,
+   1,
+   1,
+   2,
+   -1,
+   0,
+   1,
+   1
+  ],
+  "long_weights": [
+   0.621,
+   1.045,
+   2.64,
+   0.89,
+   0.796,
+   3.461,
+   -0.561,
+   -0.017,
+   0.464,
+   0.626
+  ],
+  "short_length": 8,
+  "neural_limit": 32,
+  "orthography_temperature": 0.93,
+  "orthography_mode": "lemma",
+  "orthography_model": "Tests/Fixtures/morphology/tiny",
+  "consensus": {
+   "strength": 32,
+   "temperature": 9,
+   "support": 32,
+   "decision": 10
+  },
+  "validity": {
+   "weights": "Tests/Fixtures/validity/weights.json",
+   "morphology": "Tests/Fixtures/morphology/tiny",
+   "threshold": 0.75,
+   "automatic_threshold": 0.6,
+   "window": 10
+  }
+ },
+ "any kind": {
+  "short_weights": [
+   1,
+   1.5,
+   3,
+   1,
+   1,
+   2,
+   -1,
+   0,
+   1,
+   1
+  ],
+  "long_weights": [
+   0.621,
+   1.045,
+   2.64,
+   0.89,
+   0.796,
+   3.461,
+   -0.561,
+   -0.017,
+   0.464,
+   0.626
+  ],
+  "short_length": 8,
+  "neural_limit": 32,
+  "orthography_temperature": 0.93,
+  "orthography_mode": "lemma",
+  "orthography_model": "Tests/Fixtures/morphology/tiny",
+  "consensus": {
+   "strength": 9,
+   "temperature": 3.5,
+   "metric": "lemma",
+   "support": 5,
+   "decision": 3
+  },
+  "validity": {
+   "weights": "Tests/Fixtures/validity/weights.json",
+   "morphology": "Tests/Fixtures/morphology/tiny",
+   "threshold": 0.75,
+   "automatic_threshold": 0.6,
+   "window": 10
+  }
+ }
+}

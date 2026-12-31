@@ -1,4 +1,5 @@
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -331,6 +332,24 @@ class PathTests(Folder):
             with self.assertRaises(UnsafePath):
                 paths.writable(ROOT / name)
         self.assertEqual(paths.writable(ROOT / 'build/quality/none.sqlite3').name, 'none.sqlite3')
+
+    def test_what_is_held_out_is_refused_by_every_command(self):
+        file, ledger = self.folder / 'any-name.json', self.folder / 'uses.json'
+        file.write_text('[["ほし", "星"]]')
+        used = [{'sha256': hashlib.sha256(file.read_bytes()).hexdigest(), 'status': 'finished'}]
+        with mock.patch.object(paths, 'LEDGER', ledger):
+            for role, closed in (('release', True), ('reserve', True), ('external', True), ('development', False)):
+                ledger.write_text(json.dumps({'sets': {used[0]['sha256']: {'role': role}}, 'uses': used}))
+                with self.subTest(role):
+                    if not closed:
+                        self.assertEqual(paths.readable(file), file)
+                        continue
+                    for words in (['diagnose', '--set', file], ['sentences', file], ['estimate', file, '--labels', file]):
+                        with contextlib.redirect_stderr(io.StringIO()) as said:
+                            self.assertEqual(main([str(word) for word in words]), RefusedData.exit_code)
+                        self.assertIn(f'held out ({role})', said.getvalue())
+                    # Its sentences may still be kept out of a new set.
+                    self.assertEqual(paths.readable(file, only_compared=True), file)
 
     def test_large_files_are_refused(self):
         path = self.folder / 'large'

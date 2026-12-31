@@ -1,6 +1,5 @@
 //! Original reading aliases and Unicode variants for ordinary IME symbols.
 //! Exact matches only: punctuation inside a sentence is left to normal search.
-use std::collections::HashSet;
 
 pub fn candidates(reading: &str) -> &'static [&'static str] {
     match reading {
@@ -120,59 +119,5 @@ pub fn word_priority(reading: &str) -> usize {
         10
     } else {
         0
-    }
-}
-pub fn merge(reading: &str, ordinary: Vec<String>, limit: usize) -> Vec<String> {
-    let preferred = candidates(reading);
-    if preferred.is_empty() {
-        return ordinary.into_iter().take(limit).collect();
-    }
-    let split = word_priority(reading).min(ordinary.len());
-    let literal = if preferred.contains(&reading) {
-        vec![reading.to_owned()]
-    } else {
-        vec![]
-    };
-    let mut seen = HashSet::new();
-    ordinary[..split]
-        .iter()
-        .cloned()
-        .chain(literal)
-        .chain(preferred.iter().map(|s| (*s).to_owned()))
-        .chain(ordinary[split..].iter().cloned())
-        .filter(|s| seen.insert(s.clone()))
-        .take(limit)
-        .collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn bracket_names_and_literals_include_ink_brackets() {
-        for reading in ["すみかっこ", "すみつきかっこ", "[", "「", "かっこ"] {
-            assert!(merge(reading, vec![reading.into()], 100)
-                .iter()
-                .any(|s| s == "【" || s == "【】"));
-        }
-        assert!(merge("]", vec![], 100).contains(&"】".into()));
-    }
-    #[test]
-    fn preserves_words_limits_order_and_exact_match_scope() {
-        let words: Vec<String> = (0..100).map(|n| format!("word-{n}")).collect();
-        let result = merge("ほし", words.clone(), 100);
-        assert_eq!(&result[..10], &words[..10]);
-        assert_eq!(result[10], "☆");
-        assert!(
-            merge("[", vec!["[".into(), "【".into()], 100)
-                .iter()
-                .filter(|s| *s == "【")
-                .count()
-                == 1
-        );
-        for limit in 1..=100 {
-            assert!(merge("きごう", words.clone(), limit).len() <= limit);
-        }
-        assert_eq!(merge("この[もじ]", words.clone(), 100), words);
     }
 }

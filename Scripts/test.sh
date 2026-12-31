@@ -23,6 +23,10 @@ python3 -m unittest discover -s Tests/NeuralToolsTests
 cargo fmt --manifest-path Packages/CorpusIME/Cargo.toml --check
 cargo clippy --locked --manifest-path Packages/CorpusIME/Cargo.toml --all-targets -- -D warnings
 cargo test --locked --manifest-path Packages/CorpusIME/Cargo.toml
+# The tools for the evaluation sets, apart from the product.
+cargo fmt --manifest-path Packages/IMEQuality/Cargo.toml --check
+cargo clippy --locked --manifest-path Packages/IMEQuality/Cargo.toml --all-targets -- -D warnings
+cargo test --locked --manifest-path Packages/IMEQuality/Cargo.toml
 cargo fmt --manifest-path Tools/xtask/Cargo.toml --check
 cargo clippy --locked --manifest-path Tools/xtask/Cargo.toml --all-targets -- -D warnings
 cargo test --locked --manifest-path Tools/xtask/Cargo.toml
