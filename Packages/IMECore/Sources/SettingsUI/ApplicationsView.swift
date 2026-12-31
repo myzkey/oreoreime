@@ -11,7 +11,7 @@ struct ApplicationsView: View {
     var body: some View {
         SettingsPage {
             SettingsCard(title: "アプリごとの設定") {
-                Text("「全体と同じ」の項目は、「入力とショートカット」の設定に従います。ここにないアプリは、すべて全体の設定で動きます。")
+                Text("「全体と同じ」の項目は、「入力とショートカット」と「学習」の設定に従います。ここにないアプリは、すべて全体の設定で動きます。")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Button("アプリを追加…", systemImage: "plus") { add() }.accessibilityIdentifier("settings.profile.add")
             }
@@ -23,6 +23,10 @@ struct ApplicationsView: View {
                         choice("ライブ変換", profile, \.liveConversion, "live", [("オフ", .off), ("学習した語だけ", .learned), ("常に", .always)])
                         choice("打ち間違いの候補", profile, \.corrections, "corrections", [("表示する", true), ("表示しない", false)])
                         choice("使い始めの入力", profile, \.starts, "starts", [("ひらがな", .hiragana), ("英数", .direct)], unset: "変えない")
+                        choice("候補の順番", profile, \.candidateOrder, "order", [("学習した順", .learned), ("標準の順", .standard)])
+                        choice("登録した語・取り込んだ辞書", profile, \.dictionary, "dictionary", [("使う", true), ("使わない", false)])
+                        choice("英語のつづり", profile, \.english, "english", [("表示する", true), ("表示しない", false)])
+                        choice("顔文字", profile, \.kaomoji, "kaomoji", [("表示する", true), ("表示しない", false)])
                     }.formStyle(.columns)
                     HStack {
                         Text(profile.application).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
@@ -31,6 +35,10 @@ struct ApplicationsView: View {
                             .accessibilityLabel("\(name)の設定を消す").accessibilityIdentifier("settings.profile.remove.\(profile.application)")
                     }
                 }
+            }
+            if !profiles.profiles.isEmpty {
+                Text("候補の順番と辞書は、そのアプリで使うものを減らすだけです。「学習」の設定やプライベート入力で使わないものは、ここで選んでも使いません。学習するかどうかは「学習」の設定に従います。")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             if profiles.profiles.contains(where: { $0.starts != nil }) {
                 Text("使い始めの入力は、ほかのアプリから移ったときに切り替わります。その後は自由に変えられ、別のアプリへ移ると、前の入力に戻ります。")
