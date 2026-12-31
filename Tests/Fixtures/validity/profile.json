@@ -1,0 +1,9 @@
+{
+ "validity": {
+  "weights": "Tests/Fixtures/validity/weights.json",
+  "morphology": "Tests/Fixtures/morphology/tiny",
+  "threshold": 0.75,
+  "automatic_threshold": 0.6,
+  "window": 10
+ }
+}
