@@ -378,7 +378,7 @@ def _fresh_sentences(arguments: argparse.Namespace) -> tuple[dict[str, object], 
     from . import sentences
     import fugashi
     archive = readable(arguments.archive)
-    used = [readable(path) for path in arguments.used]
+    used = [readable(path, only_compared=True) for path in arguments.used]
     folder = ROOT / 'build/data/engine/orthography'
     found = sentences.make_fresh_set(archive, writable(arguments.output / f'{arguments.name}.json', new=True).parent, fugashi.GenericTagger(f'-r "{folder}/dicrc" -d "{folder}"'), used,
                                      arguments.count, arguments.seed, name=arguments.name, longest=arguments.longest)

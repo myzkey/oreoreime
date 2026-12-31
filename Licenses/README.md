@@ -13,6 +13,8 @@
 | 日本郵便 郵便番号データ | 日本郵便は著作権を主張せず、自由な配布を認めています（[説明](https://www.post.japanpost.jp/zipcode/dl/utf-readme.html)）。町域名の注記を除き、`Data/postal-codes.tsv`として同梱。 |
 | Anthyの評価文章 | 元ファイルはpublic domainを宣言。独立した評価のためJSON化。[出典と変換内容](Anthy-corpus-notice.md)。 |
 
+評価だけに使う外部の文章は、同梱も再配布もせず、学習にも使いません。それぞれのライセンスと帰属は[Data/quality/dataset-sources.json](../Data/quality/dataset-sources.json)、説明は[評価用の文の組](../docs/quality-datasets.md)にあります。
+
 取得元・版・ハッシュは[Data/sources.lock.json](../Data/sources.lock.json)に固定しています。原本、生成辞書、モデル本体はGitに含めません。生成物を別途配布するときも、元の通知、生成物の`Licenses/`、記事URL・題名を含む帰属情報とmanifestを保持する必要があります。独自コードのMITをデータの利用条件へ適用することはできません。
 
 Pythonのニューラル順位付けはローカルにインストールしたMLX・NumPy・fugashiを利用します。このリポジトリはそれらのコードを同梱しません。バイナリ配布を作る場合は、同梱する依存物の通知も含めてください。

@@ -1,0 +1,42 @@
+//! What can go wrong, and the exit code that says so. The codes are those of the
+//! Python `ime-quality`.
+use std::fmt;
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Error {
+    /// Wrong use of the command.
+    Usage(String),
+    /// Data that is damaged, contradicts what is written down, or is out of bounds.
+    Refused(String),
+    /// A place that may hold personal data, or where nothing should be written.
+    Unsafe(String),
+    /// A file or program that could not be used.
+    Unusable(String),
+}
+
+pub type Result<T> = std::result::Result<T, Error>;
+
+impl Error {
+    pub fn exit_code(&self) -> i32 {
+        match self {
+            Self::Usage(_) => 2,
+            Self::Refused(_) => 3,
+            Self::Unsafe(_) => 4,
+            Self::Unusable(_) => 6,
+        }
+    }
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Usage(m) | Self::Refused(m) | Self::Unsafe(m) | Self::Unusable(m) => {
+                f.write_str(m)
+            }
+        }
+    }
+}
+
+pub fn refused<T>(message: impl Into<String>) -> Result<T> {
+    Err(Error::Refused(message.into()))
+}

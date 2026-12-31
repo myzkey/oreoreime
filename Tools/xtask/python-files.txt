@@ -49,6 +49,7 @@ Tests/CorpusToolsTests/test_word_ids.py
 Tests/Fixtures/engine-worker.py
 Tests/InstallIntegrationTests/main.py
 Tests/InstallIntegrationTests/runtime.py
+Tests/NeuralToolsTests/test_arrange_parity.py
 Tests/NeuralToolsTests/test_diagnosis_stages.py
 Tests/NeuralToolsTests/test_inference_parity.py
 Tests/NeuralToolsTests/test_local_costs.py

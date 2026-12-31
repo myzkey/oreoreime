@@ -1,6 +1,8 @@
 """Where the tool may read and write."""
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 from pathlib import Path
 
@@ -9,6 +11,8 @@ from .model import MAX_FILE
 
 ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_DATABASE = ROOT / 'build/quality/quality.sqlite3'
+LEDGER = ROOT / 'Data/quality/dataset-uses.json'
+CLOSED = ('release', 'reserve', 'external')
 
 
 def _personal() -> list[Path]:
@@ -32,10 +36,23 @@ def _checked(path: Path) -> Path:
     return resolved
 
 
-def readable(path: Path) -> Path:
+def _closed(path: Path) -> str | None:
+    """The role of a set that the ledger keeps closed, spent or not, under whatever
+    name the file has. A change of one byte is not noticed."""
+    with path.open('rb') as stream:
+        found = hashlib.file_digest(stream, 'sha256').hexdigest()
+    role = json.loads(LEDGER.read_text(encoding='utf-8'))['sets'].get(found, {}).get('role')
+    return role if role in CLOSED else None
+
+
+def readable(path: Path, *, only_compared: bool = False) -> Path:
+    """Every command names its files here. A held-out set is refused: `ab` alone opens
+    one, and notes it. `only_compared`: to keep its sentences out of a new set."""
     resolved = _checked(path)
     if not resolved.is_file():
         raise RefusedData(f'{resolved}: no such file')
+    if not only_compared and (role := _closed(resolved)):
+        raise RefusedData(f'{resolved.name}: held out ({role}) by {LEDGER.name}; only "ime-quality ab" may open a release holdout, once')
     return resolved
 
 
