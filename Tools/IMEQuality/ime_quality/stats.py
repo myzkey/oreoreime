@@ -170,6 +170,29 @@ def power(count: int, discordance: float, *, difference: float = 0.0, margin: fl
     return _NORMAL.cdf(distance / true) if true else float(distance > 0)
 
 
+def flagged(count: int, discordance: float, *, difference: float, margin: float, confidence: float = .95, design_effect: float = 1.0) -> float:
+    """How often a guardrail stops v2 that is truly better by `difference` (worse
+    below zero): the whole interval is below zero, or the drop seen is over the
+    margin. Whichever comes first, for both look at the same number."""
+    null, true = _spread(discordance, difference)
+    each = math.sqrt(design_effect / count)
+    stop = -min(margin, _NORMAL.inv_cdf((1 + confidence) / 2) * null * each)
+    return _NORMAL.cdf((stop - difference) / (true * each)) if true else float(difference < stop)
+
+
+def guard_size(discordance: float, *, margin: float, drop: float, power: float = .9, confidence: float = .95, design_effect: float = 1.0) -> int:
+    """Fewest inputs with which the guardrail stops an equal v2 no more often than
+    the interval alone would, and one that is worse by `drop` with this power."""
+    if not 0 < margin < drop < discordance:
+        raise ValueError('a drop over the margin, and under the share that differs')
+    sure, able = _NORMAL.inv_cdf((1 + confidence) / 2), _NORMAL.inv_cdf(power)
+    null, true = _spread(discordance, -drop)
+    quiet = (sure * null / margin) ** 2
+    # From there on the interval is what stops first.
+    catches = ((sure * null + able * true) / drop) ** 2
+    return math.ceil(max(quiet, catches) * design_effect)
+
+
 def mean_size(deviation: float, difference: float, *, power: float = .9, confidence: float = .95, design_effect: float = 1.0) -> int:
     """Pairs needed to see a mean of the paired differences that is not zero."""
     if deviation <= 0 or not difference:

@@ -11,7 +11,8 @@ Two ways:
 - run(): the large comparison, by hand, with the configured engine: benchmark-v1
   through the app, the sentence sets, the stage-by-stage diagnosis of the
   development sentences, the benchmark of EngineContractTests, and the contract
-  tests. judged() goes on with it once a person has judged the candidates it drew.
+  tests. judged() goes on with it once the candidates it drew are labelled, and a
+  person has audited the labels.
 
 Both judge by Data/quality/v2-adoption.json (conditions.py). What was not
 measured, or failed, never passes. The small one allows nothing to get worse; the
@@ -456,7 +457,8 @@ def _release(found: dict[str, object] | None, rules: dict[str, object], change: 
     # Those the conditions name, whether the set has them or not, and any other it has.
     for category in dict.fromkeys([*release['categories'], *(found['categories'] if found else ())]):
         one = found['categories'].get(category, {}).get(release['way']) if found else None
-        ask(f'release: {category} top1 not worse', one, rules, 'non-inferiority', margin=limits['category:top1']['margin'], need=least['per_category'])
+        name, margin = f'release: {category} top1 guardrail', rules['guardrail']['category:top1']['margin']
+        result.append(terms.guard(name, one, rules, margin=margin, need=least['per_category']) if found else terms.condition(name, None, reason, 'guardrail'))
     ask('purpose: right_removed', found and found['rightWhileTyping'], rules, 'purpose', margin=rules['purpose']['right_removed']['margin'], need=least['sentences'])
     ask('safety: full_page', found and found['fullPage'], rules, 'safety', margin=safety['full_page']['margin'], need=least['sentences'])
     return result
@@ -590,11 +592,11 @@ def run(folder: Path, *, runtime: Path = ENGINE, rules_file: Path | None = None,
     conditions += _same_candidates(result['sentences'], change)
     conditions += _release(result['sentences'].get('release'), rules, change, closed['release'])
     if pages is not None:
-        # Kept in the folder, under build/: a person has to see the candidates to judge them.
+        # Kept in the folder, under build/: the candidates have to be seen to be judged.
         _write(folder / 'release-pages.json', {'format': PAIRS_FORMAT, 'pages': pages})
         result['releasePages'] = terms.sha256(folder / 'release-pages.json')
         sample.write(terms.draw(pages, rules)[1], folder / 'invalid-sample.tsv')
-    conditions += terms.purpose(None, rules, closed['release'] or 'invalid-sample.tsv is to be judged: ime-quality ab --judged FOLDER --labels FILE')
+    conditions += terms.purpose(None, rules, closed['release'] or 'invalid-sample.tsv is to be judged: ime-quality ab --judged FOLDER --labels FILE --labelled-by WHO')
 
     # Where the wanted spelling is lost, step by step: development only.
     if diagnose_count and closed['development'] is None:
@@ -658,9 +660,13 @@ def _budgets(found: dict[str, object] | None, budgets: dict[str, str]) -> list[d
     return made
 
 
-def judged(folder: Path, labels: Path) -> dict[str, object]:
-    """Goes on with a comparison whose drawn candidates a person has judged. The
-    conditions, and what was measured, have to be those of that time."""
+def judged(folder: Path, labels: Path, by: str, audit: Path | None = None) -> dict[str, object]:
+    """Goes on with a comparison whose drawn candidates are labelled, by a model
+    as a rule (`by` says which). First without `audit`: draws what a person has to
+    judge again, and says nothing of how the engines do. Then with it, filled in.
+    The conditions, the pages and the labels have to be the same all along."""
+    if not by.strip():
+        raise RefusedData('say who made the labels: the model and its version')
     from . import sample
     try:
         report = json.loads(read_limited(folder / 'report.json', 1 << 28))
@@ -674,13 +680,40 @@ def judged(folder: Path, labels: Path) -> dict[str, object]:
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise RefusedData(f'{folder.name}: not a comparison to go on with') from error
     rules = adoption()
-    found = terms.invalid(kept['pages'], sample.read(labels), rules)
-    fresh = {one['name']: one for one in terms.purpose(found, rules)}
+    known, rows_of = sample.read(labels), kept['pages']
+    drawn, taken = terms.draw_audit(rows_of, known, rules)
+    made = {'file': labels.name, 'sha256': terms.sha256(labels), 'by': by}
+    manifest = terms.audit_manifest(drawn, taken, pages=report['releasePages'], labels=made['sha256'], by=by, conditions=report['manifest']['rules']['sha256'])
+    name = f'audit-{made["sha256"][:12]}'
+    found = checked = None
+    if audit is None:
+        if (folder / f'{name}.json').exists():
+            raise RefusedData(f'{name}.tsv is drawn already; give it filled in with --audit')
+        sample.write(drawn, folder / f'{name}.tsv')
+        _write(folder / f'{name}.json', manifest)
+    else:
+        try:
+            before = json.loads(read_limited(folder / f'{name}.json'))
+        except (OSError, ValueError) as error:
+            raise RefusedData(f'{name}.json: the audit of these labels was not drawn here; leave --audit out first') from error
+        if before != manifest:
+            raise RefusedData(f'{name}.json: drawn from other pages, labels or conditions, or changed since')
+        checked = terms.audit(rows_of, known, sample.read(audit), rules)
+        found = terms.invalid(rows_of, known, rules)
+    reason = f'a person has to judge {name}.tsv: --audit FILE'
+    fresh = {one['name']: one for one in terms.purpose(found, rules, reason, checked)}
     if missing := fresh.keys() - {one['name'] for one in report['conditions']}:
         raise RefusedData(f'{folder.name}: it knows nothing of {", ".join(sorted(missing))}')
     conditions = [fresh.get(one['name'], one) for one in report['conditions']]
-    report |= {'invalid': found, 'labels': {'file': labels.name, 'sha256': terms.sha256(labels)}, **terms.decide(conditions, rules)}
-    _write(folder / f'report-judged-{report["labels"]["sha256"][:12]}.json', report)
+    report |= {'labels': made, **terms.decide(conditions, rules)}
+    if checked is None:
+        return report
+    # Each set of labels that was tried is in the report, so that trying many shows.
+    tried = sorted(path.name for path in folder.glob('audit-*.json'))
+    report |= {'audit': {**checked, 'file': audit.name, 'sha256': terms.sha256(audit), 'drawnHere': tried}}
+    if next(one for one in fresh.values() if one['name'] == 'purpose: audit by a person')['status'] == 'passed':
+        report['invalid'] = found
+    _write(folder / f'report-judged-{made["sha256"][:12]}-{report["audit"]["sha256"][:12]}.json', report)
     return report
 
 
@@ -750,6 +783,10 @@ def describe(result: dict[str, object]) -> str:
         mean = part['candidates']['mean']
         lines.append(f'  sentences {name}: other candidates in {part["candidates"]["another"]} lists; on average ' + ', '.join(f'{engine} {mean[engine]["conversion"]:.1f} and {mean[engine]["automatic"]:.1f} while typing' for engine in ENGINES))
         lines.append(f'  sentences {name}: changed {part["changed"]["count"]}' + ('' if name == 'development' else ' (only counted)'))
+    if 'audit' in result:
+        found = result['audit']
+        lines.append(f'  labels by {result["labels"]["by"]}; a person agreed with ' + ', '.join(f'{one["agreed"]}/{one["drawn"]} {label}' for label, one in found['labels'].items())
+                     + '; of candidates only one engine shows: ' + ', '.join(f'{engine} {one["agreed"]}/{one["drawn"]}' for engine, one in found['engines'].items()) + f'; sets of labels tried: {len(found["drawnHere"])}')
     if 'invalid' in result:
         found = result['invalid']
         for name in ('invalid@1', 'invalid_hit@8'):
