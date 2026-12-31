@@ -15,7 +15,10 @@ pub mod held_lexicon;
 pub mod items;
 pub mod layer;
 pub mod lists;
+pub mod local_costs;
+pub mod local_costs_commands;
 pub mod logistic;
+pub mod long_weights;
 pub mod manifest;
 pub mod measure;
 #[path = "../../IMEQuality/src/parquet.rs"]

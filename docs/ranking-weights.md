@@ -5,8 +5,11 @@
 `long_weights`は、答えのわかっている文から学びました（2026-12-31）。
 
 ```sh
-build/data/wiki-tools/bin/python Packages/CorpusIME/Python/train_ranking.py build/quality/sentences/development.json
+cargo build --release --manifest-path Packages/Trainer/Cargo.toml
+Packages/Trainer/target/release/oreoreime-trainer long-weights --sentences build/quality/sentences/development.json
 ```
+
+当時の学習はPython（`train_ranking.py`）でした。今は同じ計算を[Rustの学習の道具](trainer.md)でします。結果が同じことは確かめてあります（[Pythonとの比較](trainer.md#pythonとの比較)）。上の重みを学び直すわけではありません。
 
 - 候補の中で答えの費用が一番低くなるように、候補全体のsoftmaxで重みを合わせます。今の重みから離れすぎないように引き戻します（`--strength`）。
 - 後の段（表記の圧縮、合意による並べ替え）は費用そのものを使うため、重みの大きさは今の重みにそろえます。
