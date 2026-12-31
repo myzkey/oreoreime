@@ -81,6 +81,14 @@ impl Call {
         }
     }
 
+    fn problems(&self) -> Result<Vec<String>> {
+        check::run(
+            &self.places(PathBuf::new()),
+            &mut self.reader()?,
+            &self.output,
+        )
+    }
+
     fn manifest(&self) -> Result<Value> {
         json::read(&self.output.join(MANIFEST))
     }
@@ -125,11 +133,7 @@ pub fn run(words: &[String]) -> Result<bool> {
             println!("{}", summary(&made));
         }
         "check" => {
-            let problems = check::run(
-                &call.places(PathBuf::new()),
-                &mut call.reader()?,
-                &call.output,
-            )?;
+            let problems = call.problems()?;
             problems.iter().for_each(|problem| println!("{problem}"));
             if problems.is_empty() {
                 println!("the sets are apart from each other and from all that existed");
@@ -273,6 +277,10 @@ fn sample(call: &Call) -> Result<String> {
 }
 
 fn record(call: &Call) -> Result<()> {
+    let problems = call.problems()?;
+    if !problems.is_empty() {
+        return refused(format!("not recorded: {}", problems.join("; ")));
+    }
     let manifest = call.manifest()?;
     let mut ledger = Ledger::read(&call.root)?;
     for (role, file) in SETS {

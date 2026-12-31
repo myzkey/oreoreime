@@ -21,6 +21,28 @@ pub struct Marks {
 const SHORTEST_NEAR: usize = 6;
 
 pub fn marks(sentence: &str, skeleton: &str, words: &[Word]) -> Marks {
+    Marks {
+        sentence: sentence.into(),
+        reading: skeleton.into(),
+        links: links(words),
+        pieces: pieces(sentence),
+    }
+}
+
+impl Marks {
+    /// The same sentence taken apart in another way, as it is without its marks:
+    /// what is alike in either way belongs together.
+    pub fn also(mut self, words: &[Word]) -> Self {
+        for link in links(words) {
+            if !self.links.contains(&link) {
+                self.links.push(link);
+            }
+        }
+        self
+    }
+}
+
+fn links(words: &[Word]) -> Vec<String> {
     let mut lemmas: Vec<&str> = words
         .iter()
         .filter(|w| w.is_content())
@@ -33,12 +55,7 @@ pub fn marks(sentence: &str, skeleton: &str, words: &[Word]) -> Marks {
         links.push(format!("words {}", lemmas.join(" ")));
     }
     links.extend(pattern(words).map(|pattern| format!("pattern {pattern}")));
-    Marks {
-        sentence: sentence.into(),
-        reading: skeleton.into(),
-        links,
-        pieces: pieces(sentence),
-    }
+    links
 }
 
 /// The sentence with every noun and figure taken out. Only if enough is left to
@@ -406,6 +423,15 @@ mod tests {
             assert_eq!(near.known(&one.pieces), slow, "{at}");
             near.add(&one.pieces);
         }
+    }
+
+    #[test]
+    fn either_way_of_taking_a_sentence_apart_joins_it() {
+        let apart = [word("雨", "名詞", "普通名詞", "あめ")];
+        let other = [word("雨音", "名詞", "普通名詞", "あまおと")];
+        let both = marks("雨音", "あまおと", &apart).also(&other);
+        assert_eq!(both.links, ["words 雨", "words 雨音"]);
+        assert_eq!(both.also(&apart).links.len(), 2);
     }
 
     #[test]

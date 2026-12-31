@@ -145,6 +145,8 @@ pub fn candidate(
     if !(shortest..=plan.longest).contains(&length) {
         return Ok(Err("length"));
     }
+    // What is stored has no marks, and may be taken apart otherwise then.
+    let stored = reader.words(&surface)?;
     let inside = written.trim_matches(text::is_mark).contains('、');
     let id = if number == 0 {
         record.id.clone()
@@ -152,7 +154,7 @@ pub fn candidate(
         format!("{}#{number}", record.id)
     };
     Ok(Ok(Candidate {
-        marks: overlap::marks(&surface, &text::skeleton(&bare), &words),
+        marks: overlap::marks(&surface, &text::skeleton(&bare), &words).also(&stored),
         marked: (inside && bare.chars().all(text::is_hiragana)).then_some((written, whole)),
         item: Item {
             id,
