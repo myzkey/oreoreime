@@ -1,28 +1,76 @@
 {
-  "version": 1,
+  "version": 2,
   "written": "2026-12-31",
-  "about": "When CorpusIME v2 may become the default instead of v1 (#85). Written before anything was measured. Change it only in a pull request of its own, never in one that changes v2, and say why. Read by Tools/IMEQuality/ime_quality/ab.py; what was not measured, or failed, never passes.",
+  "about": "When CorpusIME v2 may become the default instead of v1 (#85, #135). docs/v2-ab.md says why, in Japanese. Written before the data it judges exists. Change it only in a pull request of its own, never in one that changes v2, and say why; only release.sha256 and regression.sha256 are filled in when #136 makes those sets. What was decided by version 1 stays decided. Read by Tools/IMEQuality/ime_quality/ab.py; what was not measured, or failed, never passes. Shares are of 1: 0.005 is half a point.",
   "baseline": "v1",
   "candidate": "v2",
   "default": "v1",
-  "benchmark": {
-    "dataset": "benchmark-v1",
-    "side": "holdout",
-    "modes": ["suggestion", "conversion"],
-    "no_worse": ["top1", "recall@8", "recall@100"],
-    "no_more": ["errors", "empty"]
+  "primary": ["top1", "recall@8", "invalid@8"],
+  "multiplicity": "Every condition has to pass (an intersection-union test), so each is judged at the full confidence and none is adjusted. Nothing is adopted because one of many passed. The categories are a guardrail: they stop v2 where it is shown to be worse, and are no proof that it is not.",
+  "confidence": 0.95,
+  "bootstrap": {"seed": 135, "resamples": 1999, "minimum_families": 50},
+  "development": {"file": "development.json"},
+  "regression": {"file": "regression.json", "sha256": null},
+  "release": {
+    "file": "release-holdout.json",
+    "sha256": null,
+    "way": "approved",
+    "categories": ["conversation", "business", "word", "general", "long", "name", "typo", "mixed"],
+    "minimum": {"sentences": 15762, "per_category": 513}
   },
-  "sentences": {
-    "development": {"ways": ["exact", "approved"], "no_worse": ["top1", "recall@8", "recall@100"], "no_more": ["failed"]},
-    "holdout": {"ways": ["exact", "approved"], "no_worse": ["top1", "recall@8", "recall@100"], "no_more": ["failed"]}
+  "hard": {
+    "contracts": ["engine-choice", "v2-rust", "security", "conversion-corpus", "symbol-corpus"],
+    "regression": ["top1", "recall@8", "recall@100"],
+    "benchmark": {"dataset": "benchmark-v1", "modes": ["suggestion", "conversion"], "no_more": ["errors", "empty"]},
+    "release": ["failed", "empty"],
+    "same_candidates": "ranking"
   },
-  "improvement": {"set": "holdout", "way": "approved", "metric": "top1"},
+  "superiority": {
+    "top1": {"why": "The reason to switch: the first candidate is right more often, and not by chance."}
+  },
+  "non_inferiority": {
+    "recall@8": {"margin": 0.005, "why": "Outside the first page the list has to be turned. At most one more in 200 conversions: with 100 conversions a day, once in two days."},
+    "listed": {"margin": 0.002, "why": "Not in the list after the conversion key at all (the app asks for thirty), the word has to be typed another way. At most one more in 500 conversions: with 100 a day, once in a working week."},
+    "recall@100": {"margin": 0.002, "when": "search", "why": "Not among the hundred the engine keeps, no later stage can bring it back. As with the list. When only the ranking changes, not one may be lost: same_candidates."}
+  },
+  "guardrail": {
+    "category:top1": {"margin": 0.03, "why": "One more press of the conversion key, for the word is still on the first page. Stops v2 when a category is shown to be worse (the whole interval below zero) or when the drop seen is over three in 100. To show for each of eight categories that it is not worse would stop an equal v2 more often than not."}
+  },
+  "purpose": {
+    "inputs": 710,
+    "seed": 135,
+    "judged_share": 0.95,
+    "audit": {
+      "per_label": 150,
+      "agreement": 0.8,
+      "seed": 136,
+      "why": "The labels may come from a model that sees neither the engine nor the place. A person judges 150 of those it called wrong and 150 it called right, without seeing its label, among the candidates that make the difference. The lower end of the 95% interval of agreement has to be at least 0.8 for each: 130 of 150. Then, if the model is mistaken as often for both engines, at least 0.8 + 0.8 - 1 = 0.6 of the difference it finds is real."
+    },
+    "invalid@8": {"why": "What v2 is for: fewer candidates that are no Japanese among as many places of both lists."},
+    "invalid_shown@8": {"margin": 0.01, "why": "Counted as shown, longer lists included: at most one more wrong candidate in 12 lists of eight."},
+    "invalid@1": {"margin": 0.005, "why": "A first candidate that is no Japanese costs trust. At most one more in 200 conversions."},
+    "invalid_hit@8": {"margin": 0.03, "why": "Lists with any wrong candidate. Most lists have one today, so this moves late: it must not rise by more than three in 100."},
+    "right_removed": {"margin": 0.005, "why": "The right spelling in the list while typing, and gone from it with v2: as with the first page, at most one more in 200."}
+  },
+  "safety": {
+    "full_page": {"margin": 0.01, "why": "Conversions with eight candidates to choose from: at most one list in 100 more is short."},
+    "prefix_stability": {"margin": 0.01, "why": "Key presses at which the first candidate for what was typed before changes: at most one more in 100. Cannot be measured yet (#85)."},
+    "fallbacks": {"limit": 0.001, "why": "Requests that v1 answered in place of v2, time-outs of v2 included: at most one in 1000. The app does not show it yet (#85)."}
+  },
   "latency": {
     "budgets": "Tests/Fixtures/performance-budgets.json",
     "set": "reference",
     "relative": {"p50": [1.25, 2], "p95": [1.35, 4]}
   },
-  "contracts": ["engine-choice", "v2-rust", "security"],
+  "planning": {
+    "why": "How often v1 and v2 differ, only to know how many inputs are needed. From the 1,500 development sentences: top1 5.2%, 7.1% among readings of 9 to 12 kana, and taken higher for a single category; recall@8 0.4% and listed 0%, both taken higher as they are short; right_removed 2.7%; 8.5% have another first candidate, of which one in eight is taken to change between right and wrong. The rest is assumed.",
+    "power": 0.9,
+    "design_effect": 1.2,
+    "smallest_gain": {"top1": 0.01, "invalid@8": 0.02},
+    "category_drop": 0.05,
+    "discordance": {"top1": 0.07, "category:top1": 0.1, "recall@8": 0.01, "listed": 0.005, "recall@100": 0.005, "invalid@1": 0.01, "invalid_hit@8": 0.05, "right_removed": 0.03},
+    "deviation": {"invalid@8": 0.15}
+  },
   "ci": {
     "fixture": "Tests/Fixtures/v2-ab-fixed.json",
     "no_worse": ["top1", "recall@8", "recall@100"],
