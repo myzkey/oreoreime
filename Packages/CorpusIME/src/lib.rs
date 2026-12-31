@@ -34,6 +34,7 @@ mod rarity;
 mod readings;
 mod sqlite;
 mod symbols;
+mod v2;
 pub use cli::run;
 use fast_hash::FastMap;
 use language_model::LanguageModel;

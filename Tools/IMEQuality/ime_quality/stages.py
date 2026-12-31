@@ -68,7 +68,7 @@ class Stages:
             self.tagger = fugashi.GenericTagger(f'-r "{folder}/dicrc" -d "{folder}"')
         except Exception:  # The parts of speech are a help, not a need.
             self.tagger = None
-        self.search = subprocess.Popen([str(program), *config['base_arguments'], '--trace'], stdin=subprocess.PIPE,
+        self.search = subprocess.Popen([str(program), *worker.engine_arguments(config), '--trace'], stdin=subprocess.PIPE,
                                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1)
 
     def ask(self, request):
