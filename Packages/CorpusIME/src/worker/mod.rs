@@ -59,7 +59,8 @@ pub struct Request {
     wanted: Wanted,
     timed: bool,
     trace: bool,
-    /// Protected or private input: the answer is not kept, not even in memory.
+    /// Protected or private input: neither the answer nor the words that were
+    /// looked up are kept, not even in memory.
     hidden: bool,
 }
 
@@ -212,14 +213,19 @@ impl Worker {
         match &request.wanted {
             Wanted::Candidates => self.candidates(request),
             Wanted::Readings => {
-                let readings = self.engine.readings(&request.reading, request.limit)?;
+                let (reading, limit) = (&request.reading, request.limit);
+                let readings = self
+                    .engine
+                    .apart(request.hidden, |engine| engine.readings(reading, limit))?;
                 Ok(json!({ "surfaces": readings }))
             }
             Wanted::Comparison(others) => {
                 let mut readings = vec![request.reading.clone()];
                 readings.extend_from_slice(others);
-                let compared = self.engine.compare(&readings)?.into_iter();
-                let (surfaces, costs): (Vec<_>, Vec<_>) = compared.unzip();
+                let compared = self
+                    .engine
+                    .apart(request.hidden, |engine| engine.compare(&readings))?;
+                let (surfaces, costs): (Vec<_>, Vec<_>) = compared.into_iter().unzip();
                 Ok(json!({ "surfaces": surfaces, "costs": costs }))
             }
         }
@@ -241,7 +247,7 @@ impl Worker {
         let (shown, mut stages, traced) = match known {
             Some(arranged) => (judge(&self.ranking, arranged), json!({}), None),
             None => {
-                let (surfaces, alternatives) = self.search(&request.reading)?;
+                let (surfaces, alternatives) = self.search(&request.reading, request.hidden)?;
                 let searched = started.elapsed();
                 self.wait()?;
                 let extras = Extras::of(&reading);
@@ -303,16 +309,16 @@ impl Worker {
         Ok(found)
     }
 
-    fn search(&mut self, reading: &str) -> Result<(Vec<String>, Vec<Alternative>), Stop> {
+    fn search(
+        &mut self,
+        reading: &str,
+        hidden: bool,
+    ) -> Result<(Vec<String>, Vec<Alternative>), Stop> {
         let mut route = v2::Route::new(self.choice, None)?;
         let nothing = v2::Fields::default();
-        Ok(v2::search(
-            &mut self.engine,
-            reading,
-            &nothing,
-            FOUND,
-            &mut route,
-        )?)
+        Ok(self.engine.apart(hidden, |engine| {
+            v2::search(engine, reading, &nothing, FOUND, &mut route)
+        })?)
     }
 
     /// The list, or in a word why the dictionary has to answer alone.

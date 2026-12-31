@@ -991,6 +991,23 @@ impl Engine {
             v2: v2::Settings::default(),
         })
     }
+    /// Does `work`, and with `hidden` input (protected or private) leaves nothing
+    /// of it: the words are looked up into caches of its own, which go with it.
+    /// The shared ones are neither read nor changed, not even in their order.
+    fn apart<T>(&mut self, hidden: bool, work: impl FnOnce(&mut Self) -> T) -> T {
+        if !hidden {
+            return work(self);
+        }
+        let own = WordCache::new(self.db.cache.limit);
+        let cache = std::mem::replace(&mut self.db.cache, own);
+        let scaled = std::mem::take(&mut self.db.scaled);
+        let scale = self.db.local_scale;
+        let done = work(self);
+        self.db.cache = cache;
+        self.db.scaled = scaled;
+        self.db.local_scale = scale;
+        done
+    }
     fn cancelled(&self) -> bool {
         (self.request != 0 && self.given_up.load(Ordering::Relaxed) >= self.request)
             || self.diagnosis.overdue()
@@ -1995,6 +2012,83 @@ mod tests {
         )
         .unwrap();
         assert!(options::open(&args(&["--local-costs", table.to_str().unwrap()])).is_err());
+    }
+    /// All that the look-ups have left: the two halves with what is in them, the
+    /// size, the corrected words, and how much they were corrected.
+    pub fn left(e: &Engine) -> String {
+        let names = |words: &HashMap<String, Arc<Lookup>>| {
+            let mut names: Vec<String> = words.keys().cloned().collect();
+            names.sort();
+            names
+        };
+        let (db, cache) = (&e.db, &e.db.cache);
+        let halves = (names(&cache.newer), names(&cache.older), cache.size);
+        format!("{halves:?} {:?} {}", names(&db.scaled), db.local_scale)
+    }
+    #[test]
+    fn protected_and_private_input_leaves_no_words() {
+        let f = dictionary();
+        let table = f.path.join("local-costs.json");
+        let words =
+            r#"{"format":"oreoreime-local-costs-1","words":[["あ","亜",0,2.0],["い","胃",0,1.0]]}"#;
+        fs::write(&table, words).unwrap();
+        let settings = |engine: &str| {
+            let args = [
+                "--dictionary",
+                f.path.to_str().unwrap(),
+                "--weights",
+                "[1,1,0,0,0,0,0,0,0]",
+                "--local-costs",
+                table.to_str().unwrap(),
+                "--engine",
+                engine,
+            ];
+            args.map(str::to_owned)
+        };
+        for name in ["v1", "v2"] {
+            let mut e = options::open(&settings(name)).unwrap();
+            let ask = |e: &mut Engine, asked: &str, mark: &str| {
+                let request = format!(r#"{{"limit":9,"engine":"{name}",{asked}{mark}}}"#);
+                let request = serde_json::from_str(&request).unwrap();
+                let mut found = protocol::respond(e, request, true).unwrap();
+                found.as_object_mut().unwrap().remove("searchMilliseconds");
+                if let Some(explanation) = found["explanation"].as_object_mut() {
+                    explanation.remove("milliseconds");
+                }
+                found
+            };
+            ask(&mut e, r#""reading":"い""#, "");
+            // What was used before stays, in the half where it was.
+            e.db.cache.older = std::mem::take(&mut e.db.cache.newer);
+            let before = left(&e);
+            assert!(before.contains('い') && !before.contains('あ'), "{before}");
+            let asked = [
+                r#""reading":"いあ""#,
+                r#""reading":"いあ","final":true"#,
+                r#""reading":"い","among":["あ"]"#,
+                r#""reading":"亜","written":true"#,
+                r#""reading":"いあ","explain":"胃亜","paths":true"#,
+            ];
+            let mut marked = Vec::new();
+            for asked in asked {
+                for mark in [r#","protected":true"#, r#","private":true"#] {
+                    marked.push(ask(&mut e, asked, mark));
+                    assert_eq!(left(&e), before, "{name} {asked}{mark}");
+                }
+            }
+            // Nor after one that fails or is given up.
+            let wrong = r#"{"reading":"いあ","limit":0,"final":true,"private":true}"#;
+            assert!(protocol::respond(&mut e, serde_json::from_str(wrong).unwrap(), true).is_err());
+            e.given_up.store(7, Ordering::Relaxed);
+            ask(&mut e, r#""reading":"いあ","id":7"#, r#","private":true"#);
+            assert_eq!(left(&e), before, "{name}");
+            // The mark changes no answer.
+            for (asked, marked) in asked.iter().zip(marked.chunks(2)) {
+                let plain = ask(&mut e, asked, "");
+                assert!(marked.iter().all(|m| *m == plain), "{name} {asked}");
+            }
+            assert!(left(&e).contains('あ'));
+        }
     }
     #[test]
     fn local_costs_by_length_leave_short_readings_as_without_them() {
