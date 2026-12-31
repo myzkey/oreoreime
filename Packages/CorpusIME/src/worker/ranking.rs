@@ -251,6 +251,14 @@ impl Ranking {
     }
 }
 
+impl Ranking {
+    /// The model holds nothing of earlier requests any more.
+    pub fn forget(&mut self) {
+        // It holds what the last request to this shares with the next: nothing.
+        let _ = self.model.model_mut().score_typing(&[], &|| false);
+    }
+}
+
 #[cfg(test)]
 impl Ranking {
     /// Bytes that the model holds of the last request.

@@ -8,6 +8,8 @@ import Infrastructure
 
 private func key(_ reading: String, _ surface: String) throws -> CandidateKey { try CandidateKey(reading: reading, surface: surface) }
 private struct Engine: ConversionEngine {
+    var forgets: @Sendable () async -> Void = {}
+    func forgetRequests() async { await forgets() }
     func candidates(reading: String, limit: Int, privacy: RequestPrivacy) throws -> [Candidate] {
         try (reading == "そしき" ? ["組織", "相識", "素敷"] : [reading]).enumerated().map { Candidate(key: try key(reading, $1), span: TextSpan(count: reading.count), engineRank: $0) }
     }
@@ -16,9 +18,9 @@ private struct Engine: ConversionEngine {
     var privacy = PrivateInput(), toggles = 0, shortcuts = CandidateShortcuts.defaults
     let client = TestClient(), presenter = TestPresenter(), store: SQLiteStore
     private(set) var session: InputSession!
-    init(_ store: SQLiteStore, live: LiveConversionMode = .off, suggestions: Bool = false) {
+    init(_ store: SQLiteStore, live: LiveConversionMode = .off, suggestions: Bool = false, engine: Engine = Engine()) {
         self.store = store
-        session = InputSession(composer: RomanComposer(), engine: Engine(), store: store, presenter: presenter, automaticSuggestionsEnabled: { suggestions },
+        session = InputSession(composer: RomanComposer(), engine: engine, store: store, presenter: presenter, automaticSuggestionsEnabled: { suggestions },
                                liveConversion: { live }, liveDelay: .milliseconds(1), shortcutSettings: { [unowned self] in shortcuts },
                                snippets: { SnippetLibrary(keeping: [Snippet(name: "署名", command: "sig", text: "よろしく")]) }, privacy: { [unowned self] in privacy })
         session.onTogglePrivateInput = { [unowned self] in toggles += 1; privacy.enabled.toggle() }
@@ -49,6 +51,15 @@ private func taught(_ store: SQLiteStore) async throws {
             await h.press(53); await h.press(53)
             // Everything that was there before is there again.
             h.privacy = PrivateInput(); #expect(await h.convert().first == "素敷"); await h.press(36); #expect(await h.learned == before + 1)
+        }
+    }
+    @Test func theEngineForgetsWhatWasAskedBefore() async throws {
+        try await withTestStore { store, _ in
+            await confirmation("once") { forgot in
+                let h = Fixture(store, engine: Engine(forgets: { forgot() })); _ = await h.convert()
+                h.privacy.enabled = true; h.session.protectionChanged(); await h.press(49); await h.press(36)
+                h.privacy.enabled = false; h.session.protectionChanged(); await h.session.waitForIdle()
+            }
         }
     }
     @Test func rulesAreStillFollowed() async throws {

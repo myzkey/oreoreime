@@ -66,6 +66,32 @@ import Infrastructure
         #expect(surfaces(h).first == "候補1")
         #expect(await engine.marks == [.ordinary, RequestPrivacy(isProtected: true, isPrivate: false)])
     }
+    /// It was asked without a mark, so the engine may have kept it.
+    @Test func whatWasAskedBeforeTheChangeIsForgotten() async throws {
+        let engine = BarrierEngine(), h = try SessionFixture(engine: engine)
+        h.type("soshiki"); h.press(49); await engine.waitForCall(1); #expect(await engine.forgotten.isEmpty)
+        h.client.secureInput = true; h.session.protectionChanged(); h.session.protectionChanged()
+        for _ in 0..<20 { await Task.yield() }
+        // Not before that has its answer.
+        #expect(await engine.forgotten.isEmpty)
+        try await engine.finish(1, with: sessionCandidates()); await h.session.waitForIdle()
+        #expect(await engine.forgotten == [[1, 1]])
+        h.press(49); await engine.waitForCall(2); try await engine.finish(2, with: sessionCandidates()); await h.session.waitForIdle()
+        #expect(await engine.forgotten.count == 1); #expect(await engine.marks.last?.isProtected == true)
+        // Once for each change, and not for the change back.
+        h.press(53); h.press(53); h.client.secureInput = false; h.press(53); await h.session.waitForIdle()
+        #expect(await engine.forgotten.count == 1)
+        h.client.secureInput = true; h.press(53); await h.session.waitForIdle(); #expect(await engine.forgotten.count == 2)
+        // Also when the field is left before another key, and in the next one.
+        h.client.secureInput = false; h.session.activate(h.client); h.client.secureInput = true; h.session.deactivate(); await h.session.waitForIdle()
+        #expect(await engine.forgotten.count == 3)
+        h.session.activate(h.client); h.press(53); await h.session.waitForIdle(); #expect(await engine.forgotten.count == 4)
+    }
+    @Test func typingInAnOrdinaryFieldForgetsNothing() async throws {
+        let engine = BarrierEngine(), h = try SessionFixture(engine: engine)
+        for _ in 0..<3 { h.type("soshiki"); h.press(53); h.press(53); h.session.deactivate(); h.session.activate(h.client) }
+        await h.session.waitForIdle(); #expect(await engine.forgotten.isEmpty)
+    }
     @Test func protectionWhileSuggestingOrPreviewingDropsTheAnswer() async throws {
         let engine = BarrierEngine()
         let h = try SessionFixture(engine: engine, automaticSuggestionsEnabled: { true }, liveConversionEnabled: { true })
