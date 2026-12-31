@@ -1,23 +1,17 @@
 # The Python that is left (#130). The list may only get shorter: what is new is
 # written in Rust. Checked by cargo xtask check-python-files.
-Packages/CorpusIME/Python/add_sentences.py
 Packages/CorpusIME/Python/contracts.py
 Packages/CorpusIME/Python/model.py
 Packages/CorpusIME/Python/orthography.py
-Packages/CorpusIME/Python/prepare_dictionary.py
 Packages/CorpusIME/Python/reranking.py
 Packages/CorpusIME/Python/scorer.py
 Packages/CorpusIME/Python/train.py
-Packages/CorpusIME/Python/train_local_costs.py
-Packages/CorpusIME/Python/train_ranking.py
 Packages/CorpusIME/Python/train_v2_ranking.py
 Packages/CorpusIME/Python/train_validity.py
 Packages/CorpusIME/Python/v2_ranking.py
 Packages/CorpusIME/Python/validity.py
 Packages/CorpusIME/Python/worker.py
 Scripts/check-ui-session.py
-Tests/CorpusToolsTests/test_add_sentences.py
-Tests/CorpusToolsTests/test_modern_dictionary.py
 Tests/CorpusToolsTests/test_orthography.py
 Tests/CorpusToolsTests/test_quality_inputs.py
 Tests/CorpusToolsTests/test_quality_sentences.py
@@ -28,10 +22,8 @@ Tests/InstallIntegrationTests/runtime.py
 Tests/NeuralToolsTests/test_arrange_parity.py
 Tests/NeuralToolsTests/test_diagnosis_stages.py
 Tests/NeuralToolsTests/test_inference_parity.py
-Tests/NeuralToolsTests/test_local_costs.py
 Tests/NeuralToolsTests/test_morphology_parity.py
 Tests/NeuralToolsTests/test_neural_contracts.py
-Tests/NeuralToolsTests/test_ranking_weights.py
 Tests/NeuralToolsTests/test_v2_ranking.py
 Tests/NeuralToolsTests/test_validity.py
 Tests/NeuralToolsTests/test_validity_parity.py

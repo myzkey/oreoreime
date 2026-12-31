@@ -1,9 +1,9 @@
 # Rustで動かす妥当性の判定
 
-- 状態: [Rustのworker](rust-worker.md)を選んだときだけ使います。既定のPythonのworkerは、今までどおり`validity.py`を使います
+- 状態: 既定の変換worker（[Rustのworker](rust-worker.md)）が使います。Pythonのworkerは`validity.py`を使います
 - 関連: #133（この文書）、#130（親）、[壊れた候補を後ろへ回す](candidate-validity.md)、[Rustで動かす形態素解析](rust-morphology.md)
 
-v1の既定で使っている`validity.py`と同じ答えを返す判定を、`Packages/CorpusIME/src/validity/`に作りました。特徴量、重み、しきい値は変えていません。
+v1で使っている`validity.py`と同じ答えを返す判定を、`Packages/CorpusIME/src/validity/`に作りました。特徴量、重み、しきい値は変えていません。
 
 ## 結論
 
@@ -81,7 +81,7 @@ Packages/CorpusIME/target/release/oreoreime-corpus validity-lexicon \
 
 - `.npz`と同じ2つのファイルから、いつも同じバイト列を作ります。今のデータでは22,142,488バイト（`804cc60d…1b1522`）です。
 - 隣に`manifest.json`を書きます。語彙表と、元の2つのファイルの大きさとSHA-256が入ります。すでにあるファイルは上書きしません。
-- `Data/engine-profile.json`・`cargo xtask configure-engine`・`Data/engine-assets.lock.json`には、まだ足していません。アプリが読まないファイルがないとビルドできない、という状態を避けるためです。経路を切り替えるとき（#134）に足します。
+- `Data/engine-profile.json`・`cargo xtask configure-engine`・`Data/engine-assets.lock.json`に入っています（#134）。
 - 今の`lexicon.npz`も、もともと`engine-assets.lock.json`に入っていません。
 
 ## 壊れたファイルと、判定がないとき

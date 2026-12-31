@@ -150,7 +150,9 @@ fn everything_is_done_in_one_process() {
         let found = ask(&mut worker, json!({"reading": reading, "limit": 3}));
         assert_eq!(found["surfaces"], traced["surfaces"]);
         assert_eq!(found["doubted"], traced["doubted"]);
-        assert!(found.get("id").is_none() && found.get("timings").is_none());
+        // Nothing else reaches the app, above all not how much each is doubted.
+        let fields: Vec<&String> = found.as_object().unwrap().keys().collect();
+        assert_eq!(fields, ["doubted", "phrases", "surfaces"]);
     }
     let whole = converted(&mut worker, "やまかわ");
     let whole = whole["surfaces"].as_array().unwrap();
@@ -298,6 +300,66 @@ fn what_the_model_holds_is_never_of_hidden_input() {
     // It goes when the kept answers go.
     worker.give_up_ranking("damaged".into());
     assert_eq!(held(&worker), 0);
+    assert!(worker.cache.readings().is_empty());
+}
+
+#[test]
+fn what_was_asked_just_before_can_be_forgotten() {
+    let world = World::new();
+    let nothing = "([], [], 0) [] 1";
+    let mut worker = world.settled();
+    let requests = [
+        json!({"reading": "やまかわ", "limit": 9}),
+        json!({"reading": "川", "limit": 9, "written": true}),
+        json!({"reading": "やま", "limit": 2, "among": ["かわ"]}),
+    ];
+    let ask_all = |worker: &mut Worker| -> Vec<Value> {
+        let requests = requests.iter().cloned();
+        requests.map(|request| ask(worker, request)).collect()
+    };
+    let before = ask_all(&mut worker);
+    assert!(crate::tests::left(&worker.engine).contains("かわ"));
+    assert!(!worker.cache.readings().is_empty());
+    worker.forget();
+    assert_eq!(crate::tests::left(&worker.engine), nothing);
+    assert!(worker.cache.readings().is_empty());
+    assert_eq!(worker.ranking.as_ref().unwrap().held(), 0);
+    // It changes no answer.
+    assert_eq!(ask_all(&mut worker), before);
+    // Also before ranking is open, and when it cannot be used.
+    worker.give_up_ranking("damaged".into());
+    converted(&mut worker, "やま");
+    worker.forget();
+    assert_eq!(crate::tests::left(&worker.engine), nothing);
+}
+
+#[test]
+fn forgetting_waits_for_its_turn_and_has_no_answer() {
+    let world = World::new();
+    let mut worker = world.settled();
+    let lines = [
+        r#"{"id":1,"reading":"やまかわ","limit":9,"timed":true}"#,
+        r#"{"id":2,"reading":"やまかわ","limit":9,"timed":true}"#,
+        r#"{"cancel":0,"forget":true}"#,
+        r#"{"id":3,"reading":"やまかわ","limit":9,"timed":true}"#,
+        // Not asked to forget.
+        r#"{"cancel":0,"forget":"yes"}"#,
+        r#"{"id":4,"reading":"やまかわ","limit":9,"timed":true}"#,
+        r#"{"cancel":4,"forget":true}"#,
+    ];
+    let mut output = Vec::new();
+    let input = std::io::Cursor::new(lines.join("\n") + "\n");
+    server::serve(&mut worker, input, &mut output).unwrap();
+    let output = String::from_utf8(output).unwrap();
+    let found = output.lines().map(|l| l.strip_prefix("OREOREIME:"));
+    let found = found.map(|l| serde_json::from_str::<Value>(l.unwrap()).unwrap());
+    let found: Vec<Value> = found.collect();
+    assert_eq!(found.len(), 4);
+    // The last message may arrive before any of them is answered.
+    for found in found.iter().filter(|f| f.get("cancelled").is_none()) {
+        let searched = found["timings"].get("search").is_some();
+        assert_eq!(searched, [1, 3].contains(&found["id"].as_u64().unwrap()));
+    }
     assert!(worker.cache.readings().is_empty());
 }
 

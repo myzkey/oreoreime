@@ -7,9 +7,33 @@
     "limits": "the most that 2 and 1 of 22157 lists are compatible with (Poisson, 95%, one side): 0.028% and 0.021%, rounded",
     "earlier results": "both comparisons failed the first rule (6 and 3 other, of 66786), and stay failed. They are not judged again by this one"
   },
+  "changed again": {
+    "when": "2027-01-01, decided by the owner of the project after the third comparison, whose result was known, and before the sentences of the fourth were drawn",
+    "what": "the numbers that say how much each candidate is doubted (doubts) do not count. The kind doubt, which was only about them, is gone. Everything that the app gets counts at every place as before: candidates, order, phrases, doubted, failures and answers of the dictionary alone; origins and what the search found too. No limit changed",
+    "why": "doubts are only in the answer to a trace, never in an ordinary one, so the app does not get them",
+    "stricter": "doubted is now compared also in lists whose order differs; before, the program looked at it only when the order was the same",
+    "earlier results": "the three comparisons (6, 3 and 1 other) failed the rules they were made for, and stay failed"
+  },
   "limit": 100,
   "seed": 134,
   "sets": {
+    "fourth-short": {
+      "what": "12000 readings of 4 to 16 kana: the sentences of build/data/local-costs/training.json that are still in no comparison, and clauses of longer sentences to fill up",
+      "file": "build/data/worker-comparison/fourth/short.json",
+      "sha256": "269b6f8a6e7718fc6e2bf7b7fc6349a39f3a9b9b9496c46f60a99186cd2ff06c"
+    },
+    "fourth-long": {
+      "what": "10000 sentences of 17 kana and more, of the part of Tatoeba that the models were trained on, that were in no comparison",
+      "file": "build/data/worker-comparison/fourth/long.json",
+      "sha256": "c5ce53ddd0d4b663463fdb35ce098eb7f2d9e272623d109f55bae6e8953c5548"
+    },
+    "fourth-typing": {
+      "what": "45000 beginnings, of 1 to 12 characters, of further clauses and sentences like these; none was asked before",
+      "file": "build/data/worker-comparison/fourth/typing.json",
+      "sha256": "82202b22ad1af3915cbb597657dfc7d440935aaf1d3c427d94dda62d693cbb60"
+    }
+  },
+  "earlier sets": {
     "new-training": {
       "what": "12000 of the sentences of build/data/local-costs/training.json (4 to 16 kana) that were in no comparison",
       "file": "build/data/worker-comparison/training.json",
@@ -24,9 +48,7 @@
       "what": "45000 beginnings, of 1 to 12 characters, of further sentences like these; none was asked before",
       "file": "build/data/worker-comparison/typing.json",
       "sha256": "9ef32debaed5f8b1a73ba0d2ce2fea3ebecdaf598173716b06662a56a03abb10"
-    }
-  },
-  "earlier sets": {
+    },
     "benchmark-v1": "the rows of benchmark-v1 that are not held out",
     "sentences": "build/quality/sentences/development.json, all of it",
     "datasets": "build/quality/datasets/development.json, all of it",
@@ -39,7 +61,6 @@
     "moved": 0.0005,
     "first": 0.0005,
     "edge": 0.001,
-    "doubt": 0.0003,
     "cut": 0.0002,
     "other": 0
   },

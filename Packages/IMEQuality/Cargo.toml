@@ -8,6 +8,10 @@ description = "Development tools of OreoreIME. Never part of the app."
 
 # The Python `ime-quality` that was before it is gone; the name stays until the
 # documents and pull requests that are open have moved on.
+[lib]
+name = "oreoreime_quality"
+path = "src/lib.rs"
+
 [[bin]]
 name = "ime-quality-rs"
 path = "src/main.rs"
