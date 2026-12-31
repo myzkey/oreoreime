@@ -7,6 +7,8 @@ if [[ "${1:-}" == "--use-built-bundle" ]]; then
 else
     Scripts/build.sh "$@"
 fi
+# Built before anything is touched: a rollback must not have to compile first.
+cargo build --quiet --locked --manifest-path Tools/xtask/Cargo.toml
 mkdir -p build/qa build/install-backups
 swift Scripts/test-bundle.swift build/OreoreIME.app build/qa/bundle-tests.json
 task_destination="$HOME/Library/Input Methods/OreoreIME.app"
@@ -21,8 +23,10 @@ print -r -- "$$" > "$task_lock/pid"
 task_stage=''
 task_backup="$PWD/build/install-backups/$(date +%Y%m%d-%H%M%S)-$task_operation.backup"
 task_journal="$PWD/build/qa/install-$task_operation.json"
+task_xtask=''
 task_success=false
 task_started=false
+task_replacing=false
 task_lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 task_unregister() {
     local task_output
@@ -49,12 +53,13 @@ SWIFT
 task_cleanup() {
     local task_status=$?
     set +e
+    trap '' HUP INT TERM
     if ! $task_success; then
         local task_can_rollback=true
         if $task_started && ! task_stop; then task_can_rollback=false; fi
-        if $task_can_rollback && [[ -f "$task_journal" ]]; then
+        if $task_can_rollback && $task_replacing; then
             task_unregister "$task_destination"
-            if python3 Scripts/install-transaction.py rollback "$task_journal"; then
+            if "$task_xtask" install-transaction rollback "$task_journal"; then
                 if [[ -d "$task_destination" ]]; then
                     "$task_lsregister" -f "$task_destination"
                     swift Scripts/input-source.swift register
@@ -75,15 +80,23 @@ task_cleanup() {
     exit "$task_status"
 }
 trap task_cleanup EXIT
+# Without these, zsh would end on a signal and leave everything as it is.
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 # Validate the complete staged bundle before touching the running installation.
 task_stage=$(mktemp -d "${task_destination:h}/.oreoreime-install.XXXXXX")
 ditto build/OreoreIME.app "$task_stage/OreoreIME.app"
 codesign --verify --strict --deep "$task_stage/OreoreIME.app"
+# A copy, which no other build replaces before this installation is over.
+cp Tools/xtask/target/debug/xtask "$task_stage/xtask"
+task_xtask="$task_stage/xtask"
 # Explicit conditionals are required: zsh ERR_EXIT inside a function can skip
 # the top-level EXIT trap. All failures must reach transaction cleanup.
 if ! task_stop; then exit 1; fi
+task_replacing=true
 if [[ -d "$task_destination" ]] && ! task_unregister "$task_destination"; then exit 1; fi
-python3 Scripts/install-transaction.py begin "$task_stage/OreoreIME.app" "$task_destination" "$task_backup" "$task_journal"
+"$task_xtask" install-transaction begin "$task_stage/OreoreIME.app" "$task_destination" "$task_backup" "$task_journal"
 if ! task_unregister "$PWD/build/OreoreIME.app"; then exit 1; fi
 "$task_lsregister" -f "$task_destination"
 swift Scripts/input-source.swift register
@@ -96,10 +109,10 @@ if ! swift Scripts/input-source.swift enable; then
 fi
 open -g "$task_destination"
 task_started=true
-python3 Scripts/install-transaction.py commit "$task_journal"
+"$task_xtask" install-transaction commit "$task_journal"
 task_success=true
 print "Installed: $task_destination"
 # The catalog can report "enabled" for a mode name saved by an older version.
-if ! python3 Scripts/check-saved-input-source.py "$task_destination"; then
+if ! "$task_xtask" check-saved-input-source "$task_destination"; then
     print -u2 'アプリのインストールは完了しています。上の手順のあとに使えます。'
 fi

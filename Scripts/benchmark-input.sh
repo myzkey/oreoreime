@@ -3,7 +3,7 @@
 # minute: select OreoreIME first and leave the keyboard and mouse alone.
 set -euo pipefail
 cd "${0:A:h:h}"
-python3 Scripts/check-ui-session.py
+cargo run --quiet --locked --manifest-path Tools/xtask/Cargo.toml -- check-ui-session
 task_app="$PWD/build/qa/input-latency/InputLatencyProbe.app"
 mkdir -p "$task_app/Contents/MacOS"
 swiftc -O -swift-version 6 Tests/InputLatencyProbe/main.swift -o "$task_app/Contents/MacOS/InputLatencyProbe" -framework AppKit -framework Carbon
