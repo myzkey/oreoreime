@@ -231,6 +231,35 @@ mod tests {
             .all(|(a, b)| (a - b).abs() < 1e-12));
     }
 
+    /// What `train_ranking.py` learned from made-up numbers.
+    #[test]
+    fn a_fit_is_that_of_python() {
+        let found = include_str!("../../../Tests/Fixtures/trainer/ranking.json");
+        let found: Value = serde_json::from_str(found).unwrap();
+        let found = &found["long weights"];
+        let weights =
+            |name: &str| -> Weights { serde_json::from_value(found[name].clone()).unwrap() };
+        let sentences = found["sentences"].as_array().unwrap().iter().map(|row| {
+            let numbers: Vec<Weights> = serde_json::from_value(row["numbers"].clone()).unwrap();
+            let named = numbers.into_iter().enumerate();
+            Sentence {
+                candidates: named.map(|(at, n)| (n, format!("文{at}"))).collect(),
+                right: serde_json::from_value(row["right"].clone()).unwrap(),
+            }
+        });
+        let sentences: Vec<Sentence> = sentences.collect();
+        let start = weights("start");
+        let number = |name: &str| found[name].as_f64().unwrap();
+        let (strength, total) = (number("strength"), number("total"));
+        let all: Vec<&Sentence> = sentences.iter().collect();
+        let learned = fit(&all, &start, strength, total, number("steps") as usize);
+        for (got, wanted) in learned.iter().zip(weights("learned")) {
+            assert!((got - wanted).abs() < 1e-9, "{got} {wanted}");
+        }
+        let right = [&start, &learned].map(|weights| first(weights, sentences.iter()));
+        assert_eq!(json!(right), found["first"]);
+    }
+
     #[test]
     fn ties_are_broken_by_spelling() {
         let same = [[1.0; COUNT]; 3];

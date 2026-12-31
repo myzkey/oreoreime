@@ -370,6 +370,38 @@ mod tests {
         }
     }
 
+    /// What `train_local_costs.py` learned from made-up pools.
+    #[test]
+    fn a_fit_is_that_of_python() {
+        let found = include_str!("../../../Tests/Fixtures/trainer/ranking.json");
+        let found: serde_json::Value = serde_json::from_str(found).unwrap();
+        let found = &found["local costs"];
+        let sentences: Vec<Sentence> = serde_json::from_value(found["sentences"].clone()).unwrap();
+        let (pools, vocabulary) = pools(sentences);
+        let support = pools.support(vocabulary.len());
+        let number = |name: &str| found["settings"][name].as_f64().unwrap();
+        let settings = Settings {
+            temperature: number("temperature"),
+            l1: number("l1"),
+            l2: number("l2"),
+            cap: number("cap"),
+            support: number("support") as usize,
+            steps: number("steps") as usize,
+            rate: number("rate"),
+        };
+        let costs = fit(&pools, &support, settings).unwrap();
+        let words: Vec<(String, String, u16, f64)> =
+            serde_json::from_value(found["words"].clone()).unwrap();
+        assert_eq!(words.len(), vocabulary.len());
+        for (reading, surface, left, wanted) in words {
+            let got = costs[vocabulary.numbers[&(reading, surface, left)]];
+            assert!((got - wanted).abs() < 1e-9, "{got} {wanted}");
+        }
+        assert_eq!(serde_json::json!(support), found["support"]);
+        let first = [pools.first(&vec![0.0; costs.len()]), pools.first(&costs)];
+        assert_eq!(serde_json::json!(first), found["first"]);
+    }
+
     #[test]
     fn an_answer_out_of_reach_is_an_error_and_no_table() {
         let far = sentence(&[(0.0, "亜", &["亜"]), (9e3, "阿", &["阿"])], &[1], 1.0);
