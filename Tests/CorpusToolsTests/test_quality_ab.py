@@ -278,7 +278,7 @@ class LargeTests(unittest.TestCase):
         rules = copy.deepcopy(RULES)
         categories = rules['release']['categories']
         rows = [{'reading': f'よみ{i}', 'surface': '正', 'family': f'f{i}', 'category': categories[i % len(categories)]} for i in range(1200)]
-        rules['release']['minimum'] = {'sentences': 1200, 'sentences_search': 1200, 'per_category': 150}
+        rules['release']['minimum'] = {'sentences': 1200, 'per_category': 150}
         rules['purpose']['inputs'] = 200
         others = ['一', '二', '三', '四', '五', '六', '七']
 
@@ -286,13 +286,13 @@ class LargeTests(unittest.TestCase):
             # v2 puts one in ten right, and a good candidate where v1 has a wrong one.
             late = reading.endswith('0') and engine == 'v1'
             return [*(['他', '正'] if late else ['正', '他']), *others[:5], '誤' if engine == 'v1' else '可']
-        with tempfile.TemporaryDirectory() as folder, mock.patch.object(conditions, 'planned', return_value={'sentences': 1, 'sentences_search': 1, 'per_category': 1, 'judged': 1}):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(conditions, 'planned', return_value={'sentences': 1, 'per_category': 1, 'judged': 1}):
             folder = Path(folder)
             result, statuses = self.compare(folder, {'release-holdout.json': rows, 'regression.json': rows[:5]}, answers, rules, change='search')
             for name in ('release: top1 better', 'release: long top1 not worse', 'purpose: right_removed', 'safety: full_page', 'regression: top1', 'release: failed'):
                 self.assertEqual(statuses[name], 'passed', name)
             # 1200 alike leave 0.3 points open: too many for this margin.
-            self.assertEqual(statuses['release: recall@100 not worse'], 'failed')
+            self.assertEqual((statuses['release: recall@100 not worse'], statuses['release: listed not worse']), ('failed', 'failed'))
             self.assertEqual(statuses['purpose: invalid@8'], 'not-run')
             self.assertEqual(result['sentences']['release']['changed']['listed'], [])
             self.assertNotIn('よみ', (folder / 'out/report.json').read_text())
@@ -315,6 +315,13 @@ class LargeTests(unittest.TestCase):
                 (folder / 'out/release-pages.json').write_text('{}')
                 with self.assertRaises(RefusedData):
                     ab.judged(folder / 'out', labels)
+
+    def test_what_can_be_reached_is_what_the_engine_keeps(self):
+        seen = [{'conversion': ['他'], 'automatic': None, 'kept': ['他', '星'], 'milliseconds': 1.0}]
+        with mock.patch.object(ab, '_sentence_lists', return_value=seen):
+            found, _ = ab._measure([{'reading': 'ほし', 'surface': '星', 'family': None, 'category': None}], dict.fromkeys(('v1', 'v2')), [], RULES, 'development', lambda _: None)
+        self.assertEqual([found['pairs']['exact'][metric]['both'] for metric in ('top1', 'recall@8', 'listed', 'recall@100')], [0, 0, 0, 1])
+        self.assertEqual(found['rightWhileTyping']['neither'], 1)
 
     def test_a_set_that_decides_says_its_families(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -87,7 +87,7 @@ def _check(rules: dict[str, object]) -> None:
     if hard['same_candidates'] != 'ranking' or not isinstance(hard['benchmark']['dataset'], str):
         raise ValueError('hard')
     _exactly(rules['superiority'], ('top1',), 'superiority')
-    _exactly(rules['non_inferiority'], ('recall@8', 'recall@100', 'category:top1'), 'non_inferiority')
+    _exactly(rules['non_inferiority'], ('recall@8', 'listed', 'recall@100', 'category:top1'), 'non_inferiority')
     if rules['non_inferiority']['recall@100']['when'] != 'search':
         raise ValueError('recall@100: when the search changes')
     for name, part in rules['non_inferiority'].items():
@@ -110,7 +110,7 @@ def _check(rules: dict[str, object]) -> None:
     for name, given in (*release['minimum'].items(), ('judged', purpose['inputs'])):
         if given < needed[name]:
             raise ValueError(f'{name}: {given} inputs, but its margins need {needed[name]}')
-    _exactly(release['minimum'], ('sentences', 'sentences_search', 'per_category'), 'release.minimum')
+    _exactly(release['minimum'], ('sentences', 'per_category'), 'release.minimum')
     ci = rules['ci']
     if not (ROOT / ci['fixture']).is_file() or not 0 < ci['timeout_seconds'] <= 60:
         raise ValueError('ci')
@@ -139,8 +139,8 @@ def planned(rules: dict[str, object]) -> dict[str, int]:
     common = {'power': plan['power'], 'confidence': rules['confidence'], 'design_effect': plan['design_effect']}
     size = lambda name, margin: stats.sample_size(share[name], margin=margin, **common)
     return {'sentences': max(stats.sample_size(share['top1'], difference=gain['top1'], **common), size('recall@8', margins['recall@8']['margin']),
+                             size('listed', margins['listed']['margin']), size('recall@100', margins['recall@100']['margin']),
                              size('invalid@1', purpose['invalid@1']['margin']), size('right_removed', purpose['right_removed']['margin'])),
-            'sentences_search': size('recall@100', margins['recall@100']['margin']),
             'per_category': size('top1', margins['category:top1']['margin']),
             'judged': max(stats.mean_size(plan['deviation']['invalid@8'], gain['invalid@8'], **common), size('invalid_hit@8', purpose['invalid_hit@8']['margin']))}
 
