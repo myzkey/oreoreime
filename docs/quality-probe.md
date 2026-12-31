@@ -165,6 +165,15 @@ build/data/wiki-tools/bin/python Tools/IMEQuality/ime-quality fresh-sentences \
 
 同じ20分の1のうち、`sentence-sets`が取らない読み（4字未満と17〜24字）の文から選びます。4字未満はすべて、17〜24字は`--count`文（標準3,000）を`--seed`（標準2027）で選びます。`--used`に渡した組と、読み・文のどちらかが同じものは入れず、重なれば何も書かずに止まります。`build/quality/sentences/fresh-holdout.json`と、出どころ（Tatoebaの番号、元のファイルと除いた組のSHA256、決め方、字数ごとの件数）を書いた`fresh-holdout.manifest.json`を作ります。一度作ったら上書きしません。
 
+新しい確認用の組も、一度判断に使えば使用済みです。次の組は、使った組を`--used`に足し、`--name`で別の名前を付けて作ります（名前には`holdout`を入れます。学習のプログラムは、名前に`holdout`がある組で学びません）。`--longest`で、17字より長い読みの上限を変えられます（標準24字、最大256字）。
+
+```sh
+build/data/wiki-tools/bin/python Tools/IMEQuality/ime-quality fresh-sentences \
+  --used build/quality/sentences/development.json build/quality/sentences/holdout.json \
+         build/quality/sentences/fresh-holdout.json build/data/local-costs/training.json \
+  --name fresh-holdout-2 --longest 256 --count 100000
+```
+
 `sentences`は、各文を読みのまま一度に入力し、変換で出た候補を3通りに数えます。Top1、Recall@8、Recall@100です。
 
 | 数え方 | 正解とするもの |
