@@ -40,6 +40,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             serde_json::from_slice(&std::fs::read(pools).map_err(|e| e.to_string())?)
                 .map_err(|e| e.to_string())?;
         let mut times = Vec::new();
+        let (mut rows, mut scratch) = (0, 0);
         for pool in &pools {
             let texts: Vec<&str> = pool.iter().map(String::as_str).collect();
             let begun = Instant::now();
@@ -47,6 +48,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
                 .score(&texts, &never)
                 .map_err(|e| format!("{e:?}"))?;
             times.push(begun.elapsed().as_secs_f64() * 1e3);
+            rows += backend.model().last_rows();
+            scratch = scratch.max(backend.model().last_scratch_bytes());
         }
         let mut sorted = times.clone();
         sorted.sort_by(f64::total_cmp);
@@ -65,7 +68,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
             "p50": at(0.5), "p95": at(0.95), "max": at(1.0),
             "milliseconds": times,
             "weight_bytes": model.weight_bytes(),
-            "scratch_bytes": model.last_scratch_bytes(),
+            "scratch_bytes": scratch,
+            "characters": pools.iter().flatten().map(|t| t.chars().count()).sum::<usize>(),
+            "rows": rows,
             "manifest_sha256": model.manifest_sha256(),
         });
         println!("{report}");

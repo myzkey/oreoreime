@@ -9,6 +9,7 @@
 use super::{
     artifact::{Artifacts, Config, POSITIONS},
     kernel::{self, Kernel},
+    trie::Trie,
 };
 
 const BEGIN: u32 = 1;
@@ -19,6 +20,8 @@ const PADDING: u32 = 0;
 pub const CHUNK: usize = POSITIONS - 1;
 const UNSEEN_FLOOR: f32 = 16.0;
 const EPSILON: f32 = 1e-5;
+/// Words per row besides the activations: the trie and the costs.
+const ROW_WORDS: usize = 6;
 
 struct Block {
     attention_norm: Vec<f32>,
@@ -113,14 +116,17 @@ impl Transformer {
         chunks
     }
 
-    /// Bytes of working memory to score chunks with this many rows in all.
+    /// Bytes of working memory to score chunks with this many distinct prefixes.
     pub fn scratch_bytes(&self, rows: usize, kernel: Kernel) -> usize {
         let (w, h) = (self.config.width, self.config.hidden);
-        4 * (rows * (6 * w + 3 * h) + kernel.logit_rows() * self.config.vocabulary + POSITIONS)
+        4 * (rows * (6 * w + 3 * h + ROW_WORDS)
+            + kernel.logit_rows() * self.config.vocabulary
+            + 3 * POSITIONS)
     }
 
-    /// The cost of each chunk, in order. Rows of all chunks are computed
-    /// together, but no chunk sees another: attention stays inside a chunk.
+    /// The cost of each chunk, in order. `chunks` are in order of their tokens:
+    /// each distinct prefix is computed once (`Trie`), and a row attends only
+    /// to the prefixes of itself, so no chunk changes the cost of another.
     pub fn costs(&self, chunks: &[&Chunk], kernel: Kernel) -> Vec<f32> {
         let Config {
             width: w,
@@ -129,20 +135,15 @@ impl Transformer {
             vocabulary,
             ..
         } = self.config;
-        let rows: usize = chunks.iter().map(|c| c.rows()).sum();
+        let trie = Trie::new(chunks);
+        let rows = trie.rows();
         let mut x = vec![0f32; rows * w];
-        let mut row = 0;
-        for chunk in chunks {
-            for (position, &id) in chunk.ids[..chunk.rows()].iter().enumerate() {
-                let token = &self.tokens[id as usize * w..(id as usize + 1) * w];
-                let place = &self.positions[position * w..(position + 1) * w];
-                for (out, (a, b)) in x[row * w..(row + 1) * w]
-                    .iter_mut()
-                    .zip(token.iter().zip(place))
-                {
-                    *out = a + b;
-                }
-                row += 1;
+        for (row, out) in x.chunks_exact_mut(w).enumerate() {
+            let (id, position) = (trie.tokens[row] as usize, trie.depths[row] as usize);
+            let token = &self.tokens[id * w..(id + 1) * w];
+            let place = &self.positions[position * w..(position + 1) * w];
+            for (out, (a, b)) in out.iter_mut().zip(token.iter().zip(place)) {
+                *out = a + b;
             }
         }
         let mut normed = vec![0f32; rows * w];
@@ -152,40 +153,38 @@ impl Transformer {
         let mut gated = vec![0f32; rows * 2 * h];
         let mut product = vec![0f32; rows * h];
         let mut weights = vec![0f32; POSITIONS];
+        let mut path = Vec::with_capacity(POSITIONS);
         let size = w / heads;
         let scale = 1.0 / (size as f32).sqrt();
         for block in &self.blocks {
             rms_norm(&x, &block.attention_norm, w, &mut normed);
             kernel.matmul(&normed, rows, w, &block.qkv, 3 * w, &mut qkv);
-            let mut first = 0;
-            for chunk in chunks {
-                let length = chunk.rows();
+            for row in 0..rows {
+                path.truncate(trie.depths[row] as usize);
+                path.push(row);
                 for head in 0..heads {
-                    for i in 0..length {
-                        let q = &qkv[(first + i) * 3 * w + head * size..][..size];
-                        let mut largest = f32::NEG_INFINITY;
-                        for (j, weight) in weights[..=i].iter_mut().enumerate() {
-                            let k = &qkv[(first + j) * 3 * w + w + head * size..][..size];
-                            *weight = dot(q, k) * scale;
-                            largest = largest.max(*weight);
-                        }
-                        let mut total = 0f32;
-                        for weight in &mut weights[..=i] {
-                            *weight = kernel::exp_negative(*weight - largest);
-                            total += *weight;
-                        }
-                        let out = &mut attended[(first + i) * w + head * size..][..size];
-                        out.fill(0.0);
-                        for (j, weight) in weights[..=i].iter().enumerate() {
-                            let v = &qkv[(first + j) * 3 * w + 2 * w + head * size..][..size];
-                            let p = weight / total;
-                            for (o, value) in out.iter_mut().zip(v) {
-                                *o += p * value;
-                            }
+                    let q = &qkv[row * 3 * w + head * size..][..size];
+                    let mut largest = f32::NEG_INFINITY;
+                    for (&j, weight) in path.iter().zip(&mut weights) {
+                        let k = &qkv[j * 3 * w + w + head * size..][..size];
+                        *weight = dot(q, k) * scale;
+                        largest = largest.max(*weight);
+                    }
+                    let mut total = 0f32;
+                    for weight in &mut weights[..path.len()] {
+                        *weight = kernel::exp_negative(*weight - largest);
+                        total += *weight;
+                    }
+                    let out = &mut attended[row * w + head * size..][..size];
+                    out.fill(0.0);
+                    for (&j, weight) in path.iter().zip(&weights) {
+                        let v = &qkv[j * 3 * w + 2 * w + head * size..][..size];
+                        let p = weight / total;
+                        for (o, value) in out.iter_mut().zip(v) {
+                            *o += p * value;
                         }
                     }
                 }
-                first += length;
             }
             kernel.matmul(&attended, rows, w, &block.attention_out, w, &mut projected);
             add(&mut x, &projected);
@@ -201,13 +200,11 @@ impl Transformer {
             add(&mut x, &projected);
         }
         rms_norm(&x, &self.output_norm, w, &mut normed);
-        let targets: Vec<(usize, u32)> = chunks
-            .iter()
-            .enumerate()
-            .flat_map(|(index, chunk)| chunk.ids[1..].iter().map(move |&t| (index, t)))
-            .collect();
-        let mut costs = vec![0f32; chunks.len()];
-        let block = kernel.logit_rows();
+        // What each row costs to reach from the one before, and to end at.
+        let mut reached = vec![0f32; rows];
+        let mut ended = vec![0f32; rows];
+        let mut children = trie.children.iter().map(|&c| c as usize).peekable();
+        let block = kernel.logit_rows().min(rows);
         let mut logits = vec![0f32; block * vocabulary];
         for start in (0..rows).step_by(block) {
             let count = block.min(rows - start);
@@ -220,21 +217,31 @@ impl Transformer {
                 &mut logits,
             );
             for r in 0..count {
-                let (owner, target) = targets[start + r];
-                if target == PADDING {
-                    continue;
-                }
+                let row = start + r;
                 let line = &logits[r * vocabulary..(r + 1) * vocabulary];
                 let largest = kernel::largest(line);
-                let mut loss =
-                    largest + kernel::exp_sum(line, largest).ln() - line[target as usize];
-                if target == UNSEEN {
-                    loss = loss.max(UNSEEN_FLOOR);
+                let total = largest + kernel::exp_sum(line, largest).ln();
+                let loss = |target: u32| match target {
+                    PADDING => 0.0,
+                    UNSEEN => (total - line[UNSEEN as usize]).max(UNSEEN_FLOOR),
+                    _ => total - line[target as usize],
+                };
+                ended[row] = loss(END);
+                while let Some(child) = children.next_if(|&c| trie.parents[c] as usize == row) {
+                    reached[child] = loss(trie.tokens[child]);
                 }
-                costs[owner] += loss;
             }
         }
-        costs
+        // From the start of a text on, as if it were scored alone.
+        for row in 0..rows {
+            if trie.depths[row] > 0 {
+                reached[row] += reached[trie.parents[row] as usize];
+            }
+        }
+        trie.last
+            .iter()
+            .map(|&row| reached[row as usize] + ended[row as usize])
+            .collect()
     }
 }
 

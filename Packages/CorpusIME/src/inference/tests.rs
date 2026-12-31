@@ -54,6 +54,12 @@ fn kernels() -> Vec<Kernel> {
     found
 }
 
+/// Whether a cost is the same to the last bit however texts are grouped.
+/// Accelerate adds in an order that depends on the size of the product.
+fn exact(kernel: Kernel) -> bool {
+    kernel.name() != "accelerate"
+}
+
 /// A copy of the fixture to break, removed when dropped.
 struct Copy(PathBuf);
 impl Copy {
@@ -166,6 +172,72 @@ fn threads_and_passes_do_not_change_a_score() {
         assert_eq!(model.score(&[text], &never()).unwrap()[0], one[i]);
     }
     assert!(model.score(&[], &never()).unwrap().is_empty());
+}
+
+/// Made-up candidates of one reading: common beginnings, one text the beginning
+/// of another, duplicates, unseen characters, and more than one chunk.
+fn alike() -> Vec<String> {
+    let mut found = vec![String::new(), "あ".into(), "xy".into()];
+    for a in ["かき", "かく", "☃く", "き"] {
+        for b in ["", "けこ", "けさし", "☃"] {
+            for c in ["", "すせ", "す。"] {
+                found.push(format!("{a}{b}{c}"));
+            }
+        }
+    }
+    for end in ["", "あ", "い", "いう"] {
+        found.push("なにぬ".repeat(42) + "ね" + end);
+        found.push("なにぬ".repeat(85) + end);
+    }
+    found.extend(found.clone().into_iter().step_by(5));
+    found
+}
+
+#[test]
+fn shared_beginnings_cost_what_they_cost_alone() {
+    let texts = alike();
+    let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
+    for kernel in kernels() {
+        let load = |threads, rows_per_pass| {
+            let budget = Budget {
+                threads,
+                rows_per_pass,
+                ..Budget::default()
+            };
+            CharacterModel::load(&fixture(), kernel, budget).unwrap()
+        };
+        // One text at a time shares nothing: the direct computation.
+        let mut model = load(1, 1024);
+        let mut direct = 0;
+        let alone: Vec<f64> = texts
+            .iter()
+            .map(|text| {
+                let cost = model.score(&[text], &never()).unwrap()[0];
+                direct += model.last_rows();
+                cost
+            })
+            .collect();
+        for (threads, rows_per_pass) in [(1, 1024), (1, 128), (2, 200), (5, 1024), (8, 128)] {
+            let mut model = load(threads, rows_per_pass);
+            let got = model.score(&texts, &never()).unwrap();
+            assert!(model.last_rows() < direct, "{kernel:?} shares nothing");
+            if exact(kernel) {
+                assert_eq!(got, alone, "{kernel:?} {threads} {rows_per_pass}");
+            }
+            for (a, b) in got.iter().zip(&alone) {
+                assert!((a - b).abs() <= tolerance(*b), "{kernel:?}: {a} {b}");
+            }
+        }
+        // Every distinct beginning is computed once when one thread has them all.
+        let mut model = load(1, 1 << 16);
+        model.score(&texts, &never()).unwrap();
+        let chunks = Transformer::chunks(&texts, &model.ids);
+        let distinct: std::collections::HashSet<&[u32]> = chunks
+            .iter()
+            .flat_map(|c| (1..=c.rows()).map(|n| &c.ids[..n]))
+            .collect();
+        assert_eq!(model.last_rows(), distinct.len());
+    }
 }
 
 #[test]
@@ -400,7 +472,14 @@ fn budgets_are_checked_before_the_work() {
 
 #[test]
 fn cancellation_and_timeout_stop_between_passes() {
-    let many: Vec<String> = (0..200).map(|i| "あいうえお".repeat(1 + i % 20)).collect();
+    // Beginning differently, so that they are too many rows for one pass.
+    let starts: Vec<char> = "かきくけこさしすせそたちつてと".chars().collect();
+    let many: Vec<String> = (0..200)
+        .map(|i| {
+            let start: String = [starts[i % 15], starts[i / 15]].iter().collect();
+            start + &"あいうえお".repeat(1 + i % 20)
+        })
+        .collect();
     let texts: Vec<&str> = many.iter().map(String::as_str).collect();
     let budget = Budget {
         rows_per_pass: 256,

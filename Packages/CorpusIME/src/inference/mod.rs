@@ -13,6 +13,7 @@ pub mod cli;
 pub mod kernel;
 pub mod sha256;
 pub mod transformer;
+pub mod trie;
 
 use crate::v2::{
     stages::{Cancel, InferenceBackend},
@@ -111,6 +112,7 @@ pub struct CharacterModel {
     budget: Budget,
     manifest_sha256: String,
     last_scratch_bytes: usize,
+    last_rows: usize,
 }
 
 impl CharacterModel {
@@ -131,6 +133,7 @@ impl CharacterModel {
             budget,
             manifest_sha256,
             last_scratch_bytes: 0,
+            last_rows: 0,
         };
         // The largest single chunk must fit, or no text of that length could
         // ever be scored.
@@ -159,6 +162,10 @@ impl CharacterModel {
     pub fn last_scratch_bytes(&self) -> usize {
         self.last_scratch_bytes
     }
+    /// Rows the last call to `score` computed: distinct beginnings of texts.
+    pub fn last_rows(&self) -> usize {
+        self.last_rows
+    }
 
     /// One cost per text, lower being better: what `Scorer.scores` returns.
     /// At most one pass of `rows_per_pass` rows is computed after `cancel`
@@ -177,7 +184,9 @@ impl CharacterModel {
         let mut threads = self.budget.threads;
         let mut per_pass = self.budget.rows_per_pass;
         let needs = |rows: usize, threads: usize| {
-            self.transformer.scratch_bytes(rows, self.kernel)
+            // Each thread but the first may repeat the beginning of its first text.
+            self.transformer
+                .scratch_bytes(rows + (threads - 1) * transformer::CHUNK, self.kernel)
                 + (threads - 1) * self.transformer.scratch_bytes(0, self.kernel)
         };
         while per_pass > transformer::CHUNK + 1
@@ -189,31 +198,39 @@ impl CharacterModel {
             threads -= 1;
         }
         self.last_scratch_bytes = 0;
+        // Equal beginnings become neighbours, and are computed once.
+        let mut order: Vec<usize> = (0..chunks.len()).collect();
+        order.sort_by(|&a, &b| chunks[a].ids.cmp(&chunks[b].ids));
+        let sorted: Vec<&Chunk> = order.iter().map(|&i| &chunks[i]).collect();
+        let mut costs = vec![0f32; chunks.len()];
+        self.last_rows = 0;
         let mut start = 0;
-        while start < chunks.len() {
+        while start < sorted.len() {
             if cancel.cancelled() {
                 return Err(InferenceError::Cancelled);
             }
             if self.budget.timeout.is_some_and(|t| started.elapsed() > t) {
                 return Err(InferenceError::Timeout);
             }
-            let mut end = start;
-            let mut rows = 0;
-            while end < chunks.len() && (end == start || rows + chunks[end].rows() <= per_pass) {
-                rows += chunks[end].rows();
+            let mut end = start + 1;
+            let mut rows = sorted[start].rows();
+            while end < sorted.len() {
+                let more = sorted[end].rows() - trie::shared(sorted[end - 1], sorted[end]);
+                if rows + more > per_pass {
+                    break;
+                }
+                rows += more;
                 end += 1;
             }
-            let pass: Vec<&Chunk> = chunks[start..end].iter().collect();
-            let groups = split(&pass, threads);
-            let scratch: usize = groups
-                .iter()
-                .map(|g| {
-                    self.transformer
-                        .scratch_bytes(g.iter().map(|c| c.rows()).sum(), self.kernel)
-                })
+            let pass = &sorted[start..end];
+            let groups = split(pass, rows, threads);
+            let sizes = groups.iter().map(|g| trie::rows(g));
+            self.last_rows += sizes.clone().sum::<usize>();
+            let scratch: usize = sizes
+                .map(|rows| self.transformer.scratch_bytes(rows, self.kernel))
                 .sum();
             self.last_scratch_bytes = self.last_scratch_bytes.max(scratch);
-            let costs = if groups.len() == 1 {
+            let found = if groups.len() == 1 {
                 vec![self.transformer.costs(groups[0], self.kernel)]
             } else {
                 let (transformer, kernel) = (&self.transformer, self.kernel);
@@ -229,30 +246,36 @@ impl CharacterModel {
                 })
                 .map_err(|_| InferenceError::Corrupt("a scoring thread failed".into()))?
             };
-            for (group, costs) in groups.iter().zip(costs) {
-                for (chunk, cost) in group.iter().zip(costs) {
-                    result[chunk.owner] += cost as f64;
-                }
+            for (&i, cost) in order[start..end].iter().zip(found.into_iter().flatten()) {
+                costs[i] = cost;
             }
             start = end;
+        }
+        // In the order of the text, whatever order they were computed in.
+        for (chunk, cost) in chunks.iter().zip(costs) {
+            result[chunk.owner] += cost as f64;
         }
         Ok(result)
     }
 }
 
-/// Consecutive groups with about the same number of rows, at most `threads`.
-fn split<'a, 'b>(chunks: &'b [&'a Chunk], threads: usize) -> Vec<&'b [&'a Chunk]> {
-    let total: usize = chunks.iter().map(|c| c.rows()).sum();
+/// Consecutive groups with about the same number of new rows, at most `threads`.
+fn split<'a, 'b>(chunks: &'b [&'a Chunk], rows: usize, threads: usize) -> Vec<&'b [&'a Chunk]> {
     let groups = threads.min(chunks.len()).max(1);
-    let share = total.div_ceil(groups);
+    let share = rows.div_ceil(groups);
     let mut found = Vec::new();
-    let (mut first, mut rows) = (0, 0);
+    let (mut first, mut held) = (0, 0);
     for (i, chunk) in chunks.iter().enumerate() {
-        rows += chunk.rows();
-        if rows >= share && found.len() + 1 < groups {
+        held += chunk.rows()
+            - if i == first {
+                0
+            } else {
+                trie::shared(chunks[i - 1], chunk)
+            };
+        if held >= share && found.len() + 1 < groups {
             found.push(&chunks[first..=i]);
             first = i + 1;
-            rows = 0;
+            held = 0;
         }
     }
     if first < chunks.len() {
