@@ -5,7 +5,6 @@ Packages/CorpusIME/Python/model.py
 Packages/CorpusIME/Python/orthography.py
 Packages/CorpusIME/Python/reranking.py
 Packages/CorpusIME/Python/scorer.py
-Packages/CorpusIME/Python/train.py
 Packages/CorpusIME/Python/train_validity.py
 Packages/CorpusIME/Python/validity.py
 Packages/CorpusIME/Python/worker.py
