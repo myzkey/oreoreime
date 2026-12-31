@@ -70,6 +70,32 @@ Packages/Trainer/target/release/oreoreime-trainer validity-v1 \
 - `lists`と`validity-compare`は、名前に`holdout`などが入ったファイルを開きません。`"split": "holdout"`の行も読み飛ばします。
 - 文を選ぶ決まりと読みの付け方は、`Packages/IMEQuality`のファイルをそのまま使います。
 
+## 並べ替えの重みと、語ごとの費用
+
+| コマンド | すること | 置き換えたもの |
+| --- | --- | --- |
+| `long-weights` | [長い読みの順位の重み](ranking-weights.md)を学ぶ | `train_ranking.py` |
+| `local-costs-sentences` | [語ごとの費用](local-costs.md)の学習用の文を選ぶ | `train_local_costs.py sentences` |
+| `local-costs-pools` | 文ごとに、探索が出す候補とその費用を集める | 同`pools` |
+| `local-costs-fit` | 補正を学び、設定を選び、表を書く | 同`fit` |
+
+候補は、変換と同じ探索と文字モデル（`development::Search`）から作ります。文の読み方、許す書き換え、乱数は`Packages/IMEQuality`のものをライブラリとして使います。
+
+### Pythonとの比較
+
+許す差は、比べる前に決めてコミットしました。文字モデルの費用は、PythonではMLX（GPU）、RustではCPUで計算するので、最後の桁までは一致しません。
+
+| 比べるもの | 許す差 |
+| --- | --- |
+| `local-costs-sentences`の出力 | 1バイトも違わない |
+| `local-costs-pools`の候補、語、正解の印 | なし |
+| 同、候補の費用 | 0.002 |
+| 同、候補の順 | 費用の差が0.004以下の候補どうしの入れ替わりだけ |
+| `local-costs-fit`に同じ候補を渡したときの、設定ごとの1位の数、選んだ設定 | なし |
+| 同、補正 | 小数3桁の最後の1つ分（0.001） |
+| `long-weights`の重み | 0.001 |
+| 同、1位の数（前、交差検証の後） | 1文 |
+
 ## 記録
 
 `--output`で書くモデルには、学習データ、語彙表、形態素の辞書の目録のハッシュと、設定、コードのハッシュが入ります。フォルダーの場所は入りません。すでにあるファイルは上書きしません。
@@ -78,4 +104,4 @@ Packages/Trainer/target/release/oreoreime-trainer validity-v1 \
 
 ## まだしていないこと
 
-- 好み、語ごとの費用、語の頻度、文字モデルの学習。Pythonの学習プログラムは、置き換えが終わるまで残します。
+- 好み、語の頻度、文字モデルの学習。Pythonの学習プログラムは、置き換えが終わるまで残します。

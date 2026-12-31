@@ -10,6 +10,18 @@ pub struct Random {
     at: usize,
 }
 
+/// The state that one number gives.
+fn started(seed: u32) -> [u32; SIZE] {
+    let mut state = [seed; SIZE];
+    for at in 1..SIZE {
+        let before = state[at - 1];
+        state[at] = (before ^ (before >> 30))
+            .wrapping_mul(1_812_433_253)
+            .wrapping_add(at as u32);
+    }
+    state
+}
+
 impl Random {
     pub fn of_number(seed: u64) -> Self {
         let mut key = vec![seed as u32];
@@ -34,18 +46,32 @@ impl Random {
         Self::of_key(&key)
     }
 
+    /// As `numpy.random.RandomState(seed)` is seeded.
+    pub fn of_numpy(seed: u32) -> Self {
+        let state = started(seed);
+        Self { state, at: SIZE }
+    }
+
+    /// `RandomState.shuffle`, which draws otherwise than Python's.
+    pub fn mix<T>(&mut self, items: &mut [T]) {
+        for at in (1..items.len()).rev() {
+            let mask = u32::MAX >> (at as u32).leading_zeros();
+            let other = loop {
+                let found = (self.next() & mask) as usize;
+                if found <= at {
+                    break found;
+                }
+            };
+            items.swap(at, other);
+        }
+    }
+
     fn of_key(key: &[u32]) -> Self {
-        let mut state = [0u32; SIZE];
-        state[0] = 19_650_218;
+        let mut state = started(19_650_218);
         let mixed = |state: &[u32; SIZE], at: usize| {
             let before = state[at - 1];
             before ^ (before >> 30)
         };
-        for at in 1..SIZE {
-            state[at] = mixed(&state, at)
-                .wrapping_mul(1_812_433_253)
-                .wrapping_add(at as u32);
-        }
         let (mut at, mut from) = (1, 0);
         let next = |state: &mut [u32; SIZE], at: &mut usize| {
             *at += 1;
@@ -351,6 +377,14 @@ fn root(number: u64, degree: u32) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_order_by_chance_is_that_of_numpy() {
+        // np.random.RandomState(0).permutation(1368)
+        let mut order: Vec<usize> = (0..1368).collect();
+        Random::of_numpy(0).mix(&mut order);
+        assert_eq!(order[..8], [1039, 1084, 597, 31, 142, 270, 317, 1341]);
+    }
 
     // What CPython 3.14 answers for each.
 
