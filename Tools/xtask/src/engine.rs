@@ -336,8 +336,10 @@ mod tests {
         for without in [&rust[..2], &["--engine", "rust", "--judge", "v1"]] {
             assert_eq!(make(without).unwrap()["validity"].get("next"), None);
         }
-        for wrong in [&rust[2..], &["--engine", "rust", "--judge", "v3"]] {
-            assert_eq!(make(wrong).unwrap_err().code, 2);
+        assert_eq!(make(&rust[2..]).unwrap(), make(&rust).unwrap());
+        for wrong in [["python", "next"], ["rust", "v3"]] {
+            let wrong = ["--engine", wrong[0], "--judge", wrong[1]];
+            assert_eq!(make(&wrong).unwrap_err().code, 2);
         }
     }
 
