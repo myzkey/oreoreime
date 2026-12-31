@@ -251,7 +251,7 @@ impl Worker {
                     extras: &extras,
                 };
                 let begun = Instant::now();
-                let ranked = self.rank(&found)?;
+                let ranked = self.rank(&found, request.hidden)?;
                 let (arranged, scored, note) = match ranked {
                     Ok((arranged, scored)) => {
                         let note = arranged.failed.is_some().then_some("not judged");
@@ -316,7 +316,11 @@ impl Worker {
     }
 
     /// The list, or in a word why the dictionary has to answer alone.
-    fn rank(&mut self, found: &Found) -> Result<Result<(Arranged, Duration), &'static str>, Stop> {
+    fn rank(
+        &mut self,
+        found: &Found,
+        hidden: bool,
+    ) -> Result<Result<(Arranged, Duration), &'static str>, Stop> {
         let Some(ranking) = &mut self.ranking else {
             let note = match self.unusable {
                 Some(_) => "unusable",
@@ -326,7 +330,7 @@ impl Worker {
         };
         let engine = &self.engine;
         let cancel = || engine.cancelled();
-        match catch_unwind(AssertUnwindSafe(|| ranking.rank(found, &cancel))) {
+        match catch_unwind(AssertUnwindSafe(|| ranking.rank(found, hidden, &cancel))) {
             Ok(Ok(ranked)) => Ok(Ok(ranked)),
             Ok(Err(ArrangeError::Cancelled)) => Err(Stop::Cancelled),
             Ok(Err(_)) => Ok(Err("failed")),
@@ -340,7 +344,8 @@ impl Worker {
 
     fn give_up_ranking(&mut self, why: String) {
         (self.ranking, self.events, self.unusable) = (None, None, Some(why));
-        // It was ranked with what turned out to be damaged.
+        // It was ranked with what turned out to be damaged. What the model held
+        // of the last request went with `ranking`.
         self.cache.clear();
     }
 

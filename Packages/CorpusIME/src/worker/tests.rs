@@ -228,6 +228,44 @@ fn a_request_given_up_is_answered_shortly_and_not_kept() {
     assert!(begun.elapsed() < PATIENCE);
 }
 
+/// Only the kernels whose rows are exact hold anything: not Apple's.
+#[test]
+fn what_the_model_holds_is_never_of_hidden_input() {
+    let world = World::new();
+    let mut worker = world.settled();
+    let held = |worker: &Worker| worker.ranking.as_ref().map_or(0, |r| r.held());
+    let hidden = |reading: &str, flag: &str| {
+        let mut request = json!({"reading": reading, "limit": 100});
+        request[flag] = true.into();
+        request
+    };
+    for flag in ["protected", "private"] {
+        ask(&mut worker, hidden("やまかわ", flag));
+        assert_eq!(held(&worker), 0, "{flag}");
+    }
+    let known = converted(&mut worker, "やま");
+    let before = held(&worker);
+    let exact = !cfg!(all(
+        feature = "accelerate",
+        target_vendor = "apple",
+        target_arch = "aarch64"
+    ));
+    assert_eq!(before > 0, exact);
+    // Hidden input changes nothing of it, and what it holds changes no answer.
+    for flag in ["protected", "private"] {
+        let found = ask(&mut worker, hidden("やまかわ", flag));
+        assert_eq!(held(&worker), before, "{flag}");
+        assert_eq!(found, converted(&mut world.settled(), "やまかわ"));
+        assert_eq!(known, ask(&mut worker, hidden("やま", flag)));
+    }
+    let typed = converted(&mut worker, "やまかわ");
+    assert_eq!(typed, converted(&mut world.settled(), "やまかわ"));
+    // It goes when the kept answers go.
+    worker.give_up_ranking("damaged".into());
+    assert_eq!(held(&worker), 0);
+    assert!(worker.cache.readings().is_empty());
+}
+
 /// The answers of WORKER are those of the search alone, and are not kept.
 fn only_the_dictionary(world: &World, worker: &mut Worker, note: &str) {
     for reading in ["やまかわ", "ねこ", "ほし"] {

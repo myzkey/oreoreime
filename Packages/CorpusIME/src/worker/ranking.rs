@@ -5,7 +5,10 @@ use crate::{
     arrange::{ArrangeError, Arranged, Arranger, Found, Settings},
     inference::{kernel::Kernel, sha256, Budget, CharacterModel, RustBackend},
     morphology::{Analyser, Matrix, Recorded},
-    v2::stages::{Cancel, InferenceBackend},
+    v2::{
+        stages::{Cancel, InferenceBackend},
+        V2Error,
+    },
     validity::{self, Validity},
 };
 use serde_json::Value;
@@ -22,21 +25,27 @@ use std::{
 /// model that was trained as another one must not be scored as this one.
 const MODEL_SOURCE: &str = "98586030ccc14d87c5c2eaacb3a052ff29ae69d45829fd83acb972eddf017dbd";
 
-/// The character model's kernel: Apple's own on their processors, and the plain
-/// one everywhere else.
-fn kernel() -> Kernel {
+/// What one thread computes at most between two looks at whether the request was
+/// given up: a few milliseconds. More is hardly faster.
+const ROWS_PER_THREAD: usize = 256;
+
+/// The character model's kernel, and how many threads it has: Apple's own on
+/// their processors, where one is enough, and the fastest in Rust everywhere
+/// else. More threads cost processor time and memory for little
+/// (`docs/rust-worker.md`).
+fn kernel() -> (Kernel, usize) {
     #[cfg(all(
         feature = "accelerate",
         target_vendor = "apple",
         target_arch = "aarch64"
     ))]
-    return Kernel::Accelerate;
+    return (Kernel::Accelerate, 1);
     #[cfg(not(all(
         feature = "accelerate",
         target_vendor = "apple",
         target_arch = "aarch64"
     )))]
-    return Kernel::Portable;
+    return (Kernel::cpu(), 4.min(Budget::default().threads));
 }
 
 struct Judge {
@@ -192,11 +201,13 @@ fn model(directory: &Path, rows_per_pass: usize) -> Result<RustBackend, String> 
     if source["model_source_sha256"] != MODEL_SOURCE {
         return Err("Model unsupported: it was trained as another one".into());
     }
+    let (kernel, threads) = kernel();
     let budget = Budget {
-        rows_per_pass,
+        rows_per_pass: rows_per_pass.min(ROWS_PER_THREAD * threads),
+        threads,
         ..Budget::default()
     };
-    let model = CharacterModel::load(directory, kernel(), budget).map_err(|e| e.to_string())?;
+    let model = CharacterModel::load(directory, kernel, budget).map_err(|e| e.to_string())?;
     if model.manifest_sha256() != sha256::hex(&manifest) {
         return Err("Model mismatch: manifest.json changed".into());
     }
@@ -215,20 +226,36 @@ pub struct Ranking {
 }
 
 impl Ranking {
-    /// The list, and how long the character model took.
+    /// The list, and how long the character model took. With HIDDEN input the
+    /// model neither uses what it holds of earlier requests nor holds any of this.
     pub fn rank(
         &mut self,
         found: &Found,
+        hidden: bool,
         cancel: &dyn Cancel,
     ) -> Result<(Arranged, Duration), ArrangeError> {
         let started = Instant::now();
         let chosen = self.arranger.chosen(found);
         let text = |place: &usize| found.alternatives[*place].surface.as_str();
         let texts: Vec<&str> = chosen.iter().map(text).collect();
-        let scores = self.model.score(&texts, cancel)?;
+        let scores = if hidden {
+            self.model.score(&texts, cancel)?
+        } else {
+            // While someone types, most of it was computed for the reading before.
+            let scores = self.model.model_mut().score_typing(&texts, cancel);
+            scores.map_err(V2Error::from)?
+        };
         let costs = self.arranger.costs(found, &chosen, &scores)?;
         let scored = started.elapsed();
         Ok((self.arranger.arrange(found, &costs, cancel)?, scored))
+    }
+}
+
+#[cfg(test)]
+impl Ranking {
+    /// Bytes that the model holds of the last request.
+    pub fn held(&self) -> usize {
+        self.model.model().memory_bytes()
     }
 }
 
