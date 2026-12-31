@@ -15,6 +15,8 @@ path = "src/main.rs"
 oreoreime-corpus = { path = "../CorpusIME" }
 # Numbers are read to the last bit: a model is trained from what was written.
 unicode-normalization = "0.1"
+# For JSON in the form that Python writes it, as Packages/IMEQuality has it.
+serde = "1.0"
 serde_json = { version = "1.0", features = ["float_roundtrip"] }
 
 [profile.release]

@@ -1,5 +1,5 @@
 //! Conversion of whole everyday sentences, measured with the sentences that the models
-//! never saw: one in twenty of Tatoeba (Packages/CorpusIME/Python/add_sentences.py).
+//! never saw: one in twenty of Tatoeba (`everyday-models` of Packages/Trainer).
 //!
 //! A sentence may be written in more than one right way: わかりません for 分かりません.
 //! Only the exact spelling of Tatoeba counts as right, unless a way of writing it
@@ -142,7 +142,7 @@ fn bare(text: &str) -> String {
         .collect()
 }
 
-/// As add_sentences.py decides it: the models never saw these sentences.
+/// As `everyday-models` decides it: the models never saw these sentences.
 fn is_left_out(bare: &str) -> bool {
     gzip::checksum(bare.as_bytes()).is_multiple_of(20)
 }
@@ -687,7 +687,7 @@ pub mod tests {
 
     #[test]
     fn what_the_models_never_saw_is_left_out_as_they_decide() {
-        // As add_sentences.py says of each.
+        // As `everyday-models` says of each.
         for (text, wanted) in [
             ("喋りすぎだと思う。", true),
             ("ああ君がやったんだね", true),

@@ -5,11 +5,14 @@
 //!
 //! For development only. Nothing of the app depends on it; see `docs/trainer.md`.
 pub mod arguments;
+#[path = "../../IMEQuality/src/bzip2.rs"]
+mod bzip2;
 pub mod calibration;
 pub mod chance;
 #[allow(dead_code)]
 #[path = "../../IMEQuality/src/error.rs"]
 mod error;
+pub mod everyday;
 pub mod folds;
 pub mod held_lexicon;
 pub mod items;
@@ -34,6 +37,9 @@ pub mod texts;
 pub mod validity_compare;
 pub mod validity_next;
 pub mod validity_v1;
+#[allow(dead_code)]
+#[path = "../../IMEQuality/src/value.rs"]
+mod value;
 
 /// What went wrong, for whoever runs the command.
 pub type Result<T> = std::result::Result<T, String>;

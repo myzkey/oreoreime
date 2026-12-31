@@ -51,8 +51,8 @@ fn crc32(bytes: &[u8]) -> u32 {
     })
 }
 
-/// `is_left_out` of `add_sentences.py`.
-fn is_left_out(text: &str) -> bool {
+/// One in twenty, always the same: `everyday-models` leaves these out of the models.
+pub(crate) fn is_left_out(text: &str) -> bool {
     use unicode_normalization::UnicodeNormalization;
     let marks = |c: &char| !"。、！？!?「」 ".contains(*c);
     let bare: String = text.nfkc().filter(marks).collect();

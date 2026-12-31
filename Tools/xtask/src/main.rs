@@ -21,8 +21,12 @@ mod options;
 mod plist;
 mod portable;
 mod postal_codes;
+#[cfg(any(target_os = "macos", windows))]
+mod prepare_dictionary;
 mod python_files;
 mod sparkle;
+#[cfg(any(target_os = "macos", windows))]
+mod sqlite;
 mod supply_chain;
 mod test_dictionary;
 #[cfg(test)]
@@ -62,6 +66,8 @@ Made from the repository
 Data of the app and the engine, from the sources in Data/sources.lock.json
   prepare-engine-data [--wikipedia] [--download-only]
                                         fetch the sources, and build the dictionary
+  prepare-dictionary --output NEW_DIRECTORY [--seed-vocabulary FILE]
+                                        only the dictionary; the numbers of the words in FILE stay
   generate-word-frequency               build/data/engine/frequency, after the dictionary
   generate-emoji --annotations FILE --emoji-test FILE --unidic DIRECTORY [--report FILE]
   generate-loanwords
@@ -116,6 +122,8 @@ fn run(arguments: &[String]) -> Result<()> {
         "collect-licenses" => licenses::collect(&root, rest),
         "collect-rust-licenses" => licenses::collect_rust(&root, rest),
         "prepare-engine-data" => engine_data::run(&root, rest),
+        #[cfg(any(target_os = "macos", windows))]
+        "prepare-dictionary" => prepare_dictionary::run(&root, rest),
         "generate-word-frequency" => word_frequency::run(&root, rest),
         "generate-emoji" => emoji::run(&root, rest),
         "generate-loanwords" => loanwords::run(&root, rest),
