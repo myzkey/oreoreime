@@ -284,4 +284,46 @@ pub mod tests {
         }
         std::fs::remove_dir_all(&folder).unwrap();
     }
+
+    fn choosing(engine: Option<Value>) -> Result<Vec<String>> {
+        let folder = folder("engine-choice");
+        let shipped = crate::paths::root()
+            .unwrap()
+            .join("Data/engine-profile.json");
+        let mut profile = Value::parse(&std::fs::read(shipped).unwrap()).unwrap();
+        profile = profile.without(&["engine"]);
+        if let Some(engine) = engine {
+            profile.set("engine", engine);
+        }
+        let read = Runtime::read(&written(&folder, true, &profile));
+        read.and_then(|runtime| runtime.search_arguments())
+    }
+
+    /// A condition of Data/quality/v2-adoption.json (src/ab/conditions.rs): v1 unless
+    /// the profile asks for v2, and back by one setting (#85) with exactly the
+    /// arguments of before.
+    #[test]
+    fn engine_choice_goes_to_v2_and_back_by_one_setting() {
+        let before = choosing(None).unwrap();
+        assert!(!before.contains(&"--engine".to_owned()));
+        assert_eq!(choosing(Some("v1".into())).unwrap(), before);
+        let on_v2 = choosing(Some("v2".into())).unwrap();
+        assert_eq!(on_v2[..before.len()], before);
+        assert_eq!(on_v2[before.len()..], ["--engine", "v2"]);
+        for wrong in ["v3".into(), "V2".into(), Value::Null, 2i64.into()] {
+            assert!(choosing(Some(wrong)).is_err());
+        }
+    }
+
+    #[test]
+    fn engine_choice_that_is_shipped_is_the_one_adopted() {
+        let root = crate::paths::root().unwrap();
+        let read = |name: &str| Value::parse(&std::fs::read(root.join(name)).unwrap()).unwrap();
+        let shipped = read("Data/engine-profile.json");
+        let adopted = &read("Data/quality/v2-adoption.json")["default"];
+        assert_eq!(
+            shipped["engine"].as_str().unwrap_or("v1"),
+            adopted.as_str().unwrap()
+        );
+    }
 }

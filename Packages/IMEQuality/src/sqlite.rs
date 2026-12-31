@@ -59,6 +59,14 @@ extern "C" {
     fn sqlite3_column_double(s: *mut c_void, i: c_int) -> f64;
     fn sqlite3_column_text(s: *mut c_void, i: c_int) -> *const u8;
     fn sqlite3_column_bytes(s: *mut c_void, i: c_int) -> c_int;
+    fn sqlite3_backup_init(
+        to: *mut c_void,
+        name: *const c_char,
+        from: *mut c_void,
+        its: *const c_char,
+    ) -> *mut c_void;
+    fn sqlite3_backup_step(backup: *mut c_void, pages: c_int) -> c_int;
+    fn sqlite3_backup_finish(backup: *mut c_void) -> c_int;
 }
 
 const ROW: c_int = 100;
@@ -68,7 +76,6 @@ const DONE: c_int = 101;
 pub enum Access {
     Read,
     Write,
-    Create,
 }
 
 pub struct Database {
@@ -91,6 +98,18 @@ impl Row {
     pub fn int(&self, name: &str) -> i64 {
         self[name].as_int().unwrap_or_default()
     }
+
+    /// The candidate that a row is about.
+    pub fn key(&self) -> (String, String) {
+        let part = |name| self.text(name).to_owned();
+        (part("key_reading"), part("key_surface"))
+    }
+
+    /// All columns by their names, in order.
+    pub fn object(&self) -> Value {
+        let pairs = self.names.iter().cloned().zip(self.cells.iter().cloned());
+        pairs.collect::<crate::value::Map>().into()
+    }
 }
 
 /// A column that a query does not have is null.
@@ -110,7 +129,6 @@ impl Database {
         let flags = match access {
             Access::Read => 1,
             Access::Write => 2,
-            Access::Create => 2 | 4,
         };
         Self::connect(&name, flags)
     }
@@ -301,6 +319,22 @@ impl Database {
     pub fn last(&self) -> i64 {
         // SAFETY: the connection is open.
         unsafe { sqlite3_last_insert_rowid(self.raw) }
+    }
+
+    /// Everything as it is now into another, empty one.
+    pub fn copy_to(&self, other: &Self) -> Result<()> {
+        // SAFETY: both connections are open, the names end with a zero, and the copy is
+        // finished before either can be closed. It keeps what went wrong for `other`.
+        let code = unsafe {
+            let main = c"main".as_ptr();
+            let backup = sqlite3_backup_init(other.raw, main, self.raw, main);
+            if backup.is_null() {
+                return Err(other.error());
+            }
+            sqlite3_backup_step(backup, -1);
+            sqlite3_backup_finish(backup)
+        };
+        other.check(code)
     }
 
     /// All or nothing. May be nested; the outermost one decides.

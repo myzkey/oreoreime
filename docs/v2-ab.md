@@ -60,7 +60,7 @@ Packages/IMEQuality/target/release/ime-quality-rs ab --judged build/quality/ab/�
 - 入力中の一覧に正解があるか、1ページ目が8件そろうか、v1とv2で候補の中身が違う読みの数
 - 開発用の文の先頭200件の診断（`ime-quality-rs diagnose`と同じ）: 正解がどの段階で消えたか
 - EngineContractTestsのベンチマークを両方で測り、`Tests/Fixtures/performance-budgets.json`の`reference`と比べたもの
-- 契約テスト: `test_engine_choice.py`、`cargo test v2`、`Scripts/test-security.sh`（保護入力・プライベート入力を含む）、v2での固定の変換例（`conversion-corpus.json`、`symbol-corpus.json`）
+- 契約テスト: `engine_choice`（`Packages/IMEQuality/src/runtime.rs`）、`cargo test v2`、`Scripts/test-security.sh`（保護入力・プライベート入力を含む）、v2での固定の変換例（`conversion-corpus.json`、`symbol-corpus.json`）
 
 **開発用以外の文とbenchmark-v1のholdoutは、件数を数えるだけです。** 変わった読みも、外れた読みも報告に書き出しません。例外は、候補を判定するための`invalid-sample.tsv`、`audit-….tsv`、`release-pages.json`で、`build/`の中にだけ残ります。候補を見ないと判定できないからです。使った組は、次からは開発用にします。
 
@@ -235,7 +235,7 @@ Invalid Hit Rateには「減った」ことまでは求めません。今は多�
 # 戻す: "v1"にするか、項目ごと消す
 ```
 
-- `"engine": "v1"`と、項目がない状態は同じです。探索プログラムに渡す引数が、v2を入れる前と1つも変わらないことを`Tests/CorpusToolsTests/test_engine_choice.py`が確かめます。
+- `"engine": "v1"`と、項目がない状態は同じです。探索プログラムに渡す引数が、v2を入れる前と1つも変わらないことを`Packages/IMEQuality/src/runtime.rs`のテスト（`engine_choice`）が確かめます。
 - 設定、ユーザー辞書、学習データの形式はv1とv2で同じです。戻しても、データを変換する必要はありません。
 - アプリに入るのは`build/engine/profile.json`の写しです。変えたら`Scripts/build.sh`とインストールをやり直します。
 - 要求ごとにv1へ戻る経路もあります。v2が答えられないとき（約束違反、時間切れ、段階の失敗）は、v1が答えます（[v2の構成](corpus-ime-v2.md)の5）。
