@@ -11,7 +11,7 @@ fn fixtures() -> PathBuf {
 }
 
 /// A model whose doubt is that of BIAS, and of the given inputs. Nothing is far.
-fn numbers(bias: f64, inputs: &[(&str, f64)]) -> Value {
+pub(crate) fn numbers(bias: f64, inputs: &[(&str, f64)]) -> Value {
     let mut unit = vec![0.0; COUNT + 1];
     for (name, weight) in inputs {
         unit[NAMES.iter().position(|n| n == name).unwrap()] = *weight;

@@ -76,7 +76,7 @@ CSV・TSVファイル（UTF-8）、SKK辞書（UTF-8かEUC-JP）、Appleのユ�
 | `Data/names.tsv`（独自に作成） | 有名な製品・サービス・会社名の表記。「すらっく」で「スラック」と「Slack」の両方を候補に出します。 |
 | `Data/everyday.tsv`（独自に作成） | 日常語の読みと、ふつう先頭に来る表記。「きのせい」で「気のせい」を最初に出します。 |
 | `Data/candidate-validity.json`（独自に学習） | 2番目以降の候補が壊れた日本語に見えるかの判定。疑わしい候補を1ページ目の後ろへ回します。[docs/candidate-validity.md](docs/candidate-validity.md) |
-| `Data/validity-next.json`（独自に学習） | 上の判定を作り直したもの。TatoebaとWikipediaの文も学習に使いました。採用の決まりがまだないため、今は使っていません。[docs/validity-next.md](docs/validity-next.md) |
+| `Data/validity-next.json`（独自に学習） | 上の判定を作り直したもの。TatoebaとWikipediaの文も学習に使いました。採用の決まりがまだ案なので、頼んだとき（Rustのworkerの`--judge next`）だけ使います。[docs/validity-next.md](docs/validity-next.md) |
 | `Data/v2-ranking.json`（独自に学習） | v2の並べ替え。候補の妥当性と、読み・左の文脈への合い方を別々に判定します。採用の条件を満たさなかったため、今は使っていません。[docs/v2-ranking.md](docs/v2-ranking.md) |
 
 元データ・生成辞書・学習済みモデルはリポジトリに含めていません。現在のアプリは開発環境に構築したデータを参照するため、アプリだけを別のMacへコピーして使う配布形態には対応していません。
