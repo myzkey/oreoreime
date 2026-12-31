@@ -16,7 +16,7 @@ OreoreIMEが外から取り入れているものと、その確かめ方です�
 | アプリが使う辞書とモデル | `Data/engine-assets.lock.json` | 大きさとSHA-256 |
 | GitHub Actions | `.github/workflows` | コミット |
 
-Pythonの環境は、次のように作ります。
+アプリの変換にPythonは要りません（[Rustのworker](rust-worker.md)）。学習と、`--engine python`で作るときだけ使います。環境は次のように作ります。
 
 ```sh
 python3.14 -m venv build/data/wiki-tools

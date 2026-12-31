@@ -24,7 +24,7 @@ pub fn run(root: &Path, arguments: &[String]) -> Result<()> {
             ("check", problems)
         }
         ["audit"] => ("audit", audit::audit(root, &audit::ask, Date::today())?),
-        ["assets"] => ("assets", assets::compare(root, Engine::Python)?),
+        ["assets"] => ("assets", assets::compare(root, Engine::chosen(None, false)?)?),
         ["assets", "--engine", name] => {
             let engine = Engine::chosen(Some(name), false)?;
             ("assets", assets::compare(root, engine)?)
@@ -34,7 +34,7 @@ pub fn run(root: &Path, arguments: &[String]) -> Result<()> {
             ("assets", Vec::new())
         }
         ["sbom", output] if !output.starts_with('-') => {
-            write_sbom(root, output, Engine::Python)?;
+            write_sbom(root, output, Engine::chosen(None, false)?)?;
             ("sbom", Vec::new())
         }
         ["sbom", output, "--lattice"] => {

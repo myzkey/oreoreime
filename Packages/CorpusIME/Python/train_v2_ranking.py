@@ -64,6 +64,8 @@ def digest(path):
 
 def profile():
     value = json.loads((ROOT / 'build/engine/profile.json').read_text())
+    if 'lexicon' not in value.get('validity', {}):
+        raise SystemExit('build/engine is for the worker in Rust, which has no v2 ranking: run cargo xtask configure-engine --engine python')
     value['engine'] = 'v2'
     return value
 
