@@ -10,6 +10,23 @@
   "limit": 100,
   "seed": 134,
   "sets": {
+    "new-training": {
+      "what": "12000 of the sentences of build/data/local-costs/training.json (4 to 16 kana) that were in no comparison",
+      "file": "build/data/worker-comparison/training.json",
+      "sha256": "to be drawn"
+    },
+    "new-long": {
+      "what": "10000 sentences of 17 kana and more, of the part of Tatoeba that the models were trained on, that were in no comparison",
+      "file": "build/data/worker-comparison/long.json",
+      "sha256": "to be drawn"
+    },
+    "new-typing": {
+      "what": "45000 beginnings, of 1 to 12 characters, of further sentences like these; none was asked before",
+      "file": "build/data/worker-comparison/typing.json",
+      "sha256": "to be drawn"
+    }
+  },
+  "earlier sets": {
     "benchmark-v1": "the rows of benchmark-v1 that are not held out",
     "sentences": "build/quality/sentences/development.json, all of it",
     "datasets": "build/quality/datasets/development.json, all of it",
