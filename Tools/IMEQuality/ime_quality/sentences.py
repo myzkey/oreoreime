@@ -5,7 +5,6 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 import csv
-import json
 from pathlib import Path
 import re
 import unicodedata
@@ -67,16 +66,3 @@ def spellings(text: str, rows: Iterable[dict[str, str]]) -> set[str]:
                         done.add(made)
                         todo.append(made)
     return done
-
-
-def read_set(path: Path) -> list[tuple[str, str]]:
-    """Each reading with its spelling, from pairs or from rows that say more."""
-    try:
-        rows = [(row['reading'], row['surface']) if isinstance(row, dict) else tuple(map(str, row)) for row in json.loads(path.read_text(encoding='utf-8'))]
-        if any(len(row) != 2 or not all(isinstance(part, str) for part in row) for row in rows):
-            raise ValueError('not a reading and a spelling')
-    except (OSError, ValueError, TypeError, KeyError) as error:
-        raise RefusedData(f'{path}: not a list of [reading, sentence], or of reading, surface, family and category') from error
-    if not rows:
-        raise RefusedData(f'{path}: empty')
-    return rows

@@ -17,6 +17,7 @@ use crate::{
 };
 use serde_json::Value;
 use std::{path::Path, sync::Arc};
+use unicode_normalization::UnicodeNormalization;
 
 pub use crate::arrange::preference;
 pub use crate::validity::{
@@ -177,5 +178,106 @@ impl Describer {
         };
         let (own, first) = (describe(surface)?, describe(first)?);
         Ok(features::features(&own, rank, &first))
+    }
+}
+
+/// A word of the dictionary: its reading, spelling and left context.
+pub type Word = (String, String, u16);
+
+/// What the search found for a reading, before anything puts it in order.
+pub struct Candidate {
+    pub surface: String,
+    /// The numbers of the search, then the cost of the character model: what the
+    /// weights of the ranking are for.
+    pub numbers: [f64; 10],
+    /// The words of the dictionary on its path; what was made otherwise is left
+    /// out. Empty unless asked for.
+    pub words: Vec<Word>,
+}
+
+/// The search and the character model of a profile, without what comes after.
+pub struct Search {
+    engine: Engine,
+    model: CharacterModel,
+    settings: Settings,
+    arranger: Arranger,
+}
+
+impl Search {
+    /// PROFILE is what `cargo xtask configure-engine` writes. MORE is given to the
+    /// search after its `base_arguments`.
+    pub fn open(profile: &Value, more: &[String]) -> Result<Self, String> {
+        let arguments = profile["base_arguments"].as_array().into_iter().flatten();
+        let mut arguments: Vec<String> = arguments
+            .map(|a| a.as_str().map(str::to_owned))
+            .collect::<Option<_>>()
+            .ok_or("base_arguments holds only text")?;
+        arguments.extend_from_slice(more);
+        // Only the choice and the estimate of costs are wanted, not the order, so
+        // the dictionary of spellings is not needed.
+        let mut plain = profile.clone();
+        plain["orthography_temperature"] = 1.0.into();
+        plain["consensus"] = Value::Null;
+        let settings = Settings::parse(&plain).map_err(|e| e.to_string())?;
+        let model = profile["model"]
+            .as_str()
+            .ok_or("The profile has no model")?;
+        let budget = Budget {
+            threads: 1,
+            timeout: None,
+            ..Budget::default()
+        };
+        Ok(Self {
+            engine: options::open(&arguments)?,
+            model: CharacterModel::load(Path::new(model), Kernel::cpu(), budget)
+                .map_err(|e| e.to_string())?,
+            arranger: Arranger::new(settings.clone(), None, None).map_err(|e| e.to_string())?,
+            settings,
+        })
+    }
+
+    /// The weights that candidates of this reading are ranked with.
+    pub fn weights(&self, reading: &str) -> [f64; 10] {
+        *self.settings.weights(&normalize(reading))
+    }
+
+    pub fn candidates(&mut self, reading: &str, words: bool) -> Result<Vec<Candidate>, String> {
+        let mut route = v2::Route::new(EngineChoice::V1, None)?;
+        self.engine.paths = words;
+        let nothing = v2::Fields::default();
+        let found = v2::search(
+            &mut self.engine,
+            reading,
+            &nothing,
+            finish::LONGEST,
+            &mut route,
+        );
+        self.engine.paths = false;
+        let (_, alternatives) = found?;
+        let reading = normalize(reading);
+        let found = Found {
+            reading: &reading,
+            alternatives: &alternatives,
+            extras: &Extras::default(),
+        };
+        let chosen = self.arranger.chosen(&found);
+        let texts = chosen.iter().map(|at| alternatives[*at].surface.as_str());
+        let scores = self.model.score(&texts.collect::<Vec<_>>(), &|| false);
+        let costs = self
+            .arranger
+            .costs(&found, &chosen, &scores.map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?;
+        let candidate = |(found, cost): (crate::Alternative, f64)| {
+            let mut numbers = [cost; 10];
+            numbers[..9].copy_from_slice(&found.features);
+            let words = found.words.into_iter().flatten();
+            let words = words.filter(|(.., made)| *made == 0);
+            Candidate {
+                surface: found.surface.nfc().collect(),
+                numbers,
+                words: words.map(|(r, s, left, _)| (r, s, left)).collect(),
+            }
+        };
+        Ok(alternatives.into_iter().zip(costs).map(candidate).collect())
     }
 }

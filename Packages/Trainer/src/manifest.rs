@@ -13,7 +13,7 @@ macro_rules! sources {
 
 /// The code that numbers depend on, as it was when this program was built: the
 /// trainer, and what makes the features.
-const CODE: [(&str, &[u8]); 42] = sources![
+const CODE: [(&str, &[u8]); 50] = sources![
     "CorpusIME/src/arrange/preference.rs",
     "CorpusIME/src/development.rs",
     "CorpusIME/src/morphology/characters.rs",
@@ -30,11 +30,16 @@ const CODE: [(&str, &[u8]); 42] = sources![
     "CorpusIME/src/validity/next/features.rs",
     "CorpusIME/src/validity/next/mod.rs",
     "CorpusIME/src/validity/next/model.rs",
+    "IMEQuality/src/bzip2.rs",
     "IMEQuality/src/dataset/reading.rs",
     "IMEQuality/src/dataset/text.rs",
+    "IMEQuality/src/gzip.rs",
     "IMEQuality/src/parquet.rs",
     "IMEQuality/src/random.rs",
+    "IMEQuality/src/sentences.rs",
     "IMEQuality/src/stats.rs",
+    "IMEQuality/src/table.rs",
+    "IMEQuality/src/value.rs",
     "Trainer/Cargo.lock",
     "Trainer/src/calibration.rs",
     "Trainer/src/chance.rs",
@@ -43,7 +48,10 @@ const CODE: [(&str, &[u8]); 42] = sources![
     "Trainer/src/items.rs",
     "Trainer/src/layer.rs",
     "Trainer/src/lists.rs",
+    "Trainer/src/local_costs.rs",
+    "Trainer/src/local_costs_commands.rs",
     "Trainer/src/logistic.rs",
+    "Trainer/src/long_weights.rs",
     "Trainer/src/manifest.rs",
     "Trainer/src/measure.rs",
     "Trainer/src/preference.rs",
@@ -62,6 +70,13 @@ const CODE: [(&str, &[u8]); 42] = sources![
 pub fn code() -> String {
     let lines = CODE.map(|(name, bytes)| format!("{}  {name}\n", sha256::hex(bytes)));
     sha256::hex(lines.concat().as_bytes())
+}
+
+/// The hash of this program: of the engine in it too, which finds the candidates. It
+/// differs between computers, so it only says whether two results are of one program.
+pub fn program() -> Result<String> {
+    let bytes = std::env::current_exe().and_then(fs::read);
+    Ok(sha256::hex(&bytes.map_err(|e| e.to_string())?))
 }
 
 #[derive(Default)]
