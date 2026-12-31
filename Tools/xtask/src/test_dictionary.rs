@@ -42,7 +42,7 @@ pub fn make(directory: &Path) -> Result<()> {
         "{\"external_engine_assets_used\": false}",
     )?;
     files::write(&directory.join("matrix.bin"), matrix())?;
-    sqlite::make(&directory.join("lexicon.sqlite3"), &lexicon())?;
+    store(&directory.join("lexicon.sqlite3"), &lexicon())?;
     files::write(&directory.join("context.bin"), characters())?;
     files::write(&directory.join("words.bin"), counts())
 }
@@ -106,57 +106,17 @@ fn counts() -> Vec<u8> {
     bytes
 }
 
-/// The one call that is needed of the SQLite that these systems bring with them.
+/// Runs the statements on a new database.
 #[cfg(any(target_os = "macos", windows))]
-mod sqlite {
-    use crate::failure::{Failure, Result};
-    use crate::files;
-    use std::ffi::{c_char, c_int, c_void, CString};
-    use std::path::Path;
-    use std::ptr::{null, null_mut};
-
-    #[cfg_attr(windows, link(name = "winsqlite3"))]
-    #[cfg_attr(not(windows), link(name = "sqlite3"))]
-    extern "C" {
-        fn sqlite3_open(path: *const c_char, database: *mut *mut c_void) -> c_int;
-        fn sqlite3_close(database: *mut c_void) -> c_int;
-        fn sqlite3_exec(
-            database: *mut c_void,
-            sql: *const c_char,
-            row: *const c_void,
-            context: *mut c_void,
-            message: *mut *mut c_char,
-        ) -> c_int;
-    }
-
-    /// Runs the statements on a new database.
-    pub fn make(path: &Path, sql: &str) -> Result<()> {
-        let text = |text: String| CString::new(text).map_err(|e| Failure::from(e.to_string()));
-        let (name, sql) = (text(files::path_text(path)?)?, text(sql.into())?);
-        let mut database = null_mut();
-        // SAFETY: both texts end with a zero and outlive the calls, and what was
-        // opened is closed once, whether opening it succeeded or not.
-        let codes = unsafe {
-            let opened = sqlite3_open(name.as_ptr(), &mut database);
-            let done = match opened {
-                0 => sqlite3_exec(database, sql.as_ptr(), null(), null_mut(), null_mut()),
-                _ => 0,
-            };
-            [opened, done, sqlite3_close(database)]
-        };
-        if codes == [0; 3] {
-            Ok(())
-        } else {
-            Err(format!("{}: SQLite failed: {codes:?}", path.display()).into())
-        }
-    }
+fn store(path: &Path, sql: &str) -> Result<()> {
+    let database = crate::sqlite::Database::create(path)?;
+    database.run(sql)?;
+    database.close()
 }
 
 #[cfg(not(any(target_os = "macos", windows)))]
-mod sqlite {
-    pub fn make(_: &std::path::Path, _: &str) -> crate::failure::Result<()> {
-        Err("The test dictionary is made only on macOS and Windows".into())
-    }
+fn store(_: &Path, _: &str) -> Result<()> {
+    Err("The test dictionary is made only on macOS and Windows".into())
 }
 
 #[cfg(test)]
@@ -180,7 +140,7 @@ mod tests {
             .unwrap()
             .starts_with(b"SQLite format 3\0"));
         assert!(make(&path).is_err());
-        assert!(sqlite::make(&path.join("none/a"), "").is_err());
-        assert!(sqlite::make(&path.join("a"), "nonsense").is_err());
+        assert!(store(&path.join("none/a"), "").is_err());
+        assert!(store(&path.join("a"), "nonsense").is_err());
     }
 }

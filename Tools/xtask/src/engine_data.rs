@@ -8,8 +8,6 @@ use std::path::Path;
 use std::process::Command;
 
 const DICTIONARY: &str = "build/data/engine/dictionary";
-/// Still in Python; see #130.
-const BUILDER: &str = "Packages/CorpusIME/Python/prepare_dictionary.py";
 
 pub fn run(root: &Path, arguments: &[String]) -> Result<()> {
     let options = Options::parse(arguments, &[], &["--wikipedia", "--download-only"], 0)?;
@@ -30,13 +28,19 @@ pub fn run(root: &Path, arguments: &[String]) -> Result<()> {
     if output.exists() {
         return Err("Dictionary already exists; move it aside before rebuilding".into());
     }
-    files::succeed(
-        Command::new("python3")
-            .arg(root.join(BUILDER))
-            .arg("--output")
-            .arg(&output),
-    )?;
+    build(root, &output)?;
     word_frequency::run(root, &[])
+}
+
+#[cfg(any(target_os = "macos", windows))]
+fn build(root: &Path, output: &Path) -> Result<()> {
+    crate::prepare_dictionary::make(root, output, None)
+}
+
+/// SQLite comes with macOS and Windows only.
+#[cfg(not(any(target_os = "macos", windows)))]
+fn build(_: &Path, _: &Path) -> Result<()> {
+    Err("The dictionary is built on macOS and Windows only".into())
 }
 
 /// Only what has the recorded size and hash gets its name, and what has the name
