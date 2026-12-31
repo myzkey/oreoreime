@@ -12,7 +12,8 @@
 use super::{
     analysis::Analysis,
     candidate::{
-        AnalyzedInput, Candidate, CandidateId, Lattice, LocalFeatures, Offer, PathId, Source,
+        AnalyzedInput, Candidate, CandidateId, Lattice, LatticeEdge, LocalFeatures, Offer, PathId,
+        Source,
     },
     generators::{
         self, AsTyped, Entries, Entry, Lexical, Lexicon, Loanword, Numbers, UnknownRuns, Verbatim,
@@ -108,8 +109,12 @@ pub fn lattice(
 }
 
 /// The edges of a lattice as v1's search takes them, by where they start.
+/// Each position's are counted first, so that none grows as it is filled.
 fn given_edges(lattice: &Lattice) -> Vec<Vec<GivenEdge>> {
-    let mut given: Vec<Vec<GivenEdge>> = (0..=lattice.input().len()).map(|_| Vec::new()).collect();
+    let searched = |e: &&LatticeEdge| e.offer != Offer::Analysis;
+    let mut given: Vec<Vec<GivenEdge>> = (0..=lattice.input().len())
+        .map(|at| Vec::with_capacity(lattice.starting_at(at).filter(searched).count()))
+        .collect();
     for edge in lattice.edges() {
         if edge.offer == Offer::Analysis {
             continue;
@@ -125,7 +130,7 @@ fn given_edges(lattice: &Lattice) -> Vec<Vec<GivenEdge>> {
         given[edge.span.start()].push(GivenEdge {
             end: edge.span.end(),
             word: Word {
-                surface: Arc::from(edge.surface.as_str()),
+                surface: Arc::clone(&edge.surface),
                 left,
                 right,
                 lexical: edge.cost,
@@ -189,10 +194,15 @@ impl Route {
 /// v1's search as a v2 decoder, over v2's lattice or v1's own edges. It
 /// keeps what v1 found for the protocol, and what v1 said if it failed, since
 /// v1 would only say it again.
+///
+/// The search takes the lattice's edges in its own form, so the lattice is
+/// let go before it searches, and only kept for `Decoded` when `keep_lattice`
+/// asks: both at once would be what one long input needs twice over.
 struct V1Decoder<'a> {
     engine: &'a mut Engine,
     alternatives: Vec<Alternative>,
     failed: Option<String>,
+    keep_lattice: bool,
 }
 impl Decoder for V1Decoder<'_> {
     fn decode(
@@ -206,7 +216,7 @@ impl Decoder for V1Decoder<'_> {
         let lattice = if settings.lattice {
             let (_, lattice) = lattice(self.engine, request, settings.loanwords, cancel)?;
             self.engine.given_edges = Some(given_edges(&lattice));
-            Some(lattice)
+            self.keep_lattice.then_some(lattice)
         } else {
             None
         };
@@ -277,6 +287,8 @@ fn through_v2(
         engine,
         alternatives: Vec::new(),
         failed: None,
+        // Nothing after the decoder looks at the lattice yet.
+        keep_lattice: false,
     };
     let found = Pipeline {
         analyzer: &Analyzer,
@@ -369,7 +381,7 @@ pub fn oracle(engine: &mut Engine, reading: &str, wanted: &str) -> Result<Value,
             .map(|e| {
                 json!([
                     analysis.input.text(e.span),
-                    e.surface,
+                    &*e.surface,
                     e.source.name(),
                     e.generator
                 ])
@@ -403,8 +415,8 @@ pub fn oracle(engine: &mut Engine, reading: &str, wanted: &str) -> Result<Value,
             "all": path.is_some(),
             "path": path.as_deref().map(describe),
             "fragments": fragments,
-            "edges": plain.edges().iter().filter(|e| searched(e)).count(),
-            "edgesWithLoanwords": promoted.edges().iter().filter(|e| searched(e)).count(),
+            "edges": plain.edges().filter(|e| searched(e)).count(),
+            "edgesWithLoanwords": promoted.edges().filter(|e| searched(e)).count(),
             "allEdges": stats.edges,
             "duplicates": stats.duplicates,
             "bySource": stats.by_source,
@@ -634,6 +646,7 @@ mod tests {
             engine: &mut engine,
             alternatives: Vec::new(),
             failed: None,
+            keep_lattice: false,
         };
         let found = decoder
             .decode(&request, &input, &|| false)
@@ -673,6 +686,7 @@ mod tests {
             engine: &mut engine,
             alternatives: Vec::new(),
             failed: None,
+            keep_lattice: true,
         };
         let decoded = decoder.decode(&request, &input, &|| false).unwrap();
         let surfaces: Vec<String> = decoded
@@ -698,7 +712,7 @@ mod tests {
         let typed: Vec<(&str, Source)> = path
             .iter()
             .map(|id| lattice.edge(*id).unwrap())
-            .map(|e| (e.surface.as_str(), e.source))
+            .map(|e| (&*e.surface, e.source))
             .collect();
         assert_eq!(
             typed[..3],
