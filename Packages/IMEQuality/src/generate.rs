@@ -1,6 +1,5 @@
 //! Makes input from a vocabulary written for this project, the same each time: the fixed
-//! sets are known by their hash. `ime_quality/generate.py`, which training still uses,
-//! has to make the same.
+//! sets are known by their hash.
 use crate::{
     candidate::{self, normalized_reading, MAX_RECORDS},
     error::{refused, Error, Result},

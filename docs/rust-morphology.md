@@ -3,7 +3,7 @@
 - 状態: 既定の変換worker（[Rustのworker](rust-worker.md)）が使います。Pythonのworkerはfugashiを使います
 - 関連: #131（この文書）、#130（親）、[Rustで動かす並べ替えモデル](rust-inference.md)、[共通コアとほかのOS](portable-core.md)
 
-`orthography.py`・`validity.py`・`v2_ranking.py`は、fugashi（MeCab）でUniDicを引いています。同じ答えを返す解析器を`Packages/CorpusIME/src/morphology/`に作りました。この3つをRustに移すときの部品です。
+`orthography.py`・`validity.py`・`v2_ranking.py`（今はない）は、fugashi（MeCab）でUniDicを引いています。同じ答えを返す解析器を`Packages/CorpusIME/src/morphology/`に作りました。この3つをRustに移すときの部品です。
 
 ## 結論
 
@@ -131,7 +131,7 @@ ${=P} --compare build/data/engine/orthography build/qa/edge.json build/qa/develo
 
 ## まだしていないこと・確かめていないこと
 
-- `orthography.py`・`v2_ranking.py`の移行と、製品の経路の切り替え（#132、#134）。`validity.py`は[移してあります](rust-validity.md)。
+- `orthography.py`の移行と、製品の経路の切り替え（#132、#134）。`validity.py`は[移してあります](rust-validity.md)。
 - `sys.dic`を小さくすること。
 - iOSとWindowsは、`cargo check`が通ることだけを確かめました。動作、速さ、メモリは未確認です。
 - UniDic 202512以外の辞書。利用者辞書と、複数の候補（n-best）には対応していません。

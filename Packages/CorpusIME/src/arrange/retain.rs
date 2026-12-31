@@ -25,6 +25,25 @@ pub struct Candidate {
     pub key: Option<Key>,
 }
 
+/// How what is added later finds its place (`retention` in the profile).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Retention {
+    /// As in `worker.py`: it pushes out the last ones of the order so far.
+    #[default]
+    V1,
+    /// It has its place from the beginning, so no order decides who stays.
+    Reserved,
+}
+
+/// What a list has in the end whatever it costs: the reading, the same in
+/// katakana, and what the reading as a whole adds.
+fn always(extras: &Extras, reading: &str) -> HashSet<String> {
+    let emoji = extras.emoji.iter().map(|(_, emoji)| emoji);
+    let added = extras.symbols.iter().chain(&extras.everyday).chain(emoji);
+    let kana = [reading.to_owned(), python::katakana(reading)];
+    added.cloned().chain(kana).collect()
+}
+
 /// Different spellings, best first. Outside of this file its order and its costs
 /// may change, but not what is in it.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -33,6 +52,29 @@ pub struct List(Vec<Candidate>);
 impl List {
     /// The cheapest spellings that the search found, by TOTALS, one for each.
     pub fn best(alternatives: &[Alternative], totals: &[f64]) -> Result<Self, ArrangeError> {
+        Self::cheapest(alternatives, totals, LONGEST, &HashSet::new())
+    }
+
+    /// The same, but only as many as leave room for what is added later. What the
+    /// search found of that itself is there too.
+    pub fn with_room(
+        alternatives: &[Alternative],
+        totals: &[f64],
+        extras: &Extras,
+        reading: &str,
+    ) -> Result<Self, ArrangeError> {
+        let always = always(extras, reading);
+        let room = LONGEST.saturating_sub(always.len());
+        Self::cheapest(alternatives, totals, room, &always)
+    }
+
+    /// The first MOST by TOTALS, not counting those that ALWAYS stay.
+    fn cheapest(
+        alternatives: &[Alternative],
+        totals: &[f64],
+        most: usize,
+        always: &HashSet<String>,
+    ) -> Result<Self, ArrangeError> {
         // Python's order of a list with NaN depends on how it sorts.
         if alternatives.len() != totals.len() || totals.iter().any(|t| t.is_nan()) {
             return Err(ArrangeError::Costs);
@@ -49,17 +91,20 @@ impl List {
         });
         let mut seen = HashSet::new();
         let mut list = Vec::new();
+        let mut others = 0;
         for (surface, total) in found {
+            if others == most && always.is_empty() {
+                break;
+            }
             let surface: String = surface.nfc().collect();
-            if seen.insert(surface.clone()) {
+            let counts = !always.contains(&surface);
+            if (!counts || others < most) && seen.insert(surface.clone()) {
+                others += usize::from(counts);
                 list.push(Candidate {
                     surface,
                     cost: Some(total),
                     key: None,
                 });
-                if list.len() == LONGEST {
-                    break;
-                }
             }
         }
         Ok(Self(list))

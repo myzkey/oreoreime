@@ -116,5 +116,5 @@ Rustのworkerで、候補は100までです。左が今のモデル、右が新�
 ## Pythonで消せるもの
 
 - `train.py`: ほかに使うものがないので、消しました。
-- `model.py`: 既定はRustのworkerになりましたが、`--engine python`で戻せるように残しているPythonのworkerが、`scorer.py`と`worker.py`でモデルを読むのに使います。v2の並べ替えの学習も、Pythonのworkerの設定を使います。worker.pyがなくなるまで残します。
+- `model.py`: 既定はRustのworkerになりましたが、`--engine python`で戻せるように残しているPythonのworkerが、`scorer.py`と`worker.py`でモデルを読むのに使います。worker.pyがなくなるまで残します。
 - `mlx`、`numpy`（`requirements.txt`）: `scorer.py`が使うので残します。
