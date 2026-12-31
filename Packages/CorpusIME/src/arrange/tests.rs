@@ -469,3 +469,39 @@ fn the_profile_of_the_engine_is_read() {
     assert_eq!(settings.weights("あいうえおかきくab、")[1], 1.5);
     assert_eq!(settings.weights("あいうえおかきくー")[1], 1.045);
 }
+
+/// The next judge has another order to give, and nothing else: which candidates
+/// there are, which one is first and what cannot be judged stay as without it.
+#[test]
+fn the_next_judge_never_changes_which_candidates_there_are_nor_the_first() {
+    use crate::validity::next::tests::judge;
+    let mut chance = Chance(137);
+    let mut moved = 0;
+    for profile in orderings() {
+        let mut without = profile.clone();
+        without.as_object_mut().unwrap().remove("validity");
+        let mut plain = arranger(&without);
+        // Doubting all that it may, and more or less by what a candidate is.
+        for (bias, inputs) in [(9.0, &[][..]), (0.0, &[("logrank", 1.0), ("kanji", -3.0)])] {
+            let mut next = arranger(&profile).with_next(judge(bias, inputs));
+            for size in [1, 2, 7, 30, 128] {
+                let extras = chance.extras();
+                let request = chance.request(size, extras);
+                let before = arrange(&mut plain, &request).unwrap();
+                let after = arrange(&mut next, &request).unwrap();
+                assert!(after.failed.is_none() && after.doubts.is_none());
+                assert!(before.judgements.is_none());
+                assert_eq!(before.ranked, after.ranked);
+                assert_eq!(sorted(&before.surfaces), sorted(&after.surfaces));
+                let shown = shown(&after, next.judge(), request.limit);
+                assert!(!shown.doubted.unwrap().contains(&0));
+                let extras = &request.extras;
+                if extras.names.is_empty() && extras.symbols.is_empty() && extras.emoji.is_empty() {
+                    assert_eq!(before.surfaces[0], after.surfaces[0]);
+                }
+                moved += usize::from(before.surfaces != after.surfaces);
+            }
+        }
+    }
+    assert!(moved > 10, "{moved}");
+}
