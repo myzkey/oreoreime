@@ -80,6 +80,19 @@ impl Matrix {
             }
         }
     }
+
+    /// Row `i` times `x`, summed as `product` sums it, so that it is the same
+    /// to the last bit. For packed matrices.
+    #[inline(always)]
+    pub fn row_dot<const FUSED: bool>(&self, i: usize, x: &[f32]) -> f32 {
+        assert!(self.packed && i < self.n && x.len() == self.k);
+        let panel = &self.values[i / LANES * LANES * self.k..][..LANES * self.k];
+        x.iter()
+            .zip(panel.chunks_exact(LANES))
+            .fold(0f32, |sum, (v, line)| {
+                add_product::<FUSED>(sum, line[i % LANES], *v)
+            })
+    }
 }
 
 impl Kernel {
@@ -105,6 +118,15 @@ impl Kernel {
             Self::Vector(_) => "neon",
             #[cfg(all(feature = "accelerate", target_vendor = "apple"))]
             Self::Accelerate => "accelerate",
+        }
+    }
+    /// Whether a row computed among others is the same to the last bit as one
+    /// computed alone: only then may it be used again.
+    pub fn is_exact(self) -> bool {
+        match self {
+            Self::Portable | Self::Vector(_) => true,
+            #[cfg(all(feature = "accelerate", target_vendor = "apple"))]
+            Self::Accelerate => false,
         }
     }
     /// Rows of logits made at once: the only part as wide as the vocabulary.

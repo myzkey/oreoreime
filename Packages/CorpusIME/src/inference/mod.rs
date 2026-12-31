@@ -11,6 +11,7 @@
 pub mod artifact;
 pub mod cli;
 pub mod kernel;
+pub mod memory;
 pub mod sha256;
 pub mod transformer;
 pub mod trie;
@@ -22,13 +23,14 @@ use crate::v2::{
     V2Error,
 };
 use kernel::Kernel;
+use memory::Memory;
 use std::{
     collections::HashMap,
     fmt,
     path::Path,
     time::{Duration, Instant},
 };
-use transformer::{Chunk, Transformer};
+use transformer::{Chunk, Reuse, Transformer};
 
 /// What loading or scoring may use. Checked before the work, not after.
 #[derive(Clone, Debug)]
@@ -39,6 +41,8 @@ pub struct Budget {
     pub max_parameters: usize,
     /// Working memory of one call to `score`, across all its threads.
     pub max_scratch_bytes: usize,
+    /// What `score_typing` may hold until the next request; zero holds nothing.
+    pub max_memory_bytes: usize,
     /// Threads that score; at least one.
     pub threads: usize,
     /// Rows computed between two checks for cancellation and time.
@@ -53,6 +57,7 @@ impl Default for Budget {
             max_file_bytes: 64 << 20,
             max_parameters: 16 << 20,
             max_scratch_bytes: 64 << 20,
+            max_memory_bytes: 4 << 20,
             threads: std::thread::available_parallelism()
                 .map(|n| n.get())
                 .unwrap_or(1)
@@ -115,6 +120,7 @@ pub struct CharacterModel {
     manifest_sha256: String,
     last_scratch_bytes: usize,
     last_rows: usize,
+    memory: Memory,
 }
 
 impl CharacterModel {
@@ -136,6 +142,7 @@ impl CharacterModel {
             manifest_sha256,
             last_scratch_bytes: 0,
             last_rows: 0,
+            memory: Memory::default(),
         };
         // The largest single chunk must fit, or no text of that length could
         // ever be scored.
@@ -169,6 +176,32 @@ impl CharacterModel {
         self.last_rows
     }
 
+    /// Bytes held of the last request to `score_typing`.
+    pub fn memory_bytes(&self) -> usize {
+        self.memory.rows() * self.transformer.state_bytes()
+    }
+
+    /// As `score`, with the same costs, using what the last such call computed
+    /// for the same beginnings, and holding what this one did. Never for
+    /// protected or private input: `score` neither reads nor changes what is
+    /// held. No texts at all make it forget. Holds nothing with a kernel whose
+    /// rows are not exact.
+    pub fn score_typing(
+        &mut self,
+        texts: &[&str],
+        cancel: &dyn Cancel,
+    ) -> Result<Vec<f64>, InferenceError> {
+        if !self.kernel.is_exact() {
+            return self.score(texts, cancel);
+        }
+        let before = std::mem::take(&mut self.memory);
+        let mut after = Memory::default();
+        let result = self.run(texts, cancel, &before, Some(&mut after));
+        // One that was given up leaves what there was.
+        self.memory = if result.is_ok() { after } else { before };
+        result
+    }
+
     /// One cost per text, lower being better: what `Scorer.scores` returns.
     /// At most one pass of `rows_per_pass` rows is computed after `cancel`
     /// says so or the timeout passes.
@@ -177,9 +210,35 @@ impl CharacterModel {
         texts: &[&str],
         cancel: &dyn Cancel,
     ) -> Result<Vec<f64>, InferenceError> {
+        self.run(texts, cancel, &Memory::default(), None)
+    }
+
+    fn run(
+        &mut self,
+        texts: &[&str],
+        cancel: &dyn Cancel,
+        before: &Memory,
+        mut after: Option<&mut Memory>,
+    ) -> Result<Vec<f64>, InferenceError> {
         let started = Instant::now();
         let chunks = Transformer::chunks(texts, &self.ids);
         let mut result = vec![0f64; texts.len()];
+        let most = self.budget.max_memory_bytes / self.transformer.state_bytes();
+        // Holding rows takes working memory too: where even one chunk would not
+        // fit with them, nothing is held.
+        let largest = transformer::CHUNK + 1;
+        let one = self.transformer.scratch_bytes(largest, self.kernel)
+            + largest * self.transformer.state_bytes();
+        let reuse = Reuse {
+            before,
+            keep: after.is_some() && one <= self.budget.max_scratch_bytes,
+        };
+        let floats = self.transformer.state_floats();
+        let row_state = if reuse.keep {
+            self.transformer.state_bytes()
+        } else {
+            0
+        };
         // Each thread holds the working memory of its own rows, plus one block
         // of logits: rows per pass, then threads, are cut until all of it
         // fits. One thread with one chunk always fits; `load` checked that.
@@ -189,6 +248,7 @@ impl CharacterModel {
             // Each thread but the first may repeat the beginning of its first text.
             self.transformer
                 .scratch_bytes(rows + (threads - 1) * transformer::CHUNK, self.kernel)
+                + (rows + (threads - 1) * transformer::CHUNK) * row_state
                 + (threads - 1) * self.transformer.scratch_bytes(0, self.kernel)
         };
         while per_pass > transformer::CHUNK + 1
@@ -204,6 +264,11 @@ impl CharacterModel {
         let mut order: Vec<usize> = (0..chunks.len()).collect();
         order.sort_by(|&a, &b| chunks[a].ids.cmp(&chunks[b].ids));
         let sorted: Vec<&Chunk> = order.iter().map(|&i| &chunks[i]).collect();
+        // Rows to compute for a chunk after another: neither held nor shared.
+        let new_rows = |after: Option<&Chunk>, chunk: &Chunk| {
+            let shared = after.map_or(0, |a| trie::shared(a, chunk));
+            chunk.rows() - shared.max(before.known(&chunk.ids[..chunk.rows()]))
+        };
         let mut costs = vec![0f32; chunks.len()];
         self.last_rows = 0;
         let mut start = 0;
@@ -215,9 +280,9 @@ impl CharacterModel {
                 return Err(InferenceError::Timeout);
             }
             let mut end = start + 1;
-            let mut rows = sorted[start].rows();
+            let mut rows = new_rows(None, sorted[start]);
             while end < sorted.len() {
-                let more = sorted[end].rows() - trie::shared(sorted[end - 1], sorted[end]);
+                let more = new_rows(Some(sorted[end - 1]), sorted[end]);
                 if rows + more > per_pass {
                     break;
                 }
@@ -225,21 +290,25 @@ impl CharacterModel {
                 end += 1;
             }
             let pass = &sorted[start..end];
-            let groups = split(pass, rows, threads);
-            let sizes = groups.iter().map(|g| trie::rows(g));
+            let groups = split(pass, rows, threads, new_rows);
+            let sizes = groups.iter().map(|g| {
+                (0..g.len())
+                    .map(|i| new_rows(i.checked_sub(1).map(|p| g[p]), g[i]))
+                    .sum::<usize>()
+            });
             self.last_rows += sizes.clone().sum::<usize>();
             let scratch: usize = sizes
-                .map(|rows| self.transformer.scratch_bytes(rows, self.kernel))
+                .map(|rows| self.transformer.scratch_bytes(rows, self.kernel) + rows * row_state)
                 .sum();
             self.last_scratch_bytes = self.last_scratch_bytes.max(scratch);
             let found = if groups.len() == 1 {
-                vec![self.transformer.costs(groups[0], self.kernel)]
+                vec![self.transformer.costs(groups[0], self.kernel, reuse)]
             } else {
                 let (transformer, kernel) = (&self.transformer, self.kernel);
                 std::thread::scope(|scope| {
                     let handles: Vec<_> = groups
                         .iter()
-                        .map(|group| scope.spawn(move || transformer.costs(group, kernel)))
+                        .map(|group| scope.spawn(move || transformer.costs(group, kernel, reuse)))
                         .collect();
                     handles
                         .into_iter()
@@ -248,8 +317,15 @@ impl CharacterModel {
                 })
                 .map_err(|_| InferenceError::Corrupt("a scoring thread failed".into()))?
             };
-            for (&i, cost) in order[start..end].iter().zip(found.into_iter().flatten()) {
-                costs[i] = cost;
+            let places = &mut order[start..end].iter();
+            for scored in found {
+                // The costs first: `zip` would take one place too many.
+                for (cost, &i) in scored.costs.into_iter().zip(&mut *places) {
+                    costs[i] = cost;
+                }
+                if let (Some(after), Some((trie, known, states))) = (&mut after, scored.rows) {
+                    after.add(&trie, &known, &states, before, most, floats);
+                }
             }
             start = end;
         }
@@ -262,18 +338,18 @@ impl CharacterModel {
 }
 
 /// Consecutive groups with about the same number of new rows, at most `threads`.
-fn split<'a, 'b>(chunks: &'b [&'a Chunk], rows: usize, threads: usize) -> Vec<&'b [&'a Chunk]> {
+fn split<'a, 'b>(
+    chunks: &'b [&'a Chunk],
+    rows: usize,
+    threads: usize,
+    new_rows: impl Fn(Option<&Chunk>, &Chunk) -> usize,
+) -> Vec<&'b [&'a Chunk]> {
     let groups = threads.min(chunks.len()).max(1);
     let share = rows.div_ceil(groups);
     let mut found = Vec::new();
     let (mut first, mut held) = (0, 0);
     for (i, chunk) in chunks.iter().enumerate() {
-        held += chunk.rows()
-            - if i == first {
-                0
-            } else {
-                trie::shared(chunks[i - 1], chunk)
-            };
+        held += new_rows((i > first).then(|| chunks[i - 1]), chunk);
         if held >= share && found.len() + 1 < groups {
             found.push(&chunks[first..=i]);
             first = i + 1;
@@ -298,6 +374,9 @@ impl RustBackend {
     }
     pub fn model(&self) -> &CharacterModel {
         &self.model
+    }
+    pub fn model_mut(&mut self) -> &mut CharacterModel {
+        &mut self.model
     }
 }
 

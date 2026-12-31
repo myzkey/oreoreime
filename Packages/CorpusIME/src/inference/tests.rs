@@ -55,12 +55,6 @@ fn kernels() -> Vec<Kernel> {
     found
 }
 
-/// Whether a cost is the same to the last bit however texts are grouped.
-/// Accelerate adds in an order that depends on the size of the product.
-fn exact(kernel: Kernel) -> bool {
-    kernel.name() != "accelerate"
-}
-
 /// A copy of the fixture to break, removed when dropped.
 struct Copy(PathBuf);
 impl Copy {
@@ -241,7 +235,7 @@ fn shared_beginnings_cost_what_they_cost_alone() {
             let mut model = load(threads, rows_per_pass);
             let got = model.score(&texts, &never()).unwrap();
             assert!(model.last_rows() < direct, "{kernel:?} shares nothing");
-            if exact(kernel) {
+            if kernel.is_exact() {
                 assert_eq!(got, alone, "{kernel:?} {threads} {rows_per_pass}");
             }
             for (a, b) in got.iter().zip(&alone) {
@@ -258,6 +252,78 @@ fn shared_beginnings_cost_what_they_cost_alone() {
             .collect();
         assert_eq!(model.last_rows(), distinct.len());
     }
+}
+
+#[test]
+fn typing_reuses_rows_without_changing_a_cost() {
+    let all = alike();
+    // One reading after another: longer, shorter, unrelated, and none.
+    let requests: Vec<Vec<&str>> = [&all[..5], &all[..20], &all[10..], &all[3..9], &[], &all[..]]
+        .iter()
+        .map(|texts| texts.iter().map(String::as_str).collect())
+        .collect();
+    let zero = CharacterModel::load(&fixture(), Kernel::cpu(), Budget::default())
+        .unwrap()
+        .transformer
+        .state_bytes();
+    for kernel in kernels() {
+        for (threads, rows_per_pass, max_memory_bytes) in [
+            (1, 1024, 8 << 20),
+            (3, 200, 8 << 20),
+            (2, 128, 9 * zero),
+            (1, 1024, 0),
+        ] {
+            let budget = Budget {
+                threads,
+                rows_per_pass,
+                max_memory_bytes,
+                ..Budget::default()
+            };
+            let mut plain = CharacterModel::load(&fixture(), kernel, budget.clone()).unwrap();
+            let mut typing = CharacterModel::load(&fixture(), kernel, budget).unwrap();
+            for texts in &requests {
+                let want = plain.score(texts, &never()).unwrap();
+                assert_eq!(typing.score_typing(texts, &never()).unwrap(), want);
+                assert!(typing.memory_bytes() <= max_memory_bytes);
+                // Threads repeat beginnings where they are split, which differs.
+                assert!(threads > 1 || typing.last_rows() <= plain.last_rows());
+                assert_eq!(plain.memory_bytes(), 0);
+            }
+            let texts = &requests[5];
+            typing.score_typing(texts, &never()).unwrap();
+            if kernel.is_exact() && max_memory_bytes == 8 << 20 {
+                // The same again: nothing is left to compute.
+                assert_eq!(typing.last_rows(), 0);
+            }
+        }
+    }
+}
+
+#[test]
+fn input_that_may_not_be_kept_is_not() {
+    let mut model = load(&fixture(), Budget::default()).unwrap();
+    model.score(&["かきくけこ"], &never()).unwrap();
+    assert_eq!(model.memory_bytes(), 0);
+    model.score_typing(&["かき"], &never()).unwrap();
+    let held = model.memory_bytes();
+    assert!(held > 0);
+    // Protected input neither uses what is held nor adds to it.
+    model.score(&["かきく"], &never()).unwrap();
+    assert_eq!((model.last_rows(), model.memory_bytes()), (4, held));
+    model.score_typing(&["かきく"], &never()).unwrap();
+    assert_eq!(model.last_rows(), 1);
+    // Given up: what there was stays usable.
+    let held = model.memory_bytes();
+    assert!(model.score_typing(&["き"], &|| true).is_err());
+    assert_eq!(model.memory_bytes(), held);
+    // Only the last request is held.
+    model.score_typing(&["き"], &never()).unwrap();
+    model.score_typing(&["かきく"], &never()).unwrap();
+    assert_eq!(model.last_rows(), 3);
+    model.score_typing(&[], &never()).unwrap();
+    assert_eq!(model.memory_bytes(), 0);
+    model.score_typing(&["かきく"], &never()).unwrap();
+    assert_eq!(model.last_rows(), 4);
 }
 
 #[test]
@@ -488,6 +554,10 @@ fn budgets_are_checked_before_the_work() {
     .unwrap();
     assert_eq!(model.score(&texts, &never()).unwrap(), got);
     assert!(model.last_scratch_bytes() <= one + 100);
+    // No room to hold rows either, so typing holds none.
+    assert_eq!(model.score_typing(&texts, &never()).unwrap(), got);
+    assert!(model.last_scratch_bytes() <= one + 100);
+    assert_eq!(model.memory_bytes(), 0);
 }
 
 #[test]

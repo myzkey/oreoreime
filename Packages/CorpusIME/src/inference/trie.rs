@@ -15,8 +15,8 @@ pub struct Trie {
     pub parents: Vec<u32>,
     /// Tokens before the last one: the position the model is given.
     pub depths: Vec<u32>,
-    /// Rows but those of one token, by parent: what each row has to predict.
-    pub children: Vec<u32>,
+    /// Rows but those of one token, by parent.
+    children: Vec<u32>,
     /// For each chunk, the row of its longest prefix, which predicts the end.
     pub last: Vec<u32>,
 }
@@ -28,16 +28,6 @@ pub fn shared(a: &Chunk, b: &Chunk) -> usize {
         .zip(&b.ids[..b.rows()])
         .take_while(|(x, y)| x == y)
         .count()
-}
-
-/// Rows needed for `chunks`, which are in order of their tokens.
-pub fn rows(chunks: &[&Chunk]) -> usize {
-    let first = chunks.first().map_or(0, |c| c.rows());
-    first
-        + chunks
-            .windows(2)
-            .map(|pair| pair[1].rows() - shared(pair[0], pair[1]))
-            .sum::<usize>()
 }
 
 impl Trie {
@@ -81,6 +71,17 @@ impl Trie {
     pub fn rows(&self) -> usize {
         self.tokens.len()
     }
+
+    /// The rows one token longer than `row`: what it has to predict.
+    pub fn children(&self, row: usize) -> impl Iterator<Item = usize> + '_ {
+        let first = self
+            .children
+            .partition_point(|&c| (self.parents[c as usize] as usize) < row);
+        self.children[first..]
+            .iter()
+            .map(|&c| c as usize)
+            .take_while(move |&c| self.parents[c] as usize == row)
+    }
 }
 
 #[cfg(test)]
@@ -110,9 +111,8 @@ mod tests {
         assert_eq!(trie.depths, [0, 1, 2, 2, 3, 1]);
         assert_eq!(trie.children, [1, 5, 2, 3, 4]);
         assert_eq!(trie.last, [0, 2, 2, 4, 5]);
-        assert_eq!(rows(&chunks), trie.rows());
-        assert_eq!(rows(&chunks[3..]), 5);
-        assert_eq!(rows(&[]), 0);
+        assert_eq!(trie.children(1).collect::<Vec<_>>(), [2, 3]);
+        assert_eq!(trie.children(5).count(), 0);
         // A row is after the row it extends.
         for (row, &parent) in trie.parents.iter().enumerate().skip(1) {
             assert!((parent as usize) < row);
