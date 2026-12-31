@@ -97,14 +97,7 @@ impl World {
 
     /// Until it is known whether ranking can be used, and its words are hashed.
     fn settled(&self) -> Worker {
-        let mut worker = self.open();
-        while let Some(events) = &worker.events {
-            match events.recv() {
-                Ok(event) => worker.receive(event),
-                Err(_) => worker.events = None,
-            }
-        }
-        worker
+        settled(self.open())
     }
 
     /// What the search answers without anybody to rank, by `"final": true`.
@@ -117,6 +110,16 @@ impl World {
         let request = serde_json::from_value(request).unwrap();
         crate::protocol::respond(&mut engine, request, true).unwrap()
     }
+}
+
+fn settled(mut worker: Worker) -> Worker {
+    while let Some(events) = &worker.events {
+        match events.recv() {
+            Ok(event) => worker.receive(event),
+            Err(_) => worker.events = None,
+        }
+    }
+    worker
 }
 
 fn ask(worker: &mut Worker, request: Value) -> Value {
@@ -328,6 +331,81 @@ fn without_a_part_the_dictionary_answers_alone() {
         let folder = world.folder.0.to_string_lossy().into_owned();
         assert!(!why.contains(&folder), "{why}");
         only_the_dictionary(&world, &mut worker, "unusable");
+    }
+}
+
+/// A profile with the next judge, which doubts all that it has grounds for.
+fn with_next(world: &World) -> Value {
+    let model = crate::validity::next::tests::numbers(9.0, &[]).to_string();
+    world.folder.write("next.json", model.as_bytes());
+    let mut profile = world.profile();
+    profile["validity"]["next"] = json!({
+        "model": world.folder.path("next.json").to_string_lossy(),
+        "sha256": sha256::hex(model.as_bytes()),
+    });
+    profile
+}
+
+#[test]
+fn the_next_judge_takes_the_place_of_the_first_only_when_asked_for() {
+    let world = World::new();
+    let profile = with_next(&world);
+    let mut first = world.settled();
+    // The weights of the first judge are not even opened.
+    fs::remove_file(world.folder.path("weights.json")).unwrap();
+    let mut next = settled(Worker::open(&profile).unwrap());
+    assert_eq!(next.unusable(), None);
+    let request = json!({"reading": "やまかわ", "limit": 100, "trace": true});
+    let [one, other] = [&mut first, &mut next].map(|worker| ask(worker, request.clone()));
+    let sorted = |found: &Value| {
+        let mut surfaces: Vec<String> = serde_json::from_value(found["surfaces"].clone()).unwrap();
+        surfaces.sort();
+        surfaces
+    };
+    assert_eq!(sorted(&one), sorted(&other));
+    assert_eq!(one["surfaces"][0], other["surfaces"][0]);
+    assert_ne!(one["doubts"], other["doubts"]);
+    assert!(!other["doubted"].as_array().unwrap().is_empty());
+    assert!(!other["doubted"].as_array().unwrap().contains(&json!(0)));
+    // Kept, or hidden, it answers the same.
+    for more in ["timed", "timed", "protected", "private"] {
+        let mut request = json!({"reading": "やまかわ", "limit": 100});
+        request[more] = true.into();
+        let found = ask(&mut next, request);
+        assert_eq!(found["surfaces"], other["surfaces"]);
+        assert_eq!(found["doubted"], other["doubted"]);
+    }
+    assert_eq!(next.cache.readings(), ["やまかわ"]);
+}
+
+#[test]
+fn a_next_judge_that_is_not_the_recorded_one_is_not_used() {
+    let changes: [(fn(&World), &str); 3] = [
+        (
+            |world| fs::remove_file(world.folder.path("next.json")).unwrap(),
+            "model",
+        ),
+        (
+            |world| world.folder.write("next.json", b"{}"),
+            "next model: not as recorded",
+        ),
+        (|world| world.folder.write("lexicon.bin", b"x"), "lexicon"),
+    ];
+    for (change, wanted) in changes {
+        let world = World::new();
+        let profile = with_next(&world);
+        change(&world);
+        let mut worker = settled(Worker::open(&profile).unwrap());
+        let why = worker.unusable().expect(wanted).to_string();
+        assert!(why.contains(wanted), "{wanted}: {why}");
+        only_the_dictionary(&world, &mut worker, "unusable");
+    }
+    let world = World::new();
+    for (field, wanted) in [("model", "no model"), ("sha256", "no sha256")] {
+        let mut profile = with_next(&world);
+        profile["validity"]["next"][field] = Value::Null;
+        let error = Worker::open(&profile).err().expect(wanted);
+        assert!(error.contains(wanted), "{wanted}: {error}");
     }
 }
 

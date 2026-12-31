@@ -9,7 +9,7 @@ use crate::{
         stages::{Cancel, InferenceBackend},
         V2Error,
     },
-    validity::{self, Validity},
+    validity::{self, next, Validity},
 };
 use serde_json::Value;
 use std::{
@@ -53,6 +53,9 @@ struct Judge {
     weights: PathBuf,
     morphology: PathBuf,
     lexicon: PathBuf,
+    /// The next judge in place of v1's (docs/validity-next.md): its model, and
+    /// the SHA-256 that it must have.
+    next: Option<(PathBuf, String)>,
 }
 
 /// The parts of the profile that are about ranking. A mistake in it is an error
@@ -90,6 +93,14 @@ impl Plan {
                 weights: path(part, "weights")?,
                 morphology: path(part, "morphology")?,
                 lexicon: path(part, "lexicon_table")?,
+                next: match part.get("next") {
+                    None | Some(Value::Null) => None,
+                    Some(next) => {
+                        let sha256 = next["sha256"].as_str();
+                        let sha256 = sha256.ok_or("The next judge has no sha256")?;
+                        Some((path(next, "model")?, sha256.to_owned()))
+                    }
+                },
             }),
         };
         let orthography = settings.compression.as_ref();
@@ -153,16 +164,27 @@ impl Plan {
             Ok(analyser)
         };
         let spelling = self.orthography.map(&mut analyser).transpose()?;
-        let judge = match self.judge {
-            None => None,
-            Some(judge) => {
-                let analyser = analyser(judge.morphology)?;
-                let judge =
-                    Validity::open(&judge.weights, &judge.lexicon, analyser, judge.settings);
-                Some(judge.map_err(|e| e.to_string())?)
+        let (mut first, mut next) = (None, None);
+        if let Some(judge) = self.judge {
+            let analyser = analyser(judge.morphology)?;
+            match judge.next {
+                None => {
+                    let judge =
+                        Validity::open(&judge.weights, &judge.lexicon, analyser, judge.settings);
+                    first = Some(judge.map_err(|e| e.to_string())?);
+                }
+                Some((model, sha256)) => {
+                    let judge =
+                        next::Judge::open_recorded(&model, &sha256, &judge.lexicon, analyser);
+                    next = Some(judge.map_err(|e| e.to_string())?);
+                }
             }
+        }
+        let arranger = Arranger::new(self.settings, spelling, first).map_err(|e| e.to_string())?;
+        let arranger = match next {
+            None => arranger,
+            Some(judge) => arranger.with_next(judge),
         };
-        let arranger = Arranger::new(self.settings, spelling, judge).map_err(|e| e.to_string())?;
         Ok((arranger, words))
     }
 }
