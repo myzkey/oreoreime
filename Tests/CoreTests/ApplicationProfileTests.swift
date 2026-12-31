@@ -28,6 +28,31 @@ private struct Engine: ConversionEngine {
     var uses: SnippetUses { SnippetUsePreference(preferences: preferences).current() }
     func use(_ command: String) async { await type(";" + command); await press(49); await press(36) }
 }
+private struct Laughs: ConversionEngine {
+    func candidates(reading: String, limit: Int) throws -> [Candidate] {
+        try (reading == "わらう" ? ["笑う", "嗤う"] : [reading]).enumerated().map { try testCandidate($1, reading: reading, rank: $0, count: reading.count) }
+    }
+}
+private struct Spellings: LoanwordLookup { func spellings(reading: String) -> [String] { reading == "わらう" ? ["smile"] : [] } }
+/// Two applications, each with a client of its own as IMK gives them.
+@MainActor private final class Switching {
+    var profiles = ApplicationProfiles(), suggests = false
+    let presenter = TestPresenter(), mail = TestClient(), code = TestClient(), other = TestClient()
+    private(set) var session: InputSession!
+    init(_ engine: any ConversionEngine, store: any SessionPolicyStore) {
+        mail.applicationIdentifier = "mail"; code.applicationIdentifier = "code"; other.applicationIdentifier = "other"
+        session = InputSession(composer: RomanComposer(), engine: engine, store: store, presenter: presenter, automaticSuggestionsEnabled: { [unowned self] in suggests },
+                               liveDelay: .milliseconds(1), loanwords: Spellings(), profiles: { [unowned self] in profiles })
+        session.activate(mail)
+    }
+    func type(_ keys: String, in client: TestClient) async { for key in keys { _ = session.handle(InputKey(0, text: String(key)), client: client); await session.waitForIdle() } }
+    func press(_ code: UInt16, in client: TestClient) async { _ = session.handle(InputKey(code), client: client); await session.waitForIdle() }
+    /// The candidates of 「わらう」 there, given up again afterwards.
+    func converted(in client: TestClient) async -> [String] {
+        await type("warau", in: client); await press(49, in: client); let names = presenter.candidates.map(\.key.surface)
+        await press(53, in: client); await press(53, in: client); return names
+    }
+}
 private let first = Snippet(name: "一", command: "aa", text: "1"), second = Snippet(name: "二", command: "ab", text: "2"), third = Snippet(name: "三", command: "abc", text: "3")
 
 @Suite("アプリごとの設定", .timeLimit(.minutes(1))) @MainActor struct ApplicationProfileTests {
@@ -89,5 +114,54 @@ private let first = Snippet(name: "一", command: "aa", text: "1"), second = Sni
         #expect(backup.settings.profiles == [a] && backup.settings.snippetsByUse == true && backup.invalidCount == 0 && !String(decoding: data, as: UTF8.self).contains(first.id.uuidString))
         preferences.set(ApplicationProfiles(keeping: [ApplicationProfile(application: "a"), b]).encoded(), forKey: ApplicationProfiles.preferenceKey)
         backup.settings.apply(to: preferences, replacing: false); #expect(stored() == [a, b]); backup.settings.apply(to: preferences, replacing: true); #expect(stored() == [a])
+    }
+    @Test func eachApplicationChoosesItsDictionaryAndExtras() async throws {
+        try await withTestStore { store, _ in
+            try await store.saveEntry(DictionaryEntry(key: CandidateKey(reading: "わらう", surface: "ワラウ堂")))
+            let h = Switching(Laughs(), store: store)
+            h.profiles = ApplicationProfiles(keeping: [ApplicationProfile(application: "code", dictionary: false, kaomoji: false, english: false), ApplicationProfile(application: "chat", english: false)])
+            let mail = await h.converted(in: h.mail)
+            #expect(mail.first == "笑う" && ["ワラウ堂", "smile", "(^_^)"].allSatisfy(mail.contains))
+            let code = await h.converted(in: h.code)
+            #expect(code.first == "笑う" && code.contains("嗤う") && !["ワラウ堂", "smile", "(^_^)"].contains(where: code.contains))
+            // An application that is not registered has everything again.
+            let other = await h.converted(in: h.other); #expect(other == mail)
+            #expect(ApplicationProfile(application: "x").conversion == .all && ApplicationProfile(application: "x", candidateOrder: .learned).conversion == .all)
+        }
+    }
+    @Test func theOrderOfAnApplicationNeverBringsBackWhatLearningLeavesOut() async throws {
+        try await withTestStore { store, _ in
+            let other = try CandidateKey(reading: "わらう", surface: "嗤う")
+            for _ in 0..<3 { try await store.recordConfirmation(other, application: "mail", secure: false) }
+            let h = Switching(Laughs(), store: store)
+            h.profiles = ApplicationProfiles(keeping: [ApplicationProfile(application: "code", candidateOrder: .standard), ApplicationProfile(application: "other", candidateOrder: .learned)])
+            #expect(await h.converted(in: h.mail).first == "嗤う")
+            #expect(await h.converted(in: h.code).first == "笑う")
+            #expect(await h.converted(in: h.other).first == "嗤う")
+            // Learned order in the profile cannot use what the learning settings do not let be used.
+            try await store.setLearning(enabled: true, applications: [], everywhere: true, useSaved: false)
+            #expect(await h.converted(in: h.other).first == "笑う")
+            // What is confirmed with the dictionary's order is still learned, as the learning settings say.
+            try await store.setLearning(enabled: true, applications: [], everywhere: true, useSaved: true)
+            await h.type("warau", in: h.code); await h.press(49, in: h.code); await h.press(36, in: h.code)
+            #expect(h.code.inserted.last == "笑う")
+            let learned = try await store.snapshot().statistics[try CandidateKey(reading: "わらう", surface: "笑う")]?.positiveCount
+            #expect(learned == 1)
+        }
+    }
+    @Test func nothingFoundForOneApplicationIsShownInAnother() async throws {
+        let engine = BarrierEngine(), store = SessionStore(), h = Switching(engine, store: store)
+        h.suggests = true; h.profiles = ApplicationProfiles(keeping: [ApplicationProfile(application: "code", dictionary: false)])
+        for key in "so" { _ = h.session.handle(InputKey(0, text: String(key)), client: h.mail) }
+        await engine.waitForCall(1)
+        // The caret moves in another application before the answer comes.
+        _ = h.session.handle(InputKey(123), client: h.code)
+        #expect(h.mail.inserted == ["そ"] && h.code.inserted.isEmpty)
+        await engine.finish(1, with: try sessionCandidates(10, reading: "そ")); await h.session.waitForIdle()
+        #expect(!h.presenter.visible && h.code.marked.isEmpty && h.code.inserted.isEmpty && h.mail.inserted == ["そ"])
+        // What is typed there next is its own.
+        _ = h.session.handle(InputKey(0, text: "a"), client: h.code); await engine.waitForCall(2)
+        await engine.finish(2, with: try sessionCandidates(10, reading: "あ", prefix: "亜")); await h.session.waitForIdle()
+        #expect(h.presenter.visible && h.presenter.candidates.allSatisfy { $0.key.reading == "あ" } && h.code.marked.last?.text == "あ" && h.mail.inserted == ["そ"])
     }
 }

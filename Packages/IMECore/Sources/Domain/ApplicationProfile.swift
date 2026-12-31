@@ -3,18 +3,58 @@ import Foundation
 /// What is different in one application. Nil follows the setting for all.
 public struct ApplicationProfile: Codable, Equatable, Identifiable, Sendable {
     public enum StartingMode: String, Codable, CaseIterable, Sendable { case hiragana, direct }
+    /// How candidates are ordered: with what was chosen before, as far as the
+    /// learning settings allow, or as the dictionary has them.
+    public enum CandidateOrder: String, Codable, CaseIterable, Sendable { case learned, standard }
     public let application: String
     public var suggestions: Bool?
     public var corrections: Bool?
     public var live: String?
     public var starts: StartingMode?
+    /// The words the user registered or imported.
+    public var dictionary: Bool?
+    public var order: String?
+    public var kaomoji: Bool?
+    /// English spellings of loanwords.
+    public var english: Bool?
     public var id: String { application }
     public var liveConversion: LiveConversionMode? {
         get { live.flatMap(LiveConversionMode.init(rawValue:)) }
         set { live = newValue?.rawValue }
     }
-    public init(application: String, suggestions: Bool? = nil, corrections: Bool? = nil, liveConversion: LiveConversionMode? = nil, starts: StartingMode? = nil) {
+    public var candidateOrder: CandidateOrder? {
+        get { order.flatMap(CandidateOrder.init(rawValue:)) }
+        set { order = newValue?.rawValue }
+    }
+    public init(application: String, suggestions: Bool? = nil, corrections: Bool? = nil, liveConversion: LiveConversionMode? = nil, starts: StartingMode? = nil,
+                dictionary: Bool? = nil, candidateOrder: CandidateOrder? = nil, kaomoji: Bool? = nil, english: Bool? = nil) {
         self.application = application; self.suggestions = suggestions; self.corrections = corrections; self.starts = starts; live = liveConversion?.rawValue
+        self.dictionary = dictionary; order = candidateOrder?.rawValue; self.kaomoji = kaomoji; self.english = english
+    }
+    /// What conversion may offer here. There is no setting for all of these, so
+    /// what is not chosen offers everything that is allowed anyway.
+    public var conversion: ConversionOptions {
+        ConversionOptions(usesDictionary: dictionary ?? true, usesHistory: candidateOrder != .standard, offersKaomoji: kaomoji ?? true, offersEnglish: english ?? true)
+    }
+}
+
+/// What one application lets conversion offer. It only ever takes away: what the
+/// learning settings, private input or a protected field leave out stays out.
+public struct ConversionOptions: Equatable, Sendable {
+    public var usesDictionary: Bool, usesHistory: Bool, offersKaomoji: Bool, offersEnglish: Bool
+    public init(usesDictionary: Bool = true, usesHistory: Bool = true, offersKaomoji: Bool = true, offersEnglish: Bool = true) {
+        self.usesDictionary = usesDictionary; self.usesHistory = usesHistory; self.offersKaomoji = offersKaomoji; self.offersEnglish = offersEnglish
+    }
+    public static let all = ConversionOptions()
+}
+public extension PolicySnapshot {
+    /// Rules stay, whatever the application: they are how the user hides words.
+    func limited(by options: ConversionOptions) -> PolicySnapshot {
+        guard options != .all else { return self }
+        var result = self
+        if !options.usesDictionary { result.dictionary = [] }
+        if !options.usesHistory { result.statistics = [:]; result.contexts = PhraseContexts(); result.useLearning = false }
+        return result
     }
 }
 
@@ -29,7 +69,7 @@ public struct ApplicationProfiles: Codable, Equatable, Sendable {
         profiles = Array(given.filter { profile in
             let name = profile.application
             return !name.isEmpty && name.count <= 256 && !name.contains { $0.isNewline || $0 == "\0" }
-                && (profile.live == nil || profile.liveConversion != nil) && seen.insert(name).inserted
+                && (profile.live == nil || profile.liveConversion != nil) && (profile.order == nil || profile.candidateOrder != nil) && seen.insert(name).inserted
         }.prefix(Self.maximumCount))
     }
     public subscript(application: String?) -> ApplicationProfile? {
