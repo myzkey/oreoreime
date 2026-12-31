@@ -140,7 +140,10 @@ pub fn run(words: &[String]) -> Result<()> {
     let rows = labels(&manifest.read("labels", &given.path("labels")?)?)?;
     let lexicon = given.path("lexicon")?;
     manifest.read("lexicon", &lexicon)?;
-    let mut describer = Describer::open(&given.path("dictionary")?, &lexicon)?;
+    let dictionary = given.path("dictionary")?;
+    // It has the hashes of the files beside it.
+    manifest.read("dictionary", &dictionary.join("manifest.json"))?;
+    let mut describer = Describer::open(&dictionary, &lexicon)?;
     let mut table = Table::new(COUNT);
     for row in &rows {
         let features = describer.features(&row.reading, &row.surface, row.rank, &row.first)?;
