@@ -402,7 +402,13 @@ def _measure(items: Sequence[dict[str, str | None]], runtimes: dict[str, Path], 
     for way, variants in allowed.items():
         rights = [sentences.spellings(surface, variants) for _, surface in pairs]
         right = {engine: terms.hits(rights, lists[engine]) for engine in ENGINES}
-        result['pairs'][way] = {metric: terms.shares(right['v1'][metric], right['v2'][metric], families, rules) for metric in METRICS}
+        # The app asks for thirty, and for more only when few of them can be used
+        # (docs/quality-probe.md). So `listed` is what a person can reach, and
+        # recall@100 what the search and the ranking kept.
+        for engine in ENGINES:
+            right[engine]['listed'] = right[engine]['recall@100']
+            right[engine]['recall@100'] = terms.hits(rights, [one['kept'] for one in seen[engine]])['recall@100']
+        result['pairs'][way] = {metric: terms.shares(right['v1'][metric], right['v2'][metric], families, rules) for metric in (*METRICS, 'listed')}
         for category in sorted({item['category'] for item in items if item['category']}):
             places = [index for index, item in enumerate(items) if item['category'] == category]
             result['categories'].setdefault(category, {})[way] = terms.shares(*([right[engine]['top1'][index] for index in places] for engine in ENGINES), [families[index] for index in places], rules)
@@ -444,8 +450,9 @@ def _release(found: dict[str, object] | None, rules: dict[str, object], change: 
     ask = lambda *arguments, **more: result.append(terms.judge(*arguments, **more) if found else terms.condition(arguments[0], None, reason, arguments[3]))
     ask('release: top1 better', pairs.get('top1'), rules, 'superiority', need=least['sentences'])
     ask('release: recall@8 not worse', pairs.get('recall@8'), rules, 'non-inferiority', margin=limits['recall@8']['margin'], need=least['sentences'])
+    ask('release: listed not worse', pairs.get('listed'), rules, 'non-inferiority', margin=limits['listed']['margin'], need=least['sentences'])
     if change != 'ranking':
-        ask('release: recall@100 not worse', pairs.get('recall@100') if change else None, rules, 'non-inferiority', margin=limits['recall@100']['margin'], need=least['sentences_search'])
+        ask('release: recall@100 not worse', pairs.get('recall@100') if change else None, rules, 'non-inferiority', margin=limits['recall@100']['margin'], need=least['sentences'])
     # Those the conditions name, whether the set has them or not, and any other it has.
     for category in dict.fromkeys([*release['categories'], *(found['categories'] if found else ())]):
         one = found['categories'].get(category, {}).get(release['way']) if found else None
