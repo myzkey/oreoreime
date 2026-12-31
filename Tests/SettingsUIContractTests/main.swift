@@ -410,7 +410,7 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         dismiss(snippetWindow); let applicationWindow = present(.applications, model: model); await settle()
         let addsProfile = press("settings.profile.add")
         let addedProfile = await wait { profiles() == [ApplicationProfile(application: "test.selected-app")] && node("settings.profile.live.test.selected-app") != nil }
-        let everyChoice = ["suggestions", "live", "corrections", "starts"].allSatisfy { node("settings.profile.\($0).test.selected-app") != nil }
+        let everyChoice = ["suggestions", "live", "corrections", "starts", "order", "dictionary", "english", "kaomoji"].allSatisfy { node("settings.profile.\($0).test.selected-app") != nil }
         if let view = applicationWindow.contentView, let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
             view.cacheDisplay(in: view.bounds, to: bitmap)
             try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: CommandLine.arguments[CommandLine.arguments.firstIndex(of: "--output")! + 1]).deletingLastPathComponent()
