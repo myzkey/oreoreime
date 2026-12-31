@@ -18,6 +18,10 @@ const RULE: &str = "Data/quality/rust-worker-acceptance.json";
 const KEPT_ASIDE: [&str; 5] = ["holdout", "fresh", "release", "reserve", "external"];
 /// A difference among the last of a full list: what was cut off there.
 const EDGE: usize = 5;
+/// The same for one candidate that ordering moved up a little after the cut.
+const CUT: usize = 2 * EDGE;
+/// Without scrolling, these are seen.
+const SEEN: usize = 8;
 
 struct Item {
     reading: String,
@@ -77,10 +81,10 @@ fn words(answer: &Value) -> Vec<&str> {
         .collect()
 }
 
-/// Whether each candidate that both have is the same in all but its place.
-fn same_details(one: &Value, other: &Value) -> bool {
+/// Whether each candidate that both have is the same in these FIELDS.
+fn same_details(one: &Value, other: &Value, fields: &[&str]) -> bool {
     let place: BTreeMap<&str, usize> = words(other).into_iter().zip(0..).collect();
-    ["phrases", "origins", "doubts"].iter().all(|field| {
+    fields.iter().all(|field| {
         let (Some(one_list), Some(other_list)) = (one[field].as_array(), other[field].as_array())
         else {
             return one.get(field) == other.get(field);
@@ -95,15 +99,69 @@ fn same_details(one: &Value, other: &Value) -> bool {
     })
 }
 
+/// Whether all that differs is how much two candidates are doubted, because they
+/// changed places before they were judged: the judge looks at the place, so one is
+/// doubted more and the other less. In the list they changed places too, or the
+/// judge moved them and nothing is to be seen of it. Not among the first ones, and
+/// what may be left out while typing is the same.
+fn swap_before_the_judge(one: &Value, other: &Value) -> bool {
+    let (a, b) = (words(one), words(other));
+    let left_out = |answer: &Value| -> Option<BTreeSet<String>> {
+        let places = answer["doubted"].as_array()?.iter();
+        let words = words(answer);
+        let word = |place: &Value| Some(words.get(place.as_u64()? as usize)?.to_string());
+        places.map(word).collect()
+    };
+    let doubts = |answer: &Value| -> Option<BTreeMap<String, f64>> {
+        let (words, doubts) = (words(answer), answer["doubts"].as_array()?);
+        let known = words.iter().zip(doubts);
+        Some(
+            known
+                .filter_map(|(word, doubt)| Some((word.to_string(), doubt.as_f64()?)))
+                .collect(),
+        )
+    };
+    let (Some(before), Some(after)) = (doubts(one), doubts(other)) else {
+        return false;
+    };
+    let changed: Vec<(&str, f64)> = before
+        .iter()
+        .filter_map(|(word, doubt)| Some((word.as_str(), after.get(word)? - doubt)))
+        .filter(|(_, change)| *change != 0.0)
+        .collect();
+    let [(first, more), (second, less)] = changed[..] else {
+        return false;
+    };
+    let place = |list: &[&str], word: &str| list.iter().position(|w| *w == word);
+    let places = [(&a, first), (&a, second), (&b, first), (&b, second)];
+    let unseen = |(list, word): &(&Vec<&str>, &str)| place(list, word) >= Some(SEEN);
+    let mut swapped = a.clone();
+    if let (Some(i), Some(j)) = (place(&a, first), place(&a, second)) {
+        if i.abs_diff(j) == 1 {
+            swapped.swap(i, j);
+        }
+    }
+    more * less < 0.0
+        && places.iter().all(unseen)
+        && (b == a || b == swapped)
+        && same_details(one, other, &["phrases", "origins"])
+        && left_out(one).is_some_and(|words| left_out(other) == Some(words))
+}
+
 /// The kind of difference by the table in docs/rust-worker.md. None: the same.
 fn difference(one: &Value, other: &Value, limit: usize) -> Option<&'static str> {
     if one == other {
         return None;
     }
     let plain = |answer: &Value| answer.get("ranking").is_some();
-    if plain(one) || plain(other) || one["decoder"] != other["decoder"] || !same_details(one, other)
-    {
+    if plain(one) || plain(other) || one["decoder"] != other["decoder"] {
         return Some("other");
+    }
+    if !same_details(one, other, &["phrases", "origins", "doubts"]) {
+        return Some(match swap_before_the_judge(one, other) {
+            true => "doubt",
+            false => "other",
+        });
     }
     let (a, b) = (words(one), words(other));
     if a == b {
@@ -132,18 +190,23 @@ fn difference(one: &Value, other: &Value, limit: usize) -> Option<&'static str> 
         (0..list.len()).filter(missing).collect()
     };
     let (gone, new) = (only(&a, &in_b), only(&b, &in_a));
-    let last = |places: &[usize], length: usize| {
-        places.len() <= 2 && places.iter().all(|at| at + EDGE >= length)
+    let last = |places: &[usize], most: usize, reach: usize| {
+        places.len() <= most && places.iter().all(|at| at + reach >= limit)
     };
     let common = |list: &[&str], left_out: &[usize]| -> Vec<String> {
         let kept = (0..list.len()).filter(|at| !left_out.contains(at));
         kept.map(|at| list[at].to_owned()).collect()
     };
-    let cut = a.len() == limit && b.len() == limit;
-    if cut && last(&gone, a.len()) && last(&new, b.len()) && common(&a, &gone) == common(&b, &new) {
-        return Some("edge");
+    let full = a.len() == limit && b.len() == limit;
+    if !full || common(&a, &gone) != common(&b, &new) {
+        return Some("other");
     }
-    Some("other")
+    let within = |most, reach| last(&gone, most, reach) && last(&new, most, reach);
+    Some(match () {
+        _ if within(2, EDGE) => "edge",
+        _ if within(1, CUT) && gone.iter().chain(&new).all(|at| *at >= SEEN) => "cut",
+        _ => "other",
+    })
 }
 
 /// 0: first, 1: within 8, 2: anywhere.
@@ -389,7 +452,10 @@ pub fn run(root: &Path, arguments: &[String]) -> Result<()> {
         files::write(Path::new(output), json::one_line(&report))?;
     }
     if problems.is_empty() {
-        println!("The rule is met");
+        match sets.iter().map(|(_, o)| o.differences.len()).sum::<usize>() {
+            0 => println!("The rule is met"),
+            different => println!("The numbers are within the rule. It is met only if none of the {different} different lists differs with the reference's scores: docs/rust-worker.md says how to see that"),
+        }
         return Ok(());
     }
     Err(problems.join("\n").into())
@@ -420,6 +486,26 @@ mod tests {
         assert_eq!(kind(&["g", "a", "b", "c", "d", "e"]), Some("other"));
         assert_eq!(kind(&["a", "b", "c", "g", "h", "i"]), Some("other"));
         assert_eq!(kind(&["a", "b", "c", "d", "e"]), Some("other"));
+        // One a little further up, as long as it is only one.
+        let letters: Vec<String> = ('a'..='z').map(String::from).collect();
+        let list = |new: &[usize], length: usize| -> Value {
+            let mut words: Vec<&str> = letters[..length].iter().map(String::as_str).collect();
+            for at in new {
+                words.insert(*at, ["X", "Y"][at % 2]);
+            }
+            answer(&words[..length])
+        };
+        let kind = |new: &[usize]| difference(&list(&[], 20), &list(new, 20), 20);
+        assert_eq!(kind(&[15]), Some("edge"));
+        assert_eq!(kind(&[14]), Some("cut"));
+        assert_eq!(kind(&[10]), Some("cut"));
+        assert_eq!(kind(&[9]), Some("other"));
+        assert_eq!(kind(&[14, 15]), Some("other"));
+        assert_eq!(kind(&[17, 18]), Some("edge"));
+        assert_eq!(
+            difference(&list(&[], 20), &list(&[14], 20), 100),
+            Some("other")
+        );
         // Short lists were not cut.
         let short = difference(&answer(&["a", "b"]), &answer(&["a", "c"]), 6);
         assert_eq!(short, Some("other"));
@@ -436,6 +522,59 @@ mod tests {
             other[field] = value;
             assert_eq!(difference(&whole, &other, 6), Some("other"), "{field}");
         }
+    }
+
+    #[test]
+    fn a_swap_before_the_judge_changes_two_doubts_and_nothing_else() {
+        let list = |changes: &[(usize, f64)], swapped: Option<usize>| {
+            let mut words: Vec<String> = ('a'..='p').map(String::from).collect();
+            let mut found = answer(&words.iter().map(String::as_str).collect::<Vec<_>>());
+            for (at, doubt) in changes {
+                found["doubts"][at] = json!(doubt);
+            }
+            if let Some(at) = swapped {
+                words.swap(at, at + 1);
+                found["surfaces"] = json!(words);
+                for field in ["phrases", "origins", "doubts"] {
+                    found[field].as_array_mut().unwrap().swap(at, at + 1);
+                }
+            }
+            found
+        };
+        let plain = list(&[], None);
+        let kind = |other: &Value| difference(&plain, other, 100);
+        // Both changed places, or it is not to be seen any more.
+        assert_eq!(kind(&list(&[(8, 0.4), (9, 0.6)], Some(8))), Some("doubt"));
+        assert_eq!(kind(&list(&[(8, 0.4), (12, 0.6)], None)), Some("doubt"));
+        for (changes, swapped) in [
+            // A place that is seen.
+            (vec![(7, 0.4), (8, 0.6)], Some(7)),
+            (vec![(7, 0.4), (12, 0.6)], None),
+            // Not one more and one less.
+            (vec![(8, 0.4), (9, 0.4)], Some(8)),
+            (vec![(8, 0.4)], None),
+            (vec![(8, 0.4), (9, 0.6), (10, 0.6)], Some(8)),
+            // Others changed places than those.
+            (vec![(8, 0.4), (9, 0.6)], Some(10)),
+            (vec![(8, 0.4), (9, 0.6)], Some(9)),
+        ] {
+            let kind = kind(&list(&changes, swapped));
+            assert_eq!(kind, Some("other"), "{changes:?} {swapped:?}");
+        }
+        for (field, value) in [
+            ("origins", json!("kana")),
+            ("phrases", json!([[2, "i"]])),
+            ("doubted", json!(8)),
+        ] {
+            let mut other = list(&[(8, 0.4), (9, 0.6)], Some(8));
+            match field {
+                "doubted" => other[field] = json!([value]),
+                _ => other[field][3] = value,
+            }
+            assert_eq!(kind(&other), Some("other"), "{field}");
+        }
+        // Without other doubts it is only a swap, as before.
+        assert_eq!(kind(&list(&[], Some(8))), Some("swapped"));
     }
 
     #[test]
@@ -456,6 +595,11 @@ mod tests {
         assert_eq!(outcome("swapped", 6, same), 2);
         assert_eq!(outcome("edge", 1, same), 0);
         assert_eq!(outcome("edge", 2, same), 1);
+        // Less than one in a thousand: these need more lists.
+        assert_eq!(outcome("doubt", 1, same), 1);
+        assert_eq!(outcome("cut", 1, same), 1);
+        assert_eq!(rule["most"]["doubt"], 0.0003);
+        assert_eq!(rule["most"]["cut"], 0.0002);
         for kind in ["first", "moved", "other"] {
             assert_eq!(outcome(kind, 1, same), 1, "{kind}");
         }
