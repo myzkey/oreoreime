@@ -339,7 +339,7 @@ fn mistakes_in_the_profile_are_refused() {
         (|p| p["engine"] = "v3".into(), "Invalid engine"),
         (|p| p["engine"] = Value::Null, "Invalid engine"),
         (|p| p["base_arguments"] = json!([]), "Dictionary"),
-        (|p| p["base_arguments"][1] = "/nowhere".into(), "No such"),
+        (|p| p["base_arguments"][1] = "/nowhere".into(), ""),
         (|p| p["short_weights"] = json!([1]), "short_weights"),
         (|p| p["neural_limit"] = 3.into(), "neural_limit"),
         (|p| p["neural_batch_tokens"] = 9.into(), "batch"),

@@ -1,6 +1,6 @@
 # Rustで動かす並べ替えモデル（InferenceBackend）
 
-- 状態: 土台まで（既定では使いません。Pythonのworkerが今までどおり動きます）
+- 状態: [Rustのworker](rust-worker.md)を選んだときだけ使います。既定ではPythonのworkerが今までどおり動きます
 - 関連: #84（この文書）、#75（親）、[CorpusIME v2の構成](corpus-ime-v2.md)、[共通コアとほかのOS](portable-core.md)
 
 並べ替えに使っている文字のTransformer（`Python/model.py`）を、Pythonを使わずにRustの中で動かせるようにしました。v2の`InferenceBackend`として`Packages/CorpusIME/src/inference/`にあります。最終的な一致と速さの判定は、v2で使うモデルが決まってからです。
