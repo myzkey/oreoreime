@@ -8,7 +8,7 @@
 //! analysis only.
 use super::{
     analysis::{Analysis, InputKind},
-    candidate::{EdgeId, Lattice, LatticeEdge, LocalFeatures, Offer, Pos, Source},
+    candidate::{EdgeFeatures, EdgeId, Lattice, LatticeEdge, Offer, Pos, Source},
     request::ConversionRequest,
     stages::{Cancel, Generator},
     V2Error,
@@ -82,7 +82,7 @@ pub fn katakana(text: &str) -> String {
 struct Made {
     start: usize,
     end: usize,
-    surface: String,
+    surface: Arc<str>,
     source: Source,
     word: Option<u32>,
     pos: Option<Pos>,
@@ -94,11 +94,17 @@ struct Made {
     kana: f64,
 }
 impl Made {
-    fn plain(start: usize, end: usize, surface: String, source: Source, cost: f64) -> Self {
+    fn plain(
+        start: usize,
+        end: usize,
+        surface: impl Into<Arc<str>>,
+        source: Source,
+        cost: f64,
+    ) -> Self {
         Self {
             start,
             end,
-            surface,
+            surface: surface.into(),
             source,
             word: None,
             pos: None,
@@ -125,7 +131,10 @@ impl Made {
             fallback: self.fallback,
             offer: self.offer,
             cost: self.cost,
-            features: LocalFeatures(vec![("prior", self.prior), ("kana", self.kana)]),
+            features: EdgeFeatures {
+                prior: self.prior,
+                kana: self.kana,
+            },
         })
     }
 }
@@ -180,7 +189,7 @@ impl Generator for Lexical<'_> {
                             rank,
                             prior: w.prior,
                             kana: w.kana,
-                            ..Made::plain(pos, end + 1, w.surface.to_string(), w.source, w.lexical)
+                            ..Made::plain(pos, end + 1, w.surface.clone(), w.source, w.lexical)
                         }
                         .add(self.name(), lattice)?;
                     }
@@ -306,7 +315,7 @@ impl Generator for Verbatim {
                 end += 1;
             }
             if end > pos + 1 && input.is_boundary(end) {
-                let text = chars[pos..end].iter().collect();
+                let text: String = chars[pos..end].iter().collect();
                 Made::plain(pos, end, text, Source::Verbatim, 0.1).add(self.name(), lattice)?;
             }
         }
@@ -356,7 +365,7 @@ impl Generator for Numbers {
                 ..Made::plain(
                     pos,
                     end,
-                    chars[pos..end].iter().collect(),
+                    chars[pos..end].iter().collect::<String>(),
                     Source::Number,
                     1.0,
                 )
@@ -424,6 +433,7 @@ pub fn build(
         check(request, cancel)?;
         generator.generate(request, analysis, &mut lattice, cancel)?;
     }
+    lattice.finish();
     Ok(lattice)
 }
 
@@ -521,7 +531,7 @@ pub mod tests {
             path.iter()
                 .map(|id| {
                     let e = lattice.edge(*id).unwrap();
-                    (e.surface.clone(), e.source.name(), e.generator)
+                    (e.surface.to_string(), e.source.name(), e.generator)
                 })
                 .collect(),
         )
@@ -633,7 +643,6 @@ pub mod tests {
         let lattice = lattice_of("さとみ", &mut table, Offer::Always);
         let runs: Vec<&LatticeEdge> = lattice
             .edges()
-            .iter()
             .filter(|e| e.generator == "unknown")
             .collect();
         assert_eq!(runs.len(), 4);
@@ -641,7 +650,7 @@ pub mod tests {
         // A symbol stays itself; special candidates come by their own lane.
         let lattice = lattice_of("→", &mut table, Offer::Always);
         assert_eq!(lattice.len(), 1);
-        assert!(lattice.edges()[0].fallback);
+        assert!(lattice.edges().next().unwrap().fallback);
     }
     #[test]
     fn loanword_edges_may_be_kept_for_analysis_only() {
@@ -654,15 +663,13 @@ pub mod tests {
         assert!(stats.duplicates >= 1, "{stats:?}");
         let edge = lattice
             .edges()
-            .iter()
-            .find(|e| e.surface == "プロジェクター")
+            .find(|e| &*e.surface == "プロジェクター")
             .unwrap();
         assert_eq!((edge.generator, edge.offer), ("unknown", Offer::Unknown));
         let lattice = lattice_of("ぷろじぇくたー", &mut table, Offer::Always);
         let edge = lattice
             .edges()
-            .iter()
-            .find(|e| e.surface == "プロジェクター")
+            .find(|e| &*e.surface == "プロジェクター")
             .unwrap();
         assert_eq!(edge.offer, Offer::Always);
     }
@@ -686,11 +693,11 @@ pub mod tests {
         let input = crate::v2::candidate::AnalyzedInput::new("かんじ");
         let mut small = Lattice::with_limit(input, 2);
         for (start, end) in [(0, 1), (1, 2)] {
-            Made::plain(start, end, "x".into(), Source::Kana, 1.0)
+            Made::plain(start, end, "x", Source::Kana, 1.0)
                 .add("t", &mut small)
                 .unwrap();
         }
-        let third = Made::plain(2, 3, "x".into(), Source::Kana, 1.0).add("t", &mut small);
+        let third = Made::plain(2, 3, "x", Source::Kana, 1.0).add("t", &mut small);
         assert_eq!(third, Err(V2Error::Contract("lattice size")));
     }
     #[test]
@@ -713,9 +720,6 @@ pub mod tests {
         // At most `homophones` spellings of each reading.
         let request = ConversionRequest::new(0, "かんじ", 10, &Fields::default()).unwrap();
         let lattice = build(&request, &analysis, &mut [&mut lexical], &|| false).unwrap();
-        assert_eq!(
-            lattice.edges().iter().filter(|e| e.span.len() == 3).count(),
-            1
-        );
+        assert_eq!(lattice.edges().filter(|e| e.span.len() == 3).count(), 1);
     }
 }

@@ -8,6 +8,18 @@ import ProcessEngine
 @testable import Session
 
 @Suite("本番入力セッション", .timeLimit(.minutes(1))) @MainActor struct InputSessionTests {
+    /// A KeyboardInput value saved by the version with kana input changes nothing:
+    /// the keys that gave の and ち there spell か in romaji.
+    @Test func aStoredKanaInputSettingStillTypesRomaji() throws {
+        let name = "oreoreime-kana-removed-\(UUID())", preferences = try #require(UserDefaults(suiteName: name))
+        defer { preferences.removePersistentDomain(forName: name) }
+        preferences.set("kana", forKey: "KeyboardInput")
+        let h = try SessionFixture()
+        h.press(40, text: "k"); h.press(0, text: "a")
+        #expect(h.session.reading == "か")
+        h.press(0, text: "A", modifiers: .shift)
+        #expect(h.session.isTemporaryLatinInput)
+    }
     @Test func updateActivityIncludesConversionAfterCompositionIsCancelled() async throws {
         let engine = BarrierEngine(), h = try SessionFixture(engine: engine)
         #expect(!h.session.hasPendingWork)

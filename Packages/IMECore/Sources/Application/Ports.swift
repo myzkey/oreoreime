@@ -14,8 +14,6 @@ public protocol CompositionEditing {
     func spelled(_ keys: String) -> String?
     var cursorUTF16: Int { get }
     mutating func insert(_ text: String)
-    /// A kana from a key of a kana keyboard, and the key as typed.
-    mutating func insertKana(_ kana: Character, keys: String)
     /// Start over with text that is already in its final form.
     mutating func load(_ text: String)
     mutating func deleteBackward()
@@ -28,7 +26,6 @@ public protocol CompositionEditing {
 public extension CompositionEditing {
     var typedText: String { text }
     mutating func load(_ text: String) { clear(); insert(text) }
-    mutating func insertKana(_ kana: Character, keys: String) { insert(String(kana)) }
     func typedText(in range: Range<Int>) -> String? { nil }
     func spelled(_ keys: String) -> String? { nil }
 }

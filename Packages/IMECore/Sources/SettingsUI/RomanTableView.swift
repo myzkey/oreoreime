@@ -19,7 +19,6 @@ private struct SymbolChoice: Identifiable {
 
 struct RomanTableView: View {
     @AppStorage(RomanTable.preferenceKey) private var preference = ""
-    @AppStorage(KeyboardInput.key) private var keyboardInput = KeyboardInput.romaji
     @State private var input = ""
     @State private var output = ""
     @State private var error = ""
@@ -36,16 +35,6 @@ struct RomanTableView: View {
     }
     var body: some View {
         SettingsPage {
-            SettingsCard(title: "入力方式") {
-                Picker("入力方式", selection: $keyboardInput) {
-                    Text("ローマ字入力").tag(KeyboardInput.romaji)
-                    Text("かな入力（JISキーボード）").tag(KeyboardInput.kana)
-                }.pickerStyle(.radioGroup).labelsHidden().accessibilityIdentifier("settings.keyboardInput")
-                Text(keyboardInput == .kana
-                     ? "キーに書かれたかなをそのまま入力します。゛と゜は前のかなに付き、Shiftで小さいかなや「を」になります。USキーボードでは「ろ」と「ー」が打てません。"
-                     : "ローマ字の綴りでかなを入力します。下の記号とローマ字の設定はこの方式で使います。")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
             SettingsCard(title: "記号") {
                 ForEach(SymbolChoice.all) { choice in
                     HStack {
