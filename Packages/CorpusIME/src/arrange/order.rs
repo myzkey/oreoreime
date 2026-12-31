@@ -94,6 +94,14 @@ impl Order for Invalid<'_> {
     }
 }
 
+/// The order that preference gave.
+pub struct Preferred(pub Permutation);
+impl Order for Preferred {
+    fn order(&self, _: &List) -> Result<Permutation, ArrangeError> {
+        Ok(self.0.clone())
+    }
+}
+
 /// The spellings of one name take their listed order, in the places they hold.
 pub struct Names<'a>(pub &'a [String]);
 impl Order for Names<'_> {

@@ -11,6 +11,8 @@ use std::path::Path;
 const WORKER: &str = "Packages/CorpusIME/Python/worker.py";
 /// The judge that may take the place of v1's: `--judge next`.
 pub const NEXT_JUDGE: &str = "Data/validity-next.json";
+/// What orders the candidates after the judge: `--preference next`.
+pub const PREFERENCE: &str = "Data/preference-next.json";
 const PROGRAM: &str = "Packages/CorpusIME/target/release/oreoreime-corpus";
 const TABLE_IS_MADE: &str =
     "Scripts/build.sh makes this table, or see docs/rust-worker.md; --engine python does without.";
@@ -38,7 +40,13 @@ impl Engine {
 
 /// Resolves the data of this computer into build/engine, which Git ignores.
 pub fn configure(root: &Path, arguments: &[String]) -> Result<()> {
-    let valued = ["--engine", "--python", "--output", "--judge"];
+    let valued = [
+        "--engine",
+        "--python",
+        "--output",
+        "--judge",
+        "--preference",
+    ];
     let options = Options::parse(arguments, &valued, &["--lattice"], 0)?;
     let engine = Engine::chosen(options.value("--engine"), options.has("--lattice"))?;
     let path = |name: &str, default: &str| match options.value(name) {
@@ -47,21 +55,44 @@ pub fn configure(root: &Path, arguments: &[String]) -> Result<()> {
     };
     let python = path("--python", "build/data/wiki-tools/bin/python");
     let output = path("--output", "build/engine");
-    let next = match options.value("--judge") {
-        None | Some("v1") => false,
-        // Only the worker in Rust has it (docs/validity-next.md).
-        Some("next") if engine == Engine::Rust => true,
-        _ => return Err(Failure::usage("Use --judge next with --engine rust")),
+    // Only the worker in Rust has these (docs/validity-next.md, docs/preference.md).
+    let asked = |name: &str, present: &str| match options.value(name) {
+        None => Ok(false),
+        Some(value) if value == present => Ok(false),
+        Some("next") if engine == Engine::Rust => Ok(true),
+        _ => Err(Failure::usage(format!(
+            "Use {name} next with --engine rust"
+        ))),
+    };
+    let next = Next {
+        judge: asked("--judge", "v1")?,
+        preference: asked("--preference", "none")?,
     };
     let written = configured(root, engine, next, &python, &output)?;
     println!("{written}");
     Ok(())
 }
 
+/// What takes part only when asked for.
+struct Next {
+    judge: bool,
+    preference: bool,
+}
+
+/// The model NAME, and what the lock file says that it is.
+fn recorded(root: &Path, name: &str) -> Result<Value> {
+    let recorded = json::read(&root.join(ASSETS))?;
+    let sha256 = recorded[name]["sha256"].as_str();
+    Ok(json!({
+        "model": artifact(root, name)?,
+        "sha256": sha256.ok_or_else(|| Failure::from(format!("{name} is not in the lock file")))?,
+    }))
+}
+
 fn configured(
     root: &Path,
     engine: Engine,
-    next: bool,
+    next: Next,
     python: &Path,
     output: &Path,
 ) -> Result<String> {
@@ -98,14 +129,12 @@ fn configured(
                     _ => error,
                 })?;
             }
-            if next {
-                let recorded = json::read(&root.join(ASSETS))?;
-                let sha256 = recorded[NEXT_JUDGE]["sha256"].as_str();
-                validity["next"] = json!({
-                    "model": artifact(root, NEXT_JUDGE)?,
-                    "sha256": sha256.ok_or("The next judge is not in the lock file")?,
-                });
+            if next.judge {
+                validity["next"] = recorded(root, NEXT_JUDGE)?;
             }
+        }
+        if next.preference {
+            config["preference"] = recorded(root, PREFERENCE)?;
         }
         if let Some(ranking) = config.get_mut("v2_ranking") {
             resolve(root, ranking, "model")?;
@@ -235,7 +264,10 @@ mod tests {
         configured(
             folder.root(),
             engine,
-            false,
+            Next {
+                judge: false,
+                preference: false,
+            },
             &folder.path("python"),
             &folder.path("build/engine"),
         )
@@ -341,6 +373,23 @@ mod tests {
             let wrong = ["--engine", wrong[0], "--judge", wrong[1]];
             assert_eq!(make(&wrong).unwrap_err().code, 2);
         }
+
+        let preferring = ["--engine", "rust", "--preference", "next"];
+        folder.write(PREFERENCE, "{}");
+        assert!(make(&preferring).is_err());
+        folder.write(ASSETS, format!(r#"{{"{PREFERENCE}": {{"sha256": "cd"}}}}"#));
+        let model = folder.path(PREFERENCE);
+        let made = make(&preferring).unwrap();
+        assert_eq!(
+            made["preference"],
+            json!({"model": model.to_str().unwrap(), "sha256": "cd"})
+        );
+        assert_eq!(made["validity"].get("next"), None);
+        assert_eq!(make(&rust[..2]).unwrap().get("preference"), None);
+        // Rust is the default, and the only one that has it.
+        assert_eq!(make(&preferring[2..]).unwrap(), made);
+        let python = ["--engine", "python", "--preference", "next"];
+        assert_eq!(make(&python).unwrap_err().code, 2);
     }
 
     #[test]

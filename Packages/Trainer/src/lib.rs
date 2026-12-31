@@ -24,11 +24,14 @@ pub mod manifest;
 pub mod measure;
 #[path = "../../IMEQuality/src/parquet.rs"]
 mod parquet;
+pub mod preference;
+pub mod preference_compare;
 #[allow(dead_code)]
 mod quality;
 #[allow(dead_code)]
 #[path = "../../IMEQuality/src/random.rs"]
 mod random;
+pub mod softmax;
 pub mod standard;
 // The intervals of the quality tools: both say the same of the same results.
 #[path = "../../IMEQuality/src/stats.rs"]
