@@ -152,7 +152,7 @@ Packages/IMEQuality/target/release/ime-quality-rs sentence-sets
 Packages/IMEQuality/target/release/ime-quality-rs sentences build/quality/sentences/development.json
 ```
 
-`sentence-sets`は、モデルの学習から外したTatoebaの20分の1（`add_sentences.py`と同じ決め方）から、読みが4〜16字で漢字を含む文を選び、2つに分けて`build/quality/sentences/`に書きます。
+`sentence-sets`は、モデルの学習から外したTatoebaの20分の1（`oreoreime-trainer everyday-models`と同じ決め方）から、読みが4〜16字で漢字を含む文を選び、2つに分けて`build/quality/sentences/`に書きます。
 
 - `development.json`（1,500文）：原因の分析と改善の方針を決めるのに、すでに使った文です。
 - `holdout.json`（残り）：まだ誰も見ていない文です。変更を採用するかどうかを最後に決めるときだけ使い、外れた文を見て直すことはしません。

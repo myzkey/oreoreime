@@ -1,10 +1,8 @@
 # The Python that is left (#130). The list may only get shorter: what is new is
 # written in Rust. Checked by cargo xtask check-python-files.
-Packages/CorpusIME/Python/add_sentences.py
 Packages/CorpusIME/Python/contracts.py
 Packages/CorpusIME/Python/model.py
 Packages/CorpusIME/Python/orthography.py
-Packages/CorpusIME/Python/prepare_dictionary.py
 Packages/CorpusIME/Python/reranking.py
 Packages/CorpusIME/Python/scorer.py
 Packages/CorpusIME/Python/train.py
@@ -12,8 +10,6 @@ Packages/CorpusIME/Python/train_validity.py
 Packages/CorpusIME/Python/validity.py
 Packages/CorpusIME/Python/worker.py
 Scripts/check-ui-session.py
-Tests/CorpusToolsTests/test_add_sentences.py
-Tests/CorpusToolsTests/test_modern_dictionary.py
 Tests/CorpusToolsTests/test_orthography.py
 Tests/CorpusToolsTests/test_reranking.py
 Tests/CorpusToolsTests/test_word_ids.py

@@ -10,6 +10,7 @@ pub mod chance;
 #[allow(dead_code)]
 #[path = "../../IMEQuality/src/error.rs"]
 mod error;
+pub mod everyday;
 pub mod folds;
 pub mod held_lexicon;
 pub mod items;

@@ -1,11 +1,12 @@
 //! `oreoreime-trainer COMMAND --name value ...`; see `docs/trainer.md`.
 use oreoreime_trainer::{
-    held_lexicon, lists, local_costs_commands, long_weights, preference, preference_compare, texts,
-    validity_compare, validity_next, validity_v1, Result,
+    everyday, held_lexicon, lists, local_costs_commands, long_weights, preference,
+    preference_compare, texts, validity_compare, validity_next, validity_v1, Result,
 };
 
 const HELP: &str = "Usage: oreoreime-trainer COMMAND --name value ...
 
+  everyday-models  build/data/engine/everyday: the models with Tatoeba added
   texts         sentences to train the next judge with
   lists         what the engine finds for each reading
   lexicon       a lexicon without the pairs of words that were found once
@@ -27,6 +28,7 @@ fn run(words: &[String]) -> Result<()> {
         Some((command, rest)) if command == "preference" => preference::run(rest),
         Some((command, rest)) if command == "preference-compare" => preference_compare::run(rest),
         Some((command, rest)) if command == "lexicon" => held_lexicon::run(rest),
+        Some((command, rest)) if command == "everyday-models" => everyday::run(rest),
         Some((command, rest)) if command == "texts" => texts::run(rest),
         Some((command, rest)) if command == "lists" => lists::run(rest),
         Some((command, rest)) if command == "long-weights" => long_weights::run(rest),
