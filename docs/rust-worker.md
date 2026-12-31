@@ -8,11 +8,9 @@
 - 探索・採点・並べ替え・仕上げを、1つのRustのプロセスで行えます。変換にPythonは要りません。
 - 正解の数は、測った5組のどれでもPythonと同じでした。
 - 速さ・メモリ・CPUの時間は条件を満たしました。最初の変換は約398msから約120msに、入力途中のp95は35msから31msに、メモリの最大は約4分の1になりました。CPUの時間はPythonとほぼ同じです。
-- **候補の一致は、先に決めた条件を満たしていません。** 1件も許さないと決めた`other`が、66,786件のうち3件ありました（採点を速くする前は6件）。
+- **候補の一致は、先に決めた条件を満たしていません。** [改めた条件](#次の比較のために改めた条件)と、まだ使っていない文で1回だけ測り直しましたが、1件も許さないと決めた`other`が、67,000件のうち1件ありました。その前の2回も満たしていません（66,786件のうち6件と3件）。
 - 原因は点数の最後の桁だけです。Pythonのworkerのままで、MLXをGPUからCPUに変えただけでも、同じ種類の違いが同じくらい出ます（[参考](#参考-pythonのまま-mlxをcpuで動かしたとき)）。
-- 条件は変えていないので、既定はPythonのままにします。
-
-既定にする前に、[条件を改めて](#次の比較のために改めた条件)、まだ使っていない文で1回だけ測り直します。
+- 結果を見てから条件を緩めることはしません。既定はPythonのままにします。
 
 ## 使い方
 
@@ -170,6 +168,33 @@ PythonとRustのworkerに同じ読みを同じ順で送り、100件ずつ答え�
 - 残っていたのは、`training.json`が18,801文、長い文が128,954文でした。選んだ組のSHA-256は`Data/quality/rust-worker-acceptance.json`にあり、違うファイルでは比べません。
 
 ## 一致の結果
+
+3回目の比較（`8774880`のプログラム、2027-01-01、Apple M4 Pro、Python 3.14.6）です。条件は[改めたもの](#次の比較のために改めた条件)、文は[使っていないもの](#次の比較の文)で、測ったのは1回だけです。
+
+| 組 | 一覧 | 違い | 内訳 | 1番目 / 8番目まで / 100番目まで（PythonもRustも同じ） |
+| --- | --- | --- | --- | --- |
+| `new-training` | 12,000 | 11 | `swapped` 11 | 9,932 / 11,803 / 11,972 |
+| `new-long` | 10,000 | 12 | `swapped` 11、`edge` 1 | 7,197 / 9,476 / 9,843 |
+| `new-typing` | 45,000 | 45 | `swapped` 41、`doubt` 2、`cut` 1、`other` 1 | 正解なし |
+| 合計 | 67,000 | 68（0.10%） | `swapped` 63、`edge` 1、`doubt` 2、`cut` 1、`other` 1 | |
+
+| 条件 | 上限 | 結果 |
+| --- | --- | --- |
+| すべての違い | 0.5% | 0.10% 満たす |
+| `swapped` | 0.5% | 0.09% 満たす |
+| `moved`、`first` | 0.05% | 0件 満たす |
+| `edge` | 0.1% | 0.001% 満たす |
+| `doubt` | 0.03% | 0.003% 満たす |
+| `cut` | 0.02% | 0.001% 満たす |
+| `other` | 0件 | **1件 満たさない** |
+| 正解の数 | Pythonより少なくない | すべて同じ 満たす |
+| Pythonの点数を渡したとき | 0件 | 違った68件のうち0件 満たす |
+
+- `other`の1件は、読みが`がっこうせいどは`のものです。候補・並び・文節・`doubted`はすべて同じで、8番目と18番目の疑わしさの値だけが違います（0.8834と0.8657、0.9955と0.9961）。8番目が入るので、`doubt`ではありません。疑わしさの値は、調べるための`trace`にだけ出て、アプリには送りません。
+- 順位が入れ替わった一番上は18番目です。8番目までの並びは、67,000件ですべて同じでした。
+- 参考: `swapped`と`edge`のほかの4件（`other`・`cut`・`doubt`）を、PythonのままMLXをCPUで動かして聞くと、4件ともRustと同じ答えでした。違いを見てから選んだ4件なので、条件の判定には使いません。
+
+## 2回目の結果
 
 採点を速くしたあと（#153を取り込み、Accelerateは1スレッド）の結果です。条件・種類・数は、測る前のコミットのままです。Apple M4 Pro、Python 3.14.6で比べました。
 
@@ -361,6 +386,26 @@ cargo xtask compare-engines build/engine-python/EngineRuntime.json build/engine-
 条件の数を満たさなければ、理由を出して終了コード1になります。満たしたときも、違った一覧が、Pythonの点数で1件残らず同じになることを、次の方法で確かめます。確認用の組は、名前で断ります。`benchmark-v1`は、学習用と開発用の行だけを使います。
 
 違った一覧の`[読み, 文]`を`different.json`に書き出し、`Tests/NeuralToolsTests/test_arrange_parity.py --worker build/engine-python/profile.json build/data/engine/validity/lexicon.bin different.json 件数`を実行します。
+
+## Pythonのファイルを消せる時期
+
+既定をRustにしても、すぐに消せるファイルはありません。学習と比較が、まだ`worker.py`の関数を使うためです。残っている使い道がなくなった順に消せます。
+
+| ファイル（`Packages/CorpusIME/Python/`） | アプリのほかに、まだ使うもの |
+| --- | --- |
+| `benchmark.py` | 自分のテストだけ（`test_benchmark_parity.py`、`test_reranking.py`の一部）。最初に消せる |
+| `reranking.py` | `worker.py`、`benchmark.py` |
+| `worker.py` | 学習（`train_ranking.py`、`train_local_costs.py`、`train_v2_ranking.py`）、診断（`Tools/IMEQuality/ime_quality/stages.py`）、`benchmark.py`、一致の試験 |
+| `orthography.py` | `worker.py`、`benchmark.py`、`stages.py`、一致の試験 |
+| `contracts.py` | `worker.py`、`benchmark.py`、`ime-quality-rs ab --fixed`（`Packages/IMEQuality/src/ab/fixed.rs`） |
+| `scorer.py` | `worker.py`、`benchmark.py`、上の3つの学習、`stages.py`、文字モデルの一致の試験 |
+| `v2_ranking.py` | `worker.py`、`train_v2_ranking.py`。Rustに移していないので、v2の並べ替えを使うなら必要 |
+| `validity.py` | `worker.py`、`v2_ranking.py`、`train_validity.py`、`train_v2_ranking.py`、`stages.py`、一致の試験 |
+| `model.py` | `train.py`、`scorer.py`。Rustの試験も、モデルの記録と合うかを確かめるために読む |
+
+- 一致の試験は、`Tests/NeuralToolsTests/`の`test_arrange_parity.py`・`test_validity_parity.py`・`test_inference_parity.py`・`test_morphology_parity.py`です。作った答えは`Tests/Fixtures`にあるので、Pythonを消しても`cargo test`での比較は残ります。
+- `train.py`、`train_validity.py`、`add_sentences.py`、`prepare_dictionary.py`は、アプリの変換とは別の、学習とデータ作りのプログラムです。
+- 変換の記録（`collect`）は[#163](https://github.com/myzkey/oreoreime/pull/163)でRustに移り、Rustの設定も読めるようになります。
 
 ## 次に使うために
 
