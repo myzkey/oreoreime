@@ -5,6 +5,7 @@ two heads and two separate models.
 
     train_v2_ranking.py pools SET OUTPUT [--split] [--count N]
     train_v2_ranking.py judged LABELS OUTPUT
+    train_v2_ranking.py made OUTPUT [--count N] [--seed S]
     train_v2_ranking.py fit --train POOLS... --judged JUDGED --dev POOLS... --output MODEL
 
 pools: what the search of v2 finds for each [reading, sentence] of SET, the
@@ -14,6 +15,13 @@ Data/orthographic-variants.tsv). With --split each sentence is cut at a word
 boundary near its middle: the first part is the left context, the rest is
 the reading, as if typed after it. Only made-up or licensed sentences
 (Tatoeba, CC BY 2.0 FR).
+
+made: pools of made-up inputs (Tools/IMEQuality/vocabulary.tsv, written for
+this project, MIT): single words, short phrases and the short sentences of
+the generator, whose right spellings are those the generator accepts. Only
+its train side, and no reading of any fixed dataset (benchmark-v1 and the
+others in Data/quality/datasets.json), so that the hold-out side of a
+benchmark is never learned from and its open side can still choose settings.
 
 judged: the features of candidates that were judged valid or invalid
 (train_validity.py's table). Unsure ones are left out.
@@ -140,6 +148,48 @@ def pools(arguments):
         if number % 500 == 0:
             print(f'{number}/{len(items)} {time.perf_counter() - started:.0f}s', file=sys.stderr, flush=True)
     meta = {'set': arguments.set.name, 'set_sha256': digest(arguments.set), 'split': arguments.split, 'count': len(records),
+            'pool': POOL, 'names': list(v2_ranking.NAMES), 'seed': arguments.seed}
+    with gzip.open(arguments.output, 'wt', encoding='utf-8') as stream:
+        json.dump({'meta': meta, 'records': records}, stream, ensure_ascii=False)
+    print(json.dumps(meta, ensure_ascii=False))
+
+
+def made_up(count, seed):
+    """[reading, accepted] of the generator's train side, no reading of a fixed dataset."""
+    from ime_quality import evaluate, generate
+    fixed = set()
+    for name in json.loads(evaluate.DATASETS.read_text()):
+        fixed |= {worker.normalized(r['reading']) for r in evaluate.dataset(name)[0]}
+    records, _ = generate.generate(count, seed, False)
+    found, seen = [], set()
+    for r in records:
+        key = worker.normalized(r['reading'])
+        if r['split'] == 'train' and r['prefix_of'] is None and r['accepted'] and key not in fixed and key not in seen:
+            seen.add(key)
+            found.append((key, [v2_ranking.nfc(a) for a in r['accepted']]))
+    return found
+
+
+def made(arguments):
+    from scorer import Scorer
+    configuration = profile()
+    items = made_up(arguments.count, arguments.seed)
+    scorer = Scorer(Path(configuration['model']), batch_tokens=configuration.get('neural_batch_tokens', 1024))
+    extractor = v2_ranking.Extractor(configuration['validity'], scorer)
+    answers = search([reading for reading, _ in items], configuration)
+    records = []
+    for (key, accepted), payload in zip(items, answers):
+        alternatives = payload['alternatives']
+        if not alternatives:
+            continue
+        weights = configuration['long_weights'] if sum('ぁ' <= c <= 'ヿ' for c in key) > configuration['short_length'] else configuration['short_weights']
+        costs = worker.neural_costs(scorer, alternatives, weights, configuration['neural_limit'])
+        found = extractor.prepare(alternatives, costs, weights, key, POOL)
+        surfaces = [v2_ranking.nfc(alternatives[i]['surface']) for i in found.pool]
+        records.append({'reading': key, 'context': None, 'sentence': accepted[0], 'surfaces': surfaces,
+                        'totals': [found.totals[i] for i in found.pool], 'rows': [found.row(i) for i in found.pool],
+                        'right': [s in accepted for s in surfaces], 'searched': any(v2_ranking.nfc(a['surface']) in accepted for a in alternatives)})
+    meta = {'set': f'made-up inputs, train side (generate {arguments.count}, seed {arguments.seed})', 'count': len(records),
             'pool': POOL, 'names': list(v2_ranking.NAMES), 'seed': arguments.seed}
     with gzip.open(arguments.output, 'wt', encoding='utf-8') as stream:
         json.dump({'meta': meta, 'records': records}, stream, ensure_ascii=False)
@@ -456,10 +506,14 @@ def fit(arguments):
     p = 1 / (1 + np.exp(-(scale * logits + shift)))
     threshold = at_precision(p, everything.jy, arguments.precision) or 0.95
     automatic = min(threshold, at_precision(p, everything.jy, arguments.automatic_precision) or threshold)
+    by_precision = [threshold, automatic]
+    if arguments.thresholds:
+        # Chosen elsewhere (on benchmark-v1's open side, docs/v2-ranking.md); reported as such.
+        threshold, automatic = arguments.thresholds
     report['validity'] = {'calibrated': [round(scale, 4), round(shift, 4)], 'manual': validity_report(p, everything.jy, threshold),
                           'automatic': validity_report(p, everything.jy, automatic),
                           'validity_py_at_0.9': validity_report(baseline, everything.jy, 0.9),
-                          'validity_py_at_0.85': validity_report(baseline, everything.jy, 0.85)}
+                          'validity_py_at_0.85': validity_report(baseline, everything.jy, 0.85), 'by_precision': by_precision}
     model = train(everything, chosen['kind'], **settings)
     write(model, everything, chosen, settings, (scale, shift), threshold, automatic, arguments, report, judged_file['meta'])
     print(json.dumps(report, ensure_ascii=False, indent=1))
@@ -487,7 +541,8 @@ def write(model, data, chosen, settings, calibration, threshold, automatic, argu
              'shared': {'weights': matrix('shared.weight'), 'bias': vector('shared.bias')} if kind == 'shared' else None,
              'preference': head('p', False), 'validity': {**head('v', True), 'calibration': {'scale': round(calibration[0], 6), 'shift': round(calibration[1], 6)}},
              'settings': {'pool': POOL, 'window': WINDOW, 'threshold': threshold, 'automatic_threshold': automatic,
-                          'context': True, 'preference': True, 'validity': True},
+                          'context': True, 'preference': True, 'validity': True,
+                          **({'preference_cap': arguments.preference_cap} if arguments.preference_cap else {})},
              'trained': {'train': [{'file': Path(p).name, 'sha256': digest(p)} for p in arguments.train],
                          'dev': [{'file': Path(p).name, 'sha256': digest(p)} for p in arguments.dev],
                          'judged': judged_meta, 'program_sha256': digest(__file__), 'stage_sha256': digest(v2_ranking.__file__),
@@ -558,6 +613,11 @@ def main():
     j.add_argument('labels', type=Path)
     j.add_argument('output', type=Path)
     j.set_defaults(run=judged)
+    m = commands.add_parser('made')
+    m.add_argument('output', type=Path)
+    m.add_argument('--count', type=int, default=10000, help='inputs the generator makes, of which the train side is kept')
+    m.add_argument('--seed', type=int, default=7, help='another seed than the fixed datasets have')
+    m.set_defaults(run=made)
     f = commands.add_parser('fit')
     f.add_argument('--train', type=Path, nargs='+', required=True)
     f.add_argument('--dev', type=Path, nargs='+', required=True)
@@ -566,6 +626,8 @@ def main():
     f.add_argument('--weight', type=int, default=5, help='how many times each development pool counts in learning')
     f.add_argument('--precision', type=float, default=0.96, help='of what is put after the others (default as validity.py at 0.9)')
     f.add_argument('--automatic-precision', type=float, default=0.94, help='of what is left out while typing (as at 0.85)')
+    f.add_argument('--preference-cap', type=float, default=0.0, help='how far, at most, preference may move a candidate from the first (0: no limit)')
+    f.add_argument('--thresholds', type=float, nargs=2, metavar=('MANUAL', 'AUTOMATIC'), help='of validity, instead of those of --precision and --automatic-precision')
     f.set_defaults(run=fit, grid=[('linear', 0, 1e-4, 1000, 0.003), ('shared', 16, 1e-3, 600, 0.01), ('shared', 32, 1e-3, 600, 0.01),
                                   ('separate', 16, 1e-3, 600, 0.01), ('separate', 32, 1e-3, 600, 0.01)])
     r = commands.add_parser('replay')

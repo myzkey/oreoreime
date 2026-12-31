@@ -131,6 +131,27 @@ class FreshSetTests(unittest.TestCase):
             sentences.make_fresh_set(archive, folder / 'out', tagger({text: 'け' * 20}), used, count=5, seed=1)
             self.assertEqual(json.loads((folder / 'out/fresh-holdout.json').read_text()), [])
 
+    def test_the_next_fresh_set_leaves_out_the_first_and_may_take_longer_readings(self):
+        import json
+        texts = self.left_out('鳥', 3)
+        readings = {texts[0]: 'さ' * 20, texts[1]: 'し' * 30, texts[2]: 'す' * 60}
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            archive, used = self.write(folder, [(n, t) for n, t in enumerate(texts, 1)], {'development': [['べつ', '別の文']]})
+            sentences.make_fresh_set(archive, folder / 'out', tagger(readings), used, count=5, seed=1)
+            first = folder / 'out/fresh-holdout.json'
+            self.assertEqual([r for r, _ in json.loads(first.read_text())], ['さ' * 20])
+            found = sentences.make_fresh_set(archive, folder / 'out', tagger(readings), [*used, first], count=5, seed=1, name='fresh-holdout-2', longest=40)
+            items = json.loads((folder / 'out/fresh-holdout-2.json').read_text())
+            # Not the reading of the first set, and not longer than asked.
+            self.assertEqual([r for r, _ in items], ['し' * 30])
+            manifest = json.loads((folder / 'out/fresh-holdout-2.manifest.json').read_text())
+            self.assertEqual([e['file'] for e in manifest['excluded']], ['development.json', 'fresh-holdout.json'])
+            self.assertEqual((manifest['rule']['fresh_longest'], found['sentences']), (40, 1))
+            for bad in [{'name': 'next'}, {'name': '../x-holdout'}, {'longest': 16}, {'longest': 1000}]:
+                with self.assertRaises(RefusedData, msg=bad):
+                    sentences.make_fresh_set(archive, folder / 'out', tagger(readings), used, count=5, seed=1, **{'name': 'fresh-holdout-3', **bad})
+
 
 if __name__ == '__main__':
     unittest.main()

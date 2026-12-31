@@ -30,6 +30,8 @@ DEVELOPMENT = 1500
 SHORTEST, LONGEST = 4, 16
 #: The fresh hold-out set: readings the two sets above leave out, long ones up to this.
 FRESH_LONGEST = 24
+#: The longest reading the engine takes (worker.py).
+READING_LIMIT = 256
 FRESH_FORMAT = 'oreoreime-fresh-holdout-1'
 _LIMIT = 512
 _KANJI = re.compile('[\u3400-\u9fff\uf900-\ufaff々]')
@@ -129,15 +131,21 @@ def _digest(path: Path) -> str:
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
-def make_fresh_set(archive: Path, output: Path, tagger, used: Sequence[Path], count: int, seed: int) -> dict[str, object]:
+def make_fresh_set(archive: Path, output: Path, tagger, used: Sequence[Path], count: int, seed: int, *, name: str = 'fresh-holdout',
+                   longest: int = FRESH_LONGEST) -> dict[str, object]:
     """A hold-out set that nothing has seen yet: left-out sentences (the models
     never saw them) whose readings make_sets does not take, shorter than
-    SHORTEST or from LONGEST + 1 to FRESH_LONGEST kana. Every set in `used`
+    SHORTEST or from LONGEST + 1 to `longest` kana. Every set in `used`
     (the development and hold-out sets, training sets of tables) is read, and
     no reading, sentence or Tatoeba number of them may be in the new one:
     otherwise nothing is written. The short ones are all kept; `count` of the
     long ones are drawn with `seed`. A manifest beside it tells where every
-    sentence comes from."""
+    sentence comes from. Once a fresh set has been used for a decision, give
+    it to `used` and make the next one under another `name`."""
+    if not re.fullmatch('[a-z0-9-]{1,40}', name) or 'holdout' not in name:
+        raise RefusedData(f'{name}: a fresh set is named in a-z, 0-9 and -, with holdout in it, so that nothing fits on it')
+    if not LONGEST < longest <= READING_LIMIT:
+        raise RefusedData(f'the longest reading must be from {LONGEST + 1} to {READING_LIMIT} kana')
     import bz2
     seen_readings, seen_sentences = set(), set()
     for path in used:
@@ -153,7 +161,7 @@ def make_fresh_set(archive: Path, output: Path, tagger, used: Sequence[Path], co
             bare = _bare(text)
             reading = _reading(tagger, bare)
             size = len(reading)
-            if (size < SHORTEST or LONGEST < size <= FRESH_LONGEST) and re.fullmatch('[ぁ-ゖー]+', reading) and _KANJI.search(bare):
+            if (size < SHORTEST or LONGEST < size <= longest) and re.fullmatch('[ぁ-ゖー]+', reading) and _KANJI.search(bare):
                 held[reading] = (bare, number)
     # Only readings no set has; a sentence seen with another reading is left out too.
     fresh = {r: v for r, v in held.items() if r not in seen_readings and v[0] not in seen_sentences}
@@ -166,7 +174,7 @@ def make_fresh_set(archive: Path, output: Path, tagger, used: Sequence[Path], co
     if overlap or len({fresh[key][1] for key in keys}) != len(keys):
         raise RefusedData(f'the fresh set shares {len(overlap)} readings or sentences with a used set')
     output.mkdir(parents=True, exist_ok=True)
-    path = output / 'fresh-holdout.json'
+    path = output / f'{name}.json'
     if path.exists():
         raise RefusedData(f'{path}: already there; a fresh set is made once')
     path.write_text(json.dumps(items, ensure_ascii=False) + '\n')
@@ -178,7 +186,7 @@ def make_fresh_set(archive: Path, output: Path, tagger, used: Sequence[Path], co
         'source': {'name': 'Tatoeba', 'license': 'CC BY 2.0 FR', 'url': 'https://tatoeba.org/', 'archive': archive.name,
                    'archive_sha256': _digest(archive)},
         'rule': {'left_out': 'zlib.crc32(bare sentence) % 20 == 0 (add_sentences.py)', 'shortest_kept': SHORTEST, 'longest_kept': LONGEST,
-                 'fresh_longest': FRESH_LONGEST, 'kanji': True, 'reading': 'UniDic in build/data/engine/orthography, as make_sets'},
+                 'fresh_longest': longest, 'kanji': True, 'reading': 'UniDic in build/data/engine/orthography, as make_sets'},
         'seed': seed, 'count': count,
         'excluded': [{'file': p.name, 'sha256': _digest(p)} for p in used],
         'candidates': {'short': len(short), 'long': len(long)},
@@ -187,7 +195,7 @@ def make_fresh_set(archive: Path, output: Path, tagger, used: Sequence[Path], co
         'tatoeba_ids': [int(fresh[key][1]) for key in keys],
         'sha256': _digest(path),
     }
-    (output / 'fresh-holdout.manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + '\n')
+    (output / f'{name}.manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + '\n')
     return {'sentences': len(items), 'short': len(short), 'long': min(count, len(long)), 'sha256': manifest['sha256'], 'file': str(path)}
 
 
