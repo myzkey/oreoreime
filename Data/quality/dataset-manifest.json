@@ -1,0 +1,1499 @@
+{
+ "existing": [
+  {
+   "file": "build/quality/datasets-input/tatoeba.tsv",
+   "inputs": 249030,
+   "license": "CC BY 2.0 FR",
+   "name": "tatoeba",
+   "role": "training: the word and character models learned nineteen in twenty of these sentences",
+   "sha256": "5847e7d7d86d61467e09ea9114714847d339c3d45e43f5c66c61e53519a2cb87",
+   "source": "Tatoeba"
+  },
+  {
+   "file": "build/data/local-costs/training.json",
+   "inputs": 79331,
+   "license": "CC BY 2.0 FR",
+   "name": "local-costs-training",
+   "role": "training: local costs, and the preference of v2 (its pools are drawn from here)",
+   "sha256": "a583ae16163d13493e95bf28e756147024042ed8cc5585289b5618d275fa141b",
+   "source": "Tatoeba"
+  },
+  {
+   "file": "build/quality/sentences/development.json",
+   "inputs": 1500,
+   "license": "CC BY 2.0 FR",
+   "name": "sentences-development",
+   "role": "development",
+   "sha256": "f5200ad3d462f898c2b35744e27caca33b4e347c7f21f223fc2e475031dd5bdd",
+   "source": "Tatoeba"
+  },
+  {
+   "file": "build/quality/sentences/holdout.json",
+   "inputs": 2576,
+   "license": "CC BY 2.0 FR",
+   "name": "sentences-holdout",
+   "role": "used holdout",
+   "sha256": "6967dfc7eb77a9ec1d34b3863a5ccd91d0b082f6e2fddbe0a606f1ed99872c38",
+   "source": "Tatoeba"
+  },
+  {
+   "file": "build/quality/sentences/fresh-holdout.json",
+   "inputs": 3010,
+   "license": "CC BY 2.0 FR",
+   "name": "fresh-holdout",
+   "role": "used holdout",
+   "sha256": "ea0bcf818c3d1a0d5c717fe1da1e6f36cc02cbb42dbd5ffc97523fc466f67c25",
+   "source": "Tatoeba"
+  },
+  {
+   "file": "build/quality/sentences/fresh-holdout-2.json",
+   "inputs": 4796,
+   "license": "CC BY 2.0 FR",
+   "name": "fresh-holdout-2",
+   "role": "used holdout",
+   "sha256": "4b2125b8e001bb28119e4a715a43839fb9508efda4231bdaf2f4f436c3f5af23",
+   "source": "Tatoeba"
+  },
+  {
+   "file": "build/quality/validity/train-v1.tsv",
+   "inputs": 2000,
+   "license": "MIT",
+   "name": "validity-training",
+   "role": "training: validity",
+   "sha256": "7aa80d25c2857d98e637c16db6e09d2ae6f9cb452b4cbf17ed7d35f18a8175f2",
+   "source": "OreoreIME"
+  },
+  {
+   "file": "build/quality/datasets-input/benchmark-v1.jsonl",
+   "inputs": 1469,
+   "license": "MIT",
+   "name": "benchmark-v1",
+   "role": "benchmark, all of its splits",
+   "sha256": "abb9742bda1bec536e6439b7aa13854f27e04db466078fcf059400c073d2edf4",
+   "source": "OreoreIME"
+  },
+  {
+   "file": "build/quality/datasets-input/made.jsonl",
+   "inputs": 19879,
+   "license": "MIT",
+   "name": "ranking-training-made",
+   "role": "training: the made-up inputs for the preference of v2 (seed 7), all of their splits",
+   "sha256": "e8babb0c3fa3971d9f8b187fc66ccf2d72583eb26b4667e0fbca1772fc394461",
+   "source": "OreoreIME"
+  },
+  {
+   "file": "Tools/IMEQuality/vocabulary.tsv",
+   "inputs": 581,
+   "license": "MIT",
+   "name": "generator-vocabulary",
+   "role": "the words that every made-up input is built from",
+   "sha256": "f1e0100a35dc82d7cc55b34b55a2538ccd7e641a949cb7e0a33c6ae900280aa0",
+   "source": "OreoreIME"
+  },
+  {
+   "file": "Tests/Fixtures/conversion-corpus.json",
+   "inputs": 28,
+   "license": "MIT",
+   "name": "conversion-corpus",
+   "role": "fixed cases of the repository",
+   "sha256": "42a3ef91c2e5afa41c50d437de8e6f7a832e7ca819069395a34eaf696bb80616",
+   "source": "OreoreIME"
+  },
+  {
+   "file": "Tests/Fixtures/quality-corpus.json",
+   "inputs": 163,
+   "license": "MIT",
+   "name": "quality-corpus",
+   "role": "fixed cases of the repository",
+   "sha256": "0dd93f90d136d4fd0d08ef4e5a2ce832789aa3da7c32ddad225bd24950ba0701",
+   "source": "OreoreIME"
+  },
+  {
+   "file": "Tests/Fixtures/context-regression.json",
+   "inputs": 43,
+   "license": "MIT",
+   "name": "context-regression",
+   "role": "fixed cases of the repository",
+   "sha256": "c6eb067bc59d304ec66ed70d18d7706768f88461088f3991952d6f5a109a943e",
+   "source": "OreoreIME"
+  },
+  {
+   "file": "Tests/Fixtures/daily-development.json",
+   "inputs": 92,
+   "license": "MIT",
+   "name": "daily-development",
+   "role": "fixed cases of the repository",
+   "sha256": "f24a2a5d13acfc2bfcdb912597c1145950e5cf1cb26986b7e593e4efb338d549",
+   "source": "OreoreIME"
+  },
+  {
+   "file": "Tests/Fixtures/daily-validation.json",
+   "inputs": 97,
+   "license": "MIT",
+   "name": "daily-validation",
+   "role": "fixed cases of the repository",
+   "sha256": "9207cdd19ccd9de099c781c2d19ad1fa60fc51d3755de428616d5292bb4ababd",
+   "source": "OreoreIME"
+  },
+  {
+   "file": "Tests/Fixtures/suggestion-positive-v1.json",
+   "inputs": 366,
+   "license": "MIT",
+   "name": "suggestion-positive-v1",
+   "role": "fixed cases of the repository",
+   "sha256": "3954c0c684ae31011e0dd5953ce211b182a9abe99720ecd29483eb7163eaa6f1",
+   "source": "OreoreIME"
+  },
+  {
+   "file": "Tests/Fixtures/suggestion-accepted-variants-v1.json",
+   "inputs": 115,
+   "license": "MIT",
+   "name": "suggestion-accepted-variants-v1",
+   "role": "fixed cases of the repository",
+   "sha256": "c67c10904a595b367a6cbad46c148a4a7d9728f92d569f1c15100824c6793a03",
+   "source": "OreoreIME"
+  },
+  {
+   "file": "Tests/Fixtures/symbol-corpus.json",
+   "inputs": 61,
+   "license": "MIT",
+   "name": "symbol-corpus",
+   "role": "fixed cases of the repository",
+   "sha256": "bb6ca8041212866653024e7150b57453221b920b59881f0aacb9a09f85e8dac9",
+   "source": "OreoreIME"
+  },
+  {
+   "file": "Tests/Fixtures/anthy-corpus-1.json",
+   "inputs": 1745,
+   "license": "Public domain",
+   "name": "anthy-corpus-1",
+   "role": "fixed cases of the repository",
+   "sha256": "24c8b23733f619448765730aa7f9be1b91edcf9baf9594e8408425b5f7e20830",
+   "source": "Anthy"
+  }
+ ],
+ "format": "oreoreime-datasets-1",
+ "plan_sha256": "7ffb09594460cc4b49937c570c87b5fb5fcbf0fb0dec3807433c9ee1652ca021",
+ "plan_version": 1,
+ "seed": 136,
+ "sets": {
+  "development": {
+   "categories": {
+    "business": {
+     "families": 29,
+     "inputs": 250,
+     "reading_by": {
+      "model": 42,
+      "unidic": 208
+     },
+     "sources": {
+      "ami": 208,
+      "mail": 42
+     },
+     "written_by": {
+      "model": 42,
+      "people": 208
+     }
+    },
+    "conversation": {
+     "families": 440,
+     "inputs": 700,
+     "reading_by": {
+      "unidic": 700
+     },
+     "sources": {
+      "cv": 253,
+      "jmultiwoz": 447
+     },
+     "written_by": {
+      "people": 700
+     }
+    },
+    "general": {
+     "families": 698,
+     "inputs": 900,
+     "reading_by": {
+      "people": 63,
+      "unidic": 837
+     },
+     "sources": {
+      "ita": 4,
+      "massive": 325,
+      "rohan": 59,
+      "wikibooks": 324,
+      "wikinews": 64,
+      "wikivoyage": 124
+     },
+     "written_by": {
+      "people": 900
+     }
+    },
+    "long": {
+     "families": 447,
+     "inputs": 500,
+     "reading_by": {
+      "people": 72,
+      "unidic": 428
+     },
+     "sources": {
+      "cv": 72,
+      "ita": 1,
+      "jmultiwoz": 72,
+      "massive": 71,
+      "rohan": 71,
+      "wikibooks": 71,
+      "wikinews": 71,
+      "wikivoyage": 71
+     },
+     "written_by": {
+      "people": 500
+     }
+    },
+    "mixed": {
+     "families": 274,
+     "inputs": 350,
+     "reading_by": {
+      "model": 8,
+      "people": 36,
+      "unidic": 306
+     },
+     "sources": {
+      "ami": 44,
+      "cv": 12,
+      "ita": 3,
+      "jmultiwoz": 68,
+      "mail": 8,
+      "massive": 13,
+      "rohan": 33,
+      "wikibooks": 69,
+      "wikinews": 47,
+      "wikivoyage": 53
+     },
+     "written_by": {
+      "model": 8,
+      "people": 342
+     }
+    },
+    "name": {
+     "families": 402,
+     "inputs": 450,
+     "reading_by": {
+      "people": 222,
+      "unidic": 228
+     },
+     "sources": {
+      "ita": 1,
+      "jmdict": 74,
+      "jmnedict": 74,
+      "massive": 74,
+      "rohan": 73,
+      "wikibooks": 73,
+      "wikinews": 13,
+      "wikivoyage": 68
+     },
+     "written_by": {
+      "people": 450
+     }
+    },
+    "typo": {
+     "families": 250,
+     "inputs": 250,
+     "reading_by": {
+      "model": 6,
+      "people": 27,
+      "unidic": 217
+     },
+     "sources": {
+      "ami": 3,
+      "cv": 42,
+      "ita": 1,
+      "jmdict": 3,
+      "jmnedict": 6,
+      "jmultiwoz": 45,
+      "mail": 6,
+      "massive": 59,
+      "rohan": 17,
+      "wikibooks": 39,
+      "wikinews": 10,
+      "wikivoyage": 19
+     },
+     "written_by": {
+      "model": 6,
+      "people": 244
+     }
+    },
+    "word": {
+     "families": 443,
+     "inputs": 450,
+     "reading_by": {
+      "people": 450
+     },
+     "sources": {
+      "jmdict": 450
+     },
+     "written_by": {
+      "people": 450
+     }
+    }
+   },
+   "families": 2346,
+   "file": "development.json",
+   "inputs": 3850,
+   "lengths": {
+    "1-4": 303,
+    "17-24": 1412,
+    "25-40": 567,
+    "41-": 380,
+    "5-8": 335,
+    "9-16": 853
+   },
+   "not_drawn": 27646,
+   "prefixes": {
+    "file": "development-prefixes.json",
+    "inputs": 300,
+    "presses": 6247,
+    "sha256": "71244c3bc95c9187910e73508180e24cd451736c22ca014ae24321857a5e20b4"
+   },
+   "rules": {
+    "-": 3478,
+    "doubled": 88,
+    "dropped": 79,
+    "marks": 122,
+    "swapped": 83
+   },
+   "sha256": "1fd1414e9194e544e9f2cbcf536448ff8158490c67f7d8b6fdb90d7a0077b193"
+  },
+  "external": {
+   "categories": {
+    "conversation": {
+     "families": 1884,
+     "inputs": 4000,
+     "reading_by": {
+      "unidic": 4000
+     },
+     "sources": {
+      "rpc": 4000
+     },
+     "written_by": {
+      "people": 4000
+     }
+    },
+    "general": {
+     "families": 712,
+     "inputs": 746,
+     "reading_by": {
+      "unidic": 746
+     },
+     "sources": {
+      "gsd": 674,
+      "ntrex": 72
+     },
+     "written_by": {
+      "people": 746
+     }
+    },
+    "long": {
+     "families": 1637,
+     "inputs": 2000,
+     "reading_by": {
+      "unidic": 2000
+     },
+     "sources": {
+      "gsd": 865,
+      "ntrex": 270,
+      "rpc": 865
+     },
+     "written_by": {
+      "people": 2000
+     }
+    },
+    "mixed": {
+     "families": 658,
+     "inputs": 800,
+     "reading_by": {
+      "unidic": 800
+     },
+     "sources": {
+      "gsd": 321,
+      "ntrex": 187,
+      "rpc": 292
+     },
+     "written_by": {
+      "people": 800
+     }
+    },
+    "name": {
+     "families": 111,
+     "inputs": 111,
+     "reading_by": {
+      "unidic": 111
+     },
+     "sources": {
+      "gsd": 105,
+      "ntrex": 6
+     },
+     "written_by": {
+      "people": 111
+     }
+    },
+    "typo": {
+     "families": 600,
+     "inputs": 600,
+     "reading_by": {
+      "unidic": 600
+     },
+     "sources": {
+      "gsd": 134,
+      "ntrex": 21,
+      "rpc": 445
+     },
+     "written_by": {
+      "people": 600
+     }
+    }
+   },
+   "families": 4042,
+   "file": "external-holdout.json",
+   "inputs": 8257,
+   "lengths": {
+    "1-4": 14,
+    "17-24": 2975,
+    "25-40": 1693,
+    "41-": 1072,
+    "5-8": 198,
+    "9-16": 2305
+   },
+   "not_drawn": 86265,
+   "rules": {
+    "-": 7377,
+    "doubled": 207,
+    "dropped": 187,
+    "marks": 280,
+    "swapped": 206
+   },
+   "sha256": "d7fc2f195a3badf9828d7bad43c6cf928fe06471ab3f09cc38198d928c4b3cd9"
+  },
+  "inspected": {
+   "categories": {
+    "conversation": {
+     "families": 145,
+     "inputs": 3562,
+     "reading_by": {
+      "unidic": 3562
+     },
+     "sources": {
+      "rpc": 3562
+     },
+     "written_by": {
+      "people": 3562
+     }
+    },
+    "general": {
+     "families": 41,
+     "inputs": 49,
+     "reading_by": {
+      "unidic": 49
+     },
+     "sources": {
+      "gsd": 38,
+      "ntrex": 11
+     },
+     "written_by": {
+      "people": 49
+     }
+    },
+    "long": {
+     "families": 229,
+     "inputs": 1692,
+     "reading_by": {
+      "unidic": 1692
+     },
+     "sources": {
+      "gsd": 87,
+      "ntrex": 26,
+      "rpc": 1579
+     },
+     "written_by": {
+      "people": 1692
+     }
+    },
+    "mixed": {
+     "families": 77,
+     "inputs": 116,
+     "reading_by": {
+      "unidic": 116
+     },
+     "sources": {
+      "gsd": 57,
+      "ntrex": 5,
+      "rpc": 54
+     },
+     "written_by": {
+      "people": 116
+     }
+    },
+    "name": {
+     "families": 3,
+     "inputs": 3,
+     "reading_by": {
+      "unidic": 3
+     },
+     "sources": {
+      "gsd": 3
+     },
+     "written_by": {
+      "people": 3
+     }
+    }
+   },
+   "families": 336,
+   "file": "inspected.json",
+   "inputs": 5422,
+   "lengths": {
+    "1-4": 8,
+    "17-24": 1864,
+    "25-40": 1479,
+    "41-": 301,
+    "5-8": 118,
+    "9-16": 1652
+   },
+   "not_drawn": 0,
+   "rules": {
+    "-": 5422
+   },
+   "sha256": "30da2d70efa54726d373ae73cf9de4925f9637b7095b6a66342d7a6867704759"
+  },
+  "regression": {
+   "categories": {
+    "-": {
+     "families": 180,
+     "inputs": 180,
+     "reading_by": {
+      "project": 180
+     },
+     "sources": {
+      "repository": 180
+     },
+     "written_by": {
+      "project": 180
+     }
+    }
+   },
+   "families": 180,
+   "file": "regression.json",
+   "inputs": 180,
+   "lengths": {
+    "1-4": 73,
+    "17-24": 12,
+    "5-8": 32,
+    "9-16": 63
+   },
+   "not_drawn": 0,
+   "rules": {
+    "-": 180
+   },
+   "sha256": "027245bbbefbfd1a2e435aa75a47834a8ee887f200187913d965c6d5ab159f65"
+  },
+  "release": {
+   "categories": {
+    "business": {
+     "families": 104,
+     "inputs": 1800,
+     "reading_by": {
+      "model": 137,
+      "unidic": 1663
+     },
+     "sources": {
+      "ami": 1663,
+      "mail": 137
+     },
+     "written_by": {
+      "model": 137,
+      "people": 1663
+     }
+    },
+    "conversation": {
+     "families": 1738,
+     "inputs": 2710,
+     "reading_by": {
+      "unidic": 2710
+     },
+     "sources": {
+      "cv": 1108,
+      "jmultiwoz": 1602
+     },
+     "written_by": {
+      "people": 2710
+     }
+    },
+    "general": {
+     "families": 3085,
+     "inputs": 4200,
+     "reading_by": {
+      "people": 172,
+      "unidic": 4028
+     },
+     "sources": {
+      "ita": 10,
+      "massive": 1672,
+      "rohan": 162,
+      "wikibooks": 1671,
+      "wikinews": 202,
+      "wikivoyage": 483
+     },
+     "written_by": {
+      "people": 4200
+     }
+    },
+    "long": {
+     "families": 2226,
+     "inputs": 2600,
+     "reading_by": {
+      "people": 381,
+      "unidic": 2219
+     },
+     "sources": {
+      "cv": 370,
+      "ita": 11,
+      "jmultiwoz": 370,
+      "massive": 370,
+      "rohan": 370,
+      "wikibooks": 370,
+      "wikinews": 370,
+      "wikivoyage": 369
+     },
+     "written_by": {
+      "people": 2600
+     }
+    },
+    "mixed": {
+     "families": 1246,
+     "inputs": 1700,
+     "reading_by": {
+      "model": 2,
+      "people": 149,
+      "unidic": 1549
+     },
+     "sources": {
+      "ami": 227,
+      "cv": 72,
+      "ita": 6,
+      "jmultiwoz": 300,
+      "mail": 2,
+      "massive": 64,
+      "rohan": 143,
+      "wikibooks": 362,
+      "wikinews": 247,
+      "wikivoyage": 277
+     },
+     "written_by": {
+      "model": 2,
+      "people": 1698
+     }
+    },
+    "name": {
+     "families": 1975,
+     "inputs": 2300,
+     "reading_by": {
+      "people": 1075,
+      "unidic": 1225
+     },
+     "sources": {
+      "ita": 2,
+      "jmdict": 403,
+      "jmnedict": 402,
+      "massive": 398,
+      "rohan": 268,
+      "wikibooks": 402,
+      "wikinews": 68,
+      "wikivoyage": 357
+     },
+     "written_by": {
+      "people": 2300
+     }
+    },
+    "typo": {
+     "families": 1100,
+     "inputs": 1100,
+     "reading_by": {
+      "model": 12,
+      "people": 130,
+      "unidic": 958
+     },
+     "sources": {
+      "ami": 25,
+      "cv": 153,
+      "ita": 2,
+      "jmdict": 27,
+      "jmnedict": 11,
+      "jmultiwoz": 169,
+      "mail": 12,
+      "massive": 251,
+      "rohan": 90,
+      "wikibooks": 226,
+      "wikinews": 38,
+      "wikivoyage": 96
+     },
+     "written_by": {
+      "model": 12,
+      "people": 1088
+     }
+    },
+    "word": {
+     "families": 2164,
+     "inputs": 2200,
+     "reading_by": {
+      "people": 2200
+     },
+     "sources": {
+      "jmdict": 2200
+     },
+     "written_by": {
+      "people": 2200
+     }
+    }
+   },
+   "families": 10696,
+   "file": "release-holdout.json",
+   "inputs": 18610,
+   "lengths": {
+    "1-4": 1494,
+    "17-24": 6582,
+    "25-40": 3059,
+    "41-": 2166,
+    "5-8": 1690,
+    "9-16": 3619
+   },
+   "not_drawn": 112003,
+   "prefixes": {
+    "file": "release-holdout-prefixes.json",
+    "inputs": 1000,
+    "presses": 21019,
+    "sha256": "48e22713bdfdd6ccb8e7a4ef840e4fa7a9050820eff03685659856f39ba4ab8d"
+   },
+   "rules": {
+    "-": 16915,
+    "doubled": 359,
+    "dropped": 384,
+    "marks": 595,
+    "swapped": 357
+   },
+   "sha256": "232c158446b60d1689c3b8615a62af567b038235597dd7e62908ee1c13011c32"
+  },
+  "reserve": {
+   "categories": {
+    "conversation": {
+     "families": 930,
+     "inputs": 1680,
+     "reading_by": {
+      "unidic": 1680
+     },
+     "sources": {
+      "cv": 574,
+      "jmultiwoz": 1106
+     },
+     "written_by": {
+      "people": 1680
+     }
+    },
+    "general": {
+     "families": 2600,
+     "inputs": 6810,
+     "reading_by": {
+      "people": 112,
+      "unidic": 6698
+     },
+     "sources": {
+      "ita": 4,
+      "massive": 1400,
+      "rohan": 108,
+      "wikibooks": 4872,
+      "wikinews": 112,
+      "wikivoyage": 314
+     },
+     "written_by": {
+      "people": 6810
+     }
+    },
+    "long": {
+     "families": 5673,
+     "inputs": 30543,
+     "reading_by": {
+      "people": 1073,
+      "unidic": 29470
+     },
+     "sources": {
+      "cv": 650,
+      "ita": 7,
+      "jmultiwoz": 1971,
+      "massive": 390,
+      "rohan": 1066,
+      "wikibooks": 22993,
+      "wikinews": 1180,
+      "wikivoyage": 2286
+     },
+     "written_by": {
+      "people": 30543
+     }
+    },
+    "mixed": {
+     "families": 2924,
+     "inputs": 12370,
+     "reading_by": {
+      "people": 4,
+      "unidic": 12366
+     },
+     "sources": {
+      "cv": 7,
+      "jmultiwoz": 1393,
+      "massive": 225,
+      "rohan": 4,
+      "wikibooks": 9138,
+      "wikinews": 1005,
+      "wikivoyage": 598
+     },
+     "written_by": {
+      "people": 12370
+     }
+    },
+    "name": {
+     "families": 6264,
+     "inputs": 6962,
+     "reading_by": {
+      "people": 6084,
+      "unidic": 878
+     },
+     "sources": {
+      "ita": 3,
+      "jmdict": 2135,
+      "jmnedict": 3790,
+      "massive": 183,
+      "rohan": 156,
+      "wikibooks": 489,
+      "wikinews": 36,
+      "wikivoyage": 170
+     },
+     "written_by": {
+      "people": 6962
+     }
+    },
+    "word": {
+     "families": 3125,
+     "inputs": 3225,
+     "reading_by": {
+      "people": 3225
+     },
+     "sources": {
+      "jmdict": 3225
+     },
+     "written_by": {
+      "people": 3225
+     }
+    }
+   },
+   "families": 17550,
+   "file": "reserve-holdout.json",
+   "inputs": 61590,
+   "lengths": {
+    "1-4": 3760,
+    "17-24": 7143,
+    "25-40": 17616,
+    "41-": 23778,
+    "5-8": 4724,
+    "9-16": 4569
+   },
+   "not_drawn": 0,
+   "rules": {
+    "-": 61590
+   },
+   "sha256": "52b380f801b26d9de00837a97f640d863ec198e49e08b833b01138eb2dc55ae2"
+  }
+ },
+ "sources": [
+  {
+   "attribution": "OreoreIME",
+   "candidates": 179,
+   "checked": "2026-12-31",
+   "files": [
+    {
+     "file": "Packages/IMEQuality/data/business-mail.tsv",
+     "sha256": "974d8b2e4158b3f8d99677ef8b6f48cdff26969de45e8db7276bc34c7d8023f8"
+    }
+   ],
+   "home": "Packages/IMEQuality/data/business-mail.tsv",
+   "id": "mail",
+   "left_out": {
+    "family-of-an-existing-set": 2,
+    "near-duplicate": 1
+   },
+   "license": "MIT",
+   "license_url": "LICENSE",
+   "name": "Business mail written for this project by a model",
+   "records": 182,
+   "sentences": 182,
+   "terms": [],
+   "zone": "internal"
+  },
+  {
+   "attribution": "M. Morise: ROHAN: A mora-balanced Japanese text corpus for text-to-speech synthesis (2023)",
+   "candidates": 4548,
+   "checked": "2026-12-31",
+   "files": [
+    {
+     "file": "rohan/rohan.txt",
+     "sha256": "5fec8036f05532f87a599e9f247885307f9501c7963c3be9091d0ab6ce5ffc50",
+     "url": "https://raw.githubusercontent.com/mmorise/rohan4600/98082649e1e0d36e950fda1dbc862705acdee6f2/Rohan4600_transcript_utf8.txt"
+    }
+   ],
+   "home": "https://github.com/mmorise/rohan4600",
+   "id": "rohan",
+   "left_out": {
+    "family-of-an-existing-set": 28,
+    "fragment": 5,
+    "no-kanji": 17,
+    "other-characters": 2
+   },
+   "license": "CC0 1.0",
+   "license_url": "https://github.com/mmorise/rohan4600/blob/98082649e1e0d36e950fda1dbc862705acdee6f2/LICENSE",
+   "name": "ROHAN (ROHAN4600)",
+   "records": 4600,
+   "sentences": 4600,
+   "terms": [],
+   "zone": "internal"
+  },
+  {
+   "attribution": "J. Koguchi et al.: ITA corpus (2021)",
+   "candidates": 47,
+   "checked": "2026-12-31",
+   "files": [
+    {
+     "file": "ita/recitation_ruby.txt",
+     "sha256": "87d63cc57e071c5a438378f59109a75b13466298d9fd504650e89ea6145d553c",
+     "url": "https://raw.githubusercontent.com/mmorise/ita-corpus/994844bcac6925c900fd4ab45beab11b0b9ea7bd/recitation_transcript_ruby_utf8.txt"
+    },
+    {
+     "file": "ita/emotion_ruby.txt",
+     "sha256": "8df6127ebde55e7c96d0540c51d1ce83cfb13b9c85138fe64f3508a46e30a5d2",
+     "url": "https://raw.githubusercontent.com/mmorise/ita-corpus/994844bcac6925c900fd4ab45beab11b0b9ea7bd/emotion_transcript_ruby_utf8.txt"
+    }
+   ],
+   "home": "https://github.com/mmorise/ita-corpus",
+   "id": "ita",
+   "left_out": {
+    "family-of-an-existing-set": 3,
+    "fragment": 1,
+    "no-kanji": 27,
+    "same-sentence": 346
+   },
+   "license": "Unlicense (public domain)",
+   "license_url": "https://github.com/mmorise/ita-corpus/blob/994844bcac6925c900fd4ab45beab11b0b9ea7bd/LICENCE.txt",
+   "name": "ITA corpus",
+   "records": 424,
+   "sentences": 424,
+   "terms": [],
+   "zone": "internal"
+  },
+  {
+   "attribution": "Electronic Dictionary Research and Development Group (EDRDG), https://www.edrdg.org/; converted by jmdict-simplified",
+   "candidates": 17528,
+   "checked": "2026-12-31",
+   "files": [
+    {
+     "download_sha256": "d2f07cd5df3115ebdf93475378f1495e55eb514bee869c2ffabb14315eb2301b",
+     "file": "jmdict/jmdict.json",
+     "sha256": "2aec5579a2d5822a6838a07c32e74a1b84d61b48790e11a4fd30d69e425e17d9",
+     "unpack": "tar -xzOf download > jmdict.json",
+     "url": "https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20261228215504/jmdict-eng-3.6.2%2B20261228215504.json.tgz"
+    }
+   ],
+   "home": "https://www.edrdg.org/edrdg/licence.html",
+   "id": "jmdict",
+   "left_out": {
+    "family-of-an-existing-set": 2853,
+    "family-too-large": 13,
+    "near-duplicate": 216,
+    "no-kanji": 73,
+    "same-reading": 50,
+    "same-sentence": 371
+   },
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0/legalcode",
+   "name": "JMdict, as JSON by jmdict-simplified 3.6.2",
+   "records": 21104,
+   "sentences": 21104,
+   "terms": [],
+   "zone": "internal"
+  },
+  {
+   "attribution": "Electronic Dictionary Research and Development Group (EDRDG), https://www.edrdg.org/; converted by jmdict-simplified",
+   "candidates": 12848,
+   "checked": "2026-12-31",
+   "files": [
+    {
+     "download_sha256": "31842b7a1f076ad3d824ecbeae548bdc655044b633915e7bd2d2ad2a56786497",
+     "file": "jmnedict/jmnedict.json",
+     "sha256": "aa1c62c4dc53da7215461acc129bf43b3adf2b968c43441a4f49111f670c0319",
+     "unpack": "tar -xzOf download > jmnedict.json",
+     "url": "https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20261228215504/jmnedict-all-3.6.2%2B20261228215504.json.tgz"
+    }
+   ],
+   "home": "https://www.edrdg.org/edrdg/licence.html",
+   "id": "jmnedict",
+   "left_out": {
+    "family-of-an-existing-set": 744,
+    "family-too-large": 79,
+    "near-duplicate": 75,
+    "no-kanji": 88,
+    "other-characters": 1,
+    "same-reading": 17,
+    "same-sentence": 7
+   },
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0/legalcode",
+   "name": "JMnedict, as JSON by jmdict-simplified 3.6.2",
+   "records": 13859,
+   "sentences": 13859,
+   "terms": [],
+   "zone": "internal"
+  },
+  {
+   "attribution": "M. Rikters, R. Ri, T. Li, T. Nakazawa, The University of Tokyo (2020), from the AMI Meeting Corpus",
+   "candidates": 8449,
+   "checked": "2026-12-31",
+   "files": [
+    {
+     "file": "ami/train.json",
+     "sha256": "425625c2e432089902abd80b4768a734e7bcdd545167caa65572f908d5803a3d",
+     "url": "https://raw.githubusercontent.com/tsuruoka-lab/AMI-Meeting-Parallel-Corpus/3f72877bf50b8ca83df79eb8d729e2dd5d79bea5/train.json"
+    },
+    {
+     "file": "ami/dev.json",
+     "sha256": "db46bbbc0847fab65d3b452050d51139ee2ea274587b044be64ba94940942b9d",
+     "url": "https://raw.githubusercontent.com/tsuruoka-lab/AMI-Meeting-Parallel-Corpus/3f72877bf50b8ca83df79eb8d729e2dd5d79bea5/dev.json"
+    },
+    {
+     "file": "ami/test.json",
+     "sha256": "bfd73fb7fee5b8ee12aa368a3e4149372ff0573975aee4d0a42cd81055d691af",
+     "url": "https://raw.githubusercontent.com/tsuruoka-lab/AMI-Meeting-Parallel-Corpus/3f72877bf50b8ca83df79eb8d729e2dd5d79bea5/test.json"
+    }
+   ],
+   "home": "https://github.com/tsuruoka-lab/AMI-Meeting-Parallel-Corpus",
+   "id": "ami",
+   "left_out": {
+    "contact": 2,
+    "counter": 852,
+    "family-of-an-existing-set": 1718,
+    "family-too-large": 230,
+    "filler": 473,
+    "fragment": 1588,
+    "length": 58,
+    "name-of-a-person": 550,
+    "near-duplicate": 426,
+    "no-kanji": 10154,
+    "number-in-kanji": 130,
+    "other-characters": 366,
+    "same-reading": 26,
+    "same-sentence": 1086,
+    "unknown-word": 2,
+    "word-of-several-readings": 2333
+   },
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/legalcode",
+   "name": "AMI Meeting Parallel Corpus",
+   "records": 24000,
+   "sentences": 28443,
+   "terms": [],
+   "zone": "internal"
+  },
+  {
+   "attribution": "A. Ohashi, R. Hirai, S. Iizuka, R. Higashinaka: JMultiWOZ (LREC-COLING 2024)",
+   "candidates": 14795,
+   "checked": "2026-12-31",
+   "files": [
+    {
+     "download_sha256": "283dea36f5abeea8f016fea2bd4df4dfba67a40f89c4600e47ed701c57ea2bc2",
+     "file": "jmultiwoz/dialogues.json",
+     "sha256": "0f716c603b954f716e26865b7bf096546cb3a719202da55b09e31265a97c392c",
+     "unpack": "unzip -p download JMultiWOZ_1.0/dialogues.json > dialogues.json",
+     "url": "https://raw.githubusercontent.com/nu-dialogue/jmultiwoz/a78dd334b907e12318b76bb23d0a9ed1498b8d15/dataset/JMultiWOZ_1.0.zip"
+    }
+   ],
+   "home": "https://github.com/nu-dialogue/jmultiwoz",
+   "id": "jmultiwoz",
+   "left_out": {
+    "brackets": 3,
+    "contact": 3278,
+    "counter": 3147,
+    "family-of-an-existing-set": 8365,
+    "family-too-large": 5813,
+    "filler": 116,
+    "fragment": 5181,
+    "length": 2,
+    "name-of-a-person": 3196,
+    "near-duplicate": 12042,
+    "no-kanji": 26175,
+    "number-in-kanji": 323,
+    "other-characters": 939,
+    "same-reading": 812,
+    "same-sentence": 12505,
+    "unknown-word": 37,
+    "word-of-several-readings": 8729
+   },
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0/legalcode",
+   "name": "JMultiWOZ 1.0",
+   "records": 61186,
+   "sentences": 105458,
+   "terms": [],
+   "zone": "internal"
+  },
+  {
+   "attribution": "Contributors of Mozilla Common Voice",
+   "candidates": 4048,
+   "checked": "2026-12-31",
+   "files": [
+    {
+     "file": "cv/sentence-collector.txt",
+     "sha256": "964acfaa4c6ed0f968fbeb152300ab800bb30fce5b2e4c234201ffb3a971598b",
+     "url": "https://raw.githubusercontent.com/common-voice/common-voice/644173d017d2d987e666a38704719b789e18222a/server/data/ja/sentence-collector.txt"
+    }
+   ],
+   "home": "https://github.com/common-voice/common-voice",
+   "id": "cv",
+   "left_out": {
+    "brackets": 4,
+    "counter": 1,
+    "family-of-an-existing-set": 127,
+    "family-too-large": 2,
+    "filler": 33,
+    "fragment": 54,
+    "length": 1,
+    "name-of-a-person": 146,
+    "near-duplicate": 202,
+    "no-kanji": 211,
+    "number-in-kanji": 338,
+    "other-characters": 7,
+    "same-reading": 69,
+    "same-sentence": 2649,
+    "unknown-word": 4,
+    "word-of-several-readings": 1734
+   },
+   "license": "CC0 1.0",
+   "license_url": "https://github.com/common-voice/common-voice/blob/644173d017d2d987e666a38704719b789e18222a/README.md#licensing-and-content-source",
+   "name": "Common Voice, sentences of the Sentence Collector (ja)",
+   "records": 9469,
+   "sentences": 9630,
+   "terms": [],
+   "zone": "internal"
+  },
+  {
+   "attribution": "Copyright Amazon.com Inc. or its affiliates; SLURP, E. Bastianelli et al.",
+   "candidates": 7051,
+   "checked": "2026-12-31",
+   "files": [
+    {
+     "download_sha256": "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577",
+     "file": "massive/ja-JP.jsonl",
+     "sha256": "c22df382db6aa4a23dd1e7f62a2ac8f01c6158865771ad25201696be7201ab79",
+     "unpack": "tar -xzOf download 1.1/data/ja-JP.jsonl > ja-JP.jsonl",
+     "url": "https://amazon-massive-nlu-dataset.s3.amazonaws.com/amazon-massive-dataset-1.1.tar.gz"
+    }
+   ],
+   "home": "https://github.com/alexa/massive",
+   "id": "massive",
+   "left_out": {
+    "contact": 27,
+    "counter": 2,
+    "family-of-an-existing-set": 1017,
+    "family-too-large": 240,
+    "filler": 14,
+    "fragment": 114,
+    "length": 11,
+    "name-of-a-person": 1671,
+    "near-duplicate": 980,
+    "no-kanji": 682,
+    "number-in-kanji": 1582,
+    "other-characters": 32,
+    "same-reading": 15,
+    "same-sentence": 386,
+    "unknown-word": 2,
+    "word-of-several-readings": 2743
+   },
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/legalcode",
+   "name": "MASSIVE 1.1 (ja-JP)",
+   "records": 16521,
+   "sentences": 16569,
+   "terms": [],
+   "zone": "internal"
+  },
+  {
+   "attribution": "Contributors of Japanese Wikinews; the article is named by the number in each id (https://ja.wikinews.org/?curid=NUMBER)",
+   "candidates": 7557,
+   "checked": "2026-12-31",
+   "files": [
+    {
+     "download_sha256": "5840b06a51fc672a70e081e9acbc3117a4c71b04d64d36307aef4eef81c05e04",
+     "file": "wikinews/articles.xml",
+     "sha256": "58ae6c30a56a83b66c99c97514ce0e499da4c0a1df40fbfc7fd5023ad6725a41",
+     "unpack": "bunzip2 -c download > articles.xml",
+     "url": "https://dumps.wikimedia.org/jawikinews/20261201/jawikinews-20261201-pages-articles.xml.bz2"
+    }
+   ],
+   "home": "https://ja.wikinews.org/",
+   "id": "wikinews",
+   "left_out": {
+    "brackets": 32,
+    "contact": 196,
+    "counter": 6167,
+    "family-of-an-existing-set": 44,
+    "family-too-large": 13,
+    "filler": 24,
+    "fragment": 42,
+    "length": 282,
+    "name-of-a-person": 6975,
+    "near-duplicate": 240,
+    "no-kanji": 53,
+    "number-in-kanji": 794,
+    "other-characters": 7581,
+    "same-sentence": 123,
+    "unknown-word": 46,
+    "word-of-several-readings": 4758
+   },
+   "license": "CC BY 2.5",
+   "license_url": "https://dumps.wikimedia.org/legal.html",
+   "name": "Japanese Wikinews",
+   "records": 4118,
+   "sentences": 34927,
+   "terms": [],
+   "zone": "internal"
+  },
+  {
+   "attribution": "Contributors of Japanese Wikivoyage; the article is named by the number in each id (https://ja.wikivoyage.org/?curid=NUMBER)",
+   "candidates": 11641,
+   "checked": "2026-12-31",
+   "files": [
+    {
+     "download_sha256": "3e11ee879cf2c8836198f6f9a48daac4f0ec6751ed633b2467654c25d27c476d",
+     "file": "wikivoyage/articles.xml",
+     "sha256": "f765dec53c18a40552223bf696c6fe658358828a0f6922515cbd9ab5fd1579ba",
+     "unpack": "bunzip2 -c download > articles.xml",
+     "url": "https://dumps.wikimedia.org/jawikivoyage/20261201/jawikivoyage-20261201-pages-articles.xml.bz2"
+    }
+   ],
+   "home": "https://ja.wikivoyage.org/",
+   "id": "wikivoyage",
+   "left_out": {
+    "brackets": 1,
+    "contact": 1316,
+    "counter": 1477,
+    "family-of-an-existing-set": 95,
+    "family-too-large": 16,
+    "filler": 21,
+    "fragment": 64,
+    "length": 61,
+    "name-of-a-person": 1910,
+    "near-duplicate": 102,
+    "no-kanji": 49,
+    "number-in-kanji": 681,
+    "other-characters": 5709,
+    "same-reading": 2,
+    "same-sentence": 121,
+    "unknown-word": 51,
+    "word-of-several-readings": 4754
+   },
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0/legalcode",
+   "name": "Japanese Wikivoyage",
+   "records": 1836,
+   "sentences": 28071,
+   "terms": [],
+   "zone": "internal"
+  },
+  {
+   "attribution": "Contributors of Japanese Wikibooks; the article is named by the number in each id (https://ja.wikibooks.org/?curid=NUMBER)",
+   "candidates": 132941,
+   "checked": "2026-12-31",
+   "files": [
+    {
+     "download_sha256": "1e4601080cc74fcb8be3ec94e61fcc4f2db1c5958d089dceaf1ea6c6aa440346",
+     "file": "wikibooks/articles.xml",
+     "sha256": "99a974b0043483951efa0d2fd64ed49714ccc52ea736dace48309c48cbf06f55",
+     "unpack": "bunzip2 -c download > articles.xml",
+     "url": "https://dumps.wikimedia.org/jawikibooks/20261201/jawikibooks-20261201-pages-articles.xml.bz2"
+    }
+   ],
+   "home": "https://ja.wikibooks.org/",
+   "id": "wikibooks",
+   "left_out": {
+    "brackets": 123,
+    "contact": 2583,
+    "counter": 13136,
+    "family-of-an-existing-set": 1679,
+    "family-too-large": 1710,
+    "filler": 248,
+    "fragment": 8375,
+    "length": 1401,
+    "name-of-a-person": 21134,
+    "near-duplicate": 4491,
+    "no-kanji": 7953,
+    "number-in-kanji": 6801,
+    "other-characters": 96509,
+    "same-reading": 157,
+    "same-sentence": 7100,
+    "unknown-word": 226,
+    "word-of-several-readings": 36911
+   },
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0/legalcode",
+   "name": "Japanese Wikibooks",
+   "records": 19957,
+   "sentences": 343478,
+   "terms": [],
+   "zone": "internal"
+  },
+  {
+   "attribution": "S. Yamashita, K. Inoue, A. Guo, S. Mochizuki, T. Kawahara, R. Higashinaka: RealPersonaChat (PACLIC 37, 2023)",
+   "candidates": 94808,
+   "checked": "2026-12-31",
+   "files": [
+    {
+     "download_sha256": "baf3adb081ce3ec804757eafb58b59900942ba4dcf24b3176ca0f3ad6bbc09b5",
+     "file": "rpc/dialogues",
+     "sha256": "e22335db71c9435e72ba26581f0dffe036477db3c0e5b123ee33c4383e40d0cf",
+     "unpack": "mkdir -p dialogues && tar -xzf download --strip-components 3 -C dialogues '*/real_persona_chat/dialogues/*.json'",
+     "url": "https://codeload.github.com/nu-dialogue/real-persona-chat/tar.gz/28d0b6b3865b29cabc26c230a2db37cdf315e937"
+    }
+   ],
+   "home": "https://github.com/nu-dialogue/real-persona-chat",
+   "id": "rpc",
+   "left_out": {
+    "brackets": 3,
+    "contact": 1,
+    "family-of-an-existing-set": 24629,
+    "family-of-the-other-zone": 3411,
+    "family-too-large": 5236,
+    "filler": 865,
+    "fragment": 5142,
+    "length": 388,
+    "name-of-a-person": 3263,
+    "near-duplicate": 8481,
+    "no-kanji": 70448,
+    "other-characters": 849,
+    "private": 24047,
+    "same-reading": 1211,
+    "same-sentence": 7712,
+    "unknown-word": 7,
+    "word-of-several-readings": 22906
+   },
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0/legalcode",
+   "name": "RealPersonaChat",
+   "records": 180487,
+   "sentences": 273407,
+   "terms": [
+    "Do not try to identify anyone from the data.",
+    "Do not use it to pass yourself off as one of the speakers.",
+    "When estimating attributes of speakers, heed their right not to have them estimated. (Not done here: only the text is read.)"
+   ],
+   "zone": "external"
+  },
+  {
+   "attribution": "Google Universal Dependency Treebanks v2.0; M. Omura, Y. Miyao, H. Kanayama, H. Matsuda and others",
+   "candidates": 3600,
+   "checked": "2026-12-31",
+   "files": [
+    {
+     "file": "gsd/train.conllu",
+     "sha256": "99f67fd88257e7cfe81d81c4b8ee98aff85fc22bb525d907475a2856c8cfa9f3",
+     "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Japanese-GSD/c662dc96ed5ee5ac0fc8b5e44261557e431f50e6/ja_gsd-ud-train.conllu"
+    },
+    {
+     "file": "gsd/dev.conllu",
+     "sha256": "18d266e29336ef619787a928d89d20f2e64188be70d5b37829e3aadc5bb6b841",
+     "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Japanese-GSD/c662dc96ed5ee5ac0fc8b5e44261557e431f50e6/ja_gsd-ud-dev.conllu"
+    },
+    {
+     "file": "gsd/test.conllu",
+     "sha256": "5f50ee6ed45c7ebda3787e593eaf5e9a225f25e53f6b4b32df778031862c843f",
+     "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Japanese-GSD/c662dc96ed5ee5ac0fc8b5e44261557e431f50e6/ja_gsd-ud-test.conllu"
+    }
+   ],
+   "home": "https://github.com/UniversalDependencies/UD_Japanese-GSD",
+   "id": "gsd",
+   "left_out": {
+    "brackets": 7,
+    "contact": 10,
+    "counter": 676,
+    "family-of-an-existing-set": 70,
+    "family-of-the-other-zone": 45,
+    "family-too-large": 13,
+    "filler": 7,
+    "fragment": 49,
+    "length": 33,
+    "name-of-a-person": 1401,
+    "near-duplicate": 16,
+    "no-kanji": 60,
+    "number-in-kanji": 230,
+    "other-characters": 511,
+    "same-sentence": 13,
+    "unknown-word": 10,
+    "word-of-several-readings": 1291
+   },
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0/legalcode",
+   "name": "UD Japanese-GSD",
+   "records": 8100,
+   "sentences": 8042,
+   "terms": [],
+   "zone": "external"
+  },
+  {
+   "attribution": "C. Federmann, T. Kocmi, Y. Xin: NTREX-128 (2022); WMT19 news test set",
+   "candidates": 656,
+   "checked": "2026-12-31",
+   "files": [
+    {
+     "file": "ntrex/ja.txt",
+     "sha256": "4debd275d04414b71c95bad5f68e7275174e32a4ed33ece1b9a43a227aea2fca",
+     "url": "https://raw.githubusercontent.com/MicrosoftTranslator/NTREX/468c6b69c7f6a75d31d4743d9daba2af566cc18d/NTREX-128/newstest2019-ref.jpn.txt"
+    },
+    {
+     "file": "ntrex/docs.tsv",
+     "sha256": "88a8b0ff1eae47e83f60dcde01075b8c87d75ced59ca09e0af1eb539958e05d5",
+     "url": "https://raw.githubusercontent.com/MicrosoftTranslator/NTREX/468c6b69c7f6a75d31d4743d9daba2af566cc18d/DOCUMENT_IDS.tsv"
+    }
+   ],
+   "home": "https://github.com/MicrosoftTranslator/NTREX",
+   "id": "ntrex",
+   "left_out": {
+    "brackets": 36,
+    "contact": 6,
+    "counter": 97,
+    "family-of-an-existing-set": 20,
+    "family-of-the-other-zone": 3,
+    "filler": 3,
+    "fragment": 3,
+    "length": 7,
+    "name-of-a-person": 627,
+    "near-duplicate": 1,
+    "no-kanji": 11,
+    "number-in-kanji": 55,
+    "other-characters": 78,
+    "same-sentence": 3,
+    "word-of-several-readings": 283
+   },
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0/legalcode",
+   "name": "NTREX-128 (jpn)",
+   "records": 1997,
+   "sentences": 1889,
+   "terms": [],
+   "zone": "external"
+  }
+ ],
+ "sources_sha256": "dfe8a9f1132aa4465c52ced180adf38c7cbca7ae3b5d078786ce79cd506d25ab",
+ "sources_version": 1,
+ "use": "For evaluation only. Nothing here may be trained with.",
+ "version": 1
+}
