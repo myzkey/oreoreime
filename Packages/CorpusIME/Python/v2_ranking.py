@@ -16,6 +16,9 @@ request may use it, the left context through the same neural model.
 - Validity says how surely a candidate after the first is broken Japanese;
   the doubted go after the others of the first page, and the list shown while
   typing may leave them out, as validity.py does. Nothing is taken away.
+- Which candidates are shown is not for this stage to say: the ones the
+  present ranking puts among the first SHOWN stay those, whatever their order
+  becomes (keep).
 - Protected and private input gets no context. Nothing here is kept beyond
   the answer, and nothing is sent anywhere.
 - Whatever fails or runs out of time is answered by the present ranking.
@@ -44,6 +47,8 @@ NAMES = (*(f'd_{n}' for n in V1), 'd_neural', 'd_total', *TYPED, *(f'd_{n}' for 
 #: The longest left context used, nearest the caret, as for v2's requests.
 LONGEST_CONTEXT = 64
 LARGEST = 1e3
+#: What the app asks for first and, with enough candidates, shows (Conversion.swift).
+SHOWN = 30
 
 
 class Timeout(Exception):
@@ -63,6 +68,18 @@ def usable_context(text, protected=False, private=False):
         line = c + line
     line = line[-LONGEST_CONTEXT:]
     return line if line.strip() else None
+
+
+def keep(preferred, present, shown=SHOWN):
+    """PREFERRED's order for the first SHOWN of PRESENT, the list without this
+    stage, and the rest as it was. The steps after the scores (compressing
+    spellings, the reading in kana, symbols) move candidates over the end of
+    what is shown when the scores change, so that a right one far down could be
+    lost by ranking alone. At any limit of SHOWN or more both have the same candidates."""
+    wanted = set(present[:shown])
+    first = [surface for surface in preferred if surface in wanted]
+    found = set(first)
+    return [*first, *(surface for surface in present[:shown] if surface not in found), *present[shown:]]
 
 
 def nfc(text):
