@@ -7,7 +7,6 @@ Packages/CorpusIME/Python/orthography.py
 Packages/CorpusIME/Python/prepare_dictionary.py
 Packages/CorpusIME/Python/reranking.py
 Packages/CorpusIME/Python/scorer.py
-Packages/CorpusIME/Python/train.py
 Packages/CorpusIME/Python/train_local_costs.py
 Packages/CorpusIME/Python/train_ranking.py
 Packages/CorpusIME/Python/train_v2_ranking.py

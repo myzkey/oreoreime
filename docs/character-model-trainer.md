@@ -115,6 +115,6 @@ Rustのworkerで、候補は100までです。左が今のモデル、右が新�
 
 ## Pythonで消せるもの
 
-- `train.py`: ほかに使うものはありません。別のPRで消します。
+- `train.py`: ほかに使うものがないので、消しました。
 - `model.py`: Pythonのworker（今の既定）の`scorer.py`と`worker.py`が、モデルを読むのに使います。worker.pyがなくなるまで残します。
 - `mlx`、`numpy`（`requirements.txt`）: `scorer.py`が使うので残します。

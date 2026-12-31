@@ -401,7 +401,7 @@ cargo xtask compare-engines build/engine-python/EngineRuntime.json build/engine-
 | `scorer.py` | `worker.py`、`benchmark.py`、上の3つの学習、`stages.py`、文字モデルの一致の試験 |
 | `v2_ranking.py` | `worker.py`、`train_v2_ranking.py`。Rustに移していないので、v2の並べ替えを使うなら必要 |
 | `validity.py` | `worker.py`、`v2_ranking.py`、`train_validity.py`、`train_v2_ranking.py`、`stages.py`、一致の試験 |
-| `model.py` | `train.py`、`scorer.py`。Rustの試験も、モデルの記録と合うかを確かめるために読む |
+| `model.py` | `scorer.py`。Rustの試験も、モデルの記録と合うかを確かめるために読む |
 
 - 一致の試験は、`Tests/NeuralToolsTests/`の`test_arrange_parity.py`・`test_validity_parity.py`・`test_inference_parity.py`・`test_morphology_parity.py`です。作った答えは`Tests/Fixtures`にあるので、Pythonを消しても`cargo test`での比較は残ります。
 - `train.py`、`train_validity.py`、`add_sentences.py`、`prepare_dictionary.py`は、アプリの変換とは別の、学習とデータ作りのプログラムです。
