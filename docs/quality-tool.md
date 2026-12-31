@@ -10,8 +10,8 @@ PythonからRustへ、命令を順に移しています（[#141](https://github.
 
 | プログラム | 命令 |
 | --- | --- |
-| `ime-quality-rs`（Rust、`Packages/IMEQuality`） | `validate`、`gate`、`probe`、`evaluate`、`baseline`、`compare`、`report`、[`dataset`](quality-datasets.md) |
-| `ime-quality`（Python、`Tools/IMEQuality`） | そのほか全部。標準ライブラリだけで動きます |
+| `ime-quality-rs`（Rust、`Packages/IMEQuality`） | 検査と測定: `validate`、`gate`、`probe`、`evaluate`、`baseline`、`compare`、`report`、`sample`、`estimate`、[`explain`、`diagnose`、`sentences`、`sentence-sets`、`fresh-sentences`](quality-probe.md)、[`ab`](v2-ab.md)、[`dataset`](quality-datasets.md) |
+| `ime-quality`（Python、`Tools/IMEQuality`） | データベースと収集、分類、レビュー: `init`、`status`、`generate`、`import`、`migrate`、`backup`、`restore`、`schema`、`collect`、`runs`、`classify`、`proposals`、`review`、`history`、`export`、`build-filter`。標準ライブラリだけで動きます |
 
 Rustのほうは、リポジトリの中で実行します。先に作っておきます。
 
@@ -25,6 +25,9 @@ Pythonのときと違うのは、次の点だけです。
 - 使い方を間違えたときの説明の文。終了コードは同じ2です。
 - `--output`を`--out`のように縮めては書けません。同じオプションを2回書くと断ります。
 - 割合の分子が0か1のとき、JSONとページに`false`や`true`と出ることがありました。いつも数を出します。測定ファイルの中身とハッシュは変わりません。
+- `sentence-sets`と`fresh-sentences`は、`fugashi`の入ったPythonがなくても動きます。UniDicの読みは、`build/data/engine/orthography`の辞書を直接読んで付けます。結果は同じです。
+- `diagnose`と`ab`は、変換の本体がPythonでもRustでも動きます（[どちらで動かすか](v2-ab.md#変換の本体はどちらか一方)）。まだPythonにある`collect`は、Pythonの本体でだけ動きます。
+- 壊れたbzip2のファイルと、同じ監査をもう一度出そうとしたときの終了コードは、6ではなく3と4です。
 
 今あるのは、データベース、入力の生成、[変換の途中の観測](quality-probe.md)と[消えた段階と原因の診断](quality-probe.md#段階ごとにどこでなぜ消えたかを診断する)、候補の収集、規則と手元のモデルによる分類、レビューと書き出し、除外リストへの反映、評価と比較、変更ごとの自動検査です。
 
@@ -320,9 +323,9 @@ Packages/IMEQuality/target/release/ime-quality-rs report build/quality/measureme
 評価に使う負例は、アプリの除外リストと同じです。そのため、表示された候補は、それで判定すると不正なものが必ず0件になります。除外リストに入っていない不正な候補が、どれだけ表示されているかを見積もるには、まだ判定されていない候補を無作為に選び、人が判定します。
 
 ```sh
-Tools/IMEQuality/ime-quality sample MEASUREMENT --output build/quality/evaluation-labels/v1-conversion.tsv
+Packages/IMEQuality/target/release/ime-quality-rs sample MEASUREMENT --output build/quality/evaluation-labels/v1-conversion.tsv
 # labelの列に valid、invalid、unsure のどれかを書く。空の行は判定していないものとして扱う
-Tools/IMEQuality/ime-quality estimate MEASUREMENT --labels build/quality/evaluation-labels/v1-conversion.tsv
+Packages/IMEQuality/target/release/ime-quality-rs estimate MEASUREMENT --labels build/quality/evaluation-labels/v1-conversion.tsv
 ```
 
 `sample`は、表示された先頭8件のうち判定されていない場所から、どの場所も同じ確率で選びます。同じ候補は1回だけ出します（既定は300件）。`estimate`は、既知の不正な候補に、標本で見つかった不正の割合を判定されていない場所の数に掛けたものを足し、Invalid@8の推定値とその95%の範囲（Wilsonの方法）を出します。`unsure`は割合の計算から外し、件数だけを示します。
@@ -336,7 +339,7 @@ Tools/IMEQuality/ime-quality estimate MEASUREMENT --labels build/quality/evaluat
 | `ime-quality-rs validate --repository` | CI（`Scripts/test.sh`） | 除外リストと正例の矛盾、重複、形の誤り |
 | `cargo xtask generate-default-exclusions --check` | CI | 除外リストと、アプリに入るSwiftのファイルの食い違い |
 | `ime-quality-rs gate` | CI | アプリの変更で、誤りの候補が戻る、正しい候補が消える、候補が減る |
-| `ime-quality ab --fixed` | CI | CorpusIME v2がv1より1件も悪くなっていないか、v1に戻せるか（[比較と切り替え](v2-ab.md)） |
+| `ime-quality-rs ab --fixed` | CI | CorpusIME v2がv1より1件も悪くなっていないか、v1に戻せるか（[比較と切り替え](v2-ab.md)） |
 | `Scripts/test-quality.sh` | エンジンのあるMac | エンジン、モデル、辞書を変えたときの候補の質 |
 
 速さとメモリの上限は[性能の測り方](performance.md)のとおりです。

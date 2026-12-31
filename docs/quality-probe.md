@@ -54,7 +54,7 @@ Packages/IMEQuality/target/release/ime-quality-rs probe --reading でーた   # 
 ## 欲しい表記がどこで消えたかを見る
 
 ```sh
-Tools/IMEQuality/ime-quality explain でーた デー多
+Packages/IMEQuality/target/release/ime-quality-rs explain でーた デー多
 ```
 
 ```text
@@ -82,8 +82,8 @@ Tools/IMEQuality/ime-quality explain でーた デー多
 ## 段階ごとに、どこで、なぜ消えたかを診断する
 
 ```sh
-Tools/IMEQuality/ime-quality diagnose でーた --expect デー多
-Tools/IMEQuality/ime-quality diagnose --set build/quality/sentences/development.json --output build/quality/diagnosis.json
+Packages/IMEQuality/target/release/ime-quality-rs diagnose でーた --expect デー多
+Packages/IMEQuality/target/release/ime-quality-rs diagnose --set build/quality/sentences/development.json --output build/quality/diagnosis.json
 ```
 
 ```text
@@ -111,7 +111,7 @@ Tools/IMEQuality/ime-quality diagnose --set build/quality/sentences/development.
 | `worker` | 名前、記号、絵文字を入れた後。エンジンの答え |
 | `app` | アプリが変換で最初に見せる候補（プローブ） |
 
-`features`から`worker`までは、`stages.py`が`worker.py`の関数を同じ順に呼んで再現します。再現した答えがエンジンの答え（プローブの`diagnostic`の`ranked`）と違うときは、`ranking`として段階を分けません。
+`features`から`worker`までは、`stages.py`が`worker.py`の関数を同じ順に呼んで再現します。再現した答えがエンジンの答え（プローブの`diagnostic`の`ranked`）と違うときは、`ranking`として段階を分けません。Rustの本体で動かしているときは、途中の順を外から見る方法がないので、`features`の次は`worker`です。その間で消えたものは`ranking`とします。
 
 探索の段階では、通常の探索のあと、同じ読みをもう一度、欲しい表記だけを作る道に絞って探します（幅は8192）。こうすると、表記の費用（語ごと、特徴量ごと）がわかり、次を区別できます。
 
@@ -139,7 +139,7 @@ Tools/IMEQuality/ime-quality diagnose --set build/quality/sentences/development.
 
 `Data/orthographic-variants.tsv`で承認された書き換えをした表記は、正解として扱います（`sentences`と同じ）。
 
-最初に見せた候補が違うときは、それがどう作られたかも示します。語ごとの読みの範囲、品詞、由来（`dictionary`、`kana`、`kana-run`、`as-typed`、`number`、探索以外の`kana`・`symbol`・`emoji`やアプリの由来）と、特徴量×重みとニューラルの費用です。品詞は、表記全体を形態素解析辞書で読んだときのもので、切り方が違う語はその語だけで読んだものです。
+最初に見せた候補が違うときは、それがどう作られたかも示します。語ごとの読みの範囲、品詞、由来（`dictionary`、`kana`、`kana-run`、`as-typed`、`number`、探索以外の`kana`・`symbol`・`emoji`やアプリの由来）と、特徴量×重みとニューラルの費用です。品詞は、表記全体を形態素解析辞書で読んだときのもので、切り方が違う語はその語だけで読んだものです。Rustの本体では出ません。
 
 `--set`では、段階と原因ごとの件数と、違う候補の形（`fragment`、`dictionary-words`、`not-dictionary`など）を数えます。1,500文で数分かかります。
 
@@ -148,8 +148,8 @@ Tools/IMEQuality/ime-quality diagnose --set build/quality/sentences/development.
 ## 日常の文をまとめて測る
 
 ```sh
-build/data/wiki-tools/bin/python Tools/IMEQuality/ime-quality sentence-sets
-Tools/IMEQuality/ime-quality sentences build/quality/sentences/development.json
+Packages/IMEQuality/target/release/ime-quality-rs sentence-sets
+Packages/IMEQuality/target/release/ime-quality-rs sentences build/quality/sentences/development.json
 ```
 
 `sentence-sets`は、モデルの学習から外したTatoebaの20分の1（`add_sentences.py`と同じ決め方）から、読みが4〜16字で漢字を含む文を選び、2つに分けて`build/quality/sentences/`に書きます。
@@ -160,7 +160,7 @@ Tools/IMEQuality/ime-quality sentences build/quality/sentences/development.json
 確認用の文を一度判断に使ったあとは、まだ使っていない文で決め直せるよう、`fresh-sentences`で新しい確認用の組を作れます。
 
 ```sh
-build/data/wiki-tools/bin/python Tools/IMEQuality/ime-quality fresh-sentences \
+Packages/IMEQuality/target/release/ime-quality-rs fresh-sentences \
   --used build/quality/sentences/development.json build/quality/sentences/holdout.json build/data/local-costs/training.json
 ```
 
@@ -169,7 +169,7 @@ build/data/wiki-tools/bin/python Tools/IMEQuality/ime-quality fresh-sentences \
 新しい確認用の組も、一度判断に使えば使用済みです。次の組は、使った組を`--used`に足し、`--name`で別の名前を付けて作ります（名前には`holdout`を入れます。学習のプログラムは、名前に`holdout`がある組で学びません）。`--longest`で、17字より長い読みの上限を変えられます（標準24字、最大256字）。
 
 ```sh
-build/data/wiki-tools/bin/python Tools/IMEQuality/ime-quality fresh-sentences \
+Packages/IMEQuality/target/release/ime-quality-rs fresh-sentences \
   --used build/quality/sentences/development.json build/quality/sentences/holdout.json \
          build/quality/sentences/fresh-holdout.json build/data/local-costs/training.json \
   --name fresh-holdout-2 --longest 256 --count 100000

@@ -84,7 +84,6 @@ impl Store {
     }
 
     /// A new file. Built beside its place, so that half a database is never found there.
-    #[allow(dead_code)] // For `ab`, the next part of #141.
     pub fn create(root: &Path, path: &Path) -> Result<Self> {
         let place = paths::new(root, path)?;
         let unusable = crate::error::about(&place);

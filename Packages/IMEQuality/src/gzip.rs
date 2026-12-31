@@ -44,6 +44,13 @@ extern "C" {
     ) -> c_int;
     fn inflate(stream: *mut Stream, flush: c_int) -> c_int;
     fn inflateEnd(stream: *mut Stream) -> c_int;
+    fn crc32(start: c_ulong, bytes: *const u8, length: c_uint) -> c_ulong;
+}
+
+/// The checksum of zlib, of anything shorter than 4 GB.
+pub fn checksum(bytes: &[u8]) -> u32 {
+    // SAFETY: the length is that of the bytes.
+    unsafe { crc32(0, bytes.as_ptr(), bytes.len() as c_uint) as u32 }
 }
 
 const SIZE: c_int = size_of::<Stream>() as c_int;
@@ -141,6 +148,12 @@ mod tests {
             assert!(length == 0 || unpacked(&small, length - 1).is_err());
         }
         assert!(unpacked(b"\x1f\x8bnothing", 100).is_err());
+    }
+
+    #[test]
+    fn the_checksum_is_that_of_zlib() {
+        assert_eq!(checksum("今日は".as_bytes()), 821176358);
+        assert_eq!(checksum(b""), 0);
     }
 
     #[test]

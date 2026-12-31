@@ -54,7 +54,6 @@ impl Options {
     }
 }
 
-#[allow(dead_code)] // For `ab`, the next part of #141.
 pub struct Counts {
     pub asked: usize,
     pub failed: usize,
