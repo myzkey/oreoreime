@@ -380,7 +380,8 @@ fn the_next_judge_takes_the_place_of_the_first_only_when_asked_for() {
 
 #[test]
 fn a_next_judge_that_is_not_the_recorded_one_is_not_used() {
-    let changes: [(fn(&World), &str); 3] = [
+    type Change = fn(&World);
+    let changes: [(Change, &str); 3] = [
         (
             |world| fs::remove_file(world.folder.path("next.json")).unwrap(),
             "model",

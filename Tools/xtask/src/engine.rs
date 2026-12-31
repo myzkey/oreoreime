@@ -319,10 +319,7 @@ mod tests {
         folder.write(ASSETS, "{}");
         let rust = ["--engine", "rust", "--judge", "next"];
         assert!(make(&rust).is_err());
-        folder.write(
-            ASSETS,
-            &format!(r#"{{"{NEXT_JUDGE}": {{"sha256": "ab"}}}}"#),
-        );
+        folder.write(ASSETS, format!(r#"{{"{NEXT_JUDGE}": {{"sha256": "ab"}}}}"#));
         let model = folder.path(NEXT_JUDGE);
         assert_eq!(
             make(&rust).unwrap()["validity"]["next"],
