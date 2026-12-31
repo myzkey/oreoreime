@@ -24,6 +24,7 @@ pub mod analysis;
 pub mod candidate;
 #[allow(dead_code)]
 pub mod generators;
+pub mod ranking;
 #[allow(dead_code)]
 pub mod request;
 #[allow(dead_code)]
@@ -142,6 +143,7 @@ mod tests {
             ("stages", include_str!("stages.rs")),
             ("analysis", include_str!("analysis.rs")),
             ("generators", include_str!("generators.rs")),
+            ("ranking", include_str!("ranking.rs")),
         ] {
             for word in ["Engine", "std::fs", "std::path", "crate::"] {
                 let code = text.split("#[cfg(test)]").next().unwrap();

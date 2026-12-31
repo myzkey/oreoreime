@@ -148,6 +148,11 @@ struct Database {
     rarity: Option<rarity::Rarity>,
     /// Learned corrections of single words; none without the file.
     local: Option<local_costs::LocalCosts>,
+    /// How much of the corrections the present reading gets (its length
+    /// decides), and the words they changed at that much. The cache holds the
+    /// words without them.
+    local_scale: f64,
+    scaled: HashMap<String, Arc<Lookup>>,
 }
 impl Drop for Database {
     fn drop(&mut self) {
@@ -186,6 +191,8 @@ impl Database {
             rarity: None,
             content: HashSet::new(),
             local: None,
+            local_scale: 1.0,
+            scaled: HashMap::new(),
         })
     }
     fn enable_names(&mut self) -> Result<(), String> {
@@ -218,7 +225,42 @@ impl Database {
             _ => HashSet::new(),
         })
     }
+    /// Gives the corrections as much weight as a reading of `size` kana gets.
+    fn set_local_size(&mut self, size: usize) {
+        if let Some(local) = &self.local {
+            self.set_local_scale(local.scale(size));
+        }
+    }
+    fn set_local_scale(&mut self, scale: f64) {
+        if scale != self.local_scale {
+            self.local_scale = scale;
+            self.scaled.clear();
+        }
+    }
     fn words(&mut self, key: &str) -> Result<Arc<Lookup>, String> {
+        let found = self.plain_words(key)?;
+        let Some(local) = &self.local else {
+            return Ok(found);
+        };
+        if self.local_scale == 0.0 || !local.names(key) {
+            return Ok(found);
+        }
+        if let Some(v) = self.scaled.get(key) {
+            return Ok(v.clone());
+        }
+        let mut values = found.words.clone();
+        local.apply(key, &mut values, self.local_scale);
+        // The same order as the plain words; a stable sort keeps ties as they were.
+        sort_words(&mut values);
+        let values = Arc::new(Lookup {
+            words: values,
+            more: found.more,
+        });
+        self.scaled.insert(key.to_owned(), values.clone());
+        Ok(values)
+    }
+    /// The words of the dictionary read `key`, without learned corrections.
+    fn plain_words(&mut self, key: &str) -> Result<Arc<Lookup>, String> {
         if let Some(v) = self.cache.get(key) {
             return Ok(v);
         }
@@ -304,16 +346,7 @@ impl Database {
             more |= names::continues(key);
         }
         kana::weigh(key, &mut values, &self.content);
-        if let Some(local) = &self.local {
-            local.apply(key, &mut values);
-        }
-        values.sort_by(|a, b| {
-            a.lexical
-                .total_cmp(&b.lexical)
-                .then(a.surface.cmp(&b.surface))
-                .then(a.left.cmp(&b.left))
-                .then(a.right.cmp(&b.right))
-        });
+        sort_words(&mut values);
         let values = Arc::new(Lookup {
             words: values,
             more,
@@ -321,6 +354,17 @@ impl Database {
         self.cache.insert(key.to_owned(), values.clone());
         Ok(values)
     }
+}
+
+/// Cheapest first; ties by spelling, then grammar.
+fn sort_words(values: &mut [Word]) {
+    values.sort_by(|a, b| {
+        a.lexical
+            .total_cmp(&b.lexical)
+            .then(a.surface.cmp(&b.surface))
+            .then(a.left.cmp(&b.left))
+            .then(a.right.cmp(&b.right))
+    });
 }
 
 // Additive features: UniDic lexical/connection, conditional NWJC spelling prior,
@@ -358,6 +402,9 @@ struct Alternative {
     /// Only when asked for: the words of the path, for learning local costs.
     #[serde(skip_serializing_if = "Option::is_none")]
     words: Option<Vec<explain::PathWord>>,
+    /// v2 only: how its path is made, by `v2::ranking::TYPED_FEATURES`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    typed: Option<Vec<f64>>,
 }
 fn normalize(s: &str) -> String {
     s.nfc()
@@ -1097,6 +1144,7 @@ impl Engine {
         } else {
             self.base_weights
         };
+        self.db.set_local_size(size);
         size
     }
     fn candidate_paths(
@@ -1577,6 +1625,7 @@ impl Engine {
                 score: arena[*id].score,
                 phrases: self.phrases(&arena, *id, chars.len()),
                 words: self.paths.then(|| explain::steps(&arena, *id, &chars)),
+                typed: None,
             })
             .collect();
         if self.numeric_aliases {
@@ -1600,6 +1649,7 @@ impl Engine {
                         features: f,
                         score: self.score(&f),
                         words: None,
+                        typed: None,
                     });
                 }
             }
@@ -1943,6 +1993,76 @@ mod tests {
         )
         .unwrap();
         assert!(options::open(&args(&["--local-costs", table.to_str().unwrap()])).is_err());
+    }
+    #[test]
+    fn local_costs_by_length_leave_short_readings_as_without_them() {
+        let f = dictionary();
+        let table = f.path.join("local-costs.json");
+        fs::write(
+            &table,
+            "{\"format\":\"oreoreime-local-costs-1\",\"words\":[[\"あ\",\"亜\",0,2.0]]}",
+        )
+        .unwrap();
+        let open = |more: &[&str]| {
+            let mut v = vec![
+                "--dictionary".to_string(),
+                f.path.to_string_lossy().into(),
+                "--weights".into(),
+                "[1,1,0,0,0,0,0,0,0]".into(),
+            ];
+            v.extend(more.iter().map(|s| s.to_string()));
+            options::open(&v)
+        };
+        let path = table.to_str().unwrap();
+        let everything = |e: &mut Engine, input: &str| {
+            let (surfaces, alternatives) = e.candidates(input, 100).unwrap();
+            (surfaces, serde_json::to_string(&alternatives).unwrap())
+        };
+        let mut plain = open(&[]).unwrap();
+        let mut full = open(&["--local-costs", path]).unwrap();
+        // Settings that are 0 are the same as none.
+        let mut zero = open(&[
+            "--local-costs",
+            path,
+            "--local-costs-min-length",
+            "0",
+            "--local-costs-ramp",
+            "0",
+        ])
+        .unwrap();
+        let mut long = open(&["--local-costs", path, "--local-costs-min-length", "3"]).unwrap();
+        for input in ["あい", "あいあい", "あい", "あいあいあ", "あ"] {
+            let (expected, corrected) =
+                (everything(&mut plain, input), everything(&mut full, input));
+            assert_eq!(everything(&mut zero, input), corrected);
+            let size = input.chars().count();
+            // Below the length, exactly what the search finds without the table.
+            let want = if size < 3 { &expected } else { &corrected };
+            assert_eq!(&everything(&mut long, input), want, "{input}");
+        }
+        assert_eq!(everything(&mut full, "あい").0[0], "阿胃");
+        // Comparing readings leaves the corrections out, and the next search has them again.
+        let readings = ["あい".to_string(), "あいあい".into()];
+        assert_eq!(plain.compare(&readings), full.compare(&readings));
+        assert_eq!(everything(&mut full, "あい").0[0], "阿胃");
+        // A quarter of the correction is not enough to make 亜 dearer than 阿.
+        let mut ramp = open(&[
+            "--local-costs",
+            path,
+            "--local-costs-min-length",
+            "2",
+            "--local-costs-ramp",
+            "3",
+        ])
+        .unwrap();
+        assert_eq!(everything(&mut ramp, "あい").0[0], "亜胃");
+        for wrong in [
+            vec!["--local-costs-min-length", "3"],
+            vec!["--local-costs", path, "--local-costs-min-length", "-1"],
+            vec!["--local-costs", path, "--local-costs-ramp", "65"],
+        ] {
+            assert!(open(&wrong).is_err(), "{wrong:?}");
+        }
     }
     #[test]
     fn dictionary_ids_must_fit_selected_matrix() {

@@ -18,6 +18,7 @@ use super::{
     generators::{
         self, AsTyped, Entries, Entry, Lexical, Lexicon, Loanword, Numbers, UnknownRuns, Verbatim,
     },
+    ranking::{self, Made, PathWord, TYPED_FEATURES},
     request::{ConversionRequest, Fields},
     stages::{
         Analyzer, Best, Cancel, Decoded, Decoder, DecoderOrder, NoBackend, Pipeline, Unjudged,
@@ -85,6 +86,9 @@ pub fn lattice(
     cancel: &dyn Cancel,
 ) -> Result<(Analysis, Lattice), V2Error> {
     let analysis = Analysis::of(request);
+    // The words carry as much of the local costs as v1's search of this
+    // reading gives them, not what the last request left.
+    engine.weigh(&normalize(request.given()));
     let homophones = engine.homophones;
     let mut lexicon = EngineLexicon { engine };
     let grammar = lexicon.number();
@@ -220,9 +224,14 @@ impl Decoder for V1Decoder<'_> {
         } else {
             None
         };
+        // The words of each path tell the ranking how it is made; they are
+        // passed on only when the request asked for them.
+        let asked_paths = self.engine.paths;
+        self.engine.paths |= lattice.is_some();
         let searched = self.engine.candidates(request.given(), limit);
         self.engine.given_edges = None;
-        let (surfaces, alternatives) = match searched {
+        self.engine.paths = asked_paths;
+        let (surfaces, mut alternatives) = match searched {
             Ok(found) => found,
             Err(e) if e == CANCELLED => return Err(V2Error::Cancelled),
             Err(e) => {
@@ -230,6 +239,25 @@ impl Decoder for V1Decoder<'_> {
                 return Err(V2Error::Stage(e));
             }
         };
+        if let Some(lattice) = &lattice {
+            for alternative in alternatives.iter_mut() {
+                alternative.typed = alternative.words.as_ref().map(|words| {
+                    let words: Vec<PathWord> = words
+                        .iter()
+                        .map(|(reading, surface, left, made)| PathWord {
+                            length: reading.chars().count(),
+                            surface,
+                            left: *left,
+                            made: Made::from_structural(*made),
+                        })
+                        .collect();
+                    ranking::typed(lattice, &words).to_vec()
+                });
+                if !asked_paths {
+                    alternative.words = None;
+                }
+            }
+        }
         let mut paths = HashMap::new();
         for (i, alternative) in alternatives.iter().enumerate() {
             paths.entry(alternative.surface.as_str()).or_insert(i);
@@ -252,8 +280,12 @@ impl Decoder for V1Decoder<'_> {
             let mut candidate =
                 Candidate::new(id, input, input.whole(), surface, Source::V1Search)?;
             candidate.path = Some(PathId(path as u32));
-            candidate.features =
-                LocalFeatures(FEATURES.iter().copied().zip(alternative.features).collect());
+            let mut features: Vec<(&'static str, f64)> =
+                FEATURES.iter().copied().zip(alternative.features).collect();
+            if let Some(typed) = &alternative.typed {
+                features.extend(TYPED_FEATURES.iter().copied().zip(typed.iter().copied()));
+            }
+            candidate.features = LocalFeatures(features);
             candidate.scores.decoder = Some(alternative.score);
             // v1's phrases that do not add up are only left out, as by the app.
             if let Ok(phrased) = candidate.clone().with_phrases(input, &alternative.phrases) {
@@ -494,8 +526,25 @@ mod tests {
     /// v2's answer without what tells it from v1's, and without timings.
     fn plain(mut value: Value) -> Value {
         if let Some(map) = value.as_object_mut() {
-            for key in ["engine", "adapter", "fallback", "searchMilliseconds"] {
+            for key in [
+                "engine",
+                "adapter",
+                "fallback",
+                "searchMilliseconds",
+                "typedFeatures",
+            ] {
                 map.remove(key);
+            }
+            // What v2 adds for its ranking: how each path is made.
+            for alternative in map
+                .get_mut("alternatives")
+                .and_then(Value::as_array_mut)
+                .into_iter()
+                .flatten()
+            {
+                if let Some(alternative) = alternative.as_object_mut() {
+                    alternative.remove("typed");
+                }
             }
         }
         value
@@ -661,7 +710,10 @@ mod tests {
                 Source::V1Search => {
                     let alternative = &decoder.alternatives[c.path.unwrap().0 as usize];
                     assert_eq!(alternative.surface, c.surface);
-                    assert_eq!(c.features.0.len(), FEATURES.len());
+                    assert_eq!(c.features.0.len(), FEATURES.len() + TYPED_FEATURES.len());
+                    let typed = alternative.typed.as_ref().unwrap();
+                    assert_eq!(c.features.get("dictionaryWords"), Some(typed[0]));
+                    assert!(alternative.words.is_none());
                     assert!(c.scores.decoder.is_some());
                     if !c.phrases.is_empty() {
                         let spelled: String =
@@ -695,10 +747,20 @@ mod tests {
             .map(|c| c.surface.clone())
             .collect();
         assert_eq!(surfaces, v1.0);
-        assert_eq!(
-            serde_json::to_value(&decoder.alternatives).unwrap(),
-            serde_json::to_value(&v1.1).unwrap()
-        );
+        let mut found = serde_json::to_value(&decoder.alternatives).unwrap();
+        for alternative in found.as_array_mut().unwrap() {
+            assert!(alternative.get("words").is_none());
+            let typed = alternative
+                .as_object_mut()
+                .unwrap()
+                .remove("typed")
+                .unwrap();
+            assert_eq!(typed.as_array().unwrap().len(), TYPED_FEATURES.len());
+        }
+        assert_eq!(found, serde_json::to_value(&v1.1).unwrap());
+        // The first is spelled by dictionary words alone, and one digit as typed.
+        let first = decoder.alternatives[0].typed.as_ref().unwrap();
+        assert_eq!((first[0], first[2], first[10]), (3.0, 1.0, 0.0));
         assert!(engine.given_edges.is_none());
         let lattice = decoded.lattice.unwrap();
         let stats = lattice.stats();
@@ -735,6 +797,30 @@ mod tests {
         )
         .unwrap();
         assert_eq!(found.0, v1.0);
+    }
+    #[test]
+    fn the_lattice_carries_the_local_costs_of_its_own_reading() {
+        let f = fixture(WORDS);
+        let table = f.path.join("local-costs.json");
+        std::fs::write(
+            &table,
+            "{\"format\":\"oreoreime-local-costs-1\",\"words\":[[\"あめ\",\"雨\",1,2.0]]}",
+        )
+        .unwrap();
+        let mut local = crate::local_costs::LocalCosts::open(&table).unwrap();
+        local.set_length(3, 0).unwrap();
+        let mut engine = Engine::open(&f.path, weights(), 32, 100).unwrap();
+        engine.db.local = Some(local);
+        let rain = |engine: &mut Engine, reading: &str| {
+            let request = ConversionRequest::new(0, reading, 10, &Fields::default()).unwrap();
+            let (_, lattice) = lattice(engine, &request, Offer::Analysis, &|| false).unwrap();
+            let edge = lattice.edges().iter().find(|e| e.surface == "雨").cloned();
+            edge.unwrap().cost
+        };
+        // A long reading first, then a short one: the short one is not corrected.
+        assert_eq!(rain(&mut engine, "あめふるかんじ"), 3.0);
+        assert_eq!(rain(&mut engine, "あめ"), 1.0);
+        assert_eq!(rain(&mut engine, "あめふる"), 3.0);
     }
     #[test]
     fn borrowed_words_offered_to_the_search_change_what_it_finds() {

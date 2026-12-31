@@ -45,12 +45,12 @@ protocol, cli, ffi   要求を受けて、v1かv2へ渡す
 | InputAnalyzer | `ConversionRequest` | `AnalyzedInput`（読みと、区切ってよい位置）。生成器には`Analysis`（文字の種類の並びと、入力の種類の仮説） | `Analyzer`、`Analysis::of` |
 | Generators | 要求、`Analysis`、ラティス | ラティスに型付きの辺（`LatticeEdge`）を足す | `Lexical`・`UnknownRuns`・`AsTyped`・`Verbatim`・`Numbers`・`Loanword`（[7](#7-入力解析生成器型付きラティス78)） |
 | Lattice/Decoder | 要求と`AnalyzedInput` | `Decoded`（経路`CandidatePath`、候補`Candidate`（良い順）、探索したラティス） | `V1Decoder`（v2のラティスの上でv1の探索） |
-| Validator | 候補 | 各候補の`scores.validity` | `Unjudged`（判定しない） |
-| Ranker | 候補 | 各候補の`scores.rank` | `DecoderOrder`（並びを変えない） |
+| Validator | 候補 | 各候補の`scores.validity` | Rustの中は`Unjudged`。並べ替えのプロセス（`worker.py`）で`v2_ranking.py`の妥当性（[v2の並べ替え](v2-ranking.md)。プロファイルに`v2_ranking`があるときだけ。今は入れていない） |
+| Ranker | 候補 | 各候補の`scores.rank` | Rustの中は`DecoderOrder`。並べ替えのプロセスで`v2_ranking.py`の好み。どちらも経路の型の特徴（`v2/ranking.rs`）を使う |
 | Selector | 候補 | 表示する候補（予算の件数まで） | `Best` |
 | InferenceBackend | 文字列の列 | 文字列ごとのスコア | `NoBackend` |
 
-ValidatorとRankerはInferenceBackendを通してモデルを使います。モデルがどこで動くか（MLX、Rust、別プロセス）は、段階からは見えません。
+ValidatorとRankerはInferenceBackendを通してモデルを使います。モデルがどこで動くか（MLX、Rust、別プロセス）は、段階からは見えません。今の基準の実装（#82）は、文字のモデル（MLX）がある並べ替えのプロセスで動きます。Rustの推論（#84、[土台](rust-inference.md)）が採用されたら、同じモデルのファイルと特徴でRustの段階に移します。
 
 `Pipeline::run`は段階を順に呼び、各段階のあいだで取り消しと予算を確かめます。
 
@@ -107,7 +107,7 @@ ValidatorとRankerはInferenceBackendを通してモデルを使います。モ�
 
 - 探索: `V1Decoder`は、v2の生成器が作った型付きラティスの辺を、v1の`Engine::candidates`の探索に渡します（[7](#7-入力解析生成器型付きラティス78)）。探索のアルゴリズムは、#80で置き換えるまでv1のままです。
 - 妥当性の判定: `Python/validity.py`と`Data/candidate-validity.json`（[candidate-validity.md](candidate-validity.md)）。#81でValidatorに移すときの基準線にします。
-- 学習済みの重み: `Data/engine-profile.json`の重みと、並べ替えモデル（[ranking-weights.md](ranking-weights.md)）。#82のRankerの基準線にします。
+- 学習済みの重み: `Data/engine-profile.json`の重みと、並べ替えモデル（[ranking-weights.md](ranking-weights.md)）。#82のRankerの基準線です。v2の並べ替え（[v2-ranking.md](v2-ranking.md)）は、この費用に補正を足します。
 - 診断: `Tools/IMEQuality/ime_quality/diagnose.py`とRustの`src/explain.rs`。正解がどの段階で消えるかを、v2でも同じ分類で数えます。`stages.py`はプロファイルの`engine`に従います。
 - 正規化（NFC、カタカナをひらがな）と、文節の数え方。
 
