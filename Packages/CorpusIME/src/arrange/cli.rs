@@ -142,8 +142,8 @@ pub(super) fn open(profile: &Value, args: &[String]) -> Result<Arranger, String>
         None => None,
         Some(_) => Some(validity::cli::analyser(profile, "orthography_model", args)?),
     };
-    let judge = match profile.get("validity") {
-        None | Some(Value::Null) => None,
+    let (judge, next) = match profile.get("validity") {
+        None | Some(Value::Null) => (None, None),
         Some(part) => {
             // Usually it is the same dictionary, opened once.
             let same = part["morphology"] == profile["orthography_model"];
@@ -151,10 +151,17 @@ pub(super) fn open(profile: &Value, args: &[String]) -> Result<Arranger, String>
                 Some(open) => Arc::clone(open),
                 None => validity::cli::analyser(part, "morphology", args)?,
             };
-            Some(validity::cli::judge(part, analyser, args)?)
+            match validity::cli::next(part, &analyser, args)? {
+                None => (Some(validity::cli::judge(part, analyser, args)?), None),
+                next => (None, next),
+            }
         }
     };
-    Arranger::new(settings, spelling, judge).map_err(|e| e.to_string())
+    let arranger = Arranger::new(settings, spelling, judge).map_err(|e| e.to_string())?;
+    Ok(match next {
+        Some(judge) => arranger.with_next(judge),
+        None => arranger,
+    })
 }
 
 fn answer(

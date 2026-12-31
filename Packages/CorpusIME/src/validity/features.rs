@@ -40,10 +40,10 @@ const OWN: usize = 14;
 /// Where the numbers of `d_minlog` to `d_tokens` are among the first ones.
 const COMPARED: [usize; 8] = [4, 5, 6, 7, 9, 2, 1, 0];
 /// UniDic's `kana`: the word in katakana, as it is typed.
-const SAID: usize = 20;
+pub(super) const SAID: usize = 20;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Kind {
+pub(super) enum Kind {
     Hiragana,
     Katakana,
     Kanji,
@@ -51,7 +51,7 @@ enum Kind {
     Other,
 }
 
-fn kind(c: char) -> Kind {
+pub(super) fn kind(c: char) -> Kind {
     match c {
         '\u{3041}'..='\u{309f}' => Kind::Hiragana,
         '\u{30a0}'..='\u{30ff}' => Kind::Katakana,
