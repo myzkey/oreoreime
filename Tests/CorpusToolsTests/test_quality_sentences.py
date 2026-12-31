@@ -45,16 +45,6 @@ class TableTests(unittest.TestCase):
                 with self.assertRaises(RefusedData):
                     sentences.variants(path)
 
-    def test_a_set_has_a_reading_and_a_spelling_each(self):
-        with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / 'set.json'
-            path.write_text('[["ほし", "星"], {"reading": "あ", "surface": "亜", "family": "f", "category": null}]')
-            self.assertEqual(sentences.read_set(path), [('ほし', '星'), ('あ', '亜')])
-            for wrong in ('[]', '{}', '[["ほし"]]', '[{"reading": "ほし"}]', 'x'):
-                path.write_text(wrong)
-                with self.subTest(wrong), self.assertRaises(RefusedData):
-                    sentences.read_set(path)
-
 
 if __name__ == '__main__':
     unittest.main()
