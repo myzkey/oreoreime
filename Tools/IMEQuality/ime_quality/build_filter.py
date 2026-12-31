@@ -5,12 +5,13 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass, field
 import csv
-import importlib.util
 import io
 import json
 import os
 from pathlib import Path
+import subprocess
 import tempfile
+from types import SimpleNamespace
 
 from .classify import LISTS
 from .errors import RefusedData
@@ -28,11 +29,35 @@ WHERE = {('invalid', 'everywhere'): 'everywhere', ('invalid', 'suggestions'): 's
 _WHY = {'split-loanword': '外来語「{word}」を割った表記', 'split-loanword-into-words': '外来語「{word}」を別の語に割った表記', 'number-changed': '打った数が変わる表記', 'mixed-kana': '「{word}」のかなが混ざった表記'}
 
 
+_COLUMNS = ['id', 'reading', 'surface', 'match', 'reason', 'source', 'scope']
+
+
+def _generated(table: str) -> str:
+    """The Swift file for this table. The rules are in Tools/xtask, for the build too."""
+    done = subprocess.run(['cargo', 'run', '--quiet', '--locked', '--manifest-path', str(ROOT / 'Tools/xtask/Cargo.toml'), '--', 'generate-default-exclusions', '--render'],
+                          input=table.encode(), capture_output=True)
+    if done.returncode:
+        raise ValueError(done.stderr.decode(errors='replace').strip() or 'refused')
+    return done.stdout.decode()
+
+
+def _parse(table: str) -> list[dict[str, str]]:
+    _generated(table)
+    return list(csv.DictReader(io.StringIO(table, newline=''), delimiter='\t'))
+
+
+def _table(rows: list[dict[str, str]]) -> str:
+    stream = io.StringIO()
+    writer = csv.DictWriter(stream, _COLUMNS, delimiter='\t', lineterminator='\n')
+    writer.writeheader()
+    writer.writerows(rows)
+    return stream.getvalue()
+
+
 def generator():
-    spec = importlib.util.spec_from_file_location('generate_default_exclusions', ROOT / 'Scripts/generate-default-exclusions.py')
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return SimpleNamespace(COLUMNS=_COLUMNS, SOURCE=ROOT / 'Data/default-candidate-exclusions.tsv',
+                           OUTPUT=ROOT / 'Packages/IMECore/Sources/Domain/DefaultCandidateExclusions.generated.swift',
+                           parse=_parse, render=lambda rows: _generated(_table(rows)))
 
 
 @dataclass
@@ -116,11 +141,7 @@ def plan(labels: dict[str, list[dict[str, object]]], store: Store | None, table:
     if not added and not removed:
         text = before.decode()
     else:
-        stream = io.StringIO()
-        writer = csv.DictWriter(stream, tools.COLUMNS, delimiter='\t', lineterminator='\n')
-        writer.writeheader()
-        writer.writerows(final)
-        text = stream.getvalue()
+        text = _table(final)
     try:
         checked = tools.parse(text)
         swift = tools.render(checked)

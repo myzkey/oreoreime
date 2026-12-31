@@ -12,6 +12,7 @@ import zipfile
 
 root = Path(__file__).resolve().parents[1]
 results = []
+xtask = ['cargo', 'run', '--quiet', '--locked', '--manifest-path', root / 'Tools/xtask/Cargo.toml', '--']
 def run(args, **kwargs):
     return subprocess.run([str(x) for x in args], stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kwargs)
 def check(name, valid):
@@ -32,14 +33,14 @@ with tempfile.TemporaryDirectory(prefix='oreoreime-update-package-') as temporar
     info.write_bytes(plistlib.dumps({'CFBundleIdentifier': 'io.github.myzkey.inputmethod.oreoreime'}))
     env = os.environ.copy()
     env.update(UPDATE_FEED_URL='https://example.org/appcast.xml', UPDATE_PUBLIC_KEY_FILE=str(public))
-    configured = run(['python3', root / 'Scripts/configure-update-bundle.py', app], env=env)
+    configured = run([*xtask, 'configure-update-bundle', app], env=env)
     configured_info = plistlib.loads(info.read_bytes())
     check('UPKG03', configured.returncode == 0 and configured_info['SUPublicEDKey'] == public.read_text().strip() and
           all(configured_info[k] for k in ['SURequireSignedFeed', 'SURequireFeedBundleIdentifier', 'SUVerifyUpdateBeforeExtraction']))
     env['UPDATE_FEED_URL'] = 'http://example.org/appcast.xml'
-    check('UPKG04', run(['python3', root / 'Scripts/configure-update-bundle.py', app], env=env).returncode != 0)
+    check('UPKG04', run([*xtask, 'configure-update-bundle', app], env=env).returncode != 0)
     env.update(UPDATE_FEED_URL='https://example.org/appcast.xml', UPDATE_PUBLIC_KEY_FILE=str(secret))
-    check('UPKG05', run(['python3', root / 'Scripts/configure-update-bundle.py', app], env=env).returncode != 0)
+    check('UPKG05', run([*xtask, 'configure-update-bundle', app], env=env).returncode != 0)
     archive = work / 'fixture.zip'
     with zipfile.ZipFile(archive, 'w') as file:
         file.writestr('Fixture.app/Contents/Info.plist', info.read_bytes())

@@ -1,13 +1,15 @@
 #!/bin/zsh
 set -eu
 cd "${0:A:h:h}"
-python3 Scripts/generate-default-exclusions.py --check
+cargo build --quiet --locked --manifest-path Tools/xtask/Cargo.toml
+task_xtask=Tools/xtask/target/debug/xtask
+$task_xtask generate-default-exclusions --check
 cargo build --locked --release --manifest-path Packages/CorpusIME/Cargo.toml
-python3 Scripts/configure-engine.py "$@"
-python3 Scripts/supply-chain.py check
+$task_xtask configure-engine "$@"
+$task_xtask supply-chain check
 task_sbom_flags=()
 if (( ${@[(I)--lattice]} )); then task_sbom_flags+=(--lattice)
-elif ! python3 Scripts/supply-chain.py assets; then
+elif ! $task_xtask supply-chain assets; then
     if [[ "${RELEASE_BUILD:-0}" == "1" ]]; then print -u2 'Release builds use only the recorded dictionaries and models'; exit 1; fi
     print -u2 'Continuing with other dictionaries or models than recorded'
 fi
@@ -18,8 +20,8 @@ rm -rf "$task_app"
 mkdir -p "$task_app/Contents/MacOS" "$task_app/Contents/Resources/Licenses"
 cp "$task_bin_dir/OreoreIME" "$task_app/Contents/MacOS/OreoreIME"
 cp Apps/InputMethod/Info.plist "$task_app/Contents/Info.plist"
-python3 Scripts/configure-update-bundle.py "$task_app"
-python3 Scripts/embed-sparkle.py "$task_app"
+$task_xtask configure-update-bundle "$task_app"
+$task_xtask embed-sparkle "$task_app"
 for task_locale in Resources/*.lproj; do
     ditto "$task_locale" "$task_app/Contents/Resources/${task_locale:t}"
 done
@@ -30,25 +32,11 @@ cp Packages/CorpusIME/target/release/oreoreime-corpus "$task_app/Contents/Resour
 for task_module in worker.py model.py scorer.py orthography.py contracts.py reranking.py validity.py v2_ranking.py; do
     cp "Packages/CorpusIME/Python/$task_module" "$task_app/Contents/Resources/Engine/"
 done
-python3 - "$task_app" <<'PYCONFIG'
-import json, pathlib, sys
-app = pathlib.Path(sys.argv[1])
-config = json.loads(pathlib.Path('build/engine/EngineRuntime.json').read_text())
-if config['arguments'][0] == '--dictionary':
-    config['executable'] = '@RESOURCES@/Engine/oreoreime-corpus'
-else:
-    config['arguments'][0] = '@RESOURCES@/Engine/worker.py'
-    config['arguments'][2] = '@RESOURCES@/Engine/oreoreime-corpus'
-    # A copy: what is tried in build/engine later must not change the app.
-    profile = config['arguments'].index('--configuration') + 1
-    (app / 'Contents/Resources/Engine/profile.json').write_bytes(pathlib.Path(config['arguments'][profile]).read_bytes())
-    config['arguments'][profile] = '@RESOURCES@/Engine/profile.json'
-(app / 'Contents/Resources/EngineRuntime.json').write_text(json.dumps(config) + '\n')
-PYCONFIG
+$task_xtask embed-engine "$task_app"
 codesign --force --sign "${SIGNING_IDENTITY:--}" "$task_app/Contents/Resources/Engine/oreoreime-corpus"
-python3 Scripts/collect-licenses.py
+$task_xtask collect-licenses
 ditto Licenses "$task_app/Contents/Resources/Licenses"
-python3 Scripts/supply-chain.py sbom "$task_app/Contents/Resources/SBOM.cdx.json" "${task_sbom_flags[@]}"
+$task_xtask supply-chain sbom "$task_app/Contents/Resources/SBOM.cdx.json" "${task_sbom_flags[@]}"
 swift Scripts/make-icon.swift "$task_app/Contents/Resources/InputSource.png"
 plutil -lint "$task_app/Contents/Info.plist"
 task_sign_flags=()

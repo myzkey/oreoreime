@@ -13,7 +13,7 @@
 | 共通のSwift | `Packages/IMECore/Package.swift` | `Domain`・`Application`・`Infrastructure`・`Session`・`SettingsFeature`・`EmbeddedEngine` |
 | macOSだけのSwift | 一番上の`Package.swift` | `ProcessEngine`（別プロセスとの通信）、設定画面、更新、`Apps/InputMethod` |
 
-二つの`Package.swift`は同じソースを使います。`Scripts/check-architecture.py`が、共通の部品へAppKitなどが入り込むのを防ぎます。
+二つの`Package.swift`は同じソースを使います。`cargo xtask check-architecture`が、共通の部品へAppKitなどが入り込むのを防ぎます。
 
 ### 変換エンジンの呼び方
 
