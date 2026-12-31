@@ -115,6 +115,9 @@ public extension CandidatePresenting {
     private func automaticSuggestionsEnabled() -> Bool { profile?.suggestions ?? suggestsEverywhere() }
     private func liveConversion() -> LiveConversionMode { profile?.liveConversion ?? convertsEverywhere() }
     private func correctsMistakes() -> Bool { profile?.corrections ?? correctsEverywhere() }
+    /// The dictionary, order and extras of the application. Read for each request,
+    /// so that an answer is always made for the application it is shown in.
+    private var conversionOptions: ConversionOptions { profile?.conversion ?? .all }
     private var suggestionsSuppressed = false
     private let convertsEverywhere: @MainActor () -> LiveConversionMode
     private let liveDelay: Duration
@@ -288,12 +291,12 @@ public extension CandidatePresenting {
         // Activation is an explicit session boundary. Remote proxy replacement
         // during handle() is not: IMK may create a fresh proxy for each event.
         if active, let previous = currentClient, !composer.text.isEmpty { settle(previous) }
-        reset(); confirmed = nil; previous = nil; restoring = nil; currentClient = client; activity = .editing
+        reset(); forgetApplication(); restoring = nil; currentClient = client; activity = .editing
     }
     public func deactivate() {
         defer { onActivityChanged?() }
         if let client = currentClient, !composer.text.isEmpty { settle(client) }
-        reset(); confirmed = nil; previous = nil; restoring = nil; activity = .inactive; currentClient = nil
+        reset(); forgetApplication(); restoring = nil; activity = .inactive; currentClient = nil
     }
     public func commitComposition() {
         defer { onActivityChanged?() }
@@ -319,12 +322,16 @@ public extension CandidatePresenting {
         if let last = currentClient, last !== client,
            let old = last.applicationIdentifier, let new = client.applicationIdentifier, old != new {
             if !composer.text.isEmpty { settle(last); restoring = nil }
-            confirmed = nil; previous = nil
+            // Nothing that was asked for or found there is shown here.
+            leaveSelection(); forgetApplication()
         }
         currentClient = client; if !active { activity = .editing }
         if composer.text.isEmpty { typedPrivate = privateNow }
         noticeProtection()
     }
+    /// What was found for one application, with its settings, and what tells
+    /// what was written there.
+    private func forgetApplication() { confirmed = nil; previous = nil; corrections = nil; asked = nil }
     /// The same as the key that stands for it, whatever keys the user has chosen.
     @discardableResult public func perform(_ command: SessionCommand, client: any SessionClient) -> Bool {
         defer { rememberProtection(client); onActivityChanged?() }
@@ -877,7 +884,7 @@ public extension CandidatePresenting {
         let id = UUID(), application = client.applicationIdentifier
         restoring = (id, []); previous = nil
         perform { session in
-            let service = ConversionService(engine: session.engine, store: store, personal: session.personal)
+            let service = ConversionService(engine: session.engine, store: store, personal: session.personal, options: session.conversionOptions)
             let readings = (try? await service.readings(of: text)) ?? []
             guard session.restoring?.id == id else { return }
             guard let first = readings.first, let original = Self.original(text, reading: first),
@@ -1074,8 +1081,8 @@ public extension CandidatePresenting {
             do {
                 // Without suggestions there is nothing to show for other readings.
                 if request.live, !canSuggest, liveConversion() == .learned,
-                   try await store.snapshot().limited(to: personal).settledChoice(for: request.reading) == nil { return }
-                let service = ConversionService(engine: engine, store: store, clock: clock, addresses: addresses, loanwords: loanwords, personal: personal)
+                   try await store.snapshot().limited(to: personal).limited(by: conversionOptions).settledChoice(for: request.reading) == nil { return }
+                let service = ConversionService(engine: engine, store: store, clock: clock, addresses: addresses, loanwords: loanwords, personal: personal, options: conversionOptions)
                 if !request.live, let rest = phrases?.undivided, phrases?.isLast == true {
                     // The focus moved on before the rest had been divided.
                     let following = try? await service.convert(rest.reading).candidates.first
@@ -1153,7 +1160,7 @@ public extension CandidatePresenting {
                 correctionWaits = false
             }
             guard !Task.isCancelled, shown() else { return }
-            let service = ConversionService(engine: engine, store: store, personal: personal)
+            let service = ConversionService(engine: engine, store: store, personal: personal, options: conversionOptions)
             // Without corrections the ordinary candidates still stand.
             guard let found = try? await service.corrections(of: reading, among: Misreading.corrections(of: reading, typed: typed) { editor.spelled($0) }),
                   let policy = try? await store.snapshot(), !Task.isCancelled, shown() else { return }

@@ -29,12 +29,14 @@ public struct ConversionService: Sendable {
     private let addresses: (any AddressLookup)?
     private let loanwords: (any LoanwordLookup)?
     private let personal: PersonalData
-    public init(engine: any ConversionEngine, store: any PolicySnapshotReading, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil, personal: PersonalData = .all) {
-        self.personal = personal
+    private let options: ConversionOptions
+    /// `options` are those of the application; they narrow `personal` further.
+    public init(engine: any ConversionEngine, store: any PolicySnapshotReading, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil, personal: PersonalData = .all, options: ConversionOptions = .all) {
+        self.personal = personal; self.options = options
         self.engine = engine; self.store = store; self.clock = clock; self.addresses = addresses; self.loanwords = loanwords
     }
     public func policy() async throws -> PolicySnapshot {
-        try await store.snapshot().limited(to: personal)
+        try await store.snapshot().limited(to: personal).limited(by: options)
     }
     /// Readings of written text, for converting it again. How the user has written
     /// or registered it before says more than the dictionary.
@@ -71,9 +73,9 @@ public struct ConversionService: Sendable {
                 Candidate(key: try CandidateKey(reading: normalized, surface: $1), span: TextSpan(count: normalized.count), engineRank: 100 + $0)
             }
         }
-        let english = try offered(loanwords?.spellings(reading: normalized) ?? [])
+        let english = try offered(options.offersEnglish ? loanwords?.spellings(reading: normalized) ?? [] : [])
         let latin = try offered(typed.map { [$0] } ?? [])
-        let momentary = try offered(made), faces = try offered(Kaomoji.candidates(for: normalized))
+        let momentary = try offered(made), faces = try offered(options.offersKaomoji ? Kaomoji.candidates(for: normalized) : [])
         var pool: [Candidate] = []
         for limit in [30, 60, 100] {
             pool = try await engine.candidates(reading: normalized, limit: limit)
