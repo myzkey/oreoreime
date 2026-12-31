@@ -17,7 +17,7 @@ let package = Package(
         .target(name: "Session", dependencies: ["Domain", "Application"]),
         .target(name: "SettingsFeature", dependencies: ["Domain", "Application"]),
         .systemLibrary(name: "COreoreIMECore"),
-        // Scripts/build-core-library.py builds the library and says where it is.
+        // `cargo xtask build-core-library` builds the library and says where it is.
         .target(name: "EmbeddedEngine", dependencies: ["Domain", "Application", "Infrastructure", "COreoreIMECore"],
                 linkerSettings: [.linkedLibrary("oreoreime_core")]
                     + ["advapi32", "bcrypt", "kernel32", "ntdll", "userenv", "ws2_32"].map { .linkedLibrary($0, .when(platforms: [.windows])) }),

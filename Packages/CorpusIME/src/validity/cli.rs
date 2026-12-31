@@ -42,27 +42,48 @@ pub fn make(args: &[String]) -> Result<(), String> {
     )
 }
 
-fn open(args: &[String]) -> Result<Validity, String> {
+pub(crate) fn profile(args: &[String]) -> Result<Value, String> {
     let path = argument(args, "--profile").ok_or("--profile required")?;
     let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
-    let profile: Value = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
-    let profile = &profile["validity"];
-    let file = |field: &str| {
-        profile[field]
-            .as_str()
-            .ok_or(format!("The profile has no {field}"))
-    };
-    let lexicon = argument(args, "--lexicon").ok_or("--lexicon required")?;
-    let directory = Path::new(file("morphology")?);
-    let analyser = match argument(args, "--matrix-from") {
+    serde_json::from_slice(&bytes).map_err(|e| e.to_string())
+}
+
+fn file<'a>(profile: &'a Value, field: &str) -> Result<&'a Path, String> {
+    let found = profile[field].as_str().map(Path::new);
+    found.ok_or(format!("The profile has no {field}"))
+}
+
+/// The dictionary that a field of the profile names.
+pub(crate) fn analyser(
+    profile: &Value,
+    field: &str,
+    args: &[String],
+) -> Result<Arc<Analyser>, String> {
+    let directory = file(profile, field)?;
+    match argument(args, "--matrix-from") {
         None => Analyser::open(directory),
         Some(other) => Matrix::open_same(directory, Path::new(&other))
             .and_then(|matrix| Analyser::with_matrix(directory, Arc::new(matrix))),
     }
-    .map_err(|e| e.to_string())?;
+    .map(Arc::new)
+    .map_err(|e| e.to_string())
+}
+
+/// PROFILE is the `validity` part.
+pub(crate) fn judge(
+    profile: &Value,
+    analyser: Arc<Analyser>,
+    args: &[String],
+) -> Result<Validity, String> {
+    let lexicon = argument(args, "--lexicon").ok_or("--lexicon required")?;
     let settings = Settings::parse(profile).map_err(|e| e.to_string())?;
-    let weights = Path::new(file("weights")?);
+    let weights = file(profile, "weights")?;
     Validity::open(weights, Path::new(&lexicon), analyser, settings).map_err(|e| e.to_string())
+}
+
+fn open(args: &[String]) -> Result<Validity, String> {
+    let profile = &profile(args)?["validity"];
+    judge(profile, analyser(profile, "morphology", args)?, args)
 }
 
 pub fn run(args: &[String]) -> Result<(), String> {

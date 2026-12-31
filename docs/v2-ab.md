@@ -23,7 +23,7 @@ v1とv2の違いは、エンジンのプロファイルの`"engine"`だけです
 
 ### 固定の小さな比較（CI）
 
-`Scripts/make-test-dictionary.py`の作り物の辞書と、`Tests/Fixtures/v2-ab-fixed.json`の作った読み23件を、探索プログラムにv1とv2として渡します。モデルも本物の辞書もいらず、毎回同じ結果になります。次のどれかで不合格です。
+`cargo xtask make-test-dictionary`の作り物の辞書と、`Tests/Fixtures/v2-ab-fixed.json`の作った読み23件を、探索プログラムにv1とv2として渡します。モデルも本物の辞書もいらず、毎回同じ結果になります。次のどれかで不合格です。
 
 - v2のTop1・Recall@8・Recall@100がv1より少ない。候補なし・8件未満・答えられなかった入力が多い
 - v2の答えに、v1が代わりに答えた印（`fallback`）がある。v2が自分で答えていなければ、比較になりません
@@ -38,6 +38,8 @@ v1とv2の違いは、エンジンのプロファイルの`"engine"`だけです
 cargo xtask configure-engine                  # v1の構成。"engine"を書かない
 swift build -c release --product QualityProbe
 Tools/IMEQuality/ime-quality ab --change ranking      # 並べ替えだけを変えたとき。探索も変えたらsearch
+# 採用を決めるとき。確認用の文（release-holdout.json）を開く。一度しかできない
+Tools/IMEQuality/ime-quality ab --change ranking --sentences build/quality/datasets --release
 # 1. モデルが invalid-sample.tsv にラベルを付ける。2. そのラベルから、人が確かめる標本を選ぶ
 Tools/IMEQuality/ime-quality ab --judged build/quality/ab/日時 --labels ラベル.tsv --labelled-by モデル名と版
 # 3. 人が audit-….tsv を判定したあと、合否を出す
@@ -55,7 +57,7 @@ Tools/IMEQuality/ime-quality ab --judged build/quality/ab/日時 --labels ラベ
 
 **開発用以外の文とbenchmark-v1のholdoutは、件数を数えるだけです。** 変わった読みも、外れた読みも報告に書き出しません。例外は、候補を判定するための`invalid-sample.tsv`、`audit-….tsv`、`release-pages.json`で、`build/`の中にだけ残ります。候補を見ないと判定できないからです。使った組は、次からは開発用にします。
 
-Release Holdoutと回帰例は、採用条件のファイルにSHA-256が書かれた組だけを開きます。今はどちらも空（`null`）です。前に使った確認用の文は、フォルダに残っていても読みません。
+Release Holdoutと回帰例は、採用条件のファイルにSHA-256が書かれた組だけを開きます。どちらも2026-12-31に登録しました（[評価用の文の組](quality-datasets.md)）。Release Holdoutは一度しか使えないので、`--release`を付けたときだけ開きます。前に使った確認用の文は、フォルダに残っていても読みません。
 
 ## 採用条件
 

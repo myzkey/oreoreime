@@ -8,6 +8,7 @@ OreoreIMEが外から取り入れているものと、その確かめ方です�
 | --- | --- | --- |
 | Rustのライブラリ | `Packages/CorpusIME/Cargo.lock` | バージョンとSHA-256 |
 | 開発用のコマンドのRustのライブラリ | `Tools/xtask/Cargo.lock` | 同じ。アプリに入らないので、SBOMには載せません |
+| 評価用の文の組を作る道具のRustのライブラリ | `Packages/IMEQuality/Cargo.lock` | 同じ。アプリに入らないので、SBOMには載せません |
 | Sparkle | `Package.resolved` | コミット。配布ファイルのハッシュは、そのコミットの`Package.swift`にあります |
 | Pythonのライブラリ | `Packages/CorpusIME/Python/requirements.txt` | バージョンとSHA-256（Apple silicon・Python 3.14） |
 | 元データ | `Data/sources.lock.json` | URL、版、SHA-256、ライセンス、用途 |
@@ -28,7 +29,7 @@ build/data/wiki-tools/bin/pip install --require-hashes --only-binary :all: -r Pa
 | `cargo xtask supply-chain check` | 上の表の固定に漏れがないこと、Rustのライブラリのライセンスが揃っていること、CIの権限 | `Scripts/test.sh`、アプリのビルド、CI |
 | `cargo xtask supply-chain audit` | 固定した版に既知の脆弱性がないこと | 毎週月曜と、依存するものを変えるPull Request |
 | `cargo xtask supply-chain assets` | 手元の辞書とモデルが、記録と同じこと | アプリのビルド |
-| `test-update-packaging.py` | 使い捨ての鍵で、更新の署名と改ざんの検出が働くこと | CI |
+| `cargo xtask test-update-packaging` | 使い捨ての鍵で、更新の署名と改ざんの検出が働くこと | CI |
 | `cargo xtask check-python-files` | Pythonのファイルが増えていないこと | `Scripts/test.sh`、CI |
 
 `audit`は[OSV](https://osv.dev)に、公開されているパッケージの名前とバージョンだけを送ります。辞書とモデルが記録と違うとき、手元用のビルドは知らせて続け、`RELEASE_BUILD=1`のビルドは止まります。辞書やモデルを作り直したときは、変換の品質を確かめてから`cargo xtask supply-chain assets --record`で記録します。

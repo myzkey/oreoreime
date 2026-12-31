@@ -1,0 +1,357 @@
+{
+ "version": 1,
+ "about": "Where the text of the evaluation sets comes from (#136). For evaluation only, never for training. The text is not in the repository; `ime-quality-rs dataset steps` prints how to get it. docs/quality-datasets.md explains it in Japanese.",
+ "sources": [
+  {
+   "id": "mail",
+   "name": "Business mail written for this project by a model",
+   "license": "MIT",
+   "license_url": "LICENSE",
+   "attribution": "OreoreIME",
+   "home": "Packages/IMEQuality/data/business-mail.tsv",
+   "checked": "2026-12-31",
+   "kind": "business",
+   "format": "mail",
+   "zone": "internal",
+   "own": true,
+   "shares": [
+    15,
+    85
+   ],
+   "files": [
+    {
+     "file": "Packages/IMEQuality/data/business-mail.tsv",
+     "sha256": "974d8b2e4158b3f8d99677ef8b6f48cdff26969de45e8db7276bc34c7d8023f8"
+    }
+   ]
+  },
+  {
+   "id": "rohan",
+   "name": "ROHAN (ROHAN4600)",
+   "license": "CC0 1.0",
+   "license_url": "https://github.com/mmorise/rohan4600/blob/98082649e1e0d36e950fda1dbc862705acdee6f2/LICENSE",
+   "attribution": "M. Morise: ROHAN: A mora-balanced Japanese text corpus for text-to-speech synthesis (2023)",
+   "home": "https://github.com/mmorise/rohan4600",
+   "checked": "2026-12-31",
+   "kind": "general",
+   "format": "ruby",
+   "zone": "internal",
+   "files": [
+    {
+     "file": "rohan/rohan.txt",
+     "sha256": "5fec8036f05532f87a599e9f247885307f9501c7963c3be9091d0ab6ce5ffc50",
+     "url": "https://raw.githubusercontent.com/mmorise/rohan4600/98082649e1e0d36e950fda1dbc862705acdee6f2/Rohan4600_transcript_utf8.txt"
+    }
+   ]
+  },
+  {
+   "id": "ita",
+   "name": "ITA corpus",
+   "license": "Unlicense (public domain)",
+   "license_url": "https://github.com/mmorise/ita-corpus/blob/994844bcac6925c900fd4ab45beab11b0b9ea7bd/LICENCE.txt",
+   "attribution": "J. Koguchi et al.: ITA corpus (2021)",
+   "home": "https://github.com/mmorise/ita-corpus",
+   "checked": "2026-12-31",
+   "kind": "general",
+   "format": "ruby",
+   "zone": "internal",
+   "files": [
+    {
+     "file": "ita/recitation_ruby.txt",
+     "sha256": "87d63cc57e071c5a438378f59109a75b13466298d9fd504650e89ea6145d553c",
+     "url": "https://raw.githubusercontent.com/mmorise/ita-corpus/994844bcac6925c900fd4ab45beab11b0b9ea7bd/recitation_transcript_ruby_utf8.txt"
+    },
+    {
+     "file": "ita/emotion_ruby.txt",
+     "sha256": "8df6127ebde55e7c96d0540c51d1ce83cfb13b9c85138fe64f3508a46e30a5d2",
+     "url": "https://raw.githubusercontent.com/mmorise/ita-corpus/994844bcac6925c900fd4ab45beab11b0b9ea7bd/emotion_transcript_ruby_utf8.txt"
+    }
+   ]
+  },
+  {
+   "id": "jmdict",
+   "name": "JMdict, as JSON by jmdict-simplified 3.6.2",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0/legalcode",
+   "attribution": "Electronic Dictionary Research and Development Group (EDRDG), https://www.edrdg.org/; converted by jmdict-simplified",
+   "home": "https://www.edrdg.org/edrdg/licence.html",
+   "checked": "2026-12-31",
+   "kind": "word",
+   "format": "jmdict",
+   "zone": "internal",
+   "files": [
+    {
+     "file": "jmdict/jmdict.json",
+     "sha256": "2aec5579a2d5822a6838a07c32e74a1b84d61b48790e11a4fd30d69e425e17d9",
+     "url": "https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20261228215504/jmdict-eng-3.6.2%2B20261228215504.json.tgz",
+     "download_sha256": "d2f07cd5df3115ebdf93475378f1495e55eb514bee869c2ffabb14315eb2301b",
+     "unpack": "tar -xzOf download > jmdict.json"
+    }
+   ]
+  },
+  {
+   "id": "jmnedict",
+   "name": "JMnedict, as JSON by jmdict-simplified 3.6.2",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0/legalcode",
+   "attribution": "Electronic Dictionary Research and Development Group (EDRDG), https://www.edrdg.org/; converted by jmdict-simplified",
+   "home": "https://www.edrdg.org/edrdg/licence.html",
+   "checked": "2026-12-31",
+   "kind": "name",
+   "format": "jmnedict",
+   "zone": "internal",
+   "files": [
+    {
+     "file": "jmnedict/jmnedict.json",
+     "sha256": "aa1c62c4dc53da7215461acc129bf43b3adf2b968c43441a4f49111f670c0319",
+     "url": "https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20261228215504/jmnedict-all-3.6.2%2B20261228215504.json.tgz",
+     "download_sha256": "31842b7a1f076ad3d824ecbeae548bdc655044b633915e7bd2d2ad2a56786497",
+     "unpack": "tar -xzOf download > jmnedict.json"
+    }
+   ]
+  },
+  {
+   "id": "ami",
+   "name": "AMI Meeting Parallel Corpus",
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/legalcode",
+   "attribution": "M. Rikters, R. Ri, T. Li, T. Nakazawa, The University of Tokyo (2020), from the AMI Meeting Corpus",
+   "home": "https://github.com/tsuruoka-lab/AMI-Meeting-Parallel-Corpus",
+   "checked": "2026-12-31",
+   "kind": "business",
+   "format": "ami",
+   "zone": "internal",
+   "shares": [
+    15,
+    85
+   ],
+   "per_family": 200,
+   "files": [
+    {
+     "file": "ami/train.json",
+     "sha256": "425625c2e432089902abd80b4768a734e7bcdd545167caa65572f908d5803a3d",
+     "url": "https://raw.githubusercontent.com/tsuruoka-lab/AMI-Meeting-Parallel-Corpus/3f72877bf50b8ca83df79eb8d729e2dd5d79bea5/train.json"
+    },
+    {
+     "file": "ami/dev.json",
+     "sha256": "db46bbbc0847fab65d3b452050d51139ee2ea274587b044be64ba94940942b9d",
+     "url": "https://raw.githubusercontent.com/tsuruoka-lab/AMI-Meeting-Parallel-Corpus/3f72877bf50b8ca83df79eb8d729e2dd5d79bea5/dev.json"
+    },
+    {
+     "file": "ami/test.json",
+     "sha256": "bfd73fb7fee5b8ee12aa368a3e4149372ff0573975aee4d0a42cd81055d691af",
+     "url": "https://raw.githubusercontent.com/tsuruoka-lab/AMI-Meeting-Parallel-Corpus/3f72877bf50b8ca83df79eb8d729e2dd5d79bea5/test.json"
+    }
+   ]
+  },
+  {
+   "id": "jmultiwoz",
+   "name": "JMultiWOZ 1.0",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0/legalcode",
+   "attribution": "A. Ohashi, R. Hirai, S. Iizuka, R. Higashinaka: JMultiWOZ (LREC-COLING 2024)",
+   "home": "https://github.com/nu-dialogue/jmultiwoz",
+   "checked": "2026-12-31",
+   "kind": "conversation",
+   "format": "jmultiwoz",
+   "zone": "internal",
+   "per_family": 6,
+   "files": [
+    {
+     "file": "jmultiwoz/dialogues.json",
+     "sha256": "0f716c603b954f716e26865b7bf096546cb3a719202da55b09e31265a97c392c",
+     "url": "https://raw.githubusercontent.com/nu-dialogue/jmultiwoz/a78dd334b907e12318b76bb23d0a9ed1498b8d15/dataset/JMultiWOZ_1.0.zip",
+     "download_sha256": "283dea36f5abeea8f016fea2bd4df4dfba67a40f89c4600e47ed701c57ea2bc2",
+     "unpack": "unzip -p download JMultiWOZ_1.0/dialogues.json > dialogues.json"
+    }
+   ]
+  },
+  {
+   "id": "cv",
+   "name": "Common Voice, sentences of the Sentence Collector (ja)",
+   "license": "CC0 1.0",
+   "license_url": "https://github.com/common-voice/common-voice/blob/644173d017d2d987e666a38704719b789e18222a/README.md#licensing-and-content-source",
+   "attribution": "Contributors of Mozilla Common Voice",
+   "home": "https://github.com/common-voice/common-voice",
+   "checked": "2026-12-31",
+   "kind": "conversation",
+   "format": "lines",
+   "zone": "internal",
+   "files": [
+    {
+     "file": "cv/sentence-collector.txt",
+     "sha256": "964acfaa4c6ed0f968fbeb152300ab800bb30fce5b2e4c234201ffb3a971598b",
+     "url": "https://raw.githubusercontent.com/common-voice/common-voice/644173d017d2d987e666a38704719b789e18222a/server/data/ja/sentence-collector.txt"
+    }
+   ]
+  },
+  {
+   "id": "massive",
+   "name": "MASSIVE 1.1 (ja-JP)",
+   "license": "CC BY 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/legalcode",
+   "attribution": "Copyright Amazon.com Inc. or its affiliates; SLURP, E. Bastianelli et al.",
+   "home": "https://github.com/alexa/massive",
+   "checked": "2026-12-31",
+   "kind": "general",
+   "format": "massive",
+   "zone": "internal",
+   "files": [
+    {
+     "file": "massive/ja-JP.jsonl",
+     "sha256": "c22df382db6aa4a23dd1e7f62a2ac8f01c6158865771ad25201696be7201ab79",
+     "url": "https://amazon-massive-nlu-dataset.s3.amazonaws.com/amazon-massive-dataset-1.1.tar.gz",
+     "download_sha256": "4cba5faa11c71437928e17cb1b9b3d8b8e727e7ea363a3a9a8045e19c0491577",
+     "unpack": "tar -xzOf download 1.1/data/ja-JP.jsonl > ja-JP.jsonl"
+    }
+   ]
+  },
+  {
+   "id": "wikinews",
+   "name": "Japanese Wikinews",
+   "license": "CC BY 2.5",
+   "license_url": "https://dumps.wikimedia.org/legal.html",
+   "attribution": "Contributors of Japanese Wikinews; the article is named by the number in each id (https://ja.wikinews.org/?curid=NUMBER)",
+   "home": "https://ja.wikinews.org/",
+   "checked": "2026-12-31",
+   "kind": "general",
+   "format": "wiki",
+   "zone": "internal",
+   "per_family": 4,
+   "files": [
+    {
+     "file": "wikinews/articles.xml",
+     "sha256": "58ae6c30a56a83b66c99c97514ce0e499da4c0a1df40fbfc7fd5023ad6725a41",
+     "url": "https://dumps.wikimedia.org/jawikinews/20261201/jawikinews-20261201-pages-articles.xml.bz2",
+     "download_sha256": "5840b06a51fc672a70e081e9acbc3117a4c71b04d64d36307aef4eef81c05e04",
+     "unpack": "bunzip2 -c download > articles.xml"
+    }
+   ]
+  },
+  {
+   "id": "wikivoyage",
+   "name": "Japanese Wikivoyage",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0/legalcode",
+   "attribution": "Contributors of Japanese Wikivoyage; the article is named by the number in each id (https://ja.wikivoyage.org/?curid=NUMBER)",
+   "home": "https://ja.wikivoyage.org/",
+   "checked": "2026-12-31",
+   "kind": "general",
+   "format": "wiki",
+   "zone": "internal",
+   "per_family": 4,
+   "files": [
+    {
+     "file": "wikivoyage/articles.xml",
+     "sha256": "f765dec53c18a40552223bf696c6fe658358828a0f6922515cbd9ab5fd1579ba",
+     "url": "https://dumps.wikimedia.org/jawikivoyage/20261201/jawikivoyage-20261201-pages-articles.xml.bz2",
+     "download_sha256": "3e11ee879cf2c8836198f6f9a48daac4f0ec6751ed633b2467654c25d27c476d",
+     "unpack": "bunzip2 -c download > articles.xml"
+    }
+   ]
+  },
+  {
+   "id": "wikibooks",
+   "name": "Japanese Wikibooks",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0/legalcode",
+   "attribution": "Contributors of Japanese Wikibooks; the article is named by the number in each id (https://ja.wikibooks.org/?curid=NUMBER)",
+   "home": "https://ja.wikibooks.org/",
+   "checked": "2026-12-31",
+   "kind": "general",
+   "format": "wiki",
+   "zone": "internal",
+   "per_family": 4,
+   "files": [
+    {
+     "file": "wikibooks/articles.xml",
+     "sha256": "99a974b0043483951efa0d2fd64ed49714ccc52ea736dace48309c48cbf06f55",
+     "url": "https://dumps.wikimedia.org/jawikibooks/20261201/jawikibooks-20261201-pages-articles.xml.bz2",
+     "download_sha256": "1e4601080cc74fcb8be3ec94e61fcc4f2db1c5958d089dceaf1ea6c6aa440346",
+     "unpack": "bunzip2 -c download > articles.xml"
+    }
+   ]
+  },
+  {
+   "id": "rpc",
+   "name": "RealPersonaChat",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0/legalcode",
+   "attribution": "S. Yamashita, K. Inoue, A. Guo, S. Mochizuki, T. Kawahara, R. Higashinaka: RealPersonaChat (PACLIC 37, 2023)",
+   "home": "https://github.com/nu-dialogue/real-persona-chat",
+   "checked": "2026-12-31",
+   "kind": "conversation",
+   "format": "real-persona-chat",
+   "zone": "external",
+   "private": true,
+   "most_groups": 6000,
+   "terms": [
+    "Do not try to identify anyone from the data.",
+    "Do not use it to pass yourself off as one of the speakers.",
+    "When estimating attributes of speakers, heed their right not to have them estimated. (Not done here: only the text is read.)"
+   ],
+   "files": [
+    {
+     "file": "rpc/dialogues",
+     "sha256": "e22335db71c9435e72ba26581f0dffe036477db3c0e5b123ee33c4383e40d0cf",
+     "url": "https://codeload.github.com/nu-dialogue/real-persona-chat/tar.gz/28d0b6b3865b29cabc26c230a2db37cdf315e937",
+     "download_sha256": "baf3adb081ce3ec804757eafb58b59900942ba4dcf24b3176ca0f3ad6bbc09b5",
+     "unpack": "mkdir -p dialogues && tar -xzf download --strip-components 3 -C dialogues '*/real_persona_chat/dialogues/*.json'"
+    }
+   ]
+  },
+  {
+   "id": "gsd",
+   "name": "UD Japanese-GSD",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0/legalcode",
+   "attribution": "Google Universal Dependency Treebanks v2.0; M. Omura, Y. Miyao, H. Kanayama, H. Matsuda and others",
+   "home": "https://github.com/UniversalDependencies/UD_Japanese-GSD",
+   "checked": "2026-12-31",
+   "kind": "general",
+   "format": "conllu",
+   "zone": "external",
+   "files": [
+    {
+     "file": "gsd/train.conllu",
+     "sha256": "99f67fd88257e7cfe81d81c4b8ee98aff85fc22bb525d907475a2856c8cfa9f3",
+     "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Japanese-GSD/c662dc96ed5ee5ac0fc8b5e44261557e431f50e6/ja_gsd-ud-train.conllu"
+    },
+    {
+     "file": "gsd/dev.conllu",
+     "sha256": "18d266e29336ef619787a928d89d20f2e64188be70d5b37829e3aadc5bb6b841",
+     "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Japanese-GSD/c662dc96ed5ee5ac0fc8b5e44261557e431f50e6/ja_gsd-ud-dev.conllu"
+    },
+    {
+     "file": "gsd/test.conllu",
+     "sha256": "5f50ee6ed45c7ebda3787e593eaf5e9a225f25e53f6b4b32df778031862c843f",
+     "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Japanese-GSD/c662dc96ed5ee5ac0fc8b5e44261557e431f50e6/ja_gsd-ud-test.conllu"
+    }
+   ]
+  },
+  {
+   "id": "ntrex",
+   "name": "NTREX-128 (jpn)",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0/legalcode",
+   "attribution": "C. Federmann, T. Kocmi, Y. Xin: NTREX-128 (2022); WMT19 news test set",
+   "home": "https://github.com/MicrosoftTranslator/NTREX",
+   "checked": "2026-12-31",
+   "kind": "general",
+   "format": "ntrex",
+   "zone": "external",
+   "files": [
+    {
+     "file": "ntrex/ja.txt",
+     "sha256": "4debd275d04414b71c95bad5f68e7275174e32a4ed33ece1b9a43a227aea2fca",
+     "url": "https://raw.githubusercontent.com/MicrosoftTranslator/NTREX/468c6b69c7f6a75d31d4743d9daba2af566cc18d/NTREX-128/newstest2019-ref.jpn.txt"
+    },
+    {
+     "file": "ntrex/docs.tsv",
+     "sha256": "88a8b0ff1eae47e83f60dcde01075b8c87d75ced59ca09e0af1eb539958e05d5",
+     "url": "https://raw.githubusercontent.com/MicrosoftTranslator/NTREX/468c6b69c7f6a75d31d4743d9daba2af566cc18d/DOCUMENT_IDS.tsv"
+    }
+   ]
+  }
+ ]
+}

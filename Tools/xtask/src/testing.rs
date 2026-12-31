@@ -1,25 +1,21 @@
 //! What several tests need: a temporary directory and the repository itself.
+use crate::files::Temporary;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
 
-pub struct Folder(PathBuf);
+pub struct Folder(Temporary);
 
 impl Folder {
     pub fn new() -> Self {
-        static COUNT: AtomicUsize = AtomicUsize::new(0);
-        let number = COUNT.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!("xtask-{}-{number}", std::process::id()));
-        fs::create_dir(&path).unwrap();
-        Self(path.canonicalize().unwrap())
+        Self(Temporary::new().unwrap())
     }
 
     pub fn root(&self) -> &Path {
-        &self.0
+        self.0.root()
     }
 
     pub fn path(&self, name: &str) -> PathBuf {
-        self.0.join(name)
+        self.root().join(name)
     }
 
     pub fn write(&self, name: &str, contents: impl AsRef<[u8]>) {
@@ -44,12 +40,6 @@ impl Folder {
         let text = self.read(name);
         assert!(text.contains(old), "{name}: {old}");
         self.write(name, text.replacen(old, new, 1));
-    }
-}
-
-impl Drop for Folder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

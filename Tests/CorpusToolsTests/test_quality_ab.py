@@ -301,15 +301,20 @@ class LargeTests(unittest.TestCase):
                 if rules[part]['file'] == name:
                     rules[part]['sha256'] = conditions.sha256(path)
         (folder / 'rules.json').write_text(json.dumps(rules))
+        release = rules['release']['sha256']
+        ledger = folder / 'uses.json'
+        if not ledger.exists():
+            sets = {release: {'name': 'release-holdout.json', 'role': 'release', 'inputs': 1, 'made': '2026-12-31', 'moved': None}} if release else {}
+            ledger.write_text(json.dumps({'version': 1, 'about': '', 'sets': sets, 'uses': []}))
 
         def lists(readings, runtime, say, name):
             engine = 'v2' if 'engine-v2' in str(runtime) else 'v1'
             return [{'conversion': (seen := answers(engine, reading)), 'automatic': seen, 'kept': seen, 'milliseconds': 5.0} for reading in readings]
         with mock.patch.object(fingerprints, 'engine', return_value=prints), mock.patch.object(fingerprints, 'commit', return_value='0' * 40), \
                 mock.patch.object(conditions, 'ADOPTION', folder / 'rules.json'), mock.patch.object(ab, '_benchmark', side_effect=RefusedData('no engine')), \
-                mock.patch.object(ab, '_sentence_lists', side_effect=lists):
+                mock.patch.object(ab, '_sentence_lists', side_effect=lists), mock.patch.object(ab, 'LEDGER', ledger):
             result = ab.run(folder / 'out', runtime=self.runtime(folder, {'base_arguments': []}), sentence_folder=folder / 'sets', diagnose_count=0,
-                            engine_benchmark=False, contracts=False, say=lambda _: None, **more)
+                            engine_benchmark=False, contracts=False, say=lambda _: None, **{'release': True, **more})
         return result, {c['name']: c['status'] for c in result['conditions']}
 
     def test_what_was_skipped_keeps_v1(self):
@@ -424,6 +429,35 @@ class LargeTests(unittest.TestCase):
             result, statuses = self.compare(Path(folder), {'release-holdout.json': [['ほし', '星']]}, lambda engine, reading: ['星'], change='ranking')
         self.assertEqual(statuses['release: top1 better'], 'not-run')
         self.assertNotIn('release', result['sentences'])
+
+    def test_a_release_holdout_is_opened_only_when_asked_for(self):
+        rows = {'release-holdout.json': [{'reading': 'ほし', 'surface': '星', 'family': 'f', 'category': 'word'}]}
+        with tempfile.TemporaryDirectory() as folder:
+            result, statuses = self.compare(Path(folder), rows, lambda engine, reading: ['星'], change='ranking', release=False)
+            self.assertNotIn('release', result['sentences'])
+            self.assertEqual(statuses['release: top1 better'], 'not-run')
+            self.assertFalse(any('release' in name for name in result['manifest']['data']))
+            self.assertEqual(json.loads((Path(folder) / 'uses.json').read_text())['uses'], [])
+
+    def test_a_release_holdout_is_opened_once_and_that_is_written_down(self):
+        rows = {'release-holdout.json': [{'reading': 'ほし', 'surface': '星', 'family': 'f', 'category': 'word'}]}
+        with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second, tempfile.TemporaryDirectory() as third:
+            result, _ = self.compare(Path(first), rows, lambda engine, reading: ['星'], change='ranking')
+            self.assertIn('release', result['sentences'])
+            written = (Path(first) / 'uses.json').read_text()
+            use, = json.loads(written)['uses']
+            self.assertEqual((use['status'], use['commit'], use['by']), ('finished', '0' * 40, 'ime-quality ab'))
+            self.assertEqual(written, json.dumps(json.loads(written), ensure_ascii=False, indent=1, sort_keys=True) + '\n')
+            # Spent: it stays closed, and the ledger as it is.
+            (Path(second) / 'uses.json').write_text(written)
+            result, statuses = self.compare(Path(second), rows, lambda engine, reading: ['星'], change='ranking')
+            self.assertNotIn('release', result['sentences'])
+            self.assertEqual(statuses['release: top1 better'], 'not-run')
+            self.assertEqual((Path(second) / 'uses.json').read_text(), written)
+            # One that the ledger does not know is not opened either.
+            (Path(third) / 'uses.json').write_text(json.dumps({'version': 1, 'about': '', 'sets': {}, 'uses': []}))
+            result, _ = self.compare(Path(third), rows, lambda engine, reading: ['星'], change='ranking')
+            self.assertNotIn('release', result['sentences'])
 
     def test_other_conditions_than_those_of_the_repository_decide_nothing(self):
         with tempfile.TemporaryDirectory() as folder:

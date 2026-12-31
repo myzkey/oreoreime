@@ -1,7 +1,7 @@
 //! Public update configuration in a build. No private key is read.
 use crate::failure::{Failure, Result};
 use crate::options::Options;
-use crate::{files, json};
+use crate::{files, json, plist};
 use serde_json::{json, Value};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -26,7 +26,7 @@ pub fn run(root: &Path, arguments: &[String]) -> Result<()> {
     let key = public_key(&setting("UPDATE_PUBLIC_KEY_FILE", "publicKeyFile")?)?;
     let update = update(&feed, &key)?;
     let info = Path::new(&options.rest[0]).join("Contents/Info.plist");
-    write(&info, &with_update(read(&info)?, update)?)?;
+    write(&info, &with_update(plist::read(&info)?, update)?)?;
     println!(
         "Update configuration: {}",
         if update.is_some() {
@@ -87,7 +87,7 @@ fn is_https(url: &str) -> bool {
 }
 
 /// 32 bytes in Base64 are always 43 characters and one `=`.
-fn is_32_bytes(key: &str) -> bool {
+pub fn is_32_bytes(key: &str) -> bool {
     key.len() == 44
         && key.strip_suffix('=').is_some_and(|key| {
             key.bytes()
@@ -119,15 +119,6 @@ fn with_update(mut info: Value, update: Option<(&str, &str)>) -> Result<Value> {
         fields.insert("SUPublicEDKey".into(), json!(key));
     }
     Ok(info)
-}
-
-fn read(info: &Path) -> Result<Value> {
-    let text = files::output(
-        Command::new("plutil")
-            .args(["-convert", "json", "-o", "-", "--"])
-            .arg(info),
-    )?;
-    Ok(serde_json::from_str(&text)?)
 }
 
 fn write(info: &Path, value: &Value) -> Result<()> {
@@ -263,11 +254,11 @@ mod tests {
         let folder = Folder::new();
         folder.write("Info.plist", "<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><dict><key>b</key><string>か &amp; &lt;</string><key>a</key><array><true/><integer>1</integer></array></dict></plist>");
         let path = folder.path("Info.plist");
-        let value = read(&path).unwrap();
+        let value = plist::read(&path).unwrap();
         assert_eq!(value, json!({"a": [true, 1], "b": "か & <"}));
         write(&path, &value).unwrap();
-        assert_eq!(read(&path).unwrap(), value);
+        assert_eq!(plist::read(&path).unwrap(), value);
         assert!(folder.read("Info.plist").contains("<true/>"));
-        assert!(read(&folder.path("none.plist")).is_err());
+        assert!(plist::read(&folder.path("none.plist")).is_err());
     }
 }

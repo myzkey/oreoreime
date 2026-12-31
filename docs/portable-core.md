@@ -26,7 +26,7 @@ C ABIの約束（文字コード、大きさの上限、所有権、エラー番
 
 ## 新しいOSに対応するとき
 
-1. `Scripts/build-core-library.py`でライブラリを作ります。Apple向けは`xcframework`でまとめて作れます。
+1. `cargo xtask build-core-library`でライブラリを作ります。Apple向けは`xcframework`でまとめて作れます。
 2. `SessionClient`を実装します。取得できないものは`nil`を返します。
    - 入力先のアプリがわからないとき（`applicationIdentifier`が`nil`）は、学習しません。
    - パスワード欄かどうか判断できない欄では、`secureInput`を`true`にします。自動の候補表示、学習、個人の候補が止まります。答えは毎回その時点の状態にし、キーなしで変わったときは`protectionChanged()`を呼びます（[詳細](protected-input.md)）。
@@ -80,9 +80,9 @@ Apple M4 Pro・macOSで、並べ替えモデルを使わずに検証用の145件
 ## 確かめ方
 
 ```sh
-Scripts/test-portable-core.py macos
-Scripts/test-portable-core.py ios-simulator
-python Scripts/test-portable-core.py windows
+cargo xtask test-portable-core macos
+cargo xtask test-portable-core ios-simulator
+cargo xtask test-portable-core windows
 ```
 
 小さな辞書をその場で作り、コマンドラインと、同じプロセスで動く`portable-host`の両方が、`Tests/Fixtures/portable-candidates.json`と同じ候補・順番・文節を返すかを調べます。`portable-host`は、入力から確定、学習、保護された欄、取り消し、解放までも確かめます。GitHub Actionsの`Shared core`が、iOSシミュレーターとWindows x64で同じことをします。iOS版とWindows版のリリースが近づくまでは自動では動かないので、共有部分を大きく変えたときに手動で実行してください（`gh workflow run portable-core.yml`）。

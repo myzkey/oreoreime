@@ -41,7 +41,7 @@ OreoreIMEは、このMacで打つ文字をすべて受け取ります。その�
 | エンジンの停止、壊れた応答、制御文字、返らない応答 | `EngineTransportTests`、`SecurityTests` |
 | 通信・ログ・画面の取得などの機能が、決めた場所の外で使われていない | `cargo xtask check-architecture` |
 
-Rustのエンジンと外部とのやりとり（FFI）は`cargo test`、エンジンを組み込む形は`Scripts/test-portable-core.py`が、macOS・iOSシミュレータ・Windowsで調べます。更新の署名は`Scripts/test-update-packaging.py`、既知の脆弱性は週に1回の`Dependency audit`が調べます。
+Rustのエンジンと外部とのやりとり（FFI）は`cargo test`、エンジンを組み込む形は`cargo xtask test-portable-core`が、macOS・iOSシミュレータ・Windowsで調べます。更新の署名は`cargo xtask test-update-packaging`、既知の脆弱性は週に1回の`Dependency audit`が調べます。
 
 入力した内容を保存・表示・送信する機能を加えるときは、`SecurityTests`の`work()`にその操作を、`kept()`に保存先を足します。
 

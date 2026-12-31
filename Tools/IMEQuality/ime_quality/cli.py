@@ -378,7 +378,7 @@ def _fresh_sentences(arguments: argparse.Namespace) -> tuple[dict[str, object], 
     from . import sentences
     import fugashi
     archive = readable(arguments.archive)
-    used = [readable(path) for path in arguments.used]
+    used = [readable(path, only_compared=True) for path in arguments.used]
     folder = ROOT / 'build/data/engine/orthography'
     found = sentences.make_fresh_set(archive, writable(arguments.output / f'{arguments.name}.json', new=True).parent, fugashi.GenericTagger(f'-r "{folder}/dicrc" -d "{folder}"'), used,
                                      arguments.count, arguments.seed, name=arguments.name, longest=arguments.longest)
@@ -420,7 +420,7 @@ def _ab(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
         raise RefusedData(f'{folder}: exists already')
     result = ab.run(folder, runtime=readable(arguments.engine), rules_file=readable(arguments.rules), sentence_folder=arguments.sentences,
                     diagnose_count=max(0, arguments.diagnose), engine_benchmark=not arguments.no_engine_benchmark, contracts=not arguments.no_contracts,
-                    labels=readable(arguments.labels) if arguments.labels else None, jobs=arguments.jobs, change=arguments.change)
+                    labels=readable(arguments.labels) if arguments.labels else None, jobs=arguments.jobs, change=arguments.change, release=arguments.release)
     arguments.exit_code = 0 if result['passed'] else 1
     return result, ab.describe(result) + f'\nWrote {folder}'
 
@@ -596,6 +596,7 @@ def parser() -> argparse.ArgumentParser:
     item.add_argument('--engine', type=Path, default=ROOT / 'build/engine/EngineRuntime.json', help='a configuration of v1; default: build/engine/EngineRuntime.json')
     item.add_argument('--sentences', type=Path, default=ROOT / 'build/quality/sentences', help='where development.json, regression.json and release-holdout.json are')
     item.add_argument('--change', choices=('ranking', 'search'), help='what v2 changes: only the order of the candidates, or what is found too; without it nothing passes')
+    item.add_argument('--release', action='store_true', help='open the release holdout to decide on v2: it can be done once, and is written down in Data/quality/dataset-uses.json')
     item.add_argument('--judged', type=Path, metavar='FOLDER', help='go on with that comparison: --labels is its invalid-sample.tsv, filled in, as a rule by a model')
     item.add_argument('--labelled-by', metavar='WHO', help='with --judged: the model and version that made the labels')
     item.add_argument('--audit', type=Path, metavar='FILE', help='with --judged: the audit-*.tsv it drew, filled in by a person who has not seen the labels')
