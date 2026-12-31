@@ -14,7 +14,7 @@ pub struct Known {
     /// Without a value.
     pub flags: &'static [&'static str],
     pub values: &'static [&'static str],
-    /// With all the words after them, up to the next name.
+    /// With all the words after them, up to the next name; and as often as wanted.
     pub lists: &'static [&'static str],
     /// How many words without a name there may be.
     pub places: usize,
@@ -90,7 +90,8 @@ impl Arguments {
             } else {
                 return usage(format!("--{name}: not known here"));
             };
-            if given.iter().any(|(other, _)| other == name) {
+            let again = given.iter().any(|(other, _)| other == name);
+            if again && !known.lists.contains(&name) {
                 return usage(format!("--{name} is given twice"));
             }
             given.push((name.to_owned(), value));
@@ -167,8 +168,8 @@ mod tests {
         assert_eq!(given.place(0, "ONE").unwrap(), "one");
         assert!(given.place(1, "TWO").is_err());
         assert!(given.flag("fixed") && given.flag("json") && !given.flag("config"));
-        let given = of("--used a b --show 1 c").unwrap();
-        assert_eq!(given.all("used"), ["a", "b"]);
+        let given = of("--used a b --show 1 c --used=d").unwrap();
+        assert_eq!(given.all("used"), ["a", "b", "d"]);
         assert_eq!(given.place(0, "ONE").unwrap(), "c");
         for wrong in [
             "--used",

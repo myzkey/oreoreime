@@ -3,7 +3,7 @@
 use super::{consensus::Consensus, retain::List, ArrangeError};
 use crate::{
     finish,
-    validity::{Doubts, Validity},
+    validity::{next::Judgements, Doubts, Validity},
 };
 use std::cmp::Ordering::{self, Equal};
 
@@ -83,6 +83,14 @@ pub struct Doubted<'a>(pub &'a Validity, pub &'a Doubts);
 impl Order for Doubted<'_> {
     fn order(&self, list: &List) -> Result<Permutation, ArrangeError> {
         checked(self.0.order(&list.surfaces(), self.1))
+    }
+}
+
+/// What the next judge calls invalid, in the same way.
+pub struct Invalid<'a>(pub &'a Judgements);
+impl Order for Invalid<'_> {
+    fn order(&self, list: &List) -> Result<Permutation, ArrangeError> {
+        checked(self.0.order(&list.surfaces()))
     }
 }
 

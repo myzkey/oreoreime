@@ -1,5 +1,4 @@
-//! What can go wrong, and the exit code that says so. The codes are those of the
-//! Python `ime-quality`.
+//! What can go wrong, and the exit code that says so.
 use std::fmt;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -14,6 +13,8 @@ pub enum Error {
     Version(String),
     /// A file or program that could not be used.
     Unusable(String),
+    /// Ended from outside, as with Ctrl-C.
+    Stopped,
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -26,6 +27,7 @@ impl Error {
             Self::Unsafe(_) => 4,
             Self::Version(_) => 5,
             Self::Unusable(_) => 6,
+            Self::Stopped => 130,
         }
     }
 }
@@ -38,6 +40,7 @@ impl fmt::Display for Error {
             | Self::Unsafe(m)
             | Self::Version(m)
             | Self::Unusable(m) => f.write_str(m),
+            Self::Stopped => f.write_str("stopped"),
         }
     }
 }

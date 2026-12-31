@@ -4,45 +4,52 @@ v1とv2を比べるための、公開の文章から作る文の組と、その�
 
 候補の品質を測り、不自然な候補を集めて直すための、開発者用のコマンドです。アプリには入りません。
 
-## 2つのプログラム
+## 準備
 
-PythonからRustへ、命令を順に移しています（[#141](https://github.com/myzkey/oreoreime/issues/141)）。1つの命令は、どちらか一方にだけあります。データベース、測定ファイル、基準の形は同じで、もう一方が作ったものもそのまま読めます。
-
-| プログラム | 命令 |
-| --- | --- |
-| `ime-quality-rs`（Rust、`Packages/IMEQuality`） | 検査と測定: `validate`、`gate`、`probe`、`evaluate`、`baseline`、`compare`、`report`、`sample`、`estimate`、[`explain`、`diagnose`、`sentences`、`sentence-sets`、`fresh-sentences`](quality-probe.md)、[`ab`](v2-ab.md)、[`dataset`](quality-datasets.md) |
-| `ime-quality`（Python、`Tools/IMEQuality`） | データベースと収集、分類、レビュー: `init`、`status`、`generate`、`import`、`migrate`、`backup`、`restore`、`schema`、`collect`、`runs`、`classify`、`proposals`、`review`、`history`、`export`、`build-filter`。標準ライブラリだけで動きます |
-
-Rustのほうは、リポジトリの中で実行します。先に作っておきます。
+プログラムは`ime-quality-rs`（Rust、`Packages/IMEQuality`）の1つです。リポジトリの中で実行します。先に作っておきます。
 
 ```sh
 cargo build --release --locked --manifest-path Packages/IMEQuality/Cargo.toml
 Packages/IMEQuality/target/release/ime-quality-rs --help
 ```
 
-Pythonのときと違うのは、次の点だけです。
+このページのほかに、[`probe`、`explain`、`diagnose`、`sentences`、`sentence-sets`、`fresh-sentences`](quality-probe.md)、[`ab`](v2-ab.md)、[`dataset`](quality-datasets.md)の命令があります。
 
+前はPythonで書いた`ime-quality`でした（[#141](https://github.com/myzkey/oreoreime/issues/141)）。そのデータベース、測定ファイル、基準、書き出したラベル、記入中の表は、そのまま使えます。`generate`の出す中身、収集のID、規則の版と提案のIDも同じです。違うのは次の点です。
+
+- 手元の言語モデルに聞く分類（`classify --strategy hybrid`、`llm`）はありません。前に付けたモデルの提案が残っていれば、`proposals`と`review`には出ます。
 - 使い方を間違えたときの説明の文。終了コードは同じ2です。
-- `--output`を`--out`のように縮めては書けません。同じオプションを2回書くと断ります。
+- `--output`を`--out`のように縮めては書けません。`collect`の`--stage`、`--mode`、`--split`のほかは、同じオプションを2回書くと断ります。
 - 割合の分子が0か1のとき、JSONとページに`false`や`true`と出ることがありました。いつも数を出します。測定ファイルの中身とハッシュは変わりません。
 - `sentence-sets`と`fresh-sentences`は、`fugashi`の入ったPythonがなくても動きます。UniDicの読みは、`build/data/engine/orthography`の辞書を直接読んで付けます。結果は同じです。
-- `diagnose`と`ab`は、変換の本体がPythonでもRustでも動きます（[どちらで動かすか](v2-ab.md#変換の本体はどちらか一方)）。まだPythonにある`collect`は、Pythonの本体でだけ動きます。
+- `collect`、`diagnose`、`ab`は、変換の本体がPythonでもRustでも動きます（[どちらで動かすか](v2-ab.md#変換の本体はどちらか一方)）。
+- 新しい収集の記録（`manifests`）に、Pythonの版は入りません。
+- `collect`の`--timeout`に0以下を書くと、始める前に断ります。前は、始めてから落ちました。
 - 壊れたbzip2のファイルと、同じ監査をもう一度出そうとしたときの終了コードは、6ではなく3と4です。
 
-今あるのは、データベース、入力の生成、[変換の途中の観測](quality-probe.md)と[消えた段階と原因の診断](quality-probe.md#段階ごとにどこでなぜ消えたかを診断する)、候補の収集、規則と手元のモデルによる分類、レビューと書き出し、除外リストへの反映、評価と比較、変更ごとの自動検査です。
+Pythonの`Tools/IMEQuality/ime_quality`に残っているのは、学習とPythonの変換の本体が使う部分だけです。
+
+| ファイル | 使うもの | なくす課題 |
+| --- | --- | --- |
+| `generate.py`、`keys.py`、`model.py`、`paths.py`、`errors.py`、`evaluate.py`、`sentences.py` | 学習（`train_local_costs.py`、`train_v2_ranking.py`） | [#140](https://github.com/myzkey/oreoreime/issues/140) |
+| `stages.py` | 変換の本体がPythonのときの`diagnose` | [#134](https://github.com/myzkey/oreoreime/issues/134) |
+
+`Tools/IMEQuality/vocabulary.tsv`と`datasets.json`は、Rustのほうも読みます。生成器を変えるときは、#140が終わるまで両方をそろえます。どちらも同じ`Tests/Fixtures/quality-inputs-smoke.manifest.json`と比べてテストします。
+
+今あるのは、データベース、入力の生成、[変換の途中の観測](quality-probe.md)と[消えた段階と原因の診断](quality-probe.md#段階ごとにどこでなぜ消えたかを診断する)、候補の収集、規則による分類、レビューと書き出し、除外リストへの反映、評価と比較、変更ごとの自動検査です。
 
 ## 使い方
 
 ```sh
-Tools/IMEQuality/ime-quality init                  # 作業用データベースを作る（build/quality/quality.sqlite3）
-Tools/IMEQuality/ime-quality import --repository   # 今の除外リスト、正例、許容表記を取り込む
+Packages/IMEQuality/target/release/ime-quality-rs init                  # 作業用データベースを作る（build/quality/quality.sqlite3）
+Packages/IMEQuality/target/release/ime-quality-rs import --repository   # 今の除外リスト、正例、許容表記を取り込む
 Packages/IMEQuality/target/release/ime-quality-rs validate              # 誤りと矛盾を探す（何も変えない）
 Packages/IMEQuality/target/release/ime-quality-rs validate --repository # データベースなしで、リポジトリのファイルだけを調べる
-Tools/IMEQuality/ime-quality status                # 件数
-Tools/IMEQuality/ime-quality backup FILE           # 新しいファイルに写す
-Tools/IMEQuality/ime-quality restore FILE          # 写しに戻す。今のデータベースは別の名前で残る
-Tools/IMEQuality/ime-quality migrate               # 前の版のデータベースを新しくする。元のファイルは残る
-Tools/IMEQuality/ime-quality schema                # 表の定義
+Packages/IMEQuality/target/release/ime-quality-rs status                # 件数
+Packages/IMEQuality/target/release/ime-quality-rs backup FILE           # 新しいファイルに写す
+Packages/IMEQuality/target/release/ime-quality-rs restore FILE          # 写しに戻す。今のデータベースは別の名前で残る
+Packages/IMEQuality/target/release/ime-quality-rs migrate               # 前の版のデータベースを新しくする。元のファイルは残る
+Packages/IMEQuality/target/release/ime-quality-rs schema                # 表の定義
 ```
 
 どのコマンドでも`--database`、`--config`、`--json`が使えます。設定ファイルはJSONで、今は`{"database": "…"}`だけを書けます。終了コードは`--help`にあります。
@@ -50,9 +57,9 @@ Tools/IMEQuality/ime-quality schema                # 表の定義
 ## 入力を作る
 
 ```sh
-Tools/IMEQuality/ime-quality generate --count 1000 --seed 42 --include-prefixes   # 小さな確認用
-Tools/IMEQuality/ime-quality generate --count 10000 --seed 42 --include-prefixes --output build/quality/inputs-10000.jsonl
-Tools/IMEQuality/ime-quality import inputs build/quality/inputs.jsonl
+Packages/IMEQuality/target/release/ime-quality-rs generate --count 1000 --seed 42 --include-prefixes   # 小さな確認用
+Packages/IMEQuality/target/release/ime-quality-rs generate --count 10000 --seed 42 --include-prefixes --output build/quality/inputs-10000.jsonl
+Packages/IMEQuality/target/release/ime-quality-rs import inputs build/quality/inputs.jsonl
 ```
 
 - `Tools/IMEQuality/vocabulary.tsv`の、このプロジェクトのために書いた語を組み合わせます。既存の正例と許容表記も使います。保留中の表記は答えに入れません。
@@ -75,10 +82,10 @@ Tools/IMEQuality/ime-quality import inputs build/quality/inputs.jsonl
 
 ```sh
 swift build -c release --product QualityProbe      # 先に、観測用のプログラムを作る
-Tools/IMEQuality/ime-quality collect --input build/quality/inputs.jsonl            # 1,000件
-Tools/IMEQuality/ime-quality collect --input build/quality/inputs-10000.jsonl      # 10,000件
-Tools/IMEQuality/ime-quality collect --input build/quality/inputs-10000.jsonl --resume  # 止めた後の続き
-Tools/IMEQuality/ime-quality runs                  # これまでの収集の一覧。IDを付けると、その内訳
+Packages/IMEQuality/target/release/ime-quality-rs collect --input build/quality/inputs.jsonl            # 1,000件
+Packages/IMEQuality/target/release/ime-quality-rs collect --input build/quality/inputs-10000.jsonl      # 10,000件
+Packages/IMEQuality/target/release/ime-quality-rs collect --input build/quality/inputs-10000.jsonl --resume  # 止めた後の続き
+Packages/IMEQuality/target/release/ime-quality-rs runs                  # これまでの収集の一覧。IDを付けると、その内訳
 ```
 
 - 受け付けるのは、`generate`が作ったファイルだけです。取り込みと同じ照合をします。実際に打った文、入力履歴、ほかのIMEの出力は使えません。
@@ -94,9 +101,9 @@ Tools/IMEQuality/ime-quality runs                  # これまでの収集の一
 ## 候補を分類する
 
 ```sh
-Tools/IMEQuality/ime-quality classify                          # 最後に集めた候補に、分類の提案を付ける
-Tools/IMEQuality/ime-quality proposals --label invalid          # 先に見るべき順に一覧にする
-Tools/IMEQuality/ime-quality proposals --reason conflict        # 正例と食い違うもの
+Packages/IMEQuality/target/release/ime-quality-rs classify                          # 最後に集めた候補に、分類の提案を付ける
+Packages/IMEQuality/target/release/ime-quality-rs proposals --label invalid          # 先に見るべき順に一覧にする
+Packages/IMEQuality/target/release/ime-quality-rs proposals --reason conflict        # 正例と食い違うもの
 ```
 
 **付けるのは提案だけです。** 人が承認したラベル、除外リスト、アプリの動作は変わりません。承認済みの候補には提案を付けません。
@@ -118,77 +125,22 @@ Tools/IMEQuality/ime-quality proposals --reason conflict        # 正例と食�
 
 - 辞書にない、めったに使わない、文字種が混ざっている、というだけでは`invalid`にしません。
 - 根拠（割れた語、分け方など）は`evidence`に残ります。確からしさの数値は、測っていないので付けません。
-- 規則、辞書、正例などから版を決めます。同じ版でやり直しても、何も増えません。版が変わると新しい提案を足し、前の提案も残します。
+- 規則、辞書、正例などから版を決めます。同じ版でやり直しても、何も増えません。版が変わると新しい提案を足し、前の提案も残します。規則を変えたときは、`classify.rs`の`VERSION`を上げます。
 - `holdout`の読みは、分類にも根拠にも使いません。打ちかけの英字が付いた読み（あさからs）も同じです。
 - 並び順は、正例との食い違い、除くかもしれない候補、表示される位置、出てきた入力の数の順です。
 - 正例・許容表記・外来語・人名の一覧を1つも否定しないことを、エンジンがある環境のテストで確かめています。
-
-### モデルにも聞く
-
-規則で決められなかった候補を、手元の言語モデルにも聞けます。**モデルの答えも提案です。** 確からしさが高い`invalid`でも、人が承認するまで、ラベルにも除外リストにもなりません。
-
-```sh
-# まず、何件を聞くことになるかを見る（何も書かず、モデルにも聞かない）
-Tools/IMEQuality/ime-quality classify --strategy hybrid --model-adapter mock --dry-run
-# モデルなしで流れを試す。答えは決まった規則で作るだけで、候補の良し悪しとは関係ない
-Tools/IMEQuality/ime-quality classify --strategy hybrid --model-adapter mock
-# 手元のサーバー（llama.cppのllama-server、Ollamaなど）に聞く
-Tools/IMEQuality/ime-quality classify --strategy hybrid --model-adapter http \
-  --model qwen2.5-7b-instruct --model-version q4_k_m --model-url http://127.0.0.1:8080/v1/chat/completions
-# 手元のプログラムに聞く。要求のJSONを標準入力に渡し、答えのJSONを標準出力から読む
-Tools/IMEQuality/ime-quality classify --strategy hybrid --model-adapter command --model my-model --model-command 'build/tools/ask-model'
-```
-
-- `--strategy hybrid`は、規則が`unknown`とした候補のうち、`composed`、`not-in-dictionary`、`rare-word`、`typed-letters`だけを聞きます。`--strategy llm`は、規則が推測で決めた候補（`dictionary-word`、`split-loanword`など）も聞きます。どちらも、正例・許容表記・一覧・除外リスト・保留・食い違い・アプリが作った候補・打ったままのかな、人が承認した候補、`holdout`の読みは聞きません。
-- 規則の提案はこれまでどおり付けます。モデルの提案は別に（提案者`model`として）残ります。
-- 標準ではネットワークを使いません。`http`はこのマシンのサーバー（`localhost`、`127.0.0.1`、`::1`）だけに送り、プロキシも通しません。ほかのアドレスは断ります。外部のAPIには対応していません。APIキーも扱いません。
-- 送るのは、読み、候補、その読みの正例と許容表記（5件まで）、候補の出どころ（`kind`）、形の特徴（文字の種類、長さ、辞書にあるか、分け方、辞書にない部分の数、規則の理由）だけです。
-
-**答えの形**　1つのJSONで、候補ごとに`{"id", "label": "valid|invalid|unsure", "reason", "confidence", "abstain"}`を返してもらいます。
-
-- 余計な項目、知らないラベル、120文字を超える理由、改行や制御文字を含む理由、0から1の外の確からしさ、同じidへの2つの答えは、その候補の答えとして使いません（`model-bad-answer`）。
-- JSONとして読めない、時間切れ（`--timeout`）、プログラムやサーバーの失敗は、`--retries`回やり直し、だめなら`unknown`として残します（`model-bad-answer`、`model-timeout`、`model-failed`）。失敗は次回もう一度聞きます。プログラムが標準エラーに書いたことは残しません。
-- `unsure`と`abstain`は`unknown`になります（`model-unsure`、`model-abstained`）。`valid`は`valid`、`invalid`は`invalid`の提案になります（`model-valid`、`model-invalid`）。モデルの理由は`evidence`の`said`に残ります。
-- 確からしさは、モデルが言った参考の値です。測っていないので、これで何かを決めることはしません。
-
-**入力は指示として扱わない**　指示の文は固定です。候補などはJSONにして`<data>`と`</data>`の行の間に入れ、指示の文にはつなげません。JSONの中の`<`と`>`は`\u003c`と`\u003e`に書き換えるので、候補の文字列でデータの区切りを終わらせることはできません。
-
-**記録と再利用**
-
-- モデル名、版（`--model-version`）、指示と答えの形のハッシュ（prompt hash）、パラメータ（バッチの大きさ、temperature、seed、max_tokens）を`manifests`に残し、各提案の`evidence`からたどれます。提案者の版は`http:モデル名@版:prompt hashの先頭:パラメータのハッシュの先頭`です。
-- モデル・prompt hash・パラメータ・送る内容が同じなら、前の答えを使い、もう聞きません（キャッシュ）。モデルの版や指示が変われば、聞き直します。
-- 前の答えと違う答えは、新しい提案として足し、前の提案も残します。`evidence`の`earlier`に前のラベルがあります。規則と逆の答え（規則の`valid`にモデルが`invalid`など）とあわせて、不一致として数えます。
-- 確認の一覧（`proposals`、`review`）では、モデルが答えた候補は、規則の`unknown`の代わりにモデルの提案を出します。規則とモデルが違うラベルを付けたときは両方を出します。モデルが失敗した候補は、規則の提案を出します。
-
-**上限**
-
-| オプション | 標準 | 意味 |
-| --- | --- | --- |
-| `--batch-size` | 20 | 1回の要求に入れる候補の数（1〜100） |
-| `--model-limit` | 200 | 1回のclassifyで聞く候補の数。表示される位置が上のものから聞く |
-| `--model-seconds` | 600 | すべての要求をあわせた秒数 |
-| `--timeout` | 60 | 1回の要求の秒数 |
-| `--retries` | 1 | 失敗した要求のやり直し（0〜5） |
-
-上限を超えた候補は聞かず、提案も付けません。次のclassifyで続きを聞きます。
-
-**報告**　聞く対象の数、キャッシュで答えた数、聞いた数、判断保留（`unsure`と`abstain`）、失敗、上限で聞かなかった数、不一致、まだ`unknown`のままの数（未分類）、要求の回数、やり直し、かかった秒数、送った文字数、サーバーが返したトークン数を出します。`--json`ではすべてが`model`の下に入ります。
-
-**command の約束**　要求はOpenAIのchat completionsと同じ形のJSON（`model`、`messages`、`temperature`、`seed`、`max_tokens`、`response_format`）です。標準出力には、答えのJSON（`{"answers": [...]}`）だけを書きます。終了コードが0でなければ失敗です。
-
-`holdout`の読みは、送る候補にも、送る正例にも使いません。除外リストの生成と書き出しは、これまでどおり人が承認したラベルだけを使います。
 
 ## 人が確認する
 
 ```sh
 # 表で確認する。件数が多いときに向く
-Tools/IMEQuality/ime-quality review --write build/quality/review.tsv --label invalid --sort reading --limit 500
-Tools/IMEQuality/ime-quality review --read build/quality/review.tsv --reviewer NAME
+Packages/IMEQuality/target/release/ime-quality-rs review --write build/quality/review.tsv --label invalid --sort reading --limit 500
+Packages/IMEQuality/target/release/ime-quality-rs review --read build/quality/review.tsv --reviewer NAME
 # 端末で1件ずつ確認する
-Tools/IMEQuality/ime-quality review --reviewer NAME --label invalid
+Packages/IMEQuality/target/release/ime-quality-rs review --reviewer NAME --label invalid
 # これまでの判断を見る、取り消す
-Tools/IMEQuality/ime-quality history でーた
-Tools/IMEQuality/ime-quality history --withdraw ID --reviewer NAME --reason 理由
+Packages/IMEQuality/target/release/ime-quality-rs history でーた
+Packages/IMEQuality/target/release/ime-quality-rs history --withdraw ID --reviewer NAME --reason 理由
 ```
 
 表では、左の4列だけを書き込みます。UTF-8のタブ区切りのまま保存してください。
@@ -209,8 +161,8 @@ Tools/IMEQuality/ime-quality history --withdraw ID --reviewer NAME --reason 理�
 ## 承認したものを書き出す
 
 ```sh
-Tools/IMEQuality/ime-quality export --output build/quality/export     # 新しいフォルダに書き出す
-Tools/IMEQuality/ime-quality import labels build/quality/export       # 別のデータベースに取り込む
+Packages/IMEQuality/target/release/ime-quality-rs export --output build/quality/export     # 新しいフォルダに書き出す
+Packages/IMEQuality/target/release/ime-quality-rs import labels build/quality/export       # 別のデータベースに取り込む
 ```
 
 - `labels.train.jsonl`、`labels.development.jsonl`、`labels.holdout.jsonl`に、承認したラベルだけが入ります。提案だけのもの、却下、未決は入りません。
@@ -222,8 +174,8 @@ Tools/IMEQuality/ime-quality import labels build/quality/export       # 別の�
 ## 除外リストに反映する
 
 ```sh
-Tools/IMEQuality/ime-quality build-filter            # 何が増えるかを見る。何も書き換えない
-Tools/IMEQuality/ime-quality build-filter --write    # 除外リストと、そこから作るSwiftのファイルを書き換える
+Packages/IMEQuality/target/release/ime-quality-rs build-filter            # 何が増えるかを見る。何も書き換えない
+Packages/IMEQuality/target/release/ime-quality-rs build-filter --write    # 除外リストと、そこから作るSwiftのファイルを書き換える
 git diff Data Packages/IMECore/Sources/Domain
 ```
 
@@ -234,7 +186,7 @@ git diff Data Packages/IMECore/Sources/Domain
 - 正例、許容表記、保留中の候補、アプリのテストが期待する表記、外来語・人名・絵文字の一覧にあるもの、読みそのものが混ざっていれば、何も書かずに止まります。
 - 手で書いた行は、順番も内容も変えません。このツールが加えた行の`source`は`ime-quality:`と判断のIDです。`history`で経緯をたどれます。
 - 判断を取り消してからもう一度実行すると、その行だけが消えます。
-- 2つのファイルは、両方書けたときだけ置き換わります。このツールがリポジトリの中に書くのは、この2つだけです。
+- 2つのファイルは、両方書けたときだけ置き換わります。このページのほかの命令がリポジトリの中に書くのは、`gate --record`の記録だけです。
 - 反映は、差分を見てからプルリクエストで行います。アプリでは、利用者が固定・登録・許可した表記が、この除外より優先されます。`suggestions`の行は、利用者が一度でも選んだ表記や、優先にした表記も隠しません。
 
 ## 使ってよいデータ
@@ -257,7 +209,7 @@ git diff Data Packages/IMECore/Sources/Domain
 | `runs` | 1回の実行と、エンジン・モデル・辞書・設定・コード・入力のハッシュ |
 | `retrievals` | 1回の問い合わせと結果。行がない＝まだ聞いていない、`empty`＝候補なし、`error`＝失敗 |
 | `observations` | 返ってきた候補。順位は1から |
-| `proposals` | ルールやモデルによる分類の提案 |
+| `proposals` | 規則による分類の提案 |
 | `reviews` | 人の判断。足すだけで、書き換えも削除もできない |
 | `manifests` | 実行などの条件の記録 |
 
@@ -283,7 +235,7 @@ git diff Data Packages/IMECore/Sources/Domain
 
 ## 表を変えるとき
 
-`schema.py`の`MIGRATIONS`の末尾に足し、`Packages/IMEQuality/src/schema.sql`もそろえます（違えばテストが落ちます）。前の項目は変えません。知らない版のデータベースは、開かずに断ります。
+`Packages/IMEQuality/src/store.rs`の`MIGRATIONS`の末尾に足します。前の項目は変えません（変えればテストが落ちます）。知らない版のデータベースは、開かずに断ります。
 
 ## 評価して比べる
 

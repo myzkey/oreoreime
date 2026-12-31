@@ -81,6 +81,22 @@ pub(crate) fn judge(
     Validity::open(weights, Path::new(&lexicon), analyser, settings).map_err(|e| e.to_string())
 }
 
+/// The next judge, when PROFILE (the `validity` part) asks for it with
+/// `"next": {"model": FILE}`. It shares the lexicon of v1's.
+pub(crate) fn next(
+    profile: &Value,
+    analyser: &Arc<Analyser>,
+    args: &[String],
+) -> Result<Option<super::next::Judge>, String> {
+    let Some(part) = profile.get("next").filter(|part| !part.is_null()) else {
+        return Ok(None);
+    };
+    let lexicon = argument(args, "--lexicon").ok_or("--lexicon required")?;
+    let model = file(part, "model")?;
+    let judge = super::next::Judge::open(model, Path::new(&lexicon), analyser.clone());
+    judge.map(Some).map_err(|e| e.to_string())
+}
+
 fn open(args: &[String]) -> Result<Validity, String> {
     let profile = &profile(args)?["validity"];
     judge(profile, analyser(profile, "morphology", args)?, args)
