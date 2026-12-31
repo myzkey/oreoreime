@@ -3,17 +3,147 @@
 //!
 //! Whatever v2 cannot answer, v1 answers: an invalid request, a broken
 //! contract, a budget run out or a failing stage. A request given up is not
-//! answered by either. Until v2 has stages of its own, both answer alike.
+//! answered by either.
+//!
+//! v2 decodes with v1's search, over the typed lattice of v2's generators
+//! (`Settings::lattice`) or over v1's own edges. The lattice holds v1's edges
+//! with their costs, so both answer alike unless a generator of v2's own is
+//! offered to the search.
 use super::{
-    candidate::{AnalyzedInput, Candidate, CandidateId, LocalFeatures, PathId, Source},
+    analysis::Analysis,
+    candidate::{
+        AnalyzedInput, Candidate, CandidateId, Lattice, LocalFeatures, Offer, PathId, Source,
+    },
+    generators::{
+        self, AsTyped, Entries, Entry, Lexical, Lexicon, Loanword, Numbers, UnknownRuns, Verbatim,
+    },
     request::{ConversionRequest, Fields},
     stages::{
         Analyzer, Best, Cancel, Decoded, Decoder, DecoderOrder, NoBackend, Pipeline, Unjudged,
     },
     EngineChoice, V2Error, ADAPTER_VERSION,
 };
-use crate::{explain::FEATURES, Alternative, Engine, CANCELLED};
-use std::{collections::HashMap, sync::atomic::Ordering};
+use crate::{explain::FEATURES, names, normalize, Alternative, Engine, GivenEdge, Word, CANCELLED};
+use serde_json::{json, Value};
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::{atomic::Ordering, Arc},
+};
+
+/// v1's dictionary, as v2's generators see it.
+struct EngineLexicon<'a> {
+    engine: &'a mut Engine,
+}
+fn entry(w: &Word, source: Source) -> Entry {
+    Entry {
+        surface: w.surface.clone(),
+        left: w.left,
+        right: w.right,
+        lexical: w.lexical,
+        prior: w.prior,
+        kana: w.kana,
+        word: w.word_id,
+        source,
+    }
+}
+impl Lexicon for EngineLexicon<'_> {
+    fn words(&mut self, reading: &str) -> Result<Entries, V2Error> {
+        let (height, width) = (self.engine.height, self.engine.width);
+        let found = self.engine.db.words(reading).map_err(V2Error::Stage)?;
+        let names = names::spellings(reading);
+        let mut words = Vec::with_capacity(found.words.len());
+        for w in &found.words {
+            if w.left as usize >= height || w.right as usize >= width {
+                return Err(V2Error::Stage("Dictionary ID out of matrix bounds".into()));
+            }
+            let source = if names.contains(&&*w.surface) {
+                Source::Name
+            } else {
+                Source::Dictionary
+            };
+            words.push(entry(w, source));
+        }
+        Ok(Entries {
+            words,
+            more: found.more,
+        })
+    }
+    fn number(&self) -> Option<Entry> {
+        self.engine
+            .number
+            .as_ref()
+            .map(|w| entry(w, Source::Dictionary))
+    }
+}
+
+/// The typed lattice of one request, made by v2's generators from v1's data.
+pub fn lattice(
+    engine: &mut Engine,
+    request: &ConversionRequest,
+    loanwords: Offer,
+    cancel: &dyn Cancel,
+) -> Result<(Analysis, Lattice), V2Error> {
+    let analysis = Analysis::of(request);
+    let homophones = engine.homophones;
+    let mut lexicon = EngineLexicon { engine };
+    let grammar = lexicon.number();
+    let mut lexical = Lexical {
+        lexicon: &mut lexicon,
+        homophones,
+    };
+    let lattice = generators::build(
+        request,
+        &analysis,
+        &mut [
+            &mut lexical,
+            &mut UnknownRuns,
+            &mut AsTyped,
+            &mut Verbatim,
+            &mut Numbers { grammar },
+            &mut Loanword { offer: loanwords },
+        ],
+        cancel,
+    )?;
+    Ok((analysis, lattice))
+}
+
+/// The edges of a lattice as v1's search takes them, by where they start.
+fn given_edges(lattice: &Lattice) -> Vec<Vec<GivenEdge>> {
+    let mut given: Vec<Vec<GivenEdge>> = (0..=lattice.input().len()).map(|_| Vec::new()).collect();
+    for edge in lattice.edges() {
+        if edge.offer == Offer::Analysis {
+            continue;
+        }
+        let (left, right) = edge.pos.as_ref().map_or((0, 0), |p| (p.left, p.right));
+        let structural = match edge.source {
+            Source::Kana | Source::Katakana => 1,
+            Source::Verbatim => 2,
+            Source::Number => 3,
+            _ => 0,
+        };
+        let feature = |name| edge.features.get(name).unwrap_or(0.0);
+        given[edge.span.start()].push(GivenEdge {
+            end: edge.span.end(),
+            word: Word {
+                surface: Arc::from(edge.surface.as_str()),
+                left,
+                right,
+                lexical: edge.cost,
+                prior: feature("prior"),
+                kana: feature("kana"),
+                word_id: if edge.source == Source::Number {
+                    0
+                } else {
+                    edge.word.unwrap_or(0)
+                },
+                structural,
+            },
+            rank: edge.rank,
+            unknown: edge.offer == Offer::Unknown,
+        });
+    }
+    given
+}
 
 /// Which engine a request asked for, which one answered, and why v1 did if v2
 /// was asked.
@@ -56,8 +186,9 @@ impl Route {
     }
 }
 
-/// v1's search as a v2 decoder. It keeps what v1 found for the protocol, and
-/// what v1 said if it failed, since v1 would only say it again.
+/// v1's search as a v2 decoder, over v2's lattice or v1's own edges. It
+/// keeps what v1 found for the protocol, and what v1 said if it failed, since
+/// v1 would only say it again.
 struct V1Decoder<'a> {
     engine: &'a mut Engine,
     alternatives: Vec<Alternative>,
@@ -68,10 +199,20 @@ impl Decoder for V1Decoder<'_> {
         &mut self,
         request: &ConversionRequest,
         input: &AnalyzedInput,
-        _: &dyn Cancel,
+        cancel: &dyn Cancel,
     ) -> Result<Decoded, V2Error> {
         let limit = request.budget().candidates;
-        let (surfaces, alternatives) = match self.engine.candidates(request.given(), limit) {
+        let settings = self.engine.v2;
+        let lattice = if settings.lattice {
+            let (_, lattice) = lattice(self.engine, request, settings.loanwords, cancel)?;
+            self.engine.given_edges = Some(given_edges(&lattice));
+            Some(lattice)
+        } else {
+            None
+        };
+        let searched = self.engine.candidates(request.given(), limit);
+        self.engine.given_edges = None;
+        let (surfaces, alternatives) = match searched {
             Ok(found) => found,
             Err(e) if e == CANCELLED => return Err(V2Error::Cancelled),
             Err(e) => {
@@ -114,6 +255,7 @@ impl Decoder for V1Decoder<'_> {
         Ok(Decoded {
             paths: Vec::new(),
             candidates,
+            lattice,
         })
     }
 }
@@ -185,6 +327,129 @@ pub fn search(
     }
 }
 
+/// For development only: whether a wanted spelling can be made at all, by
+/// v1's edges and by v2's lattice, with how large each is. Made-up or
+/// licensed sentences only; nothing is kept.
+pub fn oracle(engine: &mut Engine, reading: &str, wanted: &str) -> Result<Value, String> {
+    use unicode_normalization::UnicodeNormalization;
+    let request = ConversionRequest::new(0, reading, 100, &Fields::default())
+        .map_err(|e| format!("Invalid input: {}", e.reason()))?;
+    let chars: Vec<char> = request.reading().chars().collect();
+    let spelled: Vec<char> = wanted.nfc().collect();
+    if spelled.is_empty() || spelled.len() > 512 {
+        return Err("Invalid input".into());
+    }
+    let homophones = engine.homophones;
+    let saved = engine.unknown_runs;
+    let mut v1 = Vec::new();
+    for runs in [false, true] {
+        engine.unknown_runs = runs;
+        let made = crate::explain::pieces(engine, &chars, &spelled, homophones);
+        let mut edges = 0;
+        for pos in 0..chars.len() {
+            edges += engine
+                .edges(&chars, pos, homophones)
+                .map(|e| e.len())
+                .unwrap_or(0);
+        }
+        v1.push((made.map(|m| m.is_some()), edges));
+    }
+    engine.unknown_runs = saved;
+    let v1_made = v1[0].0.clone()?;
+    let v1_runs = v1[1].0.clone()?;
+    let never = || false;
+    let fail = |e: V2Error| format!("v2: {}", e.reason());
+    let (analysis, plain) = lattice(engine, &request, Offer::Analysis, &never).map_err(fail)?;
+    let (_, promoted) = lattice(engine, &request, Offer::Always, &never).map_err(fail)?;
+    let searched = |e: &crate::v2::candidate::LatticeEdge| e.offer == Offer::Always;
+    let path = plain.spell(wanted, |_| true);
+    let describe = |path: &[crate::v2::candidate::EdgeId]| {
+        path.iter()
+            .filter_map(|id| plain.edge(*id))
+            .map(|e| {
+                json!([
+                    analysis.input.text(e.span),
+                    e.surface,
+                    e.source.name(),
+                    e.generator
+                ])
+            })
+            .collect::<Vec<_>>()
+    };
+    let fragments = path.as_ref().map(|p| {
+        p.iter()
+            .filter_map(|id| plain.edge(*id))
+            .filter(|e| e.fallback && e.source == Source::Kana)
+            .count()
+    });
+    let stats = promoted.stats();
+    let kinds: Vec<Value> = analysis
+        .hypotheses
+        .iter()
+        .map(|h| {
+            json!([
+                h.span.start(),
+                h.span.end(),
+                format!("{:?}", h.kind),
+                h.because
+            ])
+        })
+        .collect();
+    Ok(json!({
+        "v1": {"made": v1_made, "madeWithUnknownRuns": v1_runs, "edges": v1[0].1, "edgesWithUnknownRuns": v1[1].1},
+        "v2": {
+            "searched": plain.spell(wanted, searched).is_some(),
+            "searchedWithLoanwords": promoted.spell(wanted, searched).is_some(),
+            "all": path.is_some(),
+            "path": path.as_deref().map(describe),
+            "fragments": fragments,
+            "edges": plain.edges().iter().filter(|e| searched(e)).count(),
+            "edgesWithLoanwords": promoted.edges().iter().filter(|e| searched(e)).count(),
+            "allEdges": stats.edges,
+            "duplicates": stats.duplicates,
+            "bySource": stats.by_source,
+            "byGenerator": stats.by_generator,
+            "hypotheses": kinds,
+        },
+    }))
+}
+
+/// `oracle` over a set of [reading, spelling] pairs, counted.
+pub fn oracle_set(engine: &mut Engine, items: &[(String, String)]) -> Result<Value, String> {
+    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+    let (mut v1_edges, mut v2_edges, mut fragments) = (0usize, 0usize, 0usize);
+    let mut rows = Vec::new();
+    for (reading, wanted) in items {
+        let found = oracle(engine, reading, wanted)?;
+        let flag = |a: &str, b: &str| found[a][b].as_bool() == Some(true);
+        for (name, a, b) in [
+            ("v1Made", "v1", "made"),
+            ("v1MadeWithUnknownRuns", "v1", "madeWithUnknownRuns"),
+            ("v2Searched", "v2", "searched"),
+            ("v2SearchedWithLoanwords", "v2", "searchedWithLoanwords"),
+            ("v2All", "v2", "all"),
+        ] {
+            *counts.entry(name).or_default() += usize::from(flag(a, b));
+        }
+        if flag("v1", "made") != flag("v2", "searched") {
+            *counts.entry("v1AndV2Differ").or_default() += 1;
+        }
+        v1_edges += found["v1"]["edges"].as_u64().unwrap_or(0) as usize;
+        v2_edges += found["v2"]["edges"].as_u64().unwrap_or(0) as usize;
+        let pieces = found["v2"]["fragments"].as_u64().unwrap_or(0) as usize;
+        fragments += pieces;
+        *counts.entry("withFragments").or_default() += usize::from(pieces > 0);
+        rows.push(json!({"reading": normalize(reading), "wanted": wanted, "found": found}));
+    }
+    Ok(json!({
+        "sentences": items.len(),
+        "counts": counts,
+        "edges": {"v1": v1_edges, "v2": v2_edges},
+        "fragments": fragments,
+        "rows": rows,
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -243,10 +508,23 @@ mod tests {
         requests.push(r#"{"reading":"かんじ","limit":3,"among":["かん"]}"#.into());
         let mut answered_by_v2 = 0;
         for request in &requests {
+            // v2 never cuts inside a character, as v1 may before a mark: there
+            // the candidates are the same, and only v2's phrases keep the mark.
+            let marked = request.contains('\u{309A}');
             for trace in [false, true] {
                 let v1 = ask(&mut engine, request, trace);
                 let v2 = ask(&mut engine, &with(request, r#""engine":"v2""#), trace);
                 let told = v2.as_ref().ok().map(|v| v["engine"].clone());
+                if marked {
+                    let (v1, v2) = (v1.unwrap(), v2.unwrap());
+                    assert_eq!(v1["surfaces"], v2["surfaces"], "{request} {trace}");
+                    let phrases = v2["phrases"].as_array().into_iter().flatten();
+                    for phrase in phrases.flat_map(|p| p.as_array().unwrap()) {
+                        assert!(!phrase[1].as_str().unwrap().starts_with('\u{309A}'), "{v2}");
+                    }
+                    answered_by_v2 += usize::from(told == Some("v2".into()));
+                    continue;
+                }
                 assert_eq!(v1.map(plain), v2.map(plain), "{request} {trace}");
                 answered_by_v2 += usize::from(told == Some("v2".into()));
                 // Asking for v1 by name is the same as not asking.
@@ -383,5 +661,136 @@ mod tests {
             }
         }
         assert!(found.iter().any(|c| c.phrases.len() == 2), "{found:?}");
+    }
+    #[test]
+    fn v2_searches_its_own_typed_lattice_and_finds_what_v1_finds() {
+        let f = fixture(WORDS);
+        let mut engine = Engine::open(&f.path, weights(), 32, 100).unwrap();
+        let request = ConversionRequest::new(0, "かんじあめふる1", 10, &Fields::default()).unwrap();
+        let input = AnalyzedInput::of(&request);
+        let v1 = engine.candidates("かんじあめふる1", 10).unwrap();
+        let mut decoder = V1Decoder {
+            engine: &mut engine,
+            alternatives: Vec::new(),
+            failed: None,
+        };
+        let decoded = decoder.decode(&request, &input, &|| false).unwrap();
+        let surfaces: Vec<String> = decoded
+            .candidates
+            .iter()
+            .map(|c| c.surface.clone())
+            .collect();
+        assert_eq!(surfaces, v1.0);
+        assert_eq!(
+            serde_json::to_value(&decoder.alternatives).unwrap(),
+            serde_json::to_value(&v1.1).unwrap()
+        );
+        assert!(engine.given_edges.is_none());
+        let lattice = decoded.lattice.unwrap();
+        let stats = lattice.stats();
+        // The made-up dictionary has no numeral, so digits are only as typed.
+        for source in ["dictionary", "kana", "katakana", "verbatim"] {
+            assert!(stats.by_source.contains_key(source), "{stats:?}");
+        }
+        let path = lattice
+            .spell("漢字雨降る1", |e| e.offer == Offer::Always)
+            .unwrap();
+        let typed: Vec<(&str, Source)> = path
+            .iter()
+            .map(|id| lattice.edge(*id).unwrap())
+            .map(|e| (e.surface.as_str(), e.source))
+            .collect();
+        assert_eq!(
+            typed[..3],
+            [
+                ("漢字", Source::Dictionary),
+                ("雨", Source::Dictionary),
+                ("降る", Source::Dictionary)
+            ]
+        );
+        assert_eq!(typed[3], ("1", Source::Verbatim));
+        // Without the lattice, v1's own edges, the same again.
+        engine.v2.lattice = false;
+        let mut route = Route::new(EngineChoice::V2, None).unwrap();
+        let found = search(
+            &mut engine,
+            "かんじあめふる1",
+            &Fields::default(),
+            10,
+            &mut route,
+        )
+        .unwrap();
+        assert_eq!(found.0, v1.0);
+    }
+    #[test]
+    fn borrowed_words_offered_to_the_search_change_what_it_finds() {
+        let f = fixture(WORDS);
+        let mut engine = Engine::open(&f.path, weights(), 32, 100).unwrap();
+        let reading = "かんじぷろじぇくたー";
+        let v1 = engine.candidates(reading, 100).unwrap().0;
+        let mut route = Route::new(EngineChoice::V2, None).unwrap();
+        let fields = Fields::default();
+        assert_eq!(
+            search(&mut engine, reading, &fields, 100, &mut route)
+                .unwrap()
+                .0,
+            v1
+        );
+        assert!(!v1.iter().any(|s| s == "漢字プロジェクター"), "{v1:?}");
+        engine.v2.loanwords = Offer::Always;
+        let v2 = search(&mut engine, reading, &fields, 100, &mut route)
+            .unwrap()
+            .0;
+        assert_eq!(v2[0], "漢字プロジェクター", "{v2:?}");
+    }
+    #[test]
+    fn the_oracle_tells_what_each_lattice_can_make() {
+        let f = fixture(WORDS);
+        let mut engine = Engine::open(&f.path, weights(), 32, 100).unwrap();
+        let found = oracle(&mut engine, "かんじあめ", "漢字飴").unwrap();
+        assert_eq!(found["v1"]["made"], true);
+        assert_eq!(found["v2"]["searched"], true);
+        assert_eq!(found["v1"]["edges"], found["v2"]["edges"]);
+        assert_eq!(
+            found["v2"]["path"][0],
+            json!(["かんじ", "漢字", "dictionary", "lexical"])
+        );
+        assert_eq!(found["v2"]["fragments"], 0);
+        let found = oracle(&mut engine, "ぷろじぇくたー", "プロジェクター").unwrap();
+        assert_eq!(found["v1"]["made"], false);
+        assert_eq!(found["v1"]["madeWithUnknownRuns"], true);
+        assert_eq!(found["v2"]["searched"], false);
+        assert_eq!(found["v2"]["searchedWithLoanwords"], true);
+        let found = oracle(&mut engine, "あめ", "雨雨").unwrap();
+        assert_eq!(
+            (&found["v1"]["made"], &found["v2"]["all"]),
+            (&json!(false), &json!(false))
+        );
+        let set = oracle_set(
+            &mut engine,
+            &[("あめ".into(), "雨".into()), ("あめ".into(), "x".into())],
+        )
+        .unwrap();
+        assert_eq!(set["counts"]["v2Searched"], 1);
+        assert_eq!(set["counts"]["v1Made"], 1);
+        assert!(oracle(&mut engine, "", "x").is_err());
+    }
+    #[test]
+    fn v2_settings_are_read_and_checked() {
+        let args = |words: &[&str]| words.iter().map(|w| w.to_string()).collect::<Vec<_>>();
+        let default = crate::v2::Settings::from_args(&args(&[])).unwrap();
+        assert!(default.lattice);
+        assert_eq!(default.loanwords, Offer::Analysis);
+        let chosen = crate::v2::Settings::from_args(&args(&[
+            "--v2-decoder",
+            "v1",
+            "--v2-loanwords",
+            "always",
+        ]))
+        .unwrap();
+        assert!(!chosen.lattice);
+        assert_eq!(chosen.loanwords, Offer::Always);
+        assert!(crate::v2::Settings::from_args(&args(&["--v2-decoder", "x"])).is_err());
+        assert!(crate::v2::Settings::from_args(&args(&["--v2-loanwords", "x"])).is_err());
     }
 }

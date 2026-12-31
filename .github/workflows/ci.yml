@@ -69,4 +69,5 @@ jobs:
             build/qa/benchmark-without-engine.json
             build/qa/architecture-check.json
             build/qa/quality-gate.html
+            build/qa/v2-ab-fixed.json
           retention-days: 30
