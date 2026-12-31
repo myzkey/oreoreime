@@ -8,7 +8,7 @@ import Infrastructure
 
 private func key(_ reading: String, _ surface: String) throws -> CandidateKey { try CandidateKey(reading: reading, surface: surface) }
 private struct Engine: ConversionEngine {
-    func candidates(reading: String, limit: Int) throws -> [Candidate] {
+    func candidates(reading: String, limit: Int, privacy: RequestPrivacy) throws -> [Candidate] {
         try (reading == "そしき" ? ["組織", "相識", "素敷"] : [reading]).enumerated().map { Candidate(key: try key(reading, $1), span: TextSpan(count: reading.count), engineRank: $0) }
     }
 }

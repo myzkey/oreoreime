@@ -7,7 +7,7 @@ import Infrastructure
 @testable import Session
 
 private struct Engine: ConversionEngine {
-    func candidates(reading: String, limit: Int) throws -> [Candidate] { [Candidate(key: try CandidateKey(reading: reading, surface: reading == "そしき" ? "組織" : reading), span: TextSpan(count: reading.count), engineRank: 0)] }
+    func candidates(reading: String, limit: Int, privacy: RequestPrivacy) throws -> [Candidate] { [Candidate(key: try CandidateKey(reading: reading, surface: reading == "そしき" ? "組織" : reading), span: TextSpan(count: reading.count), engineRank: 0)] }
 }
 @MainActor private final class Fixture {
     var profiles = ApplicationProfiles(), privacy = PrivateInput(), suggests = true, live = LiveConversionMode.off
@@ -29,7 +29,7 @@ private struct Engine: ConversionEngine {
     func use(_ command: String) async { await type(";" + command); await press(49); await press(36) }
 }
 private struct Laughs: ConversionEngine {
-    func candidates(reading: String, limit: Int) throws -> [Candidate] {
+    func candidates(reading: String, limit: Int, privacy: RequestPrivacy) throws -> [Candidate] {
         try (reading == "わらう" ? ["笑う", "嗤う"] : [reading]).enumerated().map { try testCandidate($1, reading: reading, rank: $0, count: reading.count) }
     }
 }

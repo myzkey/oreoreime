@@ -25,7 +25,7 @@ public struct RecordedEngine: TraceableEngine {
         return EngineTrace(decoder: Array(found), ranked: Array(found), origins: found.map { _ in "recorded" }, milliseconds: [:])
     }
     /// Nothing for the readings on the way to the one that was recorded.
-    public func candidates(reading: String, limit: Int) throws -> [Candidate] {
+    public func candidates(reading: String, limit: Int, privacy: RequestPrivacy) throws -> [Candidate] {
         try (answers[reading] ?? []).prefix(limit).enumerated().map { Candidate(key: try CandidateKey(reading: reading, surface: $1), span: TextSpan(count: reading.count), engineRank: $0) }
     }
 }

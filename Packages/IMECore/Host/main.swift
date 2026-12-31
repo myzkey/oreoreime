@@ -59,7 +59,7 @@ let opening = milliseconds(start)
 var times: [Double] = [], different: [String] = []
 for item in expected {
     start = .now
-    let found = try await engine.candidates(reading: item.reading, limit: 100)
+    let found = try await engine.candidates(reading: item.reading, limit: 100, privacy: .ordinary)
     times.append(milliseconds(start))
     if found.map(\.key.surface) != item.candidates || found.map({ $0.phrases.map(\.surface) }) != item.phrases { different.append(item.reading) }
 }
@@ -67,16 +67,18 @@ check("candidates and phrases are the recorded ones", !expected.isEmpty && diffe
 if !different.isEmpty { print("different:", different.joined(separator: " ")) }
 
 let missing = EmbeddedEngine(arguments: ["--dictionary", "nowhere"])
-do { _ = try await missing.candidates(reading: "あ", limit: 1); check("a missing dictionary is reported", false) }
+do { _ = try await missing.candidates(reading: "あ", limit: 1, privacy: .ordinary); check("a missing dictionary is reported", false) }
 catch EngineError.unavailable { check("a missing dictionary is reported", true) }
 
 let long = String(repeating: "きょうはあめ", count: 40)
-let abandoned = Task { try await engine.candidates(reading: long, limit: 100) }
+let abandoned = Task { try await engine.candidates(reading: long, limit: 100, privacy: .ordinary) }
 try await Task.sleep(for: .milliseconds(1)); abandoned.cancel()
 if case .failure(let error) = await abandoned.result { check("a conversion can be given up", error is CancellationError) }
 else { check("a conversion can be given up", true) } // It was faster.
-let afterwards = try await engine.candidates(reading: "きょう", limit: 1)
+let afterwards = try await engine.candidates(reading: "きょう", limit: 1, privacy: .ordinary)
 check("the next conversion works", afterwards.first?.key.surface == "今日")
+let marked = try await engine.candidates(reading: "きょう", limit: 1, privacy: RequestPrivacy(isProtected: true, isPrivate: true))
+check("protected and private input is converted the same", marked == afterwards)
 
 let directory = FileManager.default.temporaryDirectory.appendingPathComponent("oreoreime-portable-\(UUID().uuidString)")
 let store = try SQLiteStore(url: directory.appendingPathComponent("personal.sqlite3"))
@@ -128,7 +130,7 @@ await settings.reload()
 check("the settings see what was learned", settings.snapshot.statistics.count == statistics.count && learned > 0)
 
 await engine.close()
-let reopened = try await engine.candidates(reading: "あめ", limit: 1)
+let reopened = try await engine.candidates(reading: "あめ", limit: 1, privacy: .ordinary)
 check("the engine opens again after it was freed", reopened.first?.key.surface == "雨")
 await engine.close(); await store.close()
 try? FileManager.default.removeItem(at: directory)

@@ -199,4 +199,47 @@ class NeuralContractTests(unittest.TestCase):
         self.assertEqual(set(before),set(after))
 
 
+    def test_nothing_is_kept_of_protected_and_private_input(self):
+        import contextlib
+        import io
+        import types
+        from unittest import mock
+        import orthography
+        runtime=load('worker.py');words=[];asked=[]
+        class Words(orthography.Orthography):
+            def __init__(self,*_):self.cache=runtime.OrderedDict();self.mode='lemma';self.tagger=lambda s:[types.SimpleNamespace(surface=s,feature=())];words.append(self)
+        class Requests:
+            def __init__(self,*_):pass
+            def check(self,_):pass
+            def ask(self,request):
+                asked.append(request)
+                return 'OREOREIME:'+json.dumps(dict(alternatives=[dict(surface=request['reading']+s,features=[0]*9) for s in '亜伊']))
+            def __iter__(self):
+                kept=[]
+                for reading,mark in [('あ',{}),('あ',{}),('あ',{'protected':True}),('あ',{'private':True}),('い',{'protected':True}),('い',{'private':True}),('い',{}),('い',{})]:
+                    yield dict(reading=reading,limit=9,timed=True,**mark)
+                    kept.append(list(words[0].cache))
+                self.kept.extend(kept)
+        Requests.kept=[]
+        scorer=types.SimpleNamespace(scores=lambda texts,_=None:[float(i) for i,_ in enumerate(texts)])
+        search=types.SimpleNamespace(stdin=io.StringIO(),wait=lambda timeout=None:0)
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            (root/'manifest.json').write_text(json.dumps(dict(model_source_sha256=runtime.sha(ROOT/'Packages/CorpusIME/Python/model.py'),external_engine_assets_used=False)))
+            (root/'profile.json').write_text(json.dumps(dict(base_arguments=['--dictionary',directory],short_weights=[0]*9+[1],long_weights=[0]*9+[1],short_length=8,model=directory,
+                metal_cache_bytes=0,orthography_temperature=0.5,orthography_model=directory,orthography_mode='lemma')))
+            output=io.StringIO()
+            with mock.patch.multiple(runtime,Scorer=lambda *_,**__:scorer,Requests=Requests,mx=mock.Mock()),mock.patch.object(orthography,'Orthography',Words), \
+                    mock.patch.object(runtime.subprocess,'Popen',lambda *_,**__:search),contextlib.redirect_stdout(output), \
+                    mock.patch.object(sys,'argv',['worker.py','--worker','x','--configuration',str(root/'profile.json')]):
+                runtime.main()
+        found=[json.loads(line[10:]) for line in output.getvalue().splitlines()]
+        # Only an answer from the cache was not searched for.
+        self.assertEqual(['search' in f['timings'] for f in found],[True,False,True,True,True,True,True,False])
+        self.assertEqual([f['surfaces'] for f in found],[found[0]['surfaces']]*4+[found[4]['surfaces']]*4)
+        self.assertEqual([len(asked),len(found)],[6,8])
+        # Nor is it seen from the spellings that were looked up.
+        self.assertEqual(Requests.kept,[['あ亜','あ伊']]*6+[['あ亜','あ伊','い亜','い伊']]*2)
+
+
 if __name__=='__main__':unittest.main()

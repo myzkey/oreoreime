@@ -333,7 +333,7 @@ class PathTests(Folder):
                 paths.writable(ROOT / name)
         self.assertEqual(paths.writable(ROOT / 'build/quality/none.sqlite3').name, 'none.sqlite3')
 
-    def test_what_is_held_out_is_refused_by_every_command(self):
+    def test_what_is_held_out_is_refused(self):
         file, ledger = self.folder / 'any-name.json', self.folder / 'uses.json'
         file.write_text('[["ほし", "星"]]')
         used = [{'sha256': hashlib.sha256(file.read_bytes()).hexdigest(), 'status': 'finished'}]
@@ -344,12 +344,9 @@ class PathTests(Folder):
                     if not closed:
                         self.assertEqual(paths.readable(file), file)
                         continue
-                    for words in (['diagnose', '--set', file], ['sentences', file], ['estimate', file, '--labels', file]):
-                        with contextlib.redirect_stderr(io.StringIO()) as said:
-                            self.assertEqual(main([str(word) for word in words]), RefusedData.exit_code)
-                        self.assertIn(f'held out ({role})', said.getvalue())
-                    # Its sentences may still be kept out of a new set.
-                    self.assertEqual(paths.readable(file, only_compared=True), file)
+                    for read in (paths.readable, paths.read_limited):
+                        with self.assertRaisesRegex(RefusedData, rf'held out \({role}\)'):
+                            read(file)
 
     def test_large_files_are_refused(self):
         path = self.folder / 'large'
@@ -365,22 +362,16 @@ class CommandTests(Folder):
         self.assertEqual(run('init')[0], 0)
         self.assertEqual(run('init')[0], 4)
         self.assertEqual(run('import', '--repository')[0], 0)
-        code, out, _ = run('--json', 'validate')
-        self.assertEqual((code, json.loads(out)['errors']), (0, 0))
         self.assertEqual(run('backup', self.folder / 'b.sqlite3')[0], 0)
         self.assertEqual(run('restore', self.folder / 'b.sqlite3')[0], 0)
         self.assertGreater(json.loads(run('status', '--json')[1])['counts']['source_records'], 600)
 
     def test_errors_have_their_own_codes_and_go_to_stderr(self):
         self.assertEqual(self.run_tool('--help')[0], 0)
-        self.assertEqual(self.run_tool('validate', '--repository')[0], 0)
         self.assertEqual(self.run_tool('unknown')[0], 2)
         code, out, err = self.run_tool('status', '--database', self.path)
         self.assertEqual((code, out), (3, ''))
         self.assertIn('no such file', err)
-        with self.store() as store:
-            store.db.execute('CREATE TABLE extra(id)')
-        self.assertEqual(self.run_tool('validate', '--database', self.path)[0], 1)
 
     def test_settings(self):
         config = self.folder / 'c.json'

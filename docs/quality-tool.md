@@ -2,7 +2,32 @@
 
 v1とv2を比べるための、公開の文章から作る文の組と、その使用の記録は、[評価用の文の組](quality-datasets.md)にあります。
 
-候補の品質を測り、不自然な候補を集めて直すための、開発者用のコマンドです。Pythonの標準ライブラリだけで動きます。アプリには入りません。
+候補の品質を測り、不自然な候補を集めて直すための、開発者用のコマンドです。アプリには入りません。
+
+## 2つのプログラム
+
+PythonからRustへ、命令を順に移しています（[#141](https://github.com/myzkey/oreoreime/issues/141)）。1つの命令は、どちらか一方にだけあります。データベース、測定ファイル、基準の形は同じで、もう一方が作ったものもそのまま読めます。
+
+| プログラム | 命令 |
+| --- | --- |
+| `ime-quality-rs`（Rust、`Packages/IMEQuality`） | 検査と測定: `validate`、`gate`、`probe`、`evaluate`、`baseline`、`compare`、`report`、`sample`、`estimate`、[`explain`、`diagnose`、`sentences`、`sentence-sets`、`fresh-sentences`](quality-probe.md)、[`ab`](v2-ab.md)、[`dataset`](quality-datasets.md) |
+| `ime-quality`（Python、`Tools/IMEQuality`） | データベースと収集、分類、レビュー: `init`、`status`、`generate`、`import`、`migrate`、`backup`、`restore`、`schema`、`collect`、`runs`、`classify`、`proposals`、`review`、`history`、`export`、`build-filter`。標準ライブラリだけで動きます |
+
+Rustのほうは、リポジトリの中で実行します。先に作っておきます。
+
+```sh
+cargo build --release --locked --manifest-path Packages/IMEQuality/Cargo.toml
+Packages/IMEQuality/target/release/ime-quality-rs --help
+```
+
+Pythonのときと違うのは、次の点だけです。
+
+- 使い方を間違えたときの説明の文。終了コードは同じ2です。
+- `--output`を`--out`のように縮めては書けません。同じオプションを2回書くと断ります。
+- 割合の分子が0か1のとき、JSONとページに`false`や`true`と出ることがありました。いつも数を出します。測定ファイルの中身とハッシュは変わりません。
+- `sentence-sets`と`fresh-sentences`は、`fugashi`の入ったPythonがなくても動きます。UniDicの読みは、`build/data/engine/orthography`の辞書を直接読んで付けます。結果は同じです。
+- `diagnose`と`ab`は、変換の本体がPythonでもRustでも動きます（[どちらで動かすか](v2-ab.md#変換の本体はどちらか一方)）。まだPythonにある`collect`は、Pythonの本体でだけ動きます。
+- 壊れたbzip2のファイルと、同じ監査をもう一度出そうとしたときの終了コードは、6ではなく3と4です。
 
 今あるのは、データベース、入力の生成、[変換の途中の観測](quality-probe.md)と[消えた段階と原因の診断](quality-probe.md#段階ごとにどこでなぜ消えたかを診断する)、候補の収集、規則と手元のモデルによる分類、レビューと書き出し、除外リストへの反映、評価と比較、変更ごとの自動検査です。
 
@@ -11,8 +36,8 @@ v1とv2を比べるための、公開の文章から作る文の組と、その�
 ```sh
 Tools/IMEQuality/ime-quality init                  # 作業用データベースを作る（build/quality/quality.sqlite3）
 Tools/IMEQuality/ime-quality import --repository   # 今の除外リスト、正例、許容表記を取り込む
-Tools/IMEQuality/ime-quality validate              # 誤りと矛盾を探す（何も変えない）
-Tools/IMEQuality/ime-quality validate --repository # データベースなしで、リポジトリのファイルだけを調べる
+Packages/IMEQuality/target/release/ime-quality-rs validate              # 誤りと矛盾を探す（何も変えない）
+Packages/IMEQuality/target/release/ime-quality-rs validate --repository # データベースなしで、リポジトリのファイルだけを調べる
 Tools/IMEQuality/ime-quality status                # 件数
 Tools/IMEQuality/ime-quality backup FILE           # 新しいファイルに写す
 Tools/IMEQuality/ime-quality restore FILE          # 写しに戻す。今のデータベースは別の名前で残る
@@ -258,15 +283,15 @@ git diff Data Packages/IMECore/Sources/Domain
 
 ## 表を変えるとき
 
-`schema.py`の`MIGRATIONS`の末尾に足します。前の項目は変えません。知らない版のデータベースは、開かずに断ります。
+`schema.py`の`MIGRATIONS`の末尾に足し、`Packages/IMEQuality/src/schema.sql`もそろえます（違えばテストが落ちます）。前の項目は変えません。知らない版のデータベースは、開かずに断ります。
 
 ## 評価して比べる
 
 ```sh
-Tools/IMEQuality/ime-quality evaluate --dataset benchmark-v1                    # 最後の収集を測り、測定ファイルに残す
-Tools/IMEQuality/ime-quality baseline previous build/quality/measurement-….json.gz   # 比較の基準として名前を付ける
-Tools/IMEQuality/ime-quality compare build/quality/measurement-….json.gz --baseline previous
-Tools/IMEQuality/ime-quality report build/quality/measurement-….json.gz --baseline previous --format html --output build/quality/report.html
+Packages/IMEQuality/target/release/ime-quality-rs evaluate --dataset benchmark-v1                    # 最後の収集を測り、測定ファイルに残す
+Packages/IMEQuality/target/release/ime-quality-rs baseline previous build/quality/measurement-….json.gz   # 比較の基準として名前を付ける
+Packages/IMEQuality/target/release/ime-quality-rs compare build/quality/measurement-….json.gz --baseline previous
+Packages/IMEQuality/target/release/ime-quality-rs report build/quality/measurement-….json.gz --baseline previous --format html --output build/quality/report.html
 ```
 
 `benchmark-v1`は、`generate --count 1000 --seed 42 --include-prefixes`と同じ1,000件です。`Tools/IMEQuality/datasets.json`にハッシュを固定しています。生成器や語彙を変えて中身が変わったときは、測るのを断るので、新しい名前を付けます。
@@ -298,9 +323,9 @@ Tools/IMEQuality/ime-quality report build/quality/measurement-….json.gz --base
 評価に使う負例は、アプリの除外リストと同じです。そのため、表示された候補は、それで判定すると不正なものが必ず0件になります。除外リストに入っていない不正な候補が、どれだけ表示されているかを見積もるには、まだ判定されていない候補を無作為に選び、人が判定します。
 
 ```sh
-Tools/IMEQuality/ime-quality sample MEASUREMENT --output build/quality/evaluation-labels/v1-conversion.tsv
+Packages/IMEQuality/target/release/ime-quality-rs sample MEASUREMENT --output build/quality/evaluation-labels/v1-conversion.tsv
 # labelの列に valid、invalid、unsure のどれかを書く。空の行は判定していないものとして扱う
-Tools/IMEQuality/ime-quality estimate MEASUREMENT --labels build/quality/evaluation-labels/v1-conversion.tsv
+Packages/IMEQuality/target/release/ime-quality-rs estimate MEASUREMENT --labels build/quality/evaluation-labels/v1-conversion.tsv
 ```
 
 `sample`は、表示された先頭8件のうち判定されていない場所から、どの場所も同じ確率で選びます。同じ候補は1回だけ出します（既定は300件）。`estimate`は、既知の不正な候補に、標本で見つかった不正の割合を判定されていない場所の数に掛けたものを足し、Invalid@8の推定値とその95%の範囲（Wilsonの方法）を出します。`unsure`は割合の計算から外し、件数だけを示します。
@@ -311,10 +336,10 @@ Tools/IMEQuality/ime-quality estimate MEASUREMENT --labels build/quality/evaluat
 
 | 何を | どこで | 何が分かるか |
 | --- | --- | --- |
-| `ime-quality validate --repository` | CI（`Scripts/test.sh`） | 除外リストと正例の矛盾、重複、形の誤り |
+| `ime-quality-rs validate --repository` | CI（`Scripts/test.sh`） | 除外リストと正例の矛盾、重複、形の誤り |
 | `cargo xtask generate-default-exclusions --check` | CI | 除外リストと、アプリに入るSwiftのファイルの食い違い |
-| `ime-quality gate` | CI | アプリの変更で、誤りの候補が戻る、正しい候補が消える、候補が減る |
-| `ime-quality ab --fixed` | CI | CorpusIME v2がv1より1件も悪くなっていないか、v1に戻せるか（[比較と切り替え](v2-ab.md)） |
+| `ime-quality-rs gate` | CI | アプリの変更で、誤りの候補が戻る、正しい候補が消える、候補が減る |
+| `ime-quality-rs ab --fixed` | CI | CorpusIME v2がv1より1件も悪くなっていないか、v1に戻せるか（[比較と切り替え](v2-ab.md)） |
 | `Scripts/test-quality.sh` | エンジンのあるMac | エンジン、モデル、辞書を変えたときの候補の質 |
 
 速さとメモリの上限は[性能の測り方](performance.md)のとおりです。
@@ -339,7 +364,7 @@ CIにはモデルも辞書もありません。そこで、前にエンジンが
 
 ```sh
 Scripts/test-quality.sh                                                      # 今のエンジンの答えを集める
-Tools/IMEQuality/ime-quality gate --record --database build/quality/runs/…/quality.sqlite3
+Packages/IMEQuality/target/release/ime-quality-rs gate --record --database build/quality/runs/…/quality.sqlite3
 git diff Tests/Fixtures/quality-gate
 ```
 
@@ -347,7 +372,7 @@ git diff Tests/Fixtures/quality-gate
 
 ```sh
 Scripts/test-quality.sh                       # 1,000件。約2分
-Tools/IMEQuality/ime-quality baseline before-change build/quality/runs/…/measurement.json.gz
+Packages/IMEQuality/target/release/ime-quality-rs baseline before-change build/quality/runs/…/measurement.json.gz
 Scripts/test-quality.sh --baseline before-change     # 変更した後に、もう一度
 ```
 

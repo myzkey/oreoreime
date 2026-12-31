@@ -28,6 +28,15 @@ public struct PrivateInput: Equatable, Sendable {
     }
 }
 
+/// Where the text of a request to a conversion engine was typed. With either
+/// mark an engine must not keep the reading and its answer, not even in memory.
+/// There is no default: whoever asks an engine has to say it.
+public struct RequestPrivacy: Equatable, Sendable {
+    public let isProtected: Bool, isPrivate: Bool
+    public init(isProtected: Bool, isPrivate: Bool) { self.isProtected = isProtected; self.isPrivate = isPrivate }
+    public static let ordinary = RequestPrivacy(isProtected: false, isPrivate: false)
+}
+
 /// How much of what belongs to the user a conversion may use.
 public enum PersonalData: Equatable, Sendable {
     case all

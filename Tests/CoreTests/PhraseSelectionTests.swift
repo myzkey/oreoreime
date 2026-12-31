@@ -9,7 +9,7 @@ private actor PhraseEngine: ConversionEngine {
     private let entries: [String: [String]]
     private(set) var readings: [String] = []
     init(_ entries: [String: [String]]) { self.entries = entries }
-    func candidates(reading: String, limit: Int) throws -> [Candidate] {
+    func candidates(reading: String, limit: Int, privacy: RequestPrivacy) throws -> [Candidate] {
         readings.append(reading)
         guard let entry = entries.first(where: { $0.key.replacingOccurrences(of: "/", with: "") == reading }) else {
             return [try testCandidate(reading, reading: reading, count: reading.count)]

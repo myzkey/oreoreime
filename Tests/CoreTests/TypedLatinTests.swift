@@ -7,7 +7,7 @@ import Infrastructure
 
 /// Answers every reading with ten words of its own.
 private struct EchoEngine: ConversionEngine {
-    func candidates(reading: String, limit: Int) async throws -> [Candidate] {
+    func candidates(reading: String, limit: Int, privacy: RequestPrivacy) async throws -> [Candidate] {
         try (0..<10).map { try testCandidate("\(reading)\($0)", reading: reading, rank: $0, count: reading.count) }
     }
 }

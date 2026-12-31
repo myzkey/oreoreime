@@ -236,6 +236,8 @@ public extension CandidatePresenting {
     private var personal: PersonalData {
         protected ? .none : isPrivateInput ? .withoutHistory(dictionary: privacy().usesDictionary) : .all
     }
+    /// Goes with every request to the engine, as it is when that is made.
+    private var requestPrivacy: RequestPrivacy { RequestPrivacy(isProtected: protected, isPrivate: isPrivateInput) }
     private var offersSnippets: Bool { !protected && (!isPrivateInput || privacy().usesSnippets) }
     private var offersClipboard: Bool { clipboard != nil && !protected && !isPrivateInput }
     /// What was found or remembered before the switch belongs to the other side.
@@ -874,7 +876,7 @@ public extension CandidatePresenting {
         let id = UUID(), application = client.applicationIdentifier
         restoring = (id, []); previous = nil
         perform { session in
-            let service = ConversionService(engine: session.engine, store: store, personal: session.personal, options: session.conversionOptions)
+            let service = ConversionService(engine: session.engine, store: store, privacy: session.requestPrivacy, personal: session.personal, options: session.conversionOptions)
             let readings = (try? await service.readings(of: text)) ?? []
             guard session.restoring?.id == id else { return }
             guard let first = readings.first, let original = Self.original(text, reading: first),
@@ -921,7 +923,10 @@ public extension CandidatePresenting {
         if active { activity = .editing }; candidates = []; selected = 0; phrases = nil; proofreading = nil; message = nil; asked = nil; if !keepPanel { panel.hide() }
     }
     private func reset() {
-        leaveSelection(); liveSuppressed = false; suggestionsSuppressed = false; composer.clear(); reconversion = nil; typedProtected = false; typedPrivate = privateNow
+        leaveSelection()
+        // Both would otherwise stay until the next word.
+        if protected || isPrivateInput { corrections = nil; panel.setPhrases([], focus: nil) }
+        liveSuppressed = false; suggestionsSuppressed = false; composer.clear(); reconversion = nil; typedProtected = false; typedPrivate = privateNow
         if mode != .direct { mode = .hiragana }
     }
     private func commitLiteral(_ client: any SessionClient, learning keys: [CandidateKey] = []) {
@@ -1072,7 +1077,7 @@ public extension CandidatePresenting {
                 // Without suggestions there is nothing to show for other readings.
                 if request.live, !canSuggest, liveConversion() == .learned,
                    try await store.snapshot().limited(to: personal).limited(by: conversionOptions).settledChoice(for: request.reading) == nil { return }
-                let service = ConversionService(engine: engine, store: store, clock: clock, addresses: addresses, loanwords: loanwords, personal: personal, options: conversionOptions)
+                let service = ConversionService(engine: engine, store: store, privacy: requestPrivacy, clock: clock, addresses: addresses, loanwords: loanwords, personal: personal, options: conversionOptions)
                 if !request.live, let rest = phrases?.undivided, phrases?.isLast == true {
                     // The focus moved on before the rest had been divided.
                     let following = try? await service.convert(rest.reading).candidates.first
@@ -1150,10 +1155,13 @@ public extension CandidatePresenting {
                 correctionWaits = false
             }
             guard !Task.isCancelled, shown() else { return }
-            let service = ConversionService(engine: engine, store: store, personal: personal, options: conversionOptions)
+            let service = ConversionService(engine: engine, store: store, privacy: requestPrivacy, personal: personal, options: conversionOptions)
             // Without corrections the ordinary candidates still stand.
             guard let found = try? await service.corrections(of: reading, among: Misreading.corrections(of: reading, typed: typed) { editor.spelled($0) }),
-                  let policy = try? await store.snapshot(), !Task.isCancelled, shown() else { return }
+                  let policy = try? await store.snapshot() else { return }
+            // The field may have become protected meanwhile, which nobody has noticed yet.
+            noticeProtection()
+            guard !Task.isCancelled, shown() else { return }
             corrections = (reading, found)
             guard !found.isEmpty, !candidates.isEmpty, !ruleChangePending, confirmationToken == nil else { return }
             candidates = ConversionService.adding(found, to: candidates, after: selected, snapshot: policy)

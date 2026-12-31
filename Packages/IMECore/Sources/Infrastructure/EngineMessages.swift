@@ -17,6 +17,14 @@ package struct WorkerRequest: Codable {
     package var trace: Bool? = nil
     /// For an engine that is not followed by a ranking model.
     package var final: Bool? = nil
+    /// Set only when true, so that other requests stay as they are.
+    package var protected: Bool? = nil, `private`: Bool? = nil
+
+    package func marked(_ privacy: RequestPrivacy) -> WorkerRequest {
+        var request = self
+        request.protected = privacy.isProtected ? true : nil; request.private = privacy.isPrivate ? true : nil
+        return request
+    }
 
     package static func candidates(reading: String, limit: Int) throws -> WorkerRequest {
         guard reading.count <= 256 else { throw EngineError.inputTooLong }

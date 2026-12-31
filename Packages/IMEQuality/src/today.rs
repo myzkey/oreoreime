@@ -6,12 +6,23 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+fn seconds() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |time| time.as_secs())
+}
+
 /// Today in UTC, as 2026-12-31.
 pub fn date() -> String {
-    let seconds = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |time| time.as_secs());
-    civil((seconds / 86_400) as i64)
+    civil((seconds() / 86_400) as i64)
+}
+
+/// This second in UTC, as 2026-12-31T23:59:59+00:00.
+pub fn now() -> String {
+    let all = seconds();
+    let (date, of_day) = (civil((all / 86_400) as i64), all % 86_400);
+    let (hour, minute, second) = (of_day / 3_600, of_day / 60 % 60, of_day % 60);
+    format!("{date}T{hour:02}:{minute:02}:{second:02}+00:00")
 }
 
 /// The date of a day counted from 1970-01-01, in the Gregorian calendar.
