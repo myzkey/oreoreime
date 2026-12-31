@@ -1,0 +1,20 @@
+[package]
+name = "oreoreime-trainer"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+description = "Trains the small models of OreoreIME. For development: never part of the app."
+
+[[bin]]
+name = "oreoreime-trainer"
+path = "src/main.rs"
+
+[dependencies]
+# Features come from the code that the engine itself judges with.
+oreoreime-corpus = { path = "../CorpusIME" }
+# Numbers are read to the last bit: a model is trained from what was written.
+serde_json = { version = "1.0", features = ["float_roundtrip"] }
+
+[profile.release]
+lto = "thin"

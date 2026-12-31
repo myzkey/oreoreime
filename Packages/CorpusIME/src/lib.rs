@@ -17,6 +17,8 @@ use unicode_normalization::UnicodeNormalization;
 mod arrange;
 mod cli;
 mod corrections;
+/// For `Packages/Trainer`; the app does not use it.
+pub mod development;
 mod emoji;
 mod everyday;
 mod explain;
