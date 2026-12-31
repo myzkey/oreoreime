@@ -151,6 +151,6 @@ Apple silicon（14コア）の手元のMacで、`build/data/engine/neural`を使
 
 - v2の並べ替え・妥当性判定から`RustBackend`を使うこと（#82のあと）。
 - 採用するv2のモデルが決まってからの、最終の一致と性能の判定。そのモデルの形と演算がここと違えば、改めて調べます。
-- 妥当性判定（`validity.py`、ロジスティック回帰と形態素解析）と、表記の比較（`orthography.py`、MeCab形式の辞書）はRustに移していません。
+- 妥当性判定（`validity.py`、ロジスティック回帰と形態素解析）と、表記の比較（`orthography.py`、MeCab形式の辞書）はRustに移していません。解析器だけは[作ってあります](rust-morphology.md)。
 - Accelerate以外の加速（Metal、WindowsのDirectML）。速さがMLXに届かないので、加速が要るかどうかは採用するモデルで決めます。
 - 速くする余地: Accelerateで出力の積とexpをまとめる、注意の計算を行列にまとめる、F16や量子化（品質を測ってから）。
