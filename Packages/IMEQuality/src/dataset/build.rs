@@ -24,6 +24,9 @@ use std::{
 
 /// Changes whenever the same files and plan would give other sets.
 pub const VERSION: u32 = 2;
+/// What the drawing goes by, with the seed of the plan. Another number divides anew,
+/// and what was seen of the old sets could be held out: only `looked_at` prevents it.
+pub const DRAWING: u32 = 1;
 pub const FORMAT: &str = "oreoreime-datasets-1";
 /// The sets that are written, in the order in which they are compared.
 pub const SETS: [(&str, &str); 6] = [
@@ -502,7 +505,7 @@ pub fn run(
             output.display()
         )));
     }
-    let order = Order::new(plan.seed, VERSION);
+    let order = Order::new(plan.seed, DRAWING);
     let mut tallies = BTreeMap::new();
     let mut known = Vec::new();
     let mut described = Vec::new();

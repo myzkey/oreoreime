@@ -283,7 +283,7 @@ fn sample(call: &Call) -> Result<String> {
     let mut items: Vec<Item> = json::read(&call.output.join(file))?;
     items.retain(|item| item.source == source && item.from.is_none());
     let draw = call.arguments.get("draw").unwrap_or("sample");
-    Order::new(136, build::VERSION).sort(draw, &mut items, |item| &item.id);
+    Order::new(136, build::DRAWING).sort(draw, &mut items, |item| &item.id);
     items.truncate(call.arguments.number("count", 100)?);
     let lines = items
         .iter()
