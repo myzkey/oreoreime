@@ -386,7 +386,10 @@ mod tests {
         );
         assert_eq!(made["validity"].get("next"), None);
         assert_eq!(make(&rust[..2]).unwrap().get("preference"), None);
-        assert_eq!(make(&preferring[2..]).unwrap_err().code, 2);
+        // Rust is the default, and the only one that has it.
+        assert_eq!(make(&preferring[2..]).unwrap(), made);
+        let python = ["--engine", "python", "--preference", "next"];
+        assert_eq!(make(&python).unwrap_err().code, 2);
     }
 
     #[test]
