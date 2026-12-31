@@ -41,7 +41,8 @@ pub struct Request {
     /// The adapter contract the caller expects, if it names one.
     #[serde(default)]
     adapter: Option<u32>,
-    /// What only v2 uses. v1 ignores it.
+    /// What only v2 uses. v1 ignores it, except that nothing is kept of
+    /// protected and private input.
     #[serde(flatten)]
     conversion: v2::Fields,
 }
@@ -159,7 +160,9 @@ pub fn respond(
     let id = request.id;
     engine.request = id;
     let mut route = v2::Route::new(request.engine.unwrap_or_default(), request.adapter)?;
-    let mut payload = match answer(engine, request, trace, &mut route) {
+    let hidden = request.conversion.privacy() != v2::request::Privacy::Ordinary;
+    let found = engine.apart(hidden, |engine| answer(engine, request, trace, &mut route));
+    let mut payload = match found {
         Err(e) if e == CANCELLED => serde_json::json!({ "surfaces": [], "cancelled": true }),
         other => other?,
     };
