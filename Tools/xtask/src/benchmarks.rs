@@ -119,20 +119,39 @@ fn over_budget(report: &Value, budgets: &Value) -> Result<Vec<String>> {
         }
     }
     let states = json::list(report, "memory")?;
-    for (name, limit) in limits(budgets, "peakFootprintMegabytes")? {
+    let budgets = limits(budgets, "peakFootprintMegabytes")?;
+    for (name, limit) in &budgets {
         let (state, process) = name
             .split_once('/')
             .ok_or_else(|| Failure::from(format!("{name}: not a state and a process")))?;
         let found = named(states, "id", state)
             .and_then(|state| state["processes"].as_array())
-            .and_then(|processes| named(processes, "name", process));
+            .and_then(|processes| {
+                let does = |found: &&Value| {
+                    let name = found["name"].as_str().unwrap_or("");
+                    name.split('+').any(|part| part == process)
+                };
+                processes.iter().rfind(does)
+            });
         let Some(found) = found else {
             problems.push(format!("{name}: not measured"));
             continue;
         };
-        let limit = limit
-            .as_u64()
-            .ok_or_else(|| Failure::from(format!("{name}: the limit is not a whole number")))?;
+        let megabytes = |limit: &Value| {
+            limit
+                .as_u64()
+                .ok_or_else(|| Failure::from(format!("{name}: the limit is not a whole number")))
+        };
+        // One process that does the work of several has what they have together.
+        let mut limit = megabytes(limit)?;
+        for part in json::text(found, "name")?.split('+') {
+            let other = format!("{state}/{part}");
+            if part != process {
+                if let Some((_, more)) = budgets.iter().find(|(name, _)| **name == other) {
+                    limit += megabytes(more)?;
+                }
+            }
+        }
         let peak = whole(found, "peakFootprintBytes")?;
         if peak > limit << 20 {
             problems.push(format!("{name}: peak {} MB is over {limit} MB", peak >> 20));
@@ -389,6 +408,29 @@ mod tests {
             &json!({"milliseconds": {"miss": {"p42": 1}}})
         )
         .is_err());
+    }
+
+    #[test]
+    fn one_process_for_two_has_the_budgets_of_both() {
+        let budgets = json!({"peakFootprintMegabytes": {"long/ranker": 300, "long/search": 130, "other/search": 900}});
+        let over = |peak: u64| {
+            let mut report = Report { peak, ..USUAL }.json();
+            report["memory"][0]["processes"][0]["name"] = json!("ranker+search");
+            let other =
+                json!({"id": "other", "processes": [{"name": "search", "peakFootprintBytes": 0}]});
+            report["memory"].as_array_mut().unwrap().push(other);
+            over_budget(&report, &budgets).unwrap()
+        };
+        assert!(over(430).is_empty());
+        assert_eq!(
+            over(431),
+            [
+                "long/ranker: peak 431 MB is over 430 MB",
+                "long/search: peak 431 MB is over 430 MB"
+            ]
+        );
+        // Without the other one, only its own.
+        assert_eq!(over_budget(&USUAL.json(), &budgets).unwrap().len(), 3);
     }
 
     #[test]
