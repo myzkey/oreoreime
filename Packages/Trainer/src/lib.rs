@@ -7,13 +7,26 @@
 pub mod arguments;
 pub mod calibration;
 pub mod chance;
+#[allow(dead_code)]
+#[path = "../../IMEQuality/src/error.rs"]
+mod error;
 pub mod folds;
+pub mod held_lexicon;
+pub mod items;
 pub mod layer;
+pub mod lists;
 pub mod logistic;
 pub mod manifest;
 pub mod measure;
+#[path = "../../IMEQuality/src/parquet.rs"]
+mod parquet;
+#[allow(dead_code)]
+mod quality;
 pub mod standard;
 pub mod table;
+pub mod texts;
+pub mod validity_compare;
+pub mod validity_next;
 pub mod validity_v1;
 
 /// What went wrong, for whoever runs the command.

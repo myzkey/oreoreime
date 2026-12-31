@@ -13,7 +13,7 @@ macro_rules! sources {
 
 /// The code that numbers depend on, as it was when this program was built: the
 /// trainer, and what makes the features.
-const CODE: [(&str, &[u8]); 22] = sources![
+const CODE: [(&str, &[u8]); 35] = sources![
     "CorpusIME/src/development.rs",
     "CorpusIME/src/morphology/characters.rs",
     "CorpusIME/src/morphology/dictionary.rs",
@@ -25,16 +25,29 @@ const CODE: [(&str, &[u8]); 22] = sources![
     "CorpusIME/src/validity/blake2b.rs",
     "CorpusIME/src/validity/features.rs",
     "CorpusIME/src/validity/lexicon.rs",
+    "CorpusIME/src/validity/next/features.rs",
+    "CorpusIME/src/validity/next/mod.rs",
+    "CorpusIME/src/validity/next/model.rs",
+    "IMEQuality/src/dataset/reading.rs",
+    "IMEQuality/src/dataset/text.rs",
+    "IMEQuality/src/parquet.rs",
     "Trainer/Cargo.lock",
     "Trainer/src/calibration.rs",
     "Trainer/src/chance.rs",
     "Trainer/src/folds.rs",
+    "Trainer/src/held_lexicon.rs",
+    "Trainer/src/items.rs",
     "Trainer/src/layer.rs",
+    "Trainer/src/lists.rs",
     "Trainer/src/logistic.rs",
     "Trainer/src/manifest.rs",
     "Trainer/src/measure.rs",
+    "Trainer/src/quality.rs",
     "Trainer/src/standard.rs",
     "Trainer/src/table.rs",
+    "Trainer/src/texts.rs",
+    "Trainer/src/validity_compare.rs",
+    "Trainer/src/validity_next.rs",
     "Trainer/src/validity_v1.rs",
 ];
 
@@ -95,6 +108,7 @@ mod tests {
         for folder in [
             "CorpusIME/src/morphology",
             "CorpusIME/src/validity",
+            "CorpusIME/src/validity/next",
             "Trainer/src",
         ] {
             for entry in fs::read_dir(packages.join(folder)).unwrap() {
@@ -108,6 +122,8 @@ mod tests {
             "CorpusIME/src/morphology/tests.rs",
             "CorpusIME/src/validity/cli.rs",
             "CorpusIME/src/validity/mod.rs",
+            "CorpusIME/src/validity/next",
+            "CorpusIME/src/validity/next/tests.rs",
             "CorpusIME/src/validity/tests.rs",
             "Trainer/src/arguments.rs",
             "Trainer/src/lib.rs",
