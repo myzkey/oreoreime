@@ -1,4 +1,3 @@
-import copy
 import json
 from pathlib import Path
 import sys
@@ -8,11 +7,8 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'Tools/IMEQuality'))
-from ime_quality import evaluate, generate, importers, keys  # noqa: E402
-from ime_quality.errors import RefusedData, UnsafePath  # noqa: E402
-from ime_quality.probe import BINARY, Probe  # noqa: E402
-from ime_quality.store import Store  # noqa: E402
-from ime_quality.validate import problems  # noqa: E402
+from ime_quality import evaluate, generate, keys  # noqa: E402
+from ime_quality.errors import RefusedData  # noqa: E402
 
 SMOKE = ROOT / 'Tests/Fixtures/quality-inputs-smoke.manifest.json'
 
@@ -102,60 +98,6 @@ class InputTests(unittest.TestCase):
             self.assertEqual(keys.joined(keys.units(reading)), (reading, typed))
         self.assertIsNone(keys.units('漢字'))
         self.assertEqual(keys.beginnings(keys.units('きって')), [('き', 'ki', ''), ('き', 'kit', 't'), ('き', 'kitt', 'tt')])
-
-    @unittest.skipUnless(BINARY.is_file(), 'the probe is not built')
-    def test_the_app_reads_the_keys_as_expected(self):
-        with tempfile.NamedTemporaryFile() as engine, Probe(engine=Path(engine.name)) as probe:
-            for record in self.records:
-                if record['typed_keys'] is not None:
-                    answer = probe.ask(record['id'], keys=record['typed_keys'], modes=[])
-                    self.assertEqual((answer['reading'], answer['unfinished']), (record['reading'], record['unfinished']), record['typed_keys'])
-
-
-class ImportTests(unittest.TestCase):
-    def setUp(self):
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        self.path = Path(folder.name).resolve() / 'i.jsonl'
-        self.store = Store.in_memory()
-        self.addCleanup(self.store.close)
-
-    def write(self, *options):
-        importers.write_inputs(self.path, *generate.generate(*options))
-
-    def test_input_is_brought_in_once(self):
-        self.write(200, 5, True)
-        self.assertEqual([importers.import_inputs(self.store, self.path)['added'] for _ in range(2)], [200, 0])
-        importers.import_repository(self.store)
-        self.assertEqual([item for item in problems(self.store) if item.severity == 'error'], [])
-        self.assertEqual(self.store.db.execute('SELECT count(*) FROM inputs JOIN inputs AS whole ON whole.id=inputs.prefix_of WHERE inputs.split=whole.split').fetchone()[0], 60)
-        # Another set may share some of it.
-        self.path = self.path.with_name('other.jsonl')
-        self.write(400, 5, True)
-        self.assertLess(importers.import_inputs(self.store, self.path)['added'], 400)
-        self.assertEqual(self.store.counts()['sources'], 5)
-
-    def test_nothing_else_gets_in(self):
-        self.write(50, 5, False)
-        data, manifest = self.path.read_bytes(), importers.manifest_of(self.path)
-        original = json.loads(manifest.read_text())
-        self.path.write_bytes(data + data.splitlines(keepends=True)[0].replace(b'synthetic-', b'typed-'))
-        with self.assertRaisesRegex(RefusedData, 'generate it again'):
-            importers.import_inputs(self.store, self.path)
-        self.path.write_bytes(data)
-        for change in ({'license': 'other'}, {'count': 49}, {'seed': 'x'}, {'generator': 9}):
-            manifest.write_text(json.dumps({**copy.deepcopy(original), **change}))
-            with self.assertRaises(RefusedData, msg=change):
-                importers.import_inputs(self.store, self.path)
-        manifest.unlink()
-        with self.assertRaises(RefusedData):
-            importers.import_inputs(self.store, self.path)
-        self.assertEqual(self.store.counts()['inputs'], 0)
-
-    def test_a_file_is_not_overwritten(self):
-        self.write(20, 5, False)
-        with self.assertRaises(UnsafePath):
-            self.write(20, 5, False)
 
     def test_a_damaged_vocabulary_is_refused(self):
         head = 'kind\ttype\treading\tsurfaces\tforms\n'

@@ -1,16 +1,139 @@
-//! What the tools for development need of the engine (`Packages/Trainer`): the
-//! features of the validity judge, made by the code that judges with them. The
-//! app does not use this.
+//! What the tools for development need of the engine (`Packages/Trainer`): whole
+//! lists of candidates, and the features of the validity judges, made by the code
+//! that judges with them. The app does not use this.
 use crate::{
+    arrange::{self, Arranger, Found, Settings},
+    finish::{self, Extras},
+    inference::{kernel::Kernel, Budget, CharacterModel, RustBackend},
     morphology::{Analyser, Lattice},
+    normalize, options,
+    v2::{self, stages::InferenceBackend, EngineChoice},
     validity::{
+        self,
         features::{self, Tools},
-        Lexicon,
+        lexicon, Lexicon,
     },
+    Engine,
 };
-use std::path::Path;
+use serde_json::Value;
+use std::{path::Path, sync::Arc};
 
-pub use crate::validity::features::{COUNT, NAMES};
+pub use crate::validity::{
+    features::{COUNT, NAMES},
+    next, Doubts, Validity,
+};
+
+/// Makes the lexicon of the judges from a dictionary and a word model.
+pub fn make_lexicon(vocabulary: &Path, model: &Path, output: &Path) -> Result<(), String> {
+    lexicon::make(vocabulary, model, output)
+}
+
+/// What the search and the character model said of one candidate.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Costed {
+    pub search: [f64; next::features::SEARCHED],
+    pub neural: f64,
+    pub phrases: Vec<(usize, String)>,
+}
+
+/// A list as it is before anything is judged, and the costs of its beginning.
+pub struct Listed {
+    pub surfaces: Vec<String>,
+    pub costs: Vec<Option<Costed>>,
+}
+
+/// The conversion of the profile up to where candidates are judged.
+pub struct Converter {
+    engine: Engine,
+    arranger: Arranger,
+    model: RustBackend,
+}
+
+impl Converter {
+    /// PROFILE is the engine's. This is v1. The search of v2 finds the same, and what
+    /// ranks it in another way is not in Rust yet (`v2_ranking.py`).
+    pub fn open(profile: &Value) -> Result<Self, String> {
+        let arguments = profile["base_arguments"].as_array().into_iter().flatten();
+        let arguments: Vec<String> = arguments
+            .filter_map(|a| a.as_str().map(str::to_owned))
+            .collect();
+        let path = |field: &str| profile[field].as_str().ok_or(format!("No {field}"));
+        let analyser = Analyser::open(Path::new(path("orthography_model")?));
+        let analyser = Arc::new(analyser.map_err(|e| e.to_string())?);
+        let settings = Settings::parse(profile).map_err(|e| e.to_string())?;
+        let model = Path::new(path("model")?);
+        let model = CharacterModel::load(model, Kernel::cpu(), Budget::default());
+        Ok(Self {
+            engine: options::open(&arguments)?,
+            arranger: Arranger::new(settings, Some(analyser), None).map_err(|e| e.to_string())?,
+            model: RustBackend::new(model.map_err(|e| e.to_string())?),
+        })
+    }
+
+    pub fn list(&mut self, reading: &str) -> Result<Listed, String> {
+        let mut route = v2::Route::new(EngineChoice::default(), None)?;
+        let nothing = v2::Fields::default();
+        let (_, alternatives) = v2::search(
+            &mut self.engine,
+            reading,
+            &nothing,
+            finish::LONGEST,
+            &mut route,
+        )?;
+        let reading = normalize(reading);
+        let found = Found {
+            reading: &reading,
+            alternatives: &alternatives,
+            extras: &Extras::default(),
+        };
+        let chosen = self.arranger.chosen(&found);
+        let text = |at: &usize| alternatives[*at].surface.as_str();
+        let texts: Vec<&str> = chosen.iter().map(text).collect();
+        let never = || false;
+        let scores = self.model.score(&texts, &never);
+        let scores = scores.map_err(|e| format!("{e:?}"))?;
+        let said = |e: arrange::ArrangeError| e.to_string();
+        let costs = self
+            .arranger
+            .costs(&found, &chosen, &scores)
+            .map_err(said)?;
+        let ranked = self.arranger.arrange(&found, &costs, &never);
+        let surfaces = ranked.map_err(said)?.ranked;
+        let entries = self
+            .arranger
+            .entries(&surfaces, &found, &costs)
+            .map_err(said)?;
+        let costed = |costs: next::Costs| Costed {
+            search: *costs.search,
+            neural: costs.neural,
+            phrases: costs.phrases.to_vec(),
+        };
+        let costs = entries.iter().map(|e| e.costs.map(costed)).collect();
+        Ok(Listed { surfaces, costs })
+    }
+}
+
+/// What follows once candidates were judged and ordered: names, what is usually
+/// meant, symbols and emoji.
+pub fn finished(surfaces: Vec<String>, reading: &str) -> Vec<String> {
+    finish::ordered(surfaces, &normalize(reading))
+}
+
+/// v1's judge with the settings of PROFILE, to compare with.
+pub fn first_judge(profile: &Value, lexicon: &Path) -> Result<Validity, String> {
+    let profile = &profile["validity"];
+    let path = |field: &str| profile[field].as_str().ok_or(format!("No {field}"));
+    let analyser = Analyser::open(Path::new(path("morphology")?)).map_err(|e| e.to_string())?;
+    let settings = validity::Settings::parse(profile).map_err(|e| e.to_string())?;
+    let weights = Path::new(path("weights")?);
+    Validity::open(weights, lexicon, analyser, settings).map_err(|e| e.to_string())
+}
+
+/// The dictionary and lexicon of the next judge's features.
+pub fn next_describer(dictionary: &Path, lexicon: &Path) -> Result<next::Describer, String> {
+    let analyser = Analyser::open(dictionary).map_err(|e| e.to_string())?;
+    next::Describer::open(lexicon, analyser).map_err(|e| e.to_string())
+}
 
 /// Describes candidates without a judge, and so without its weights.
 pub struct Describer {

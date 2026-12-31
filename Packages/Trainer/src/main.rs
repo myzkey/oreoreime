@@ -1,14 +1,26 @@
 //! `oreoreime-trainer COMMAND --name value ...`; see `docs/trainer.md`.
-use oreoreime_trainer::{validity_v1, Result};
+use oreoreime_trainer::{
+    held_lexicon, lists, texts, validity_compare, validity_next, validity_v1, Result,
+};
 
 const HELP: &str = "Usage: oreoreime-trainer COMMAND --name value ...
 
+  texts         sentences to train the next judge with
+  lists         what the engine finds for each reading
+  lexicon       a lexicon without the pairs of words that were found once
+  validity-next the next judge
+  validity-compare  the next judge against v1's, and its thresholds
   validity-v1   the weights of Data/candidate-validity.json, as train_validity.py
                 fits them, and whether they are the same";
 
 fn run(words: &[String]) -> Result<()> {
     match words.split_first() {
         Some((command, rest)) if command == "validity-v1" => validity_v1::run(rest),
+        Some((command, rest)) if command == "validity-next" => validity_next::run(rest),
+        Some((command, rest)) if command == "validity-compare" => validity_compare::run(rest),
+        Some((command, rest)) if command == "lexicon" => held_lexicon::run(rest),
+        Some((command, rest)) if command == "texts" => texts::run(rest),
+        Some((command, rest)) if command == "lists" => lists::run(rest),
         _ => Err(HELP.into()),
     }
 }

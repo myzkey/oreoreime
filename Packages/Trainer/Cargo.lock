@@ -29,6 +29,7 @@ version = "0.1.0"
 dependencies = [
  "oreoreime-corpus",
  "serde_json",
+ "unicode-normalization",
 ]
 
 [[package]]

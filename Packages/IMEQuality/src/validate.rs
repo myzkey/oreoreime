@@ -85,13 +85,6 @@ const FIELDS: [(&str, &str); 5] = [
     ),
 ];
 
-fn key_of(row: &Row) -> (String, String) {
-    (
-        row.text("key_reading").into(),
-        row.text("key_surface").into(),
-    )
-}
-
 impl Found<'_> {
     fn error(&mut self, code: &'static str, message: impl Into<String>) {
         self.add(true, code, message);
@@ -135,7 +128,7 @@ impl Found<'_> {
             self.each(&sql, |found, row| {
                 let place = format!("{table}, row {}", row.int("number"));
                 match candidate::key(row.text("reading"), row.text("surface")) {
-                    Ok(key) if key == key_of(&row) => {}
+                    Ok(key) if key == row.key() => {}
                     Ok(_) => found.error(
                         "key",
                         format!("{place}: the key does not belong to the text"),
@@ -147,7 +140,7 @@ impl Found<'_> {
         for table in ["proposals", "reviews"] {
             let sql = format!("SELECT rowid AS number,key_reading,key_surface FROM {table}");
             self.each(&sql, |found, row| {
-                let key = key_of(&row);
+                let key = row.key();
                 // What is no text at all was reported above.
                 if candidate::key(&key.0, &key.1).is_ok_and(|normal| normal != key) {
                     let number = row.int("number");
@@ -237,18 +230,18 @@ impl Found<'_> {
         let mut seen: HashMap<(String, String), &str> = HashMap::new();
         for row in &rules {
             let record = row.text("record");
-            if let Some(first) = seen.get(&key_of(row)) {
+            if let Some(first) = seen.get(&row.key()) {
                 self.error(
                     "duplicate",
                     format!("{record}: excludes the same as {first}"),
                 );
             }
-            seen.entry(key_of(row)).or_insert(record);
+            seen.entry(row.key()).or_insert(record);
         }
         let broad = rules.iter().filter(|row| row.text("match") == "contains");
-        let broad: Vec<_> = broad.map(|row| (key_of(row), row.text("record"))).collect();
+        let broad: Vec<_> = broad.map(|row| (row.key(), row.text("record"))).collect();
         for row in &others {
-            let key = key_of(row);
+            let key = row.key();
             let by =
                 |(rule, _): &&(candidate::Key, &str)| candidate::excluded(rule, &key.0, &key.1);
             let blocking = seen.get(&key).copied();
@@ -271,10 +264,10 @@ impl Found<'_> {
             .partition(|row| row.text("kind") == "held");
         let taken: HashMap<_, _> = taken
             .iter()
-            .map(|row| (key_of(row), row.text("record")))
+            .map(|row| (row.key(), row.text("record")))
             .collect();
         for row in held {
-            if let Some(other) = taken.get(&key_of(row)) {
+            if let Some(other) = taken.get(&row.key()) {
                 let record = row.text("record");
                 self.add(
                     false,
@@ -299,7 +292,7 @@ impl Found<'_> {
         let sql = format!("SELECT label,current_records.* FROM approved_labels JOIN current_records USING(key_reading,key_surface)
                            WHERE label IN ({negative}) AND kind<>'excluded' OR label IN ('valid','valid_variant') AND kind='excluded'");
         self.each(&sql, |found, row| {
-            let (key, kind) = (key_of(&row), row.text("kind"));
+            let (key, kind) = (row.key(), row.text("kind"));
             let (label, record) = (row.text("label"), row.text("record"));
             let message = format!(
                 "{} → {}: approved as {label}, but {kind} in {record}",
@@ -319,7 +312,6 @@ mod tests {
         problems(store).unwrap().iter().map(|p| p.code).collect()
     }
 
-    /// Every kind of damage is found, as the tests of the Python tool have it.
     #[test]
     fn damage_is_found() {
         let store = with_input("1");

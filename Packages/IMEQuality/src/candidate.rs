@@ -5,12 +5,23 @@ use crate::{
 };
 use unicode_normalization::UnicodeNormalization;
 
+pub const LABELS: [&str; 6] = [
+    "valid",
+    "valid_variant",
+    "invalid",
+    "low_quality",
+    "context_dependent",
+    "unknown",
+];
 /// Labels that could take a candidate away from someone.
 pub const NEGATIVE: [&str; 2] = ["invalid", "low_quality"];
 // As in Tools/QualityProbe/Observation/Messages.swift.
 pub const STAGES: [&str; 4] = ["decoder", "ranked", "presented", "corrected"];
 pub const MODES: [&str; 4] = ["diagnostic", "suggestion", "conversion", "handover"];
 pub const SPLITS: [&str; 3] = ["train", "development", "holdout"];
+pub const DECISIONS: [&str; 4] = ["approved", "rejected", "abstained", "withdrawn"];
+/// How far a negative label reaches. None: not decided, so it is applied nowhere.
+pub const SCOPES: [&str; 3] = ["everywhere", "suggestions", "ranking"];
 pub const FINGERPRINTS: [&str; 7] = [
     "engine",
     "model",
