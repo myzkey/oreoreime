@@ -486,7 +486,7 @@ cargo xtask compare-engines build/engine-python/EngineRuntime.json build/engine-
 
 - 一致の試験は、`Tests/NeuralToolsTests/`の`test_arrange_parity.py`・`test_validity_parity.py`・`test_inference_parity.py`・`test_morphology_parity.py`です。作った答えは`Tests/Fixtures`にあるので、Pythonを消しても`cargo test`での比較は残ります。
 - `train.py`、`train_validity.py`、`add_sentences.py`、`prepare_dictionary.py`は、アプリの変換とは別の、学習とデータ作りのプログラムです。
-- `--engine python`をやめるまでは、CIでもPythonのworkerの試験と一致の試験を続けます。
+- `--engine python`をやめるまでは、一致の試験を続けます。CIが確かめるのは、保存してあるPythonの答えとRustの答えが同じことです。CIにはMLXなどがないので、`worker.py`を実際に動かす試験は飛ばします。`worker.py`を変えたら、手元で`build/data/wiki-tools/bin/python -m unittest discover -s Tests/NeuralToolsTests`を実行してください。
 
 ## 次に使うために
 
