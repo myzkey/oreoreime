@@ -1,7 +1,7 @@
 //! `oreoreime-corpus score-texts`: the Rust character model on the command
 //! line, for parity checks and measurements. Not used by the app.
 //!
-//!   score-texts --model DIR [--kernel portable|accelerate] [--threads N]
+//!   score-texts --model DIR [--kernel cpu|portable|accelerate] [--threads N]
 //!               [--timeout-ms N] [--bench POOLS.json]
 //!
 //! Without `--bench`, each line of input is a JSON list of texts and each line
@@ -19,7 +19,7 @@ use std::{
 pub fn run(args: &[String]) -> Result<(), String> {
     let started = Instant::now();
     let directory = argument(args, "--model").ok_or("--model required")?;
-    let kernel = Kernel::parse(&argument(args, "--kernel").unwrap_or("portable".into()))?;
+    let kernel = Kernel::parse(&argument(args, "--kernel").unwrap_or("cpu".into()))?;
     let mut budget = Budget::default();
     if let Some(threads) = argument(args, "--threads") {
         budget.threads = threads.parse().map_err(|_| "Invalid --threads")?;

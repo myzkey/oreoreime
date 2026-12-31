@@ -8,7 +8,7 @@
 //! characters; an unseen character costs at least 16. Lower is better.
 use super::{
     artifact::{Artifacts, Config, POSITIONS},
-    kernel::{self, Kernel},
+    kernel::{self, Kernel, Matrix},
     trie::Trie,
 };
 
@@ -25,16 +25,16 @@ const ROW_WORDS: usize = 6;
 
 struct Block {
     attention_norm: Vec<f32>,
-    qkv: Vec<f32>,
-    attention_out: Vec<f32>,
+    qkv: Matrix,
+    attention_out: Matrix,
     ff_norm: Vec<f32>,
-    ff_in: Vec<f32>,
-    ff_out: Vec<f32>,
+    ff_in: Matrix,
+    ff_out: Matrix,
 }
 
 pub struct Transformer {
     pub config: Config,
-    tokens: Vec<f32>,
+    tokens: Matrix,
     positions: Vec<f32>,
     output_norm: Vec<f32>,
     blocks: Vec<Block>,
@@ -54,7 +54,7 @@ impl Chunk {
 }
 
 impl Transformer {
-    pub fn new(mut artifacts: Artifacts) -> Self {
+    pub fn new(mut artifacts: Artifacts, kernel: Kernel) -> Self {
         let config = artifacts.config;
         let mut take = |name: String| {
             artifacts
@@ -65,28 +65,40 @@ impl Transformer {
         let blocks = (0..config.layers)
             .map(|layer| {
                 let mut part = |p: &str| take(format!("blocks.{layer}.{p}.weight"));
+                let (w, h) = (config.width, config.hidden);
                 Block {
                     attention_norm: part("attention_norm"),
-                    qkv: part("qkv"),
-                    attention_out: part("attention_out"),
+                    qkv: kernel.matrix(part("qkv"), 3 * w, w),
+                    attention_out: kernel.matrix(part("attention_out"), w, w),
                     ff_norm: part("ff_norm"),
-                    ff_in: part("ff_in"),
-                    ff_out: part("ff_out"),
+                    ff_in: kernel.matrix(part("ff_in"), 2 * h, w),
+                    ff_out: kernel.matrix(part("ff_out"), w, h),
                 }
             })
             .collect();
         Self {
             config,
-            tokens: take("tokens.weight".into()),
+            tokens: kernel.matrix(
+                take("tokens.weight".into()),
+                config.vocabulary,
+                config.width,
+            ),
             positions: take("positions.weight".into()),
             output_norm: take("output_norm.weight".into()),
             blocks,
         }
     }
 
-    /// Bytes held by the weights.
+    /// Bytes held by the weights, with what fills up the last panel of each.
     pub fn weight_bytes(&self) -> usize {
-        self.config.parameters() * 4
+        let plain = self.positions.len() + self.output_norm.len();
+        self.blocks.iter().fold(self.tokens.bytes(), |sum, b| {
+            sum + b.qkv.bytes()
+                + b.attention_out.bytes()
+                + b.ff_in.bytes()
+                + b.ff_out.bytes()
+                + (b.attention_norm.len() + b.ff_norm.len()) * 4
+        }) + plain * 4
     }
 
     /// Splits texts as `scorer.py` does. An empty text is one chunk with only
@@ -128,6 +140,29 @@ impl Transformer {
     /// each distinct prefix is computed once (`Trie`), and a row attends only
     /// to the prefixes of itself, so no chunk changes the cost of another.
     pub fn costs(&self, chunks: &[&Chunk], kernel: Kernel) -> Vec<f32> {
+        match kernel {
+            Kernel::Portable => self.compute::<false>(chunks, kernel),
+            #[cfg(target_arch = "x86_64")]
+            // SAFETY: a `Vector` exists only if this CPU has AVX2 and FMA, all
+            // that `compute_avx2` asks for; it is safe code otherwise.
+            Kernel::Vector(_) => unsafe { self.compute_avx2(chunks, kernel) },
+            // Fused products are part of every AArch64 CPU.
+            #[allow(unreachable_patterns)]
+            _ => self.compute::<true>(chunks, kernel),
+        }
+    }
+
+    /// `compute`, built for CPUs with these instructions.
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "avx2,fma")]
+    fn compute_avx2(&self, chunks: &[&Chunk], kernel: Kernel) -> Vec<f32> {
+        self.compute::<true>(chunks, kernel)
+    }
+
+    /// Inlined, with all it calls, so that it is built for the instructions of
+    /// its caller.
+    #[inline(always)]
+    fn compute<const FUSED: bool>(&self, chunks: &[&Chunk], kernel: Kernel) -> Vec<f32> {
         let Config {
             width: w,
             hidden: h,
@@ -140,11 +175,8 @@ impl Transformer {
         let mut x = vec![0f32; rows * w];
         for (row, out) in x.chunks_exact_mut(w).enumerate() {
             let (id, position) = (trie.tokens[row] as usize, trie.depths[row] as usize);
-            let token = &self.tokens[id * w..(id + 1) * w];
-            let place = &self.positions[position * w..(position + 1) * w];
-            for (out, (a, b)) in out.iter_mut().zip(token.iter().zip(place)) {
-                *out = a + b;
-            }
+            out.copy_from_slice(&self.positions[position * w..(position + 1) * w]);
+            self.tokens.add_row(id, out);
         }
         let mut normed = vec![0f32; rows * w];
         let mut qkv = vec![0f32; rows * 3 * w];
@@ -157,8 +189,8 @@ impl Transformer {
         let size = w / heads;
         let scale = 1.0 / (size as f32).sqrt();
         for block in &self.blocks {
-            rms_norm(&x, &block.attention_norm, w, &mut normed);
-            kernel.matmul(&normed, rows, w, &block.qkv, 3 * w, &mut qkv);
+            rms_norm::<FUSED>(&x, &block.attention_norm, w, &mut normed);
+            kernel.matmul(&normed, rows, &block.qkv, &mut qkv);
             for row in 0..rows {
                 path.truncate(trie.depths[row] as usize);
                 path.push(row);
@@ -167,12 +199,12 @@ impl Transformer {
                     let mut largest = f32::NEG_INFINITY;
                     for (&j, weight) in path.iter().zip(&mut weights) {
                         let k = &qkv[j * 3 * w + w + head * size..][..size];
-                        *weight = dot(q, k) * scale;
+                        *weight = kernel::dot::<FUSED>(q, k) * scale;
                         largest = largest.max(*weight);
                     }
                     let mut total = 0f32;
                     for weight in &mut weights[..path.len()] {
-                        *weight = kernel::exp_negative(*weight - largest);
+                        *weight = kernel::exp_negative::<FUSED>(*weight - largest);
                         total += *weight;
                     }
                     let out = &mut attended[row * w + head * size..][..size];
@@ -180,26 +212,24 @@ impl Transformer {
                     for (&j, weight) in path.iter().zip(&weights) {
                         let v = &qkv[j * 3 * w + 2 * w + head * size..][..size];
                         let p = weight / total;
-                        for (o, value) in out.iter_mut().zip(v) {
-                            *o += p * value;
-                        }
+                        kernel::add_scaled::<FUSED>(out, p, v);
                     }
                 }
             }
-            kernel.matmul(&attended, rows, w, &block.attention_out, w, &mut projected);
+            kernel.matmul(&attended, rows, &block.attention_out, &mut projected);
             add(&mut x, &projected);
-            rms_norm(&x, &block.ff_norm, w, &mut normed);
-            kernel.matmul(&normed, rows, w, &block.ff_in, 2 * h, &mut gated);
+            rms_norm::<FUSED>(&x, &block.ff_norm, w, &mut normed);
+            kernel.matmul(&normed, rows, &block.ff_in, &mut gated);
             for r in 0..rows {
                 let (gate, value) = gated[r * 2 * h..(r + 1) * 2 * h].split_at(h);
                 for ((out, g), v) in product[r * h..(r + 1) * h].iter_mut().zip(gate).zip(value) {
-                    *out = kernel::silu(*g) * v;
+                    *out = kernel::silu::<FUSED>(*g) * v;
                 }
             }
-            kernel.matmul(&product, rows, h, &block.ff_out, w, &mut projected);
+            kernel.matmul(&product, rows, &block.ff_out, &mut projected);
             add(&mut x, &projected);
         }
-        rms_norm(&x, &self.output_norm, w, &mut normed);
+        rms_norm::<FUSED>(&x, &self.output_norm, w, &mut normed);
         // What each row costs to reach from the one before, and to end at.
         let mut reached = vec![0f32; rows];
         let mut ended = vec![0f32; rows];
@@ -211,16 +241,14 @@ impl Transformer {
             kernel.matmul(
                 &normed[start * w..(start + count) * w],
                 count,
-                w,
                 &self.tokens,
-                vocabulary,
                 &mut logits,
             );
             for r in 0..count {
                 let row = start + r;
                 let line = &logits[r * vocabulary..(r + 1) * vocabulary];
                 let largest = kernel::largest(line);
-                let total = largest + kernel::exp_sum(line, largest).ln();
+                let total = largest + kernel::exp_sum::<FUSED>(line, largest).ln();
                 let loss = |target: u32| match target {
                     PADDING => 0.0,
                     UNSEEN => (total - line[UNSEEN as usize]).max(UNSEEN_FLOOR),
@@ -245,19 +273,17 @@ impl Transformer {
     }
 }
 
-fn dot(a: &[f32], b: &[f32]) -> f32 {
-    a.iter().zip(b).map(|(x, y)| x * y).sum()
-}
-
+#[inline(always)]
 fn add(x: &mut [f32], y: &[f32]) {
     for (a, b) in x.iter_mut().zip(y) {
         *a += b;
     }
 }
 
-fn rms_norm(x: &[f32], weight: &[f32], width: usize, out: &mut [f32]) {
+#[inline(always)]
+fn rms_norm<const FUSED: bool>(x: &[f32], weight: &[f32], width: usize, out: &mut [f32]) {
     for (row, result) in x.chunks_exact(width).zip(out.chunks_exact_mut(width)) {
-        let mean = row.iter().map(|v| v * v).sum::<f32>() / width as f32;
+        let mean = kernel::dot::<FUSED>(row, row) / width as f32;
         let factor = 1.0 / (mean + EPSILON).sqrt();
         for ((o, v), g) in result.iter_mut().zip(row).zip(weight) {
             *o = v * factor * g;

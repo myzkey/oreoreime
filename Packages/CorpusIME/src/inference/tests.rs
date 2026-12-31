@@ -1,7 +1,7 @@
 //! The Rust character model against the scores MLX gave for a tiny made-up
 //! model (`Tests/Fixtures/inference`), and its handling of bad files, budgets,
 //! cancellation and time.
-use super::*;
+use super::{kernel::Vector, *};
 use crate::v2::stages::NoBackend;
 use serde_json::Value;
 use std::{
@@ -43,12 +43,13 @@ fn never() -> impl Fn() -> bool {
 }
 
 fn load(directory: &Path, budget: Budget) -> Result<CharacterModel, InferenceError> {
-    CharacterModel::load(directory, Kernel::Portable, budget)
+    CharacterModel::load(directory, Kernel::cpu(), budget)
 }
 
 fn kernels() -> Vec<Kernel> {
     #[allow(unused_mut)]
     let mut found = vec![Kernel::Portable];
+    found.extend(Vector::detect().map(Kernel::Vector));
     #[cfg(all(feature = "accelerate", target_vendor = "apple"))]
     found.push(Kernel::Accelerate);
     found
@@ -172,6 +173,25 @@ fn threads_and_passes_do_not_change_a_score() {
         assert_eq!(model.score(&[text], &never()).unwrap()[0], one[i]);
     }
     assert!(model.score(&[], &never()).unwrap().is_empty());
+}
+
+#[test]
+fn vector_instructions_agree_with_plain_rust() {
+    let Some(vector) = Vector::detect() else {
+        return;
+    };
+    let texts = alike();
+    let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
+    let score = |kernel| {
+        CharacterModel::load(&fixture(), kernel, Budget::default())
+            .unwrap()
+            .score(&texts, &never())
+            .unwrap()
+    };
+    let (plain, fused) = (score(Kernel::Portable), score(Kernel::Vector(vector)));
+    for (a, b) in fused.iter().zip(&plain) {
+        assert!((a - b).abs() <= 1e-5 * b.abs().max(1.0), "{a} {b}");
+    }
 }
 
 /// Made-up candidates of one reading: common beginnings, one text the beginning
@@ -456,7 +476,7 @@ fn budgets_are_checked_before_the_work() {
         assert!((a - b).abs() <= tolerance(*b));
     }
     // Room for one chunk only: fewer threads, still within the budget.
-    let one = model.transformer.scratch_bytes(128, Kernel::Portable);
+    let one = model.transformer.scratch_bytes(128, Kernel::cpu());
     let mut model = load(
         &fixture(),
         Budget {
@@ -531,10 +551,12 @@ fn files_are_closed_and_memory_released() {
         Some(InferenceError::Mismatch(artifact::WEIGHTS))
     );
     // Working memory lives only during a call; the weights are all that stays.
-    assert_eq!(
-        model.weight_bytes(),
-        model.transformer.config.parameters() * 4
-    );
+    // Each matrix is held once, its last panel filled up.
+    let config = model.transformer.config;
+    let matrices = 1 + 4 * config.layers;
+    let filled = matrices * 15 * config.width.max(config.hidden) * 4;
+    assert!(model.weight_bytes() >= config.parameters() * 4);
+    assert!(model.weight_bytes() <= config.parameters() * 4 + filled);
     drop(model);
     // Threads are joined before `score` returns, even when it fails.
     let mut model = load(

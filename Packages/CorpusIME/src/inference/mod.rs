@@ -14,6 +14,8 @@ pub mod kernel;
 pub mod sha256;
 pub mod transformer;
 pub mod trie;
+#[cfg(any(target_arch = "aarch64", target_arch = "x86_64"))]
+pub mod vector;
 
 use crate::v2::{
     stages::{Cancel, InferenceBackend},
@@ -37,7 +39,7 @@ pub struct Budget {
     pub max_parameters: usize,
     /// Working memory of one call to `score`, across all its threads.
     pub max_scratch_bytes: usize,
-    /// Threads for the portable kernel; at least one.
+    /// Threads that score; at least one.
     pub threads: usize,
     /// Rows computed between two checks for cancellation and time.
     pub rows_per_pass: usize,
@@ -125,7 +127,7 @@ impl CharacterModel {
         let mut artifacts = artifact::load(directory, &budget)?;
         let manifest_sha256 = std::mem::take(&mut artifacts.manifest_sha256);
         let ids = std::mem::take(&mut artifacts.ids);
-        let transformer = Transformer::new(artifacts);
+        let transformer = Transformer::new(artifacts, kernel);
         let model = Self {
             transformer,
             ids,
@@ -302,7 +304,7 @@ impl RustBackend {
 impl InferenceBackend for RustBackend {
     fn name(&self) -> &'static str {
         match self.model.kernel() {
-            Kernel::Portable => "rust-cpu",
+            Kernel::Portable | Kernel::Vector(_) => "rust-cpu",
             #[cfg(all(feature = "accelerate", target_vendor = "apple"))]
             Kernel::Accelerate => "rust-accelerate",
         }
