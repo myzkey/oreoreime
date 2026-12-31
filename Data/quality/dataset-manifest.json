@@ -173,72 +173,100 @@
   }
  ],
  "format": "oreoreime-datasets-1",
- "plan_sha256": "7ffb09594460cc4b49937c570c87b5fb5fcbf0fb0dec3807433c9ee1652ca021",
- "plan_version": 1,
+ "plan_sha256": "133465de66a2d55c4cabbc305b9705a759a615f4379eeed2a879bd90aa792541",
+ "plan_version": 2,
  "seed": 136,
  "sets": {
   "development": {
    "categories": {
     "business": {
-     "families": 29,
+     "by_writer": {
+      "model": {
+       "families": 26,
+       "inputs": 43
+      },
+      "people": {
+       "families": 5,
+       "inputs": 207
+      }
+     },
+     "families": 31,
      "inputs": 250,
      "reading_by": {
-      "model": 42,
-      "unidic": 208
+      "model": 43,
+      "unidic": 207
      },
      "sources": {
-      "ami": 208,
-      "mail": 42
+      "ami": 207,
+      "mail": 43
      },
      "written_by": {
-      "model": 42,
-      "people": 208
+      "model": 43,
+      "people": 207
      }
     },
     "conversation": {
-     "families": 440,
-     "inputs": 700,
+     "by_writer": {
+      "people": {
+       "families": 381,
+       "inputs": 686
+      }
+     },
+     "families": 381,
+     "inputs": 686,
      "reading_by": {
-      "unidic": 700
+      "unidic": 686
      },
      "sources": {
-      "cv": 253,
-      "jmultiwoz": 447
+      "cv": 191,
+      "jmultiwoz": 495
      },
      "written_by": {
-      "people": 700
+      "people": 686
      }
     },
     "general": {
-     "families": 698,
+     "by_writer": {
+      "people": {
+       "families": 679,
+       "inputs": 900
+      }
+     },
+     "families": 679,
      "inputs": 900,
      "reading_by": {
-      "people": 63,
-      "unidic": 837
+      "people": 56,
+      "unidic": 844
      },
      "sources": {
       "ita": 4,
-      "massive": 325,
-      "rohan": 59,
-      "wikibooks": 324,
-      "wikinews": 64,
-      "wikivoyage": 124
+      "massive": 322,
+      "rohan": 52,
+      "wikibooks": 321,
+      "wikinews": 61,
+      "wikivoyage": 140
      },
      "written_by": {
       "people": 900
      }
     },
     "long": {
+     "by_writer": {
+      "people": {
+       "families": 447,
+       "inputs": 500
+      }
+     },
      "families": 447,
      "inputs": 500,
      "reading_by": {
-      "people": 72,
-      "unidic": 428
+      "people": 73,
+      "unidic": 427
      },
      "sources": {
       "cv": 72,
-      "ita": 1,
-      "jmultiwoz": 72,
+      "ita": 2,
+      "jmultiwoz": 71,
       "massive": 71,
       "rohan": 71,
       "wikibooks": 71,
@@ -250,80 +278,111 @@
      }
     },
     "mixed": {
-     "families": 274,
+     "by_writer": {
+      "model": {
+       "families": 3,
+       "inputs": 3
+      },
+      "people": {
+       "families": 276,
+       "inputs": 347
+      }
+     },
+     "families": 279,
      "inputs": 350,
      "reading_by": {
-      "model": 8,
-      "people": 36,
-      "unidic": 306
+      "model": 3,
+      "people": 31,
+      "unidic": 316
      },
      "sources": {
-      "ami": 44,
-      "cv": 12,
-      "ita": 3,
-      "jmultiwoz": 68,
-      "mail": 8,
-      "massive": 13,
-      "rohan": 33,
-      "wikibooks": 69,
-      "wikinews": 47,
-      "wikivoyage": 53
+      "ami": 47,
+      "cv": 13,
+      "ita": 2,
+      "jmultiwoz": 60,
+      "mail": 3,
+      "massive": 14,
+      "rohan": 29,
+      "wikibooks": 77,
+      "wikinews": 51,
+      "wikivoyage": 54
      },
      "written_by": {
-      "model": 8,
-      "people": 342
+      "model": 3,
+      "people": 347
      }
     },
     "name": {
-     "families": 402,
+     "by_writer": {
+      "people": {
+       "families": 398,
+       "inputs": 450
+      }
+     },
+     "families": 398,
      "inputs": 450,
      "reading_by": {
-      "people": 222,
-      "unidic": 228
+      "people": 221,
+      "unidic": 229
      },
      "sources": {
       "ita": 1,
       "jmdict": 74,
       "jmnedict": 74,
-      "massive": 74,
-      "rohan": 73,
+      "massive": 73,
+      "rohan": 72,
       "wikibooks": 73,
-      "wikinews": 13,
-      "wikivoyage": 68
+      "wikinews": 10,
+      "wikivoyage": 73
      },
      "written_by": {
       "people": 450
      }
     },
     "typo": {
+     "by_writer": {
+      "model": {
+       "families": 3,
+       "inputs": 3
+      },
+      "people": {
+       "families": 247,
+       "inputs": 247
+      }
+     },
      "families": 250,
      "inputs": 250,
      "reading_by": {
-      "model": 6,
-      "people": 27,
-      "unidic": 217
+      "model": 3,
+      "people": 39,
+      "unidic": 208
      },
      "sources": {
-      "ami": 3,
-      "cv": 42,
-      "ita": 1,
-      "jmdict": 3,
+      "ami": 5,
+      "cv": 31,
+      "jmdict": 6,
       "jmnedict": 6,
-      "jmultiwoz": 45,
-      "mail": 6,
-      "massive": 59,
-      "rohan": 17,
-      "wikibooks": 39,
-      "wikinews": 10,
-      "wikivoyage": 19
+      "jmultiwoz": 62,
+      "mail": 3,
+      "massive": 53,
+      "rohan": 27,
+      "wikibooks": 28,
+      "wikinews": 12,
+      "wikivoyage": 17
      },
      "written_by": {
-      "model": 6,
-      "people": 244
+      "model": 3,
+      "people": 247
      }
     },
     "word": {
-     "families": 443,
+     "by_writer": {
+      "people": {
+       "families": 445,
+       "inputs": 450
+      }
+     },
+     "families": 445,
      "inputs": 450,
      "reading_by": {
       "people": 450
@@ -336,37 +395,43 @@
      }
     }
    },
-   "families": 2346,
+   "families": 2262,
    "file": "development.json",
-   "inputs": 3850,
+   "inputs": 3836,
    "lengths": {
-    "1-4": 303,
-    "17-24": 1412,
-    "25-40": 567,
-    "41-": 380,
-    "5-8": 335,
-    "9-16": 853
+    "1-4": 307,
+    "17-24": 1465,
+    "25-40": 575,
+    "41-": 386,
+    "5-8": 329,
+    "9-16": 774
    },
-   "not_drawn": 27646,
+   "not_drawn": 28785,
    "prefixes": {
     "file": "development-prefixes.json",
     "inputs": 300,
-    "presses": 6247,
-    "sha256": "71244c3bc95c9187910e73508180e24cd451736c22ca014ae24321857a5e20b4"
+    "presses": 5814,
+    "sha256": "0847acc5a9dddb35be22e681b6280699c518fa2ca6a6de5f9d9acf18df83572c"
    },
    "rules": {
-    "-": 3478,
-    "doubled": 88,
-    "dropped": 79,
+    "-": 3464,
+    "doubled": 72,
+    "dropped": 90,
     "marks": 122,
-    "swapped": 83
+    "swapped": 88
    },
-   "sha256": "1fd1414e9194e544e9f2cbcf536448ff8158490c67f7d8b6fdb90d7a0077b193"
+   "sha256": "d999c22a6310f25b333ede07c7fe7676fc0a9de744496b090827aa15a046a57f"
   },
   "external": {
    "categories": {
     "conversation": {
-     "families": 1884,
+     "by_writer": {
+      "people": {
+       "families": 1881,
+       "inputs": 4000
+      }
+     },
+     "families": 1881,
      "inputs": 4000,
      "reading_by": {
       "unidic": 4000
@@ -379,193 +444,260 @@
      }
     },
     "general": {
-     "families": 712,
-     "inputs": 746,
+     "by_writer": {
+      "people": {
+       "families": 672,
+       "inputs": 709
+      }
+     },
+     "families": 672,
+     "inputs": 709,
      "reading_by": {
-      "unidic": 746
+      "unidic": 709
      },
      "sources": {
-      "gsd": 674,
-      "ntrex": 72
+      "gsd": 632,
+      "ntrex": 77
      },
      "written_by": {
-      "people": 746
+      "people": 709
      }
     },
     "long": {
-     "families": 1637,
+     "by_writer": {
+      "people": {
+       "families": 1649,
+       "inputs": 2000
+      }
+     },
+     "families": 1649,
      "inputs": 2000,
      "reading_by": {
       "unidic": 2000
      },
      "sources": {
-      "gsd": 865,
-      "ntrex": 270,
-      "rpc": 865
+      "gsd": 859,
+      "ntrex": 282,
+      "rpc": 859
      },
      "written_by": {
       "people": 2000
      }
     },
     "mixed": {
-     "families": 658,
+     "by_writer": {
+      "people": {
+       "families": 667,
+       "inputs": 800
+      }
+     },
+     "families": 667,
      "inputs": 800,
      "reading_by": {
       "unidic": 800
      },
      "sources": {
-      "gsd": 321,
-      "ntrex": 187,
-      "rpc": 292
+      "gsd": 332,
+      "ntrex": 180,
+      "rpc": 288
      },
      "written_by": {
       "people": 800
      }
     },
     "name": {
-     "families": 111,
-     "inputs": 111,
+     "by_writer": {
+      "people": {
+       "families": 84,
+       "inputs": 84
+      }
+     },
+     "families": 84,
+     "inputs": 84,
      "reading_by": {
-      "unidic": 111
+      "unidic": 84
      },
      "sources": {
-      "gsd": 105,
-      "ntrex": 6
+      "gsd": 79,
+      "ntrex": 5
      },
      "written_by": {
-      "people": 111
+      "people": 84
      }
     },
     "typo": {
+     "by_writer": {
+      "people": {
+       "families": 600,
+       "inputs": 600
+      }
+     },
      "families": 600,
      "inputs": 600,
      "reading_by": {
       "unidic": 600
      },
      "sources": {
-      "gsd": 134,
-      "ntrex": 21,
-      "rpc": 445
+      "gsd": 127,
+      "ntrex": 20,
+      "rpc": 453
      },
      "written_by": {
       "people": 600
      }
     }
    },
-   "families": 4042,
+   "families": 3990,
    "file": "external-holdout.json",
-   "inputs": 8257,
+   "inputs": 8193,
    "lengths": {
-    "1-4": 14,
-    "17-24": 2975,
-    "25-40": 1693,
-    "41-": 1072,
-    "5-8": 198,
-    "9-16": 2305
+    "1-4": 5,
+    "17-24": 2940,
+    "25-40": 1756,
+    "41-": 1024,
+    "5-8": 189,
+    "9-16": 2279
    },
-   "not_drawn": 86265,
+   "not_drawn": 85766,
    "rules": {
-    "-": 7377,
-    "doubled": 207,
-    "dropped": 187,
+    "-": 7313,
+    "doubled": 216,
+    "dropped": 198,
     "marks": 280,
-    "swapped": 206
+    "swapped": 186
    },
-   "sha256": "d7fc2f195a3badf9828d7bad43c6cf928fe06471ab3f09cc38198d928c4b3cd9"
+   "sha256": "e991df6546300717161a14c702b861ba974baf19570d423412ae9194a51cbd7d"
   },
   "inspected": {
    "categories": {
     "conversation": {
-     "families": 145,
-     "inputs": 3562,
+     "by_writer": {
+      "people": {
+       "families": 163,
+       "inputs": 3662
+      }
+     },
+     "families": 163,
+     "inputs": 3662,
      "reading_by": {
-      "unidic": 3562
+      "unidic": 3662
      },
      "sources": {
-      "rpc": 3562
+      "rpc": 3662
      },
      "written_by": {
-      "people": 3562
+      "people": 3662
      }
     },
     "general": {
-     "families": 41,
-     "inputs": 49,
+     "by_writer": {
+      "people": {
+       "families": 27,
+       "inputs": 28
+      }
+     },
+     "families": 27,
+     "inputs": 28,
      "reading_by": {
-      "unidic": 49
+      "unidic": 28
      },
      "sources": {
-      "gsd": 38,
-      "ntrex": 11
+      "gsd": 26,
+      "ntrex": 2
      },
      "written_by": {
-      "people": 49
+      "people": 28
      }
     },
     "long": {
-     "families": 229,
-     "inputs": 1692,
+     "by_writer": {
+      "people": {
+       "families": 237,
+       "inputs": 1668
+      }
+     },
+     "families": 237,
+     "inputs": 1668,
      "reading_by": {
-      "unidic": 1692
+      "unidic": 1668
      },
      "sources": {
-      "gsd": 87,
-      "ntrex": 26,
-      "rpc": 1579
+      "gsd": 78,
+      "ntrex": 8,
+      "rpc": 1582
      },
      "written_by": {
-      "people": 1692
+      "people": 1668
      }
     },
     "mixed": {
-     "families": 77,
-     "inputs": 116,
+     "by_writer": {
+      "people": {
+       "families": 75,
+       "inputs": 92
+      }
+     },
+     "families": 75,
+     "inputs": 92,
      "reading_by": {
-      "unidic": 116
+      "unidic": 92
      },
      "sources": {
-      "gsd": 57,
-      "ntrex": 5,
-      "rpc": 54
+      "gsd": 53,
+      "ntrex": 13,
+      "rpc": 26
      },
      "written_by": {
-      "people": 116
+      "people": 92
      }
     },
     "name": {
-     "families": 3,
-     "inputs": 3,
+     "by_writer": {
+      "people": {
+       "families": 7,
+       "inputs": 7
+      }
+     },
+     "families": 7,
+     "inputs": 7,
      "reading_by": {
-      "unidic": 3
+      "unidic": 7
      },
      "sources": {
-      "gsd": 3
+      "gsd": 6,
+      "ntrex": 1
      },
      "written_by": {
-      "people": 3
+      "people": 7
      }
     }
    },
-   "families": 336,
+   "families": 331,
    "file": "inspected.json",
-   "inputs": 5422,
+   "inputs": 5457,
    "lengths": {
-    "1-4": 8,
-    "17-24": 1864,
-    "25-40": 1479,
-    "41-": 301,
-    "5-8": 118,
-    "9-16": 1652
+    "1-4": 2,
+    "17-24": 2000,
+    "25-40": 1441,
+    "41-": 294,
+    "5-8": 106,
+    "9-16": 1614
    },
    "not_drawn": 0,
    "rules": {
-    "-": 5422
+    "-": 5457
    },
-   "sha256": "30da2d70efa54726d373ae73cf9de4925f9637b7095b6a66342d7a6867704759"
+   "sha256": "543a956633e32bfcaf0e4088a36af5ec6875599f00257fb96b4f5fdce08e5f35"
   },
   "regression": {
    "categories": {
     "-": {
+     "by_writer": {
+      "project": {
+       "families": 180,
+       "inputs": 180
+      }
+     },
      "families": 180,
      "inputs": 180,
      "reading_by": {
@@ -597,150 +729,209 @@
   "release": {
    "categories": {
     "business": {
-     "families": 104,
+     "by_writer": {
+      "model": {
+       "families": 78,
+       "inputs": 136
+      },
+      "people": {
+       "families": 24,
+       "inputs": 1664
+      }
+     },
+     "families": 102,
      "inputs": 1800,
      "reading_by": {
-      "model": 137,
-      "unidic": 1663
+      "model": 136,
+      "unidic": 1664
      },
      "sources": {
-      "ami": 1663,
-      "mail": 137
+      "ami": 1664,
+      "mail": 136
      },
      "written_by": {
-      "model": 137,
-      "people": 1663
+      "model": 136,
+      "people": 1664
      }
     },
     "conversation": {
-     "families": 1738,
-     "inputs": 2710,
+     "by_writer": {
+      "people": {
+       "families": 1497,
+       "inputs": 2542
+      }
+     },
+     "families": 1497,
+     "inputs": 2542,
      "reading_by": {
-      "unidic": 2710
+      "unidic": 2542
      },
      "sources": {
-      "cv": 1108,
-      "jmultiwoz": 1602
+      "cv": 841,
+      "jmultiwoz": 1701
      },
      "written_by": {
-      "people": 2710
+      "people": 2542
      }
     },
     "general": {
-     "families": 3085,
+     "by_writer": {
+      "people": {
+       "families": 3100,
+       "inputs": 4200
+      }
+     },
+     "families": 3100,
      "inputs": 4200,
      "reading_by": {
-      "people": 172,
-      "unidic": 4028
+      "people": 196,
+      "unidic": 4004
      },
      "sources": {
-      "ita": 10,
-      "massive": 1672,
-      "rohan": 162,
-      "wikibooks": 1671,
-      "wikinews": 202,
-      "wikivoyage": 483
+      "ita": 8,
+      "massive": 1655,
+      "rohan": 188,
+      "wikibooks": 1654,
+      "wikinews": 204,
+      "wikivoyage": 491
      },
      "written_by": {
       "people": 4200
      }
     },
     "long": {
-     "families": 2226,
+     "by_writer": {
+      "people": {
+       "families": 2256,
+       "inputs": 2600
+      }
+     },
+     "families": 2256,
      "inputs": 2600,
      "reading_by": {
-      "people": 381,
-      "unidic": 2219
+      "people": 378,
+      "unidic": 2222
      },
      "sources": {
-      "cv": 370,
-      "ita": 11,
-      "jmultiwoz": 370,
+      "cv": 371,
+      "ita": 8,
+      "jmultiwoz": 371,
       "massive": 370,
       "rohan": 370,
       "wikibooks": 370,
       "wikinews": 370,
-      "wikivoyage": 369
+      "wikivoyage": 370
      },
      "written_by": {
       "people": 2600
      }
     },
     "mixed": {
-     "families": 1246,
+     "by_writer": {
+      "model": {
+       "families": 9,
+       "inputs": 9
+      },
+      "people": {
+       "families": 1294,
+       "inputs": 1691
+      }
+     },
+     "families": 1303,
      "inputs": 1700,
      "reading_by": {
-      "model": 2,
-      "people": 149,
-      "unidic": 1549
+      "model": 9,
+      "people": 145,
+      "unidic": 1546
      },
      "sources": {
-      "ami": 227,
-      "cv": 72,
-      "ita": 6,
-      "jmultiwoz": 300,
-      "mail": 2,
-      "massive": 64,
+      "ami": 225,
+      "cv": 80,
+      "ita": 2,
+      "jmultiwoz": 314,
+      "mail": 9,
+      "massive": 68,
       "rohan": 143,
-      "wikibooks": 362,
-      "wikinews": 247,
-      "wikivoyage": 277
+      "wikibooks": 342,
+      "wikinews": 252,
+      "wikivoyage": 265
      },
      "written_by": {
-      "model": 2,
-      "people": 1698
+      "model": 9,
+      "people": 1691
      }
     },
     "name": {
-     "families": 1975,
+     "by_writer": {
+      "people": {
+       "families": 2006,
+       "inputs": 2300
+      }
+     },
+     "families": 2006,
      "inputs": 2300,
      "reading_by": {
-      "people": 1075,
-      "unidic": 1225
+      "people": 1136,
+      "unidic": 1164
      },
      "sources": {
-      "ita": 2,
-      "jmdict": 403,
-      "jmnedict": 402,
-      "massive": 398,
-      "rohan": 268,
-      "wikibooks": 402,
-      "wikinews": 68,
-      "wikivoyage": 357
+      "ita": 5,
+      "jmdict": 429,
+      "jmnedict": 429,
+      "massive": 366,
+      "rohan": 273,
+      "wikibooks": 429,
+      "wikinews": 63,
+      "wikivoyage": 306
      },
      "written_by": {
       "people": 2300
      }
     },
     "typo": {
+     "by_writer": {
+      "model": {
+       "families": 15,
+       "inputs": 15
+      },
+      "people": {
+       "families": 1085,
+       "inputs": 1085
+      }
+     },
      "families": 1100,
      "inputs": 1100,
      "reading_by": {
-      "model": 12,
-      "people": 130,
-      "unidic": 958
+      "model": 15,
+      "people": 152,
+      "unidic": 933
      },
      "sources": {
-      "ami": 25,
-      "cv": 153,
-      "ita": 2,
-      "jmdict": 27,
-      "jmnedict": 11,
-      "jmultiwoz": 169,
-      "mail": 12,
-      "massive": 251,
-      "rohan": 90,
-      "wikibooks": 226,
-      "wikinews": 38,
-      "wikivoyage": 96
+      "ami": 23,
+      "cv": 141,
+      "jmdict": 32,
+      "jmnedict": 22,
+      "jmultiwoz": 178,
+      "mail": 15,
+      "massive": 248,
+      "rohan": 98,
+      "wikibooks": 207,
+      "wikinews": 41,
+      "wikivoyage": 95
      },
      "written_by": {
-      "model": 12,
-      "people": 1088
+      "model": 15,
+      "people": 1085
      }
     },
     "word": {
-     "families": 2164,
+     "by_writer": {
+      "people": {
+       "families": 2160,
+       "inputs": 2200
+      }
+     },
+     "families": 2160,
      "inputs": 2200,
      "reading_by": {
       "people": 2200
@@ -753,160 +944,196 @@
      }
     }
    },
-   "families": 10696,
+   "families": 10546,
    "file": "release-holdout.json",
-   "inputs": 18610,
+   "inputs": 18442,
    "lengths": {
-    "1-4": 1494,
-    "17-24": 6582,
-    "25-40": 3059,
-    "41-": 2166,
-    "5-8": 1690,
-    "9-16": 3619
+    "1-4": 1500,
+    "17-24": 6603,
+    "25-40": 3044,
+    "41-": 2150,
+    "5-8": 1666,
+    "9-16": 3479
    },
-   "not_drawn": 112003,
+   "not_drawn": 107739,
    "prefixes": {
     "file": "release-holdout-prefixes.json",
     "inputs": 1000,
-    "presses": 21019,
-    "sha256": "48e22713bdfdd6ccb8e7a4ef840e4fa7a9050820eff03685659856f39ba4ab8d"
+    "presses": 21330,
+    "sha256": "6205504c211ca527a0c2ee9db211fb07d555c7da3df4b6ddac10d14c383dd1f1"
    },
    "rules": {
-    "-": 16915,
-    "doubled": 359,
-    "dropped": 384,
+    "-": 16747,
+    "doubled": 358,
+    "dropped": 343,
     "marks": 595,
-    "swapped": 357
+    "swapped": 399
    },
-   "sha256": "232c158446b60d1689c3b8615a62af567b038235597dd7e62908ee1c13011c32"
+   "sha256": "39e8b6731490a102f71ffe9912173f5ecc6243d898479608cc93dbea1e587d19"
   },
   "reserve": {
    "categories": {
     "conversation": {
-     "families": 930,
-     "inputs": 1680,
+     "by_writer": {
+      "people": {
+       "families": 802,
+       "inputs": 1528
+      }
+     },
+     "families": 802,
+     "inputs": 1528,
      "reading_by": {
-      "unidic": 1680
+      "unidic": 1528
      },
      "sources": {
-      "cv": 574,
-      "jmultiwoz": 1106
+      "cv": 454,
+      "jmultiwoz": 1074
      },
      "written_by": {
-      "people": 1680
+      "people": 1528
      }
     },
     "general": {
-     "families": 2600,
-     "inputs": 6810,
+     "by_writer": {
+      "people": {
+       "families": 2519,
+       "inputs": 6579
+      }
+     },
+     "families": 2519,
+     "inputs": 6579,
      "reading_by": {
-      "people": 112,
-      "unidic": 6698
+      "people": 95,
+      "unidic": 6484
      },
      "sources": {
-      "ita": 4,
-      "massive": 1400,
-      "rohan": 108,
-      "wikibooks": 4872,
-      "wikinews": 112,
-      "wikivoyage": 314
+      "ita": 6,
+      "massive": 1308,
+      "rohan": 89,
+      "wikibooks": 4808,
+      "wikinews": 106,
+      "wikivoyage": 262
      },
      "written_by": {
-      "people": 6810
+      "people": 6579
      }
     },
     "long": {
-     "families": 5673,
-     "inputs": 30543,
+     "by_writer": {
+      "people": {
+       "families": 5753,
+       "inputs": 31964
+      }
+     },
+     "families": 5753,
+     "inputs": 31964,
      "reading_by": {
-      "people": 1073,
-      "unidic": 29470
+      "people": 1102,
+      "unidic": 30862
      },
      "sources": {
-      "cv": 650,
-      "ita": 7,
-      "jmultiwoz": 1971,
-      "massive": 390,
-      "rohan": 1066,
-      "wikibooks": 22993,
-      "wikinews": 1180,
-      "wikivoyage": 2286
+      "cv": 651,
+      "ita": 9,
+      "jmultiwoz": 2007,
+      "massive": 422,
+      "rohan": 1093,
+      "wikibooks": 24350,
+      "wikinews": 1128,
+      "wikivoyage": 2304
      },
      "written_by": {
-      "people": 30543
+      "people": 31964
      }
     },
     "mixed": {
-     "families": 2924,
-     "inputs": 12370,
+     "by_writer": {
+      "people": {
+       "families": 2793,
+       "inputs": 13792
+      }
+     },
+     "families": 2793,
+     "inputs": 13792,
      "reading_by": {
-      "people": 4,
-      "unidic": 12366
+      "people": 10,
+      "unidic": 13782
      },
      "sources": {
-      "cv": 7,
-      "jmultiwoz": 1393,
-      "massive": 225,
-      "rohan": 4,
-      "wikibooks": 9138,
-      "wikinews": 1005,
-      "wikivoyage": 598
+      "cv": 4,
+      "ita": 2,
+      "jmultiwoz": 1370,
+      "massive": 198,
+      "rohan": 8,
+      "wikibooks": 10627,
+      "wikinews": 896,
+      "wikivoyage": 687
      },
      "written_by": {
-      "people": 12370
+      "people": 13792
      }
     },
     "name": {
-     "families": 6264,
-     "inputs": 6962,
+     "by_writer": {
+      "people": {
+       "families": 6347,
+       "inputs": 7082
+      }
+     },
+     "families": 6347,
+     "inputs": 7082,
      "reading_by": {
-      "people": 6084,
-      "unidic": 878
+      "people": 6154,
+      "unidic": 928
      },
      "sources": {
-      "ita": 3,
-      "jmdict": 2135,
-      "jmnedict": 3790,
-      "massive": 183,
-      "rohan": 156,
-      "wikibooks": 489,
-      "wikinews": 36,
-      "wikivoyage": 170
+      "jmdict": 2092,
+      "jmnedict": 3900,
+      "massive": 206,
+      "rohan": 162,
+      "wikibooks": 513,
+      "wikinews": 27,
+      "wikivoyage": 182
      },
      "written_by": {
-      "people": 6962
+      "people": 7082
      }
     },
     "word": {
-     "families": 3125,
-     "inputs": 3225,
+     "by_writer": {
+      "people": {
+       "families": 3071,
+       "inputs": 3167
+      }
+     },
+     "families": 3071,
+     "inputs": 3167,
      "reading_by": {
-      "people": 3225
+      "people": 3167
      },
      "sources": {
-      "jmdict": 3225
+      "jmdict": 3167
      },
      "written_by": {
-      "people": 3225
+      "people": 3167
      }
     }
    },
-   "families": 17550,
+   "families": 17321,
    "file": "reserve-holdout.json",
-   "inputs": 61590,
+   "inputs": 64112,
    "lengths": {
-    "1-4": 3760,
-    "17-24": 7143,
-    "25-40": 17616,
-    "41-": 23778,
-    "5-8": 4724,
-    "9-16": 4569
+    "1-4": 3781,
+    "17-24": 7318,
+    "25-40": 18675,
+    "41-": 25463,
+    "5-8": 4659,
+    "9-16": 4216
    },
    "not_drawn": 0,
    "rules": {
-    "-": 61590
+    "-": 64112
    },
-   "sha256": "52b380f801b26d9de00837a97f640d863ec198e49e08b833b01138eb2dc55ae2"
+   "sha256": "ec43468ef14383e14d44b9beb88fd89a5ca7d7901bd380cf7b91ad731f8f3f92"
   }
  },
  "sources": [
@@ -1009,9 +1236,9 @@
    "home": "https://www.edrdg.org/edrdg/licence.html",
    "id": "jmdict",
    "left_out": {
-    "family-of-an-existing-set": 2853,
+    "family-of-an-existing-set": 2856,
     "family-too-large": 13,
-    "near-duplicate": 216,
+    "near-duplicate": 213,
     "no-kanji": 73,
     "same-reading": 50,
     "same-sentence": 371
@@ -1026,7 +1253,7 @@
   },
   {
    "attribution": "Electronic Dictionary Research and Development Group (EDRDG), https://www.edrdg.org/; converted by jmdict-simplified",
-   "candidates": 12848,
+   "candidates": 12849,
    "checked": "2026-12-31",
    "files": [
     {
@@ -1042,7 +1269,7 @@
    "left_out": {
     "family-of-an-existing-set": 744,
     "family-too-large": 79,
-    "near-duplicate": 75,
+    "near-duplicate": 74,
     "no-kanji": 88,
     "other-characters": 1,
     "same-reading": 17,
@@ -1058,7 +1285,7 @@
   },
   {
    "attribution": "M. Rikters, R. Ri, T. Li, T. Nakazawa, The University of Tokyo (2020), from the AMI Meeting Corpus",
-   "candidates": 8449,
+   "candidates": 8441,
    "checked": "2026-12-31",
    "files": [
     {
@@ -1082,18 +1309,19 @@
    "left_out": {
     "contact": 2,
     "counter": 852,
-    "family-of-an-existing-set": 1718,
+    "family-of-an-existing-set": 1704,
     "family-too-large": 230,
     "filler": 473,
     "fragment": 1588,
+    "in-training-text": 90,
     "length": 58,
     "name-of-a-person": 550,
-    "near-duplicate": 426,
+    "near-duplicate": 432,
     "no-kanji": 10154,
     "number-in-kanji": 130,
     "other-characters": 366,
-    "same-reading": 26,
-    "same-sentence": 1086,
+    "same-reading": 25,
+    "same-sentence": 1013,
     "unknown-word": 2,
     "word-of-several-readings": 2333
    },
@@ -1107,7 +1335,7 @@
   },
   {
    "attribution": "A. Ohashi, R. Hirai, S. Iizuka, R. Higashinaka: JMultiWOZ (LREC-COLING 2024)",
-   "candidates": 14795,
+   "candidates": 14848,
    "checked": "2026-12-31",
    "files": [
     {
@@ -1124,18 +1352,19 @@
     "brackets": 3,
     "contact": 3278,
     "counter": 3147,
-    "family-of-an-existing-set": 8365,
-    "family-too-large": 5813,
+    "family-of-an-existing-set": 8701,
+    "family-too-large": 6036,
     "filler": 116,
     "fragment": 5181,
+    "in-training-text": 505,
     "length": 2,
     "name-of-a-person": 3196,
-    "near-duplicate": 12042,
+    "near-duplicate": 11600,
     "no-kanji": 26175,
     "number-in-kanji": 323,
     "other-characters": 939,
-    "same-reading": 812,
-    "same-sentence": 12505,
+    "same-reading": 736,
+    "same-sentence": 11906,
     "unknown-word": 37,
     "word-of-several-readings": 8729
    },
@@ -1149,7 +1378,7 @@
   },
   {
    "attribution": "Contributors of Mozilla Common Voice",
-   "candidates": 4048,
+   "candidates": 3596,
    "checked": "2026-12-31",
    "files": [
     {
@@ -1164,17 +1393,18 @@
     "brackets": 4,
     "counter": 1,
     "family-of-an-existing-set": 127,
-    "family-too-large": 2,
+    "family-too-large": 1,
     "filler": 33,
     "fragment": 54,
+    "in-training-text": 459,
     "length": 1,
     "name-of-a-person": 146,
-    "near-duplicate": 202,
+    "near-duplicate": 203,
     "no-kanji": 211,
     "number-in-kanji": 338,
     "other-characters": 7,
     "same-reading": 69,
-    "same-sentence": 2649,
+    "same-sentence": 2642,
     "unknown-word": 4,
     "word-of-several-readings": 1734
    },
@@ -1188,7 +1418,7 @@
   },
   {
    "attribution": "Copyright Amazon.com Inc. or its affiliates; SLURP, E. Bastianelli et al.",
-   "candidates": 7051,
+   "candidates": 7036,
    "checked": "2026-12-31",
    "files": [
     {
@@ -1204,18 +1434,19 @@
    "left_out": {
     "contact": 27,
     "counter": 2,
-    "family-of-an-existing-set": 1017,
-    "family-too-large": 240,
+    "family-of-an-existing-set": 1008,
+    "family-too-large": 228,
     "filler": 14,
     "fragment": 114,
+    "in-training-text": 50,
     "length": 11,
     "name-of-a-person": 1671,
-    "near-duplicate": 980,
+    "near-duplicate": 959,
     "no-kanji": 682,
     "number-in-kanji": 1582,
     "other-characters": 32,
-    "same-reading": 15,
-    "same-sentence": 386,
+    "same-reading": 14,
+    "same-sentence": 394,
     "unknown-word": 2,
     "word-of-several-readings": 2743
    },
@@ -1229,7 +1460,7 @@
   },
   {
    "attribution": "Contributors of Japanese Wikinews; the article is named by the number in each id (https://ja.wikinews.org/?curid=NUMBER)",
-   "candidates": 7557,
+   "candidates": 7485,
    "checked": "2026-12-31",
    "files": [
     {
@@ -1246,17 +1477,18 @@
     "brackets": 32,
     "contact": 196,
     "counter": 6167,
-    "family-of-an-existing-set": 44,
-    "family-too-large": 13,
+    "family-of-an-existing-set": 36,
+    "family-too-large": 17,
     "filler": 24,
     "fragment": 42,
+    "in-training-text": 268,
     "length": 282,
     "name-of-a-person": 6975,
-    "near-duplicate": 240,
+    "near-duplicate": 128,
     "no-kanji": 53,
     "number-in-kanji": 794,
     "other-characters": 7581,
-    "same-sentence": 123,
+    "same-sentence": 43,
     "unknown-word": 46,
     "word-of-several-readings": 4758
    },
@@ -1270,7 +1502,7 @@
   },
   {
    "attribution": "Contributors of Japanese Wikivoyage; the article is named by the number in each id (https://ja.wikivoyage.org/?curid=NUMBER)",
-   "candidates": 11641,
+   "candidates": 11608,
    "checked": "2026-12-31",
    "files": [
     {
@@ -1287,18 +1519,19 @@
     "brackets": 1,
     "contact": 1316,
     "counter": 1477,
-    "family-of-an-existing-set": 95,
-    "family-too-large": 16,
+    "family-of-an-existing-set": 91,
+    "family-too-large": 14,
     "filler": 21,
     "fragment": 64,
+    "in-training-text": 43,
     "length": 61,
     "name-of-a-person": 1910,
-    "near-duplicate": 102,
+    "near-duplicate": 103,
     "no-kanji": 49,
     "number-in-kanji": 681,
     "other-characters": 5709,
     "same-reading": 2,
-    "same-sentence": 121,
+    "same-sentence": 116,
     "unknown-word": 51,
     "word-of-several-readings": 4754
    },
@@ -1312,7 +1545,7 @@
   },
   {
    "attribution": "Contributors of Japanese Wikibooks; the article is named by the number in each id (https://ja.wikibooks.org/?curid=NUMBER)",
-   "candidates": 132941,
+   "candidates": 132682,
    "checked": "2026-12-31",
    "files": [
     {
@@ -1329,18 +1562,19 @@
     "brackets": 123,
     "contact": 2583,
     "counter": 13136,
-    "family-of-an-existing-set": 1679,
-    "family-too-large": 1710,
+    "family-of-an-existing-set": 1549,
+    "family-too-large": 1602,
     "filler": 248,
     "fragment": 8375,
+    "in-training-text": 682,
     "length": 1401,
     "name-of-a-person": 21134,
-    "near-duplicate": 4491,
+    "near-duplicate": 4619,
     "no-kanji": 7953,
     "number-in-kanji": 6801,
     "other-characters": 96509,
-    "same-reading": 157,
-    "same-sentence": 7100,
+    "same-reading": 169,
+    "same-sentence": 6775,
     "unknown-word": 226,
     "word-of-several-readings": 36911
    },
@@ -1354,7 +1588,7 @@
   },
   {
    "attribution": "S. Yamashita, K. Inoue, A. Guo, S. Mochizuki, T. Kawahara, R. Higashinaka: RealPersonaChat (PACLIC 37, 2023)",
-   "candidates": 94808,
+   "candidates": 94522,
    "checked": "2026-12-31",
    "files": [
     {
@@ -1368,29 +1602,30 @@
    "home": "https://github.com/nu-dialogue/real-persona-chat",
    "id": "rpc",
    "left_out": {
-    "brackets": 3,
+    "brackets": 1,
     "contact": 1,
-    "family-of-an-existing-set": 24629,
-    "family-of-the-other-zone": 3411,
-    "family-too-large": 5236,
-    "filler": 865,
-    "fragment": 5142,
-    "length": 388,
-    "name-of-a-person": 3263,
-    "near-duplicate": 8481,
-    "no-kanji": 70448,
-    "other-characters": 849,
-    "private": 24047,
-    "same-reading": 1211,
-    "same-sentence": 7712,
-    "unknown-word": 7,
-    "word-of-several-readings": 22906
+    "family-of-an-existing-set": 24574,
+    "family-of-the-other-zone": 3395,
+    "family-too-large": 5233,
+    "filler": 851,
+    "fragment": 5281,
+    "in-training-text": 1783,
+    "length": 385,
+    "name-of-a-person": 3251,
+    "near-duplicate": 8498,
+    "no-kanji": 70953,
+    "other-characters": 835,
+    "private": 24707,
+    "same-reading": 1311,
+    "same-sentence": 6296,
+    "unknown-word": 2,
+    "word-of-several-readings": 22895
    },
    "license": "CC BY-SA 4.0",
    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/legalcode",
    "name": "RealPersonaChat",
-   "records": 180487,
-   "sentences": 273407,
+   "records": 180544,
+   "sentences": 274774,
    "terms": [
     "Do not try to identify anyone from the data.",
     "Do not use it to pass yourself off as one of the speakers.",
@@ -1400,7 +1635,7 @@
   },
   {
    "attribution": "Google Universal Dependency Treebanks v2.0; M. Omura, Y. Miyao, H. Kanayama, H. Matsuda and others",
-   "candidates": 3600,
+   "candidates": 3359,
    "checked": "2026-12-31",
    "files": [
     {
@@ -1425,18 +1660,19 @@
     "brackets": 7,
     "contact": 10,
     "counter": 676,
-    "family-of-an-existing-set": 70,
-    "family-of-the-other-zone": 45,
+    "family-of-an-existing-set": 55,
+    "family-of-the-other-zone": 35,
     "family-too-large": 13,
     "filler": 7,
     "fragment": 49,
+    "in-training-text": 277,
     "length": 33,
     "name-of-a-person": 1401,
-    "near-duplicate": 16,
+    "near-duplicate": 13,
     "no-kanji": 60,
     "number-in-kanji": 230,
     "other-characters": 511,
-    "same-sentence": 13,
+    "same-sentence": 5,
     "unknown-word": 10,
     "word-of-several-readings": 1291
    },
@@ -1450,7 +1686,7 @@
   },
   {
    "attribution": "C. Federmann, T. Kocmi, Y. Xin: NTREX-128 (2022); WMT19 news test set",
-   "candidates": 656,
+   "candidates": 655,
    "checked": "2026-12-31",
    "files": [
     {
@@ -1474,6 +1710,7 @@
     "family-of-the-other-zone": 3,
     "filler": 3,
     "fragment": 3,
+    "in-training-text": 1,
     "length": 7,
     "name-of-a-person": 627,
     "near-duplicate": 1,
@@ -1494,6 +1731,17 @@
  ],
  "sources_sha256": "dfe8a9f1132aa4465c52ced180adf38c7cbca7ae3b5d078786ce79cd506d25ab",
  "sources_version": 1,
+ "trained_on": [
+  {
+   "column": "text",
+   "file": "build/data/raw/wikipedia-ja-20231101-shard0.parquet",
+   "license": "CC BY-SA 3.0 / GFDL",
+   "name": "wikipedia-20231101-shard0",
+   "role": "training: the character and word language models",
+   "sha256": "4751c14478e712fd637bd83c2cf3537b0e299ea5115e9a78ddededf42f34c29d",
+   "source": "Japanese Wikipedia, Data/sources.lock.json"
+  }
+ ],
  "use": "For evaluation only. Nothing here may be trained with.",
- "version": 1
+ "version": 2
 }

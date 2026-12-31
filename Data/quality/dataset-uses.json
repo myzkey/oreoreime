@@ -8,15 +8,8 @@
    "name": "datasets/regression.json",
    "role": "regression"
   },
-  "1fd1414e9194e544e9f2cbcf536448ff8158490c67f7d8b6fdb90d7a0077b193": {
-   "inputs": 3850,
-   "made": "2026-12-31",
-   "moved": null,
-   "name": "datasets/development.json",
-   "role": "development"
-  },
-  "232c158446b60d1689c3b8615a62af567b038235597dd7e62908ee1c13011c32": {
-   "inputs": 18610,
+  "39e8b6731490a102f71ffe9912173f5ecc6243d898479608cc93dbea1e587d19": {
+   "inputs": 18442,
    "made": "2026-12-31",
    "moved": null,
    "name": "datasets/release-holdout.json",
@@ -29,13 +22,6 @@
    "name": "sentences/fresh-holdout-2.json",
    "role": "release"
   },
-  "52b380f801b26d9de00837a97f640d863ec198e49e08b833b01138eb2dc55ae2": {
-   "inputs": 61590,
-   "made": "2026-12-31",
-   "moved": null,
-   "name": "datasets/reserve-holdout.json",
-   "role": "reserve"
-  },
   "6967dfc7eb77a9ec1d34b3863a5ccd91d0b082f6e2fddbe0a606f1ed99872c38": {
    "inputs": 2576,
    "made": "2026-12-30",
@@ -43,8 +29,15 @@
    "name": "sentences/holdout.json",
    "role": "release"
   },
-  "d7fc2f195a3badf9828d7bad43c6cf928fe06471ab3f09cc38198d928c4b3cd9": {
-   "inputs": 8257,
+  "d999c22a6310f25b333ede07c7fe7676fc0a9de744496b090827aa15a046a57f": {
+   "inputs": 3836,
+   "made": "2026-12-31",
+   "moved": null,
+   "name": "datasets/development.json",
+   "role": "development"
+  },
+  "e991df6546300717161a14c702b861ba974baf19570d423412ae9194a51cbd7d": {
+   "inputs": 8193,
    "made": "2026-12-31",
    "moved": null,
    "name": "datasets/external-holdout.json",
@@ -56,6 +49,13 @@
    "moved": null,
    "name": "sentences/fresh-holdout.json",
    "role": "release"
+  },
+  "ec43468ef14383e14d44b9beb88fd89a5ca7d7901bd380cf7b91ad731f8f3f92": {
+   "inputs": 64112,
+   "made": "2026-12-31",
+   "moved": null,
+   "name": "datasets/reserve-holdout.json",
+   "role": "reserve"
   },
   "f5200ad3d462f898c2b35744e27caca33b4e347c7f21f223fc2e475031dd5bdd": {
    "inputs": 1500,
