@@ -19,6 +19,12 @@ pub fn run(args: &[String]) -> Result<(), String> {
     if args.first().map(String::as_str) == Some("morphemes") {
         return crate::morphology::cli::run(&args[1..]);
     }
+    if args.first().map(String::as_str) == Some("validity") {
+        return crate::validity::cli::run(&args[1..]);
+    }
+    if args.first().map(String::as_str) == Some("validity-lexicon") {
+        return crate::validity::cli::make(&args[1..]);
+    }
     let mut engine = open(args)?;
     if let Some(set) = argument(args, "--oracle") {
         // For development only: is each wanted spelling in the lattice at all?

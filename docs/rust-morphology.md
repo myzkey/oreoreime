@@ -131,7 +131,7 @@ ${=P} --compare build/data/engine/orthography build/qa/edge.json build/qa/develo
 
 ## まだしていないこと・確かめていないこと
 
-- `orthography.py`・`validity.py`・`v2_ranking.py`の移行と、製品の経路の切り替え（#132、#133）。
+- `orthography.py`・`v2_ranking.py`の移行と、製品の経路の切り替え（#132、#134）。`validity.py`は[移してあります](rust-validity.md)。
 - `sys.dic`を小さくすること。
 - iOSとWindowsは、`cargo check`が通ることだけを確かめました。動作、速さ、メモリは未確認です。
 - UniDic 202512以外の辞書。利用者辞書と、複数の候補（n-best）には対応していません。

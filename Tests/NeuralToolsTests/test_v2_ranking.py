@@ -203,6 +203,65 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(worker.ranked(alternatives, [0, 0], [1] * 10, 'あめ')[:2], ['雨', '飴'])
         self.assertEqual(worker.ranked(alternatives, [0, 0], [1] * 10, 'あめ', totals=[5, 1])[:2], ['飴', '雨'])
 
+    def lists(self, seed):
+        """One made-up answer of the search, arranged without the stage and with
+        a preference for some of the best 32: spellings share lemmas, and there may be symbols and emoji."""
+        import random
+        import worker
+        rng = random.Random(seed)
+        size = rng.choice([5, 29, 31, 40, 120, 200])
+        texts = [f'{chr(0x4e00 + i % 11)}{chr(0x5000 + i)}' for i in range(size)]
+        reading = 'あいうえ'
+        if rng.random() < 0.5:
+            texts[rng.randrange(size)] = reading
+        alternatives = [alternative(s, rng.uniform(0, 40)) for s in texts]
+        payload = {'alternatives': alternatives}
+        if rng.random() < 0.4:
+            payload |= {'symbolCandidates': [chr(0x2190 + i) for i in range(rng.randrange(1, 40))], 'symbolWordPriority': rng.choice([0, 1, 3])}
+        if rng.random() < 0.4:
+            payload['emojiCandidates'] = [[place, chr(0x1f600 + place)] for place in (1, 4)]
+
+        class Orthography:
+            def key(self, surface):
+                return (('noun', surface[0]),)
+        config = {'orthography_temperature': 0.5, 'consensus': {'strength': 4, 'temperature': 2, 'metric': 'lemma', 'same_pos': True}}
+        given = payload, [0.0] * size, [1] * 10, reading, config, Orthography()
+        weights = [rng.uniform(-3, 3) if n in ('d_lexical', 'logrank', 'm_len') else 0.0 for n in v2_ranking.NAMES]
+        with tempfile.TemporaryDirectory() as folder:
+            found = stage(model_file(folder, weights=weights, validity_linear=[rng.uniform(-1, 1)] * len(v2_ranking.NAMES), pool=32, preference_cap=8))
+            describe, validity.describe = validity.describe, lambda *_: {name: 1.0 for name in v2_ranking.MORPH}
+            try:
+                totals, judge = found.run(alternatives, [0.0] * size, [1] * 10, reading)
+                preferred = worker.arranged(*given, None, totals, judge, v2_ranking.Doubts(found.model))[0]
+            finally:
+                validity.describe = describe
+        return preferred, worker.arranged(*given)[0]
+
+    def test_ranking_alone_changes_the_order_and_never_which_candidates_there_are(self):
+        moved = lost = 0
+        for seed in range(300):
+            preferred, present = self.lists(seed)
+            kept = v2_ranking.keep(preferred, present)
+            self.assertEqual(len(kept), len(set(kept)))
+            # At every number of candidates the app asks for.
+            for limit in (v2_ranking.SHOWN, 45, 60, 100):
+                self.assertEqual(set(kept[:limit]), set(present[:limit]), (seed, limit))
+            moved += kept != present
+            lost += set(preferred[:v2_ranking.SHOWN]) != set(present[:v2_ranking.SHOWN])
+        # The lists are of the kind that needs it: the order changes, and without keep candidates are lost.
+        self.assertGreater(moved, 100)
+        self.assertGreater(lost, 30)
+
+    def test_the_order_of_the_stage_stays_among_what_is_shown(self):
+        self.assertEqual(v2_ranking.keep(['c', 'x', 'a', 'b'], ['a', 'b', 'c', 'd', 'x'], shown=3), ['c', 'a', 'b', 'd', 'x'])
+        # One that the later steps cut away is still there.
+        self.assertEqual(v2_ranking.keep(['b', 'x'], ['a', 'b', 'x'], shown=2), ['b', 'a', 'x'])
+
+    def test_what_is_shown_is_what_the_app_asks_for_first(self):
+        import re
+        source = (ROOT / 'Packages/IMECore/Sources/Application/Conversion.swift').read_text()
+        self.assertEqual([int(n) for n in re.search(r'for limit in \[([\d, ]+)\]', source)[1].split(',')][0], v2_ranking.SHOWN)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -107,6 +107,24 @@ def merge_emoji(ordinary, emoji):
     return (result + words[following:])[:100]
 
 
+def arranged(payload, costs, weights, key, config, orthography=None, doubts=None, totals=None, judge=None, rules=None):
+    """The whole list of an answer of the search, what is doubted in it, and by
+    whom: by JUDGE and RULES of v2's ranking stage when given, else by DOUBTS."""
+    result = ranked(payload['alternatives'], costs, weights, key, orthography, config['orthography_temperature'],
+                    None if payload.get('symbolCandidates') else config.get('consensus'), totals)
+    doubted, judged = {}, doubts
+    if judge is not None:
+        doubted, judged = judge(result), rules
+        result = rules.reorder(result, doubted)
+    elif doubts is not None:
+        doubted = doubts.judge(result, key)
+        result = doubts.reorder(result, key, doubted)
+    result = order_names(result, payload.get('nameSpellings', []))
+    result = everyday_first(result, payload.get('everydaySpelling'))
+    result = merge_symbols(result, key, payload.get('symbolCandidates', []), payload.get('symbolWordPriority', 0))
+    return merge_emoji(result, payload.get('emojiCandidates', [])), doubted, judged
+
+
 def origins(result, alternatives, payload):
     """Where each candidate comes from, for development tools."""
     found = {unicodedata.normalize('NFC', a['surface']) for a in alternatives}
@@ -289,25 +307,19 @@ def main():
                 except Exception as error:  # the present ranking answers instead
                     fallback = 'error'
                     print(f'v2 ranking failed: {type(error).__name__}', file=sys.stderr, flush=True)
-            result = ranked(alternatives, costs, active, key, orthography, config['orthography_temperature'],
-                            None if payload.get('symbolCandidates') else config.get('consensus'), totals)
-            doubted, judged = {}, doubts
-            if judge is not None:
+            present = payload, costs, active, key, config, orthography, doubts
+            if totals is None:
+                result, doubted, judged = arranged(*present)
+            else:
                 try:
-                    doubted, judged = judge(result), stage_doubts
-                    result = stage_doubts.reorder(result, doubted)
+                    result, doubted, judged = arranged(*present, totals, judge, stage_doubts)
                 except Cancelled:
                     raise
                 except Exception as error:
                     fallback = 'timeout' if isinstance(error, v2_ranking.Timeout) else 'error'
-                    doubted, judged = {}, doubts
-            if judged is doubts and doubts is not None:
-                doubted = doubts.judge(result, key)
-                result = doubts.reorder(result, key, doubted)
-            result = order_names(result, payload.get('nameSpellings', []))
-            result = everyday_first(result, payload.get('everydaySpelling'))
-            result = merge_symbols(result, key, payload.get('symbolCandidates', []), payload.get('symbolWordPriority', 0))
-            result = merge_emoji(result, payload.get('emojiCandidates', []))
+                    result, doubted, judged = arranged(*present, totals)
+                # What is shown is decided without the stage; the stage decides its order.
+                result = v2_ranking.keep(result, arranged(*present)[0])
             if traced is not None:
                 traced = {'decoder': payload['surfaces'][:limit], 'origins': origins(result[:limit], alternatives, payload)}
                 if stage is not None:
