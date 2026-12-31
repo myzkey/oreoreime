@@ -10,6 +10,7 @@ mod engines;
 mod exclusions;
 mod failure;
 mod files;
+mod ime_fixture;
 mod input_sources;
 #[cfg(unix)]
 mod install;
@@ -92,6 +93,7 @@ Tests
                                         the engine as a library, into build/portable
   make-test-dictionary NEW_DIRECTORY    a few made-up words
   check-ui-session                      exit code 77: the screen is locked
+  serve-ime-fixture [--port PORT]       the pages that the probes in Tools/ type into, for a browser here
   run-test-app APP REPORT               open an app that tests itself, and read its report";
 
 fn run(arguments: &[String]) -> Result<()> {
@@ -132,6 +134,7 @@ fn run(arguments: &[String]) -> Result<()> {
         "build-core-library" => portable::build_library(&root, rest),
         "make-test-dictionary" => test_dictionary::run(rest),
         "check-ui-session" => ui::check_session(&root, rest),
+        "serve-ime-fixture" => ime_fixture::run(&root, rest),
         "run-test-app" => ui::run_app(rest),
         "help" | "--help" | "-h" => {
             println!("{USAGE}");

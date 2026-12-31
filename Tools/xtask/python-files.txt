@@ -1,7 +1,6 @@
 # The Python that is left (#130). The list may only get shorter: what is new is
 # written in Rust. Checked by cargo xtask check-python-files.
 Packages/CorpusIME/Python/add_sentences.py
-Packages/CorpusIME/Python/benchmark.py
 Packages/CorpusIME/Python/contracts.py
 Packages/CorpusIME/Python/model.py
 Packages/CorpusIME/Python/orthography.py
@@ -18,14 +17,12 @@ Packages/CorpusIME/Python/validity.py
 Packages/CorpusIME/Python/worker.py
 Scripts/check-ui-session.py
 Tests/CorpusToolsTests/test_add_sentences.py
-Tests/CorpusToolsTests/test_benchmark_parity.py
 Tests/CorpusToolsTests/test_modern_dictionary.py
 Tests/CorpusToolsTests/test_orthography.py
 Tests/CorpusToolsTests/test_quality_inputs.py
 Tests/CorpusToolsTests/test_quality_sentences.py
 Tests/CorpusToolsTests/test_reranking.py
 Tests/CorpusToolsTests/test_word_ids.py
-Tests/Fixtures/engine-worker.py
 Tests/InstallIntegrationTests/main.py
 Tests/InstallIntegrationTests/runtime.py
 Tests/NeuralToolsTests/test_arrange_parity.py
@@ -47,5 +44,3 @@ Tools/IMEQuality/ime_quality/model.py
 Tools/IMEQuality/ime_quality/paths.py
 Tools/IMEQuality/ime_quality/sentences.py
 Tools/IMEQuality/ime_quality/stages.py
-Tools/serve-ime-fixture.py
-Tools/summarize-candidate-positions.py

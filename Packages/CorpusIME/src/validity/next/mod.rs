@@ -114,7 +114,25 @@ pub struct Judge {
 
 impl Judge {
     pub fn open(model: &Path, lexicon: &Path, analyser: impl Into<Arc<Analyser>>) -> Result<Self> {
-        let model = Model::parse(&read(model, "model", LARGEST_MODEL)?)?;
+        Self::of(&read(model, "model", LARGEST_MODEL)?, lexicon, analyser)
+    }
+
+    /// The same of a model that must be the one with this SHA256.
+    pub fn open_recorded(
+        model: &Path,
+        sha256: &str,
+        lexicon: &Path,
+        analyser: impl Into<Arc<Analyser>>,
+    ) -> Result<Self> {
+        let bytes = read(model, "model", LARGEST_MODEL)?;
+        if crate::sha256::hex(&bytes) != sha256 {
+            return Err(ValidityError::Corrupt("next model: not as recorded".into()));
+        }
+        Self::of(&bytes, lexicon, analyser)
+    }
+
+    fn of(model: &[u8], lexicon: &Path, analyser: impl Into<Arc<Analyser>>) -> Result<Self> {
+        let model = Model::parse(model)?;
         let describer = Describer::open(lexicon, analyser)?;
         Ok(Self { model, describer })
     }
