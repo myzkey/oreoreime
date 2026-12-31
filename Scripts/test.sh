@@ -25,6 +25,10 @@ python3 -m unittest discover -s Tests/NeuralToolsTests
 cargo fmt --manifest-path Packages/CorpusIME/Cargo.toml --check
 cargo clippy --locked --manifest-path Packages/CorpusIME/Cargo.toml --all-targets -- -D warnings
 cargo test --locked --manifest-path Packages/CorpusIME/Cargo.toml
+# The worker as the app gets it, on Apple's kernels (Scripts/build.sh).
+cargo clippy --locked --features accelerate --manifest-path Packages/CorpusIME/Cargo.toml --all-targets -- -D warnings
+cargo test --locked --features accelerate --manifest-path Packages/CorpusIME/Cargo.toml --lib -- worker inference
+cargo test --locked --features accelerate --manifest-path Packages/CorpusIME/Cargo.toml --test worker
 # The quality tools, apart from the product.
 cargo fmt --manifest-path Packages/IMEQuality/Cargo.toml --check
 cargo clippy --locked --manifest-path Packages/IMEQuality/Cargo.toml --all-targets -- -D warnings
