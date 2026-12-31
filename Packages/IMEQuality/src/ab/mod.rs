@@ -719,11 +719,6 @@ pub fn run(engines: &dyn Engines, settings: &Settings, say: Say) -> Result<Value
     for path in known.iter().chain([&settings.rules]) {
         data.set(&name_of(root, path), file(path)?);
     }
-    // v2's ranking model, which only v2 uses (#82).
-    let ranking = root.join("Data/v2-ranking.json");
-    if ranking.is_file() {
-        data.set(&name_of(root, &ranking), file(&ranking)?);
-    }
     let file_name = |path: &Path| path.file_name().unwrap_or_default().display().to_string();
     for (name, path) in &paths {
         if !closed.contains_key(name) {

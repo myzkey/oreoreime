@@ -39,7 +39,7 @@ ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / 'Tests/Fixtures/morphology'
 DICTIONARY = FIXTURE / 'tiny'
 LONGEST = 65535
-# What today's callers pass: orthography.py, then validity.py and v2_ranking.py.
+# What today's callers pass: orthography.py, then validity.py.
 OPENINGS = ('-r /dev/null -d {0}', '-r "{0}/dicrc" -d "{0}"')
 
 # Name, longest, grouped, always, and its characters. Later kinds win; a
@@ -187,7 +187,7 @@ def candidate_texts(path, count):
         raise SystemExit('The search did not answer every reading')
     for answer in answers:
         for alternative in answer['alternatives']:
-            # As the callers do: orthography.py and v2_ranking.py normalize first, validity.py gets what worker.py did.
+            # As the callers do: orthography.py normalizes first, validity.py gets what worker.py did.
             found[alternative['surface']] = None
             found[unicodedata.normalize('NFC', alternative['surface'])] = None
     print(json.dumps({'sentences': len(items), 'searched': len(chosen), 'texts': len(found)}))

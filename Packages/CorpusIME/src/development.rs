@@ -54,8 +54,7 @@ pub struct Converter {
 }
 
 impl Converter {
-    /// PROFILE is the engine's. This is v1. The search of v2 finds the same, and what
-    /// ranks it in another way is not in Rust yet (`v2_ranking.py`).
+    /// PROFILE is the engine's. This is v1. The search of v2 finds the same.
     pub fn open(profile: &Value) -> Result<Self, String> {
         let arguments = profile["base_arguments"].as_array().into_iter().flatten();
         let arguments: Vec<String> = arguments

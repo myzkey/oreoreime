@@ -31,10 +31,10 @@ Pythonの`Tools/IMEQuality/ime_quality`に残っているのは、学習とPytho
 
 | ファイル | 使うもの | なくす課題 |
 | --- | --- | --- |
-| `generate.py`、`keys.py`、`model.py`、`paths.py`、`errors.py`、`evaluate.py`、`sentences.py` | 学習（`train_local_costs.py`、`train_v2_ranking.py`） | [#140](https://github.com/myzkey/oreoreime/issues/140) |
+| `model.py`、`paths.py`、`errors.py`、`sentences.py` | 学習（`train_local_costs.py`） | [#140](https://github.com/myzkey/oreoreime/issues/140) |
 | `stages.py` | 変換の本体がPythonのときの`diagnose` | [#134](https://github.com/myzkey/oreoreime/issues/134) |
 
-`Tools/IMEQuality/vocabulary.tsv`と`datasets.json`は、Rustのほうも読みます。生成器を変えるときは、#140が終わるまで両方をそろえます。どちらも同じ`Tests/Fixtures/quality-inputs-smoke.manifest.json`と比べてテストします。
+入力の生成器はRustだけです（`generate.rs`、`keys.rs`）。Pythonのほうは、使っていた学習がなくなったので消しました。
 
 今あるのは、データベース、入力の生成、[変換の途中の観測](quality-probe.md)と[消えた段階と原因の診断](quality-probe.md#段階ごとにどこでなぜ消えたかを診断する)、候補の収集、規則による分類、レビューと書き出し、除外リストへの反映、評価と比較、変更ごとの自動検査です。
 

@@ -151,9 +151,7 @@ impl Worker {
                 .get("v2_ranking")
                 .is_some_and(|part| !part.is_null() && ranked(part))
         {
-            return Err(
-                "The Rust worker has no v2 ranking: take v2_ranking out, or use worker.py".into(),
-            );
+            return Err("There is no v2 ranking any more: take v2_ranking out".into());
         }
         let arguments = profile["base_arguments"].as_array();
         let arguments = arguments.ok_or("The profile has no base_arguments")?.iter();

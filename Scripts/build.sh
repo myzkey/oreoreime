@@ -38,7 +38,7 @@ cp Data/loanwords.tsv "$task_app/Contents/Resources/loanwords.tsv"
 mkdir -p "$task_app/Contents/Resources/Engine"
 cp Packages/CorpusIME/target/release/oreoreime-corpus "$task_app/Contents/Resources/Engine/"
 if (( ! ${#task_engine_flags} )); then
-    for task_module in worker.py model.py scorer.py orthography.py contracts.py reranking.py validity.py v2_ranking.py; do
+    for task_module in worker.py model.py scorer.py orthography.py contracts.py reranking.py validity.py; do
         cp "Packages/CorpusIME/Python/$task_module" "$task_app/Contents/Resources/Engine/"
     done
 fi

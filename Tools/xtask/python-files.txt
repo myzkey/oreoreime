@@ -11,9 +11,7 @@ Packages/CorpusIME/Python/scorer.py
 Packages/CorpusIME/Python/train.py
 Packages/CorpusIME/Python/train_local_costs.py
 Packages/CorpusIME/Python/train_ranking.py
-Packages/CorpusIME/Python/train_v2_ranking.py
 Packages/CorpusIME/Python/train_validity.py
-Packages/CorpusIME/Python/v2_ranking.py
 Packages/CorpusIME/Python/validity.py
 Packages/CorpusIME/Python/worker.py
 Scripts/check-ui-session.py
@@ -21,7 +19,6 @@ Tests/CorpusToolsTests/test_add_sentences.py
 Tests/CorpusToolsTests/test_benchmark_parity.py
 Tests/CorpusToolsTests/test_modern_dictionary.py
 Tests/CorpusToolsTests/test_orthography.py
-Tests/CorpusToolsTests/test_quality_inputs.py
 Tests/CorpusToolsTests/test_quality_sentences.py
 Tests/CorpusToolsTests/test_reranking.py
 Tests/CorpusToolsTests/test_word_ids.py
@@ -35,14 +32,10 @@ Tests/NeuralToolsTests/test_local_costs.py
 Tests/NeuralToolsTests/test_morphology_parity.py
 Tests/NeuralToolsTests/test_neural_contracts.py
 Tests/NeuralToolsTests/test_ranking_weights.py
-Tests/NeuralToolsTests/test_v2_ranking.py
 Tests/NeuralToolsTests/test_validity.py
 Tests/NeuralToolsTests/test_validity_parity.py
 Tools/IMEQuality/ime_quality/__init__.py
 Tools/IMEQuality/ime_quality/errors.py
-Tools/IMEQuality/ime_quality/evaluate.py
-Tools/IMEQuality/ime_quality/generate.py
-Tools/IMEQuality/ime_quality/keys.py
 Tools/IMEQuality/ime_quality/model.py
 Tools/IMEQuality/ime_quality/paths.py
 Tools/IMEQuality/ime_quality/sentences.py

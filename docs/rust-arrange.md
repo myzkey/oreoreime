@@ -3,7 +3,7 @@
 - 状態: [Rustのworker](rust-worker.md)を選んだときだけ使います。既定は今までどおりPythonの`worker.py`です
 - 関連: #132（この文書）、#130（親）、#134（1プロセスのworker）、[妥当性の判定](rust-validity.md)、[形態素解析](rust-morphology.md)、[文字モデルの採点](rust-inference.md)
 
-探索の答えと文字モデルの点数から、表示する一覧を作るまでを`Packages/CorpusIME/src/arrange/`に作りました。v1の答えは変えていません。v2の並べ替え（`v2_ranking.py`）は#137で作り直すので、移していません。
+探索の答えと文字モデルの点数から、表示する一覧を作るまでを`Packages/CorpusIME/src/arrange/`に作りました。v1の答えは変えていません。v2の並べ替え（`v2_ranking.py`）は移さずに、[好み](preference.md)と[新しい判定](validity-next.md)として作り直しました。
 
 ## 結論
 
