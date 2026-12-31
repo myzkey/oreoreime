@@ -3,11 +3,14 @@
 //! `--lattice`.
 use crate::failure::{Failure, Result};
 use crate::options::Options;
+use crate::supply_chain::ASSETS;
 use crate::{files, json};
 use serde_json::{json, Value};
 use std::path::Path;
 
 const WORKER: &str = "Packages/CorpusIME/Python/worker.py";
+/// The judge that may take the place of v1's: `--judge next`.
+pub const NEXT_JUDGE: &str = "Data/validity-next.json";
 const PROGRAM: &str = "Packages/CorpusIME/target/release/oreoreime-corpus";
 const TABLE_IS_MADE: &str =
     "Scripts/build.sh makes this table, or see docs/rust-worker.md; --engine python does without.";
@@ -35,7 +38,7 @@ impl Engine {
 
 /// Resolves the data of this computer into build/engine, which Git ignores.
 pub fn configure(root: &Path, arguments: &[String]) -> Result<()> {
-    let valued = ["--engine", "--python", "--output"];
+    let valued = ["--engine", "--python", "--output", "--judge"];
     let options = Options::parse(arguments, &valued, &["--lattice"], 0)?;
     let engine = Engine::chosen(options.value("--engine"), options.has("--lattice"))?;
     let path = |name: &str, default: &str| match options.value(name) {
@@ -44,12 +47,24 @@ pub fn configure(root: &Path, arguments: &[String]) -> Result<()> {
     };
     let python = path("--python", "build/data/wiki-tools/bin/python");
     let output = path("--output", "build/engine");
-    let written = configured(root, engine, &python, &output)?;
+    let next = match options.value("--judge") {
+        None | Some("v1") => false,
+        // Only the worker in Rust has it (docs/validity-next.md).
+        Some("next") if engine == Engine::Rust => true,
+        _ => return Err(Failure::usage("Use --judge next with --engine rust")),
+    };
+    let written = configured(root, engine, next, &python, &output)?;
     println!("{written}");
     Ok(())
 }
 
-fn configured(root: &Path, engine: Engine, python: &Path, output: &Path) -> Result<String> {
+fn configured(
+    root: &Path,
+    engine: Engine,
+    next: bool,
+    python: &Path,
+    output: &Path,
+) -> Result<String> {
     let mut config = json::read(&root.join("Data/engine-profile.json"))?;
     let dictionary = artifact(root, json::text(&config, "dictionary")?)?;
     let manifest = json::read(&Path::new(&dictionary).join("manifest.json"))?;
@@ -82,6 +97,14 @@ fn configured(root: &Path, engine: Engine, python: &Path, output: &Path) -> Resu
                     "lexicon_table" => Failure::from(format!("{} {TABLE_IS_MADE}", error.message)),
                     _ => error,
                 })?;
+            }
+            if next {
+                let recorded = json::read(&root.join(ASSETS))?;
+                let sha256 = recorded[NEXT_JUDGE]["sha256"].as_str();
+                validity["next"] = json!({
+                    "model": artifact(root, NEXT_JUDGE)?,
+                    "sha256": sha256.ok_or("The next judge is not in the lock file")?,
+                });
             }
         }
         if let Some(ranking) = config.get_mut("v2_ranking") {
@@ -212,6 +235,7 @@ mod tests {
         configured(
             folder.root(),
             engine,
+            false,
             &folder.path("python"),
             &folder.path("build/engine"),
         )
@@ -289,6 +313,32 @@ mod tests {
             folder.read("A.app/Contents/Resources/Engine/profile.json"),
             folder.read("build/engine/profile.json")
         );
+    }
+
+    #[test]
+    fn the_next_judge_is_only_used_when_asked_for() {
+        let folder = repository();
+        let make = |more: &[&str]| {
+            configure(folder.root(), &arguments(more))?;
+            json::read(&folder.path("build/engine/profile.json"))
+        };
+        folder.write("build/data/l.bin", "");
+        folder.write(NEXT_JUDGE, "{}");
+        folder.write(ASSETS, "{}");
+        let rust = ["--engine", "rust", "--judge", "next"];
+        assert!(make(&rust).is_err());
+        folder.write(ASSETS, format!(r#"{{"{NEXT_JUDGE}": {{"sha256": "ab"}}}}"#));
+        let model = folder.path(NEXT_JUDGE);
+        assert_eq!(
+            make(&rust).unwrap()["validity"]["next"],
+            json!({"model": model.to_str().unwrap(), "sha256": "ab"})
+        );
+        for without in [&rust[..2], &["--engine", "rust", "--judge", "v1"]] {
+            assert_eq!(make(without).unwrap()["validity"].get("next"), None);
+        }
+        for wrong in [&rust[2..], &["--engine", "rust", "--judge", "v3"]] {
+            assert_eq!(make(wrong).unwrap_err().code, 2);
+        }
     }
 
     #[test]

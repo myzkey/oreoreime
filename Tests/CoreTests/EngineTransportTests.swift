@@ -7,19 +7,11 @@ import ProcessEngine
 // These deliberately block pipe reads; serialize fault injection so the test
 // executor is not exhausted by many simultaneous poll() calls.
 @Suite("worker通信の障害と復旧", .serialized, .timeLimit(.minutes(1))) struct EngineTransportTests {
-    /// The first Python launch on a fresh machine can outlast the response timeout.
-    private static let interpreterIsReady: Void = {
-        let python = Process()
-        python.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
-        python.arguments = ["-c", "import json, pathlib"]
-        if (try? python.run()) != nil { python.waitUntilExit() }
-    }()
     private func fixture(_ scenario: String, timeout: TimeInterval = 5, body: (EngineAdapter, URL) async throws -> Void) async throws {
-        Self.interpreterIsReady
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("oreoreime-worker-test-\(UUID())")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let script = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Fixtures/engine-worker.py")
-        let engine = EngineAdapter(executable: URL(fileURLWithPath: "/usr/bin/python3"), arguments: [script.path, scenario, directory.appendingPathComponent("state").path], responseTimeout: timeout)
+        let script = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Fixtures/engine-worker.sh")
+        let engine = EngineAdapter(executable: URL(fileURLWithPath: "/bin/sh"), arguments: [script.path, scenario, directory.appendingPathComponent("state").path], responseTimeout: timeout)
         do { try await body(engine, directory) }
         catch { await engine.shutdown(); try? FileManager.default.removeItem(at: directory); throw error }
         await engine.shutdown(); try FileManager.default.removeItem(at: directory)
@@ -80,10 +72,12 @@ import ProcessEngine
             let both = RequestPrivacy(isProtected: true, isPrivate: true)
             asked += try await engine.readings(of: "亜", limit: 9, privacy: both)
             asked += try await engine.compare(["あ", "い"], privacy: both).prefix(1).map(\.surface)
-            #expect(asked == [#"{"id": 1, "limit": 9, "reading": "あ"}"#, #"{"id": 2, "limit": 9, "protected": true, "reading": "あ"}"#,
-                              #"{"id": 3, "limit": 9, "private": true, "reading": "あ"}"#,
-                              #"{"id": 4, "limit": 9, "private": true, "protected": true, "reading": "亜", "written": true}"#,
-                              #"{"among": ["い"], "id": 5, "limit": 2, "private": true, "protected": true, "reading": "あ"}"#])
+            // The fields come in any order.
+            asked = try asked.map { String(decoding: try JSONSerialization.data(withJSONObject: JSONSerialization.jsonObject(with: Data($0.utf8)), options: .sortedKeys), as: UTF8.self) }
+            #expect(asked == [#"{"id":1,"limit":9,"reading":"あ"}"#, #"{"id":2,"limit":9,"protected":true,"reading":"あ"}"#,
+                              #"{"id":3,"limit":9,"private":true,"reading":"あ"}"#,
+                              #"{"id":4,"limit":9,"private":true,"protected":true,"reading":"亜","written":true}"#,
+                              #"{"among":["い"],"id":5,"limit":2,"private":true,"protected":true,"reading":"あ"}"#])
         }
     }
     @Test(arguments: [0, 101, -1]) func invalidLimitsAreRejectedBeforeWorkerLaunch(limit: Int) async throws {
