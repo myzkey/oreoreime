@@ -9,7 +9,10 @@ candidate are found in the everyday sentences (validity.py), and, when the
 request may use it, the left context through the same neural model.
 
 - Preference adds a learned correction to the present cost of the best POOL
-  candidates only; the rest keep their order after them.
+  candidates only; the rest keep their order after them. Learned from whole
+  sentences, it may be kept off short readings (single words, short phrases):
+  none under `preference_min_length` kana, growing to full strength over
+  `preference_ramp` more (Model.strength).
 - Validity says how surely a candidate after the first is broken Japanese;
   the doubted go after the others of the first page, and the list shown while
   typing may leave them out, as validity.py does. Nothing is taken away.
@@ -139,12 +142,29 @@ class Model:
         self.context = bool(settings.get('context', False))
         self.use_preference = bool(settings.get('preference', True))
         self.use_validity = bool(settings.get('validity', True))
+        self.min_length = settings.get('preference_min_length', 0)
+        self.ramp = settings.get('preference_ramp', 0)
+        if not all(type(x) is int and 0 <= x <= 64 for x in (self.min_length, self.ramp)):
+            raise ValueError('Invalid v2 ranking length settings')
+        self.scale_preference = float(settings.get('preference_scale', 1.0))
+        self.cap = float(settings.get('preference_cap', 0.0))
+        if not (0 < self.scale_preference <= 1 and 0 <= self.cap <= LARGEST):
+            raise ValueError('Invalid v2 ranking preference settings')
         if not 2 <= self.pool <= 128 or not 2 <= self.window <= 100 or not 0.5 <= self.automatic <= self.threshold < 1:
             raise ValueError('Invalid v2 ranking settings')
         if not all(math.isfinite(x) and abs(x) <= LARGEST for x in self.calibration):
             raise ValueError('Invalid v2 ranking calibration')
         #: What a cached answer depends on: the model and its settings.
         self.id = hashlib.sha256(data).hexdigest()[:16]
+
+    def strength(self, reading):
+        """How much of the correction of preference a reading gets: none under
+        min_length, then a share growing over ramp more, as the local costs do
+        (--local-costs-min-length, --local-costs-ramp)."""
+        size = len(reading)
+        if size < self.min_length:
+            return 0.0
+        return min(1.0, (size - self.min_length + 1) / (self.ramp + 1)) if self.ramp else 1.0
 
     def standard(self, rows):
         return (np.asarray(rows, float).reshape(-1, len(NAMES)) - self.mean) / self.scale
@@ -244,13 +264,18 @@ class Stage:
         found = self.extractor.prepare(alternatives, costs, weights, reading, model.pool, context if model.context else None, step)
         result = list(found.totals)
         pool = found.pool
-        if model.use_preference and len(pool) > 1:
+        strength = model.strength(reading) if model.use_preference else 0.0
+        if strength > 0 and len(pool) > 1:
             rows = []
             for i in pool:
                 step()
                 rows.append(found.row(i))
-            for i, delta in zip(pool, model.prefer(rows)):
-                result[i] = found.totals[i] + float(delta)
+            deltas = model.prefer(rows)
+            deltas = deltas - deltas[0]
+            if model.cap:
+                deltas = np.clip(deltas, -model.cap, model.cap)
+            for i, delta in zip(pool, deltas):
+                result[i] = found.totals[i] + strength * model.scale_preference * float(delta)
             inside, members = max(result[i] for i in pool), set(pool)
             outside = [i for i in range(len(result)) if i not in members]
             if outside:

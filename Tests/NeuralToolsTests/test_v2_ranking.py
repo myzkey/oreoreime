@@ -119,6 +119,28 @@ class StageTests(unittest.TestCase):
         self.assertEqual(self.order(totals, alternatives), ['雨', '飴', '天'])
         self.assertIsNotNone(judge)
 
+    def test_the_correction_can_be_weakened_by_length_scale_and_cap(self):
+        alternatives = [alternative('雨', 1), alternative('飴', 2), alternative('天', 3)]
+        weights = [-5.0 if n == 'd_lexical' else 0.0 for n in v2_ranking.NAMES]
+        # 飴 gets -5 against 雨 and 天 -10: the order turns round.
+        totals, _ = stage(model_file(self.folder.name, weights=weights)).run(alternatives, [0.0] * 3, [1] * 10, 'あめ')
+        self.assertEqual(self.order(totals, alternatives), ['天', '飴', '雨'])
+        self.assertEqual(totals[0], 1)
+        # Too short for the correction: the present order.
+        found = stage(model_file(self.folder.name, weights=weights, preference_min_length=3))
+        self.assertEqual(self.order(found.run(alternatives, [0.0] * 3, [1] * 10, 'あめ')[0], alternatives), ['雨', '飴', '天'])
+        model = found.model
+        self.assertEqual([model.strength('あ' * n) for n in (2, 3, 9)], [0.0, 1.0, 1.0])
+        model = v2_ranking.Model(model_file(self.folder.name, weights=weights, preference_min_length=2, preference_ramp=8))
+        self.assertEqual([model.strength('あ' * n) for n in (1, 2, 6, 10, 20)], [0.0, 1 / 9, 5 / 9, 1.0, 1.0])
+        # A tenth of it: 雨 stays first.
+        totals, _ = stage(model_file(self.folder.name, weights=weights, preference_scale=0.1)).run(alternatives, [0.0] * 3, [1] * 10, 'あめ')
+        self.assertEqual(self.order(totals, alternatives), ['雨', '飴', '天'])
+        # At most 1.5 from the first: 飴, 1 behind, passes 雨; 天, 2 behind, does not.
+        totals, _ = stage(model_file(self.folder.name, weights=weights, preference_cap=1.5)).run(alternatives, [0.0] * 3, [1] * 10, 'あめ')
+        self.assertEqual(totals, [1, 0.5, 1.5])
+        self.assertEqual(self.order(totals, alternatives), ['飴', '雨', '天'])
+
     def test_running_out_of_time_or_being_given_up_stops_the_stage(self):
         alternatives = [alternative(s, c) for s, c in [('雨', 1), ('飴', 2), ('天', 3)]]
         path = model_file(self.folder.name)
@@ -149,7 +171,9 @@ class StageTests(unittest.TestCase):
         value = json.loads(path.read_text())
         for change in [{'format': 'x'}, {'names': value['names'][:-1]}, {'mean': [float('nan')] * len(v2_ranking.NAMES)},
                        {'scale': [0.0] * len(v2_ranking.NAMES)}, {'settings': {**value['settings'], 'pool': 1}},
-                       {'settings': {**value['settings'], 'automatic_threshold': 0.95}}]:
+                       {'settings': {**value['settings'], 'automatic_threshold': 0.95}},
+                       {'settings': {**value['settings'], 'preference_min_length': -1}}, {'settings': {**value['settings'], 'preference_ramp': 1.5}},
+                       {'settings': {**value['settings'], 'preference_scale': 0}}, {'settings': {**value['settings'], 'preference_cap': -1}}]:
             path.write_text(json.dumps({**value, **change}))
             with self.assertRaises(ValueError, msg=change):
                 v2_ranking.Model(path)
