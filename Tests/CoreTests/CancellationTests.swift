@@ -12,7 +12,7 @@ private actor SlowEngine: ConversionEngine {
     var longestQueue: Int { most }
     let quick: Set<String>
     init(quick: Set<String> = []) { self.quick = quick }
-    func candidates(reading: String, limit: Int) async throws -> [Candidate] {
+    func candidates(reading: String, limit: Int, privacy: RequestPrivacy) async throws -> [Candidate] {
         waiting += 1; most = max(most, waiting); defer { waiting -= 1 }
         while working { try Task.checkCancellation(); await Task.yield() }
         try Task.checkCancellation()

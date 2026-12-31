@@ -44,14 +44,15 @@ public actor EngineAdapter: ConversionEngine {
     /// is left for a real conversion to report, and is not retried on every focus.
     public func prepare() async {
         guard worker?.isRunning != true, !preparationFailed else { return }
-        do { _ = try await candidates(reading: "あ", limit: 1) }
+        do { _ = try await candidates(reading: "あ", limit: 1, privacy: .ordinary) }
         catch is CancellationError {}
         catch { preparationFailed = true }
     }
-    public func candidates(reading: String, limit: Int) async throws -> [Domain.Candidate] {
-        try await exchange(.candidates(reading: reading, limit: limit)) { try $0.candidates(reading: reading) }
+    public func candidates(reading: String, limit: Int, privacy: RequestPrivacy) async throws -> [Domain.Candidate] {
+        try await exchange(.candidates(reading: reading, limit: limit).marked(privacy)) { try $0.candidates(reading: reading) }
     }
-    /// The same, with the time that each stage of the engine took.
+    /// The same, with the time that each stage of the engine took. For measuring
+    /// with made-up text only: it carries no marks.
     public func timedCandidates(reading: String, limit: Int) async throws -> (candidates: [Domain.Candidate], stages: [String: Double]) {
         var request = try WorkerRequest.candidates(reading: reading, limit: limit); request.timed = true
         return try await exchange(request) { (try $0.candidates(reading: reading), $0.timings ?? [:]) }
@@ -67,11 +68,11 @@ public actor EngineAdapter: ConversionEngine {
     }
     /// For measuring what the engine uses.
     public var processIdentifier: Int32? { worker?.isRunning == true ? worker?.processIdentifier : nil }
-    public func readings(of text: String, limit: Int) async throws -> [String] {
-        try await exchange(.readings(of: text, limit: limit)) { $0.surfaces }
+    public func readings(of text: String, limit: Int, privacy: RequestPrivacy) async throws -> [String] {
+        try await exchange(.readings(of: text, limit: limit).marked(privacy)) { $0.surfaces }
     }
-    public func compare(_ readings: [String]) async throws -> [ReadingCost] {
-        try await exchange(.compare(readings)) { try $0.comparison(of: readings) }
+    public func compare(_ readings: [String], privacy: RequestPrivacy) async throws -> [ReadingCost] {
+        try await exchange(.compare(readings).marked(privacy)) { try $0.comparison(of: readings) }
     }
     /// Cancelling the calling task gives up its request: before it is sent, that
     /// costs nothing. Later the worker is told, and its short answer is still

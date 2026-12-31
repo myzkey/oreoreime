@@ -11,7 +11,7 @@ private func pair(_ previous: String, _ reading: String, _ surface: String) thro
 /// Always the same order, as an engine without any history has.
 private struct FixedEngine: ConversionEngine {
     static let words = ["しつもんに": ["質問に", "詰問に"], "れいとうしょくひんを": ["冷凍食品を"], "かいとう": ["解答", "回答", "解凍", "怪盗"], "おわり。": ["終わり。"]]
-    func candidates(reading: String, limit: Int) throws -> [Candidate] {
+    func candidates(reading: String, limit: Int, privacy: RequestPrivacy) throws -> [Candidate] {
         try (Self.words[reading] ?? [reading]).enumerated().map { Candidate(key: try key(reading, $1), span: TextSpan(count: reading.count), engineRank: $0) }
     }
 }

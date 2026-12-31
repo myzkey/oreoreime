@@ -9,11 +9,11 @@ private actor ReadingEngine: ConversionEngine {
     private(set) var asked: [String] = []
     private let known: [String: [String]]
     init(_ known: [String: [String]]) { self.known = known }
-    func candidates(reading: String, limit: Int) throws -> [Candidate] {
+    func candidates(reading: String, limit: Int, privacy: RequestPrivacy) throws -> [Candidate] {
         let words = ["機会": "きかい", "機械": "きかい", "器械": "きかい", "型": "かた", "方": "かた", "肩": "かた", "法": "ほう"].filter { $0.value == reading }.keys.sorted()
         return try (words + (0..<9).map { "\(reading)\($0)" }).enumerated().map { try testCandidate($1, reading: reading, rank: $0, count: reading.count) }
     }
-    func readings(of text: String, limit: Int) -> [String] { asked.append(text); return known[text] ?? [] }
+    func readings(of text: String, limit: Int, privacy: RequestPrivacy) -> [String] { asked.append(text); return known[text] ?? [] }
 }
 
 @MainActor @Suite("選んだ文字の再変換") struct ReconversionTests {

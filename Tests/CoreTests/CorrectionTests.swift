@@ -10,10 +10,10 @@ private actor WordEngine: ConversionEngine {
     let words: [String: String]
     private(set) var compared: [[String]] = []
     init(_ words: [String: String]) { self.words = words }
-    func candidates(reading: String, limit: Int) async throws -> [Candidate] {
+    func candidates(reading: String, limit: Int, privacy: RequestPrivacy) async throws -> [Candidate] {
         try ([words[reading] ?? reading] + (0..<12).map { "語\($0)" }).enumerated().map { try testCandidate($1, reading: reading, rank: $0, count: reading.count) }
     }
-    func compare(_ readings: [String]) async throws -> [ReadingCost] {
+    func compare(_ readings: [String], privacy: RequestPrivacy) async throws -> [ReadingCost] {
         compared.append(readings)
         return readings.map { reading in words[reading].map { ReadingCost(surface: $0, cost: 20) } ?? ReadingCost(surface: reading, cost: 80) }
     }
@@ -116,6 +116,19 @@ private struct Policy: PolicySnapshotReading { let value: PolicySnapshot; func s
         client.secureInput = true
         type("uruoboe", session, client); _ = session.handle(InputKey(49), client: client); await session.waitForIdle()
         #expect(await engine.compared.isEmpty)
+    }
+    /// What was found is kept for the same word again, but not for a private one.
+    @MainActor @Test(arguments: [false, true]) func nothingIsKeptOfAPrivateWord(hidden: Bool) async throws {
+        let engine = WordEngine(["うろおぼえ": "うろ覚え"]), client = TestClient(), presenter = TestPresenter()
+        let session = InputSession(composer: RomanComposer(), engine: engine, store: SessionStore(), presenter: presenter, automaticSuggestionsEnabled: { false },
+                                   liveDelay: .milliseconds(1), correctsMistakes: { true }, privacy: { PrivateInput(enabled: hidden) })
+        session.activate(client)
+        for _ in 0..<2 {
+            type("uruoboe", session, client); _ = session.handle(InputKey(49), client: client); await session.waitForIdle()
+            #expect(presenter.candidates[2].key.surface == "うろ覚え")
+            _ = session.handle(InputKey(36), client: client); await session.waitForIdle()
+        }
+        #expect(await engine.compared.count == (hidden ? 2 : 1))
     }
     @MainActor @Test func aRuleTakesEffectAtOnce() async throws {
         let engine = WordEngine(["うろおぼえ": "うろ覚え"]), (session, client, presenter, _) = session(engine)
