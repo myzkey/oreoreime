@@ -93,6 +93,8 @@ mod tests {
         rarity.weigh(&mut words[..1], &HashSet::from([1]));
         assert_eq!(words[0].lexical, 11.0);
         assert!(Rarity::open(&path, [f64::NAN, 1e4, 5.0]).is_err());
+        // Windows does not let a file change while it is mapped.
+        drop(rarity);
         bytes.pop();
         std::fs::write(&path, &bytes).unwrap();
         assert!(Rarity::open(&path, [2.0, 1e4, 5.0]).is_err());
