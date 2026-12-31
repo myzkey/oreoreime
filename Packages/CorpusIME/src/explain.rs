@@ -377,7 +377,7 @@ type Path = Vec<(usize, usize, Word)>;
 /// The cheapest way to a state: (cost, start, spelled before, word).
 type Step = Option<(f64, usize, usize, Word)>;
 
-fn pieces(
+pub(crate) fn pieces(
     engine: &mut Engine,
     reading: &[char],
     wanted: &[char],

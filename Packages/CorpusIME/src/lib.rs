@@ -788,6 +788,20 @@ struct Engine {
     /// again with the fixed beam for want of candidates.
     narrowings: std::cell::Cell<usize>,
     widened: bool,
+    /// While v2 searches its own lattice: its edges by where they start, in
+    /// place of those that `edges` looks up. `None` otherwise.
+    given_edges: Option<Vec<Vec<GivenEdge>>>,
+    /// How v2 decodes; see `v2::Settings`.
+    v2: v2::Settings,
+}
+/// An edge of v2's lattice as the search takes it.
+struct GivenEdge {
+    end: usize,
+    word: Word,
+    /// Its place among the spellings of its reading, for a smaller search.
+    rank: usize,
+    /// Offered only when the search asks for unknown words.
+    unknown: bool,
 }
 /// What a search answers when its request was given up. Not a failure.
 const CANCELLED: &str = "Cancelled";
@@ -904,6 +918,8 @@ impl Engine {
             adaptive: Adaptive::default(),
             narrowings: std::cell::Cell::new(0),
             widened: false,
+            given_edges: None,
+            v2: v2::Settings::default(),
         })
     }
     fn cancelled(&self) -> bool {
@@ -1123,6 +1139,14 @@ impl Engine {
         pos: usize,
         homophones: usize,
     ) -> Result<Vec<(usize, Word)>, String> {
+        if let Some(given) = &self.given_edges {
+            let found = given.get(pos).map(Vec::as_slice).unwrap_or(&[]);
+            return Ok(found
+                .iter()
+                .filter(|e| e.rank < homophones && (self.unknown_runs || !e.unknown))
+                .map(|e| (e.end, e.word.clone()))
+                .collect());
+        }
         let mut key = String::new();
         let mut edges = Vec::new();
         for (end, c) in chars.iter().enumerate().skip(pos).take(64) {

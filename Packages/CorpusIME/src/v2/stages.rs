@@ -6,6 +6,7 @@
 //! Validator and Ranker may ask an `InferenceBackend`; no stage knows which one,
 //! or whether it runs on a GPU, in Python or in this process.
 use super::{
+    analysis::Analysis,
     candidate::{AnalyzedInput, Candidate, CandidatePath, Lattice},
     request::ConversionRequest,
     V2Error,
@@ -31,6 +32,7 @@ pub trait Generator {
     fn generate(
         &mut self,
         request: &ConversionRequest,
+        analysis: &Analysis,
         lattice: &mut Lattice,
         cancel: &dyn Cancel,
     ) -> Result<(), V2Error>;
@@ -45,11 +47,13 @@ pub trait Decoder {
         cancel: &dyn Cancel,
     ) -> Result<Decoded, V2Error>;
 }
-/// What a decoder found. `paths` is empty when its lattice is not v2's.
+/// What a decoder found. `paths` is empty when its search does not give them;
+/// `lattice` is the typed lattice it searched, when it searched v2's.
 #[derive(Debug, Default)]
 pub struct Decoded {
     pub paths: Vec<CandidatePath>,
     pub candidates: Vec<Candidate>,
+    pub lattice: Option<Lattice>,
 }
 /// Judges whether each candidate is Japanese at all: `scores.validity`.
 pub trait Validator {
@@ -208,17 +212,12 @@ mod tests {
             let mut candidates = Vec::new();
             for (i, s) in [text, reversed].iter().enumerate() {
                 let id = CandidateId(i as u32);
-                candidates.push(Candidate::new(
-                    id,
-                    input,
-                    input.whole(),
-                    s,
-                    Source::Unknown,
-                )?);
+                candidates.push(Candidate::new(id, input, input.whole(), s, Source::Kana)?);
             }
             Ok(Decoded {
                 paths: Vec::new(),
                 candidates,
+                lattice: None,
             })
         }
     }

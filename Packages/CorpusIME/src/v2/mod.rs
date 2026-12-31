@@ -16,10 +16,14 @@
 //! Nothing below `adapter` knows of `Engine`, the OS or a file. Until a stage
 //! of its own replaces it, v2 decodes with v1's search, so both answer alike.
 pub mod adapter;
+#[allow(dead_code)]
+pub mod analysis;
 // The contracts are more than v1 behind the adapter needs: the later stages
 // (#78 to #85) fill them in. Their tests use all of them already.
 #[allow(dead_code)]
 pub mod candidate;
+#[allow(dead_code)]
+pub mod generators;
 #[allow(dead_code)]
 pub mod request;
 #[allow(dead_code)]
@@ -33,6 +37,42 @@ use serde::{Deserialize, Serialize};
 /// The version of the contract between the protocol and an engine. A request
 /// may name it; one it does not know is refused rather than guessed at.
 pub const ADAPTER_VERSION: u32 = 1;
+
+/// How v2 decodes: with v1's own search over v1's edges, or with v1's search
+/// over v2's typed lattice; and whether borrowed words that the analysis
+/// suspects are offered to the search, or kept for analysis only.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Settings {
+    pub lattice: bool,
+    pub loanwords: candidate::Offer,
+}
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            lattice: true,
+            loanwords: candidate::Offer::Analysis,
+        }
+    }
+}
+impl Settings {
+    /// From `--v2-decoder v1|lattice` and `--v2-loanwords analysis|always`.
+    pub fn from_args(args: &[String]) -> Result<Self, String> {
+        let mut settings = Self::default();
+        match crate::options::argument(args, "--v2-decoder").as_deref() {
+            None => {}
+            Some("lattice") => settings.lattice = true,
+            Some("v1") => settings.lattice = false,
+            Some(_) => return Err("Invalid v2 decoder".into()),
+        }
+        match crate::options::argument(args, "--v2-loanwords").as_deref() {
+            None => {}
+            Some("analysis") => settings.loanwords = candidate::Offer::Analysis,
+            Some("always") => settings.loanwords = candidate::Offer::Always,
+            Some(_) => return Err("Invalid v2 loanwords".into()),
+        }
+        Ok(settings)
+    }
+}
 
 /// Which engine answers. v1 unless the request, or the engine's settings, say v2.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Deserialize, Serialize)]
@@ -93,6 +133,21 @@ mod tests {
 
     fn args(words: &[&str]) -> Vec<String> {
         words.iter().map(|w| w.to_string()).collect()
+    }
+    #[test]
+    fn the_stages_know_nothing_of_the_engine() {
+        for (name, text) in [
+            ("request", include_str!("request.rs")),
+            ("candidate", include_str!("candidate.rs")),
+            ("stages", include_str!("stages.rs")),
+            ("analysis", include_str!("analysis.rs")),
+            ("generators", include_str!("generators.rs")),
+        ] {
+            for word in ["Engine", "std::fs", "std::path", "crate::"] {
+                let code = text.split("#[cfg(test)]").next().unwrap();
+                assert!(!code.contains(word), "{name} uses {word}");
+            }
+        }
     }
     #[test]
     fn v1_is_chosen_unless_v2_is_asked_for() {

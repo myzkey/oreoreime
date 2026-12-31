@@ -73,6 +73,7 @@ pub fn open(args: &[String]) -> Result<Engine, String> {
             _ => return Err("Invalid reference size".into()),
         }
     }
+    engine.v2 = crate::v2::Settings::from_args(args)?;
     engine.unknown_runs = args.iter().any(|v| v == "--unknown-runs");
     engine.numeric_aliases = args.iter().any(|v| v == "--numeric-aliases");
     engine.diverse_beam = args.iter().any(|v| v == "--diverse-beam");
