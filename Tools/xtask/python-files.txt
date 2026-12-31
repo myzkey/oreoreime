@@ -15,7 +15,6 @@ Scripts/check-ui-session.py
 Tests/CorpusToolsTests/test_add_sentences.py
 Tests/CorpusToolsTests/test_modern_dictionary.py
 Tests/CorpusToolsTests/test_orthography.py
-Tests/CorpusToolsTests/test_quality_sentences.py
 Tests/CorpusToolsTests/test_reranking.py
 Tests/CorpusToolsTests/test_word_ids.py
 Tests/InstallIntegrationTests/main.py
@@ -28,8 +27,4 @@ Tests/NeuralToolsTests/test_neural_contracts.py
 Tests/NeuralToolsTests/test_validity.py
 Tests/NeuralToolsTests/test_validity_parity.py
 Tools/IMEQuality/ime_quality/__init__.py
-Tools/IMEQuality/ime_quality/errors.py
-Tools/IMEQuality/ime_quality/model.py
-Tools/IMEQuality/ime_quality/paths.py
-Tools/IMEQuality/ime_quality/sentences.py
 Tools/IMEQuality/ime_quality/stages.py
