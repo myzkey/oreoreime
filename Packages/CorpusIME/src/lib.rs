@@ -357,6 +357,9 @@ struct Alternative {
     /// Only when asked for: the words of the path, for learning local costs.
     #[serde(skip_serializing_if = "Option::is_none")]
     words: Option<Vec<explain::PathWord>>,
+    /// v2 only: how its path is made, by `v2::ranking::TYPED_FEATURES`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    typed: Option<Vec<f64>>,
 }
 fn normalize(s: &str) -> String {
     s.nfc()
@@ -1576,6 +1579,7 @@ impl Engine {
                 score: arena[*id].score,
                 phrases: self.phrases(&arena, *id, chars.len()),
                 words: self.paths.then(|| explain::steps(&arena, *id, &chars)),
+                typed: None,
             })
             .collect();
         if self.numeric_aliases {
@@ -1599,6 +1603,7 @@ impl Engine {
                         features: f,
                         score: self.score(&f),
                         words: None,
+                        typed: None,
                     });
                 }
             }

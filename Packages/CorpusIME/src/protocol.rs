@@ -133,7 +133,8 @@ fn answer(
         )?,
         None => serde_json::Value::Null,
     };
-    Ok(serde_json::json!({
+    let typed = alternatives.iter().any(|a| a.typed.is_some());
+    let mut payload = serde_json::json!({
         "explanation": explanation,
         "surfaces": surfaces,
         "alternatives": alternatives,
@@ -143,7 +144,11 @@ fn answer(
         "emojiCandidates": emoji::placed(&reading),
         "symbolCandidates": symbols::candidates(&reading),
         "symbolWordPriority": symbols::word_priority(&reading)
-    }))
+    });
+    if typed {
+        payload["typedFeatures"] = v2::ranking::TYPED_FEATURES.as_slice().into();
+    }
+    Ok(payload)
 }
 /// The whole answer to a request. One that was given up is an answer too.
 pub fn respond(

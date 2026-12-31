@@ -1,0 +1,184 @@
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+try:
+    import numpy as np
+except ImportError:
+    np = None
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'Packages/CorpusIME/Python'))
+if np is not None:
+    import v2_ranking  # noqa: E402
+    import validity  # noqa: E402
+NEEDS = unittest.skipIf(np is None, 'needs numpy, as in build/data/wiki-tools')
+
+
+def model_file(folder, weights=None, validity_linear=None, **settings):
+    size = len(v2_ranking.NAMES)
+    value = {'format': v2_ranking.FORMAT, 'names': list(v2_ranking.NAMES), 'typed': list(v2_ranking.TYPED),
+             'mean': [0.0] * size, 'scale': [1.0] * size, 'kind': 'linear', 'shared': None,
+             'preference': {'linear': weights or [0.0] * size},
+             'validity': {'linear': validity_linear or [0.0] * size, 'bias': 0.0, 'calibration': {'scale': 1.0, 'shift': 0.0}},
+             'settings': {'pool': 3, 'window': 20, 'threshold': 0.9, 'automatic_threshold': 0.85, 'context': True, **settings}}
+    path = Path(folder) / 'model.json'
+    path.write_text(json.dumps(value))
+    return path
+
+
+def alternative(surface, lexical, typed=None):
+    return {'surface': surface, 'features': [lexical, 0, 0, 0, 0, 0, 0, 0, 0], 'typed': typed or [0.0] * len(v2_ranking.TYPED)}
+
+
+class Scorer:
+    """Costs that the left context lowers for one spelling."""
+
+    def __init__(self, liked):
+        self.liked, self.asked = liked, []
+
+    def scores(self, texts, check=lambda: None):
+        self.asked.append(list(texts))
+        return [0.0 if self.liked in text else 1.0 for text in texts]
+
+
+def stage(path, scorer=None, budget=1000):
+    found = v2_ranking.Stage.__new__(v2_ranking.Stage)
+    found.model, found.budget = v2_ranking.Model(path), budget
+    extractor = v2_ranking.Extractor.__new__(v2_ranking.Extractor)
+    extractor.tagger = extractor.words = None
+    extractor.scorer = scorer
+    found.extractor = extractor
+    return found
+
+
+@NEEDS
+class StageTests(unittest.TestCase):
+    def setUp(self):
+        self.describe = validity.describe
+        validity.describe = lambda tagger, words, reading, surface: {name: float(len(surface)) for name in v2_ranking.MORPH}
+        self.folder = tempfile.TemporaryDirectory()
+
+    def tearDown(self):
+        validity.describe = self.describe
+        self.folder.cleanup()
+
+    def names(self, *wanted):
+        return [1.0 if name in wanted else 0.0 for name in v2_ranking.NAMES]
+
+    def order(self, totals, alternatives):
+        return [alternatives[i]['surface'] for i in sorted(range(len(totals)), key=lambda i: (totals[i], alternatives[i]['surface']))]
+
+    def test_without_a_correction_the_present_order_stays(self):
+        alternatives = [alternative(s, c) for s, c in [('雨', 1), ('飴', 2), ('あめ', 3), ('アメ', 4), ('天', 5)]]
+        totals, judge = stage(model_file(self.folder.name)).run(alternatives, [0.0] * 5, [1] * 10, 'あめ')
+        self.assertEqual(self.order(totals, alternatives), ['雨', '飴', 'あめ', 'アメ', '天'])
+        self.assertEqual(set(judge(['雨', '飴', '天'])), {'飴', '天'})
+
+    def test_preference_moves_only_the_pool_and_the_rest_follows_it(self):
+        # Kana pieces are preferred here: only the pool of three may move.
+        typed = lambda pieces: [0.0, 0.0, pieces, *[0.0] * 8]  # noqa: E731
+        alternatives = [alternative('雨', 1), alternative('飴', 2), alternative('あめ', 3, typed(2)), alternative('a', 4, typed(9)), alternative('b', 5)]
+        path = model_file(self.folder.name, weights=[-10.0 if n == 'kanaPieces' else 0.0 for n in v2_ranking.NAMES])
+        totals, _ = stage(path).run(alternatives, [0.0] * 5, [1] * 10, 'あめ')
+        self.assertEqual(self.order(totals, alternatives), ['あめ', '雨', '飴', 'a', 'b'])
+
+    def test_the_left_context_is_used_only_when_given(self):
+        alternatives = [alternative('記者', 1), alternative('汽車', 1.5), alternative('きしゃ', 9)]
+        path = model_file(self.folder.name, weights=self.names('d_context'))
+        scorer = Scorer('汽車')
+        found = stage(path, scorer)
+        totals, _ = found.run(alternatives, [1.0] * 3, [1] * 10, 'きしゃ')
+        self.assertEqual(self.order(totals, alternatives)[0], '記者')
+        self.assertEqual(scorer.asked, [])
+        totals, _ = found.run(alternatives, [1.0] * 3, [1] * 10, 'きしゃ', context='えきに')
+        self.assertEqual(self.order(totals, alternatives)[0], '汽車')
+        self.assertEqual(scorer.asked[0][-1], 'えきに')
+
+    def test_validity_is_a_separate_output(self):
+        alternatives = [alternative('美術館', 1), alternative('美術観', 2), alternative('びじゅつかん', 3)]
+        path = model_file(self.folder.name, validity_linear=self.names('d_lexical'))
+        _, judge = stage(path).run(alternatives, [0.0] * 3, [1] * 10, 'びじゅつかん')
+        doubts = judge(['美術館', '美術観', 'びじゅつかん'])
+        # The first and the reading are never judged; the order of preference is not changed by it.
+        self.assertEqual(list(doubts), ['美術観'])
+        self.assertAlmostEqual(doubts['美術観'], 1 / (1 + np.exp(-1)))
+        rules = v2_ranking.Doubts(v2_ranking.Model(path))
+        self.assertEqual(rules.doubted(['美術館', '美術観'], {'美術観': 0.86, '美術館': 1.0}), [1])
+        self.assertEqual(rules.reorder(['美術館', '美術観', 'x', 'y'], {'美術観': 0.95}), ['美術館', 'x', 'y', '美術観'])
+
+    def test_each_output_can_be_left_out(self):
+        alternatives = [alternative(s, c) for s, c in [('雨', 1), ('飴', 2), ('天', 3)]]
+        path = model_file(self.folder.name, weights=self.names('d_lexical'), validity=False)
+        totals, judge = stage(path).run(alternatives, [0.0] * 3, [1] * 10, 'あめ')
+        self.assertIsNone(judge)
+        path = model_file(self.folder.name, weights=[-5.0 if n == 'd_lexical' else 0.0 for n in v2_ranking.NAMES], preference=False)
+        totals, judge = stage(path).run(alternatives, [0.0] * 3, [1] * 10, 'あめ')
+        self.assertEqual(self.order(totals, alternatives), ['雨', '飴', '天'])
+        self.assertIsNotNone(judge)
+
+    def test_running_out_of_time_or_being_given_up_stops_the_stage(self):
+        alternatives = [alternative(s, c) for s, c in [('雨', 1), ('飴', 2), ('天', 3)]]
+        path = model_file(self.folder.name)
+        with self.assertRaises(v2_ranking.Timeout):
+            stage(path, budget=1).run(alternatives, [0.0] * 3, [1] * 10, 'あめ', check=lambda: __import__('time').sleep(0.002))
+
+        class GivenUp(Exception):
+            pass
+
+        def check():
+            raise GivenUp
+        with self.assertRaises(GivenUp):
+            stage(path).run(alternatives, [0.0] * 3, [1] * 10, 'あめ', check=check)
+
+    def test_cache_keys_name_the_model_the_mode_and_the_context_used(self):
+        found = stage(model_file(self.folder.name))
+        key = found.key('あめ', 'automatic', None)
+        self.assertNotEqual(key, found.key('あめ', 'manual', None))
+        self.assertNotEqual(key, found.key('あめ', 'automatic', 'そらから'))
+        self.assertIn(found.model.id, key)
+        other = stage(model_file(self.folder.name, context=False))
+        self.assertNotEqual(other.model.id, found.model.id)
+        # A model without context ignores it, and so does its key.
+        self.assertEqual(other.key('あめ', 'automatic', 'そらから'), other.key('あめ', 'automatic', None))
+
+    def test_models_are_checked(self):
+        path = model_file(self.folder.name)
+        value = json.loads(path.read_text())
+        for change in [{'format': 'x'}, {'names': value['names'][:-1]}, {'mean': [float('nan')] * len(v2_ranking.NAMES)},
+                       {'scale': [0.0] * len(v2_ranking.NAMES)}, {'settings': {**value['settings'], 'pool': 1}},
+                       {'settings': {**value['settings'], 'automatic_threshold': 0.95}}]:
+            path.write_text(json.dumps({**value, **change}))
+            with self.assertRaises(ValueError, msg=change):
+                v2_ranking.Model(path)
+
+
+@NEEDS
+class ContextTests(unittest.TestCase):
+    def test_protected_and_private_input_has_no_context(self):
+        self.assertIsNone(v2_ranking.usable_context('きのうは', protected=True))
+        self.assertIsNone(v2_ranking.usable_context('きのうは', private=True))
+        self.assertEqual(v2_ranking.usable_context('きのうは'), 'きのうは')
+
+    def test_only_the_current_line_near_the_caret(self):
+        self.assertEqual(v2_ranking.usable_context('まえ\nいまの'), 'いまの')
+        self.assertIsNone(v2_ranking.usable_context('まえ\n  '))
+        self.assertIsNone(v2_ranking.usable_context(None))
+        long = 'あ' * 100 + 'おわり'
+        self.assertEqual(len(v2_ranking.usable_context(long)), v2_ranking.LONGEST_CONTEXT)
+        self.assertTrue(v2_ranking.usable_context(long).endswith('おわり'))
+
+
+@NEEDS
+class WorkerTests(unittest.TestCase):
+    def test_totals_given_by_the_stage_stand_for_the_weighted_sum(self):
+        import worker
+        alternatives = [alternative('雨', 1), alternative('飴', 2)]
+        self.assertEqual(worker.ranked(alternatives, [0, 0], [1] * 10, 'あめ')[:2], ['雨', '飴'])
+        self.assertEqual(worker.ranked(alternatives, [0, 0], [1] * 10, 'あめ', totals=[5, 1])[:2], ['飴', '雨'])
+
+
+if __name__ == '__main__':
+    unittest.main()
