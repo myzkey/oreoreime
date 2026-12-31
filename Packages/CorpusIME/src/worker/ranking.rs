@@ -2,7 +2,7 @@
 //! dictionary and the judge. They are opened beside the search, so that opening
 //! takes as long as the slowest and not as long as all of them.
 use crate::{
-    arrange::{ArrangeError, Arranged, Arranger, Found, Settings},
+    arrange::{preference::Preference, ArrangeError, Arranged, Arranger, Found, Settings},
     inference::{kernel::Kernel, sha256, Budget, CharacterModel, RustBackend},
     morphology::{Analyser, Matrix, Recorded},
     v2::{
@@ -53,9 +53,23 @@ struct Judge {
     weights: PathBuf,
     morphology: PathBuf,
     lexicon: PathBuf,
-    /// The next judge in place of v1's (docs/validity-next.md): its model, and
-    /// the SHA-256 that it must have.
-    next: Option<(PathBuf, String)>,
+    /// The next judge in place of v1's (docs/validity-next.md).
+    next: Option<ModelFile>,
+    /// Preference after the judge (docs/preference.md).
+    preference: Option<ModelFile>,
+}
+
+/// A model, and the SHA-256 that it must have.
+type ModelFile = (PathBuf, String);
+
+/// The model of PART, if there is one.
+fn model_of(part: &Value, name: &str) -> Result<Option<ModelFile>, String> {
+    let Some(part) = part.get(name).filter(|part| !part.is_null()) else {
+        return Ok(None);
+    };
+    let sha256 = part["sha256"].as_str();
+    let sha256 = sha256.ok_or(format!("The model of {name} has no sha256"))?;
+    Ok(Some((path(part, "model")?, sha256.to_owned())))
 }
 
 /// The parts of the profile that are about ranking. A mistake in it is an error
@@ -93,16 +107,13 @@ impl Plan {
                 weights: path(part, "weights")?,
                 morphology: path(part, "morphology")?,
                 lexicon: path(part, "lexicon_table")?,
-                next: match part.get("next") {
-                    None | Some(Value::Null) => None,
-                    Some(next) => {
-                        let sha256 = next["sha256"].as_str();
-                        let sha256 = sha256.ok_or("The next judge has no sha256")?;
-                        Some((path(next, "model")?, sha256.to_owned()))
-                    }
-                },
+                next: model_of(part, "next")?,
+                preference: model_of(profile, "preference")?,
             }),
         };
+        if judge.is_none() && model_of(profile, "preference")?.is_some() {
+            return Err("Preference needs the validity settings".into());
+        }
         let orthography = settings.compression.as_ref();
         let orthography = orthography.map(|_| path(profile, "orthography_model"));
         Ok(Self {
@@ -164,9 +175,17 @@ impl Plan {
             Ok(analyser)
         };
         let spelling = self.orthography.map(&mut analyser).transpose()?;
-        let (mut first, mut next) = (None, None);
+        let (mut first, mut next, mut preference) = (None, None, None);
         if let Some(judge) = self.judge {
             let analyser = analyser(judge.morphology)?;
+            if let Some((model, sha256)) = judge.preference {
+                let opened = Preference::open(&model, Some(&sha256));
+                let opened = match judge.next {
+                    Some(_) => opened,
+                    None => opened.and_then(|p| p.describing(&judge.lexicon, analyser.clone())),
+                };
+                preference = Some(opened.map_err(|e| e.to_string())?);
+            }
             match judge.next {
                 None => {
                     let judge =
@@ -184,6 +203,10 @@ impl Plan {
         let arranger = match next {
             None => arranger,
             Some(judge) => arranger.with_next(judge),
+        };
+        let arranger = match preference {
+            None => arranger,
+            Some(preference) => arranger.with_preference(preference),
         };
         Ok((arranger, words))
     }
@@ -270,6 +293,14 @@ impl Ranking {
         let costs = self.arranger.costs(found, &chosen, &scores)?;
         let scored = started.elapsed();
         Ok((self.arranger.arrange(found, &costs, cancel)?, scored))
+    }
+}
+
+impl Ranking {
+    /// The model holds nothing of earlier requests any more.
+    pub fn forget(&mut self) {
+        // It holds what the last request to this shares with the next: nothing.
+        let _ = self.model.model_mut().score_typing(&[], &|| false);
     }
 }
 

@@ -1010,6 +1010,12 @@ impl Engine {
         self.db.local_scale = scale;
         done
     }
+    /// Nothing is left of the words that were looked up until now.
+    fn forget(&mut self) {
+        self.db.cache.clear();
+        self.db.scaled = HashMap::new();
+        self.db.local_scale = 1.0;
+    }
     fn cancelled(&self) -> bool {
         (self.request != 0 && self.given_up.load(Ordering::Relaxed) >= self.request)
             || self.diagnosis.overdue()
@@ -2090,6 +2096,11 @@ mod tests {
                 assert!(marked.iter().all(|m| *m == plain), "{name} {asked}");
             }
             assert!(left(&e).contains('あ'));
+            e.forget();
+            assert!(!left(&e).contains('あ') && !left(&e).contains('い'));
+            assert_eq!(e.db.cache.size, 0);
+            let (asked, marked) = (asked[0], &marked[0]);
+            assert_eq!(ask(&mut e, asked, ""), *marked, "{name}");
         }
     }
     #[test]
@@ -2284,16 +2295,22 @@ mod tests {
     }
     #[test]
     fn giving_up_overtakes_the_requests_before_it() {
-        let lines = "{\"reading\":\"あ\",\"limit\":1,\"id\":1}\n{\"cancel\":1}\n{\"cancel\":0}\n{\"reading\":\"い\",\"limit\":1}\nnonsense\n";
+        let lines = "{\"reading\":\"あ\",\"limit\":1,\"id\":1}\n{\"cancel\":1}\n{\"cancel\":0}\n{\"reading\":\"い\",\"limit\":1}\n{\"cancel\":0,\"forget\":true}\nnonsense\n";
         let given_up = Arc::new(AtomicU64::new(0));
         let found: Vec<_> = requests(io::Cursor::new(lines), given_up.clone())
             .iter()
             .collect();
         assert_eq!(given_up.load(Ordering::Relaxed), 1);
-        assert_eq!(found.len(), 3);
-        assert_eq!(found[0].as_ref().unwrap().id, 1);
-        assert_eq!(found[1].as_ref().unwrap().id, 0);
-        assert!(found[2].is_err());
+        // To forget is noted in its turn.
+        let asked = found.iter().map(|asked| match asked {
+            Ok(protocol::Asked::Answer(request)) => Some(request.id),
+            Ok(protocol::Asked::Forget) => Some(99),
+            Err(_) => None,
+        });
+        assert_eq!(
+            asked.collect::<Vec<_>>(),
+            [Some(1), Some(0), Some(99), None]
+        );
     }
     #[test]
     fn protocol_rejects_invalid_input_without_search() {

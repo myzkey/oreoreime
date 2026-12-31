@@ -17,6 +17,7 @@ mod consensus;
 mod costs;
 mod display;
 mod order;
+pub mod preference;
 mod retain;
 mod settings;
 mod spelling;
@@ -31,13 +32,14 @@ use crate::{
         V2Error,
     },
     validity::{
-        next::{self, Costs, Entry, Judgements},
+        next::{self, Answer, Costs, Entry, Judgements, Policy},
         Doubts, Validity, ValidityError,
     },
     Alternative,
 };
 pub use display::{doubts, origins, shown, Shown};
-use order::{ByCost, Doubted, Invalid, Names};
+use order::{ByCost, Doubted, Invalid, Names, Preferred};
+use preference::Preference;
 use retain::{List, Retention};
 pub use settings::Settings;
 use spelling::Spelling;
@@ -117,6 +119,8 @@ pub struct Arranged {
     /// The list before it was judged, and before anything was added for the
     /// reading as a whole. For comparison.
     pub(crate) ranked: Vec<String>,
+    /// What each of these cost.
+    pub(crate) costs: Vec<Option<f64>>,
 }
 
 impl Arranged {
@@ -137,6 +141,7 @@ pub struct Arranger {
     spelling: Option<Spelling>,
     judge: Option<Validity>,
     next: Option<next::Judge>,
+    preference: Option<Preference>,
 }
 
 /// What the search and the character model said of the first of these SURFACES,
@@ -190,7 +195,14 @@ impl Arranger {
             spelling,
             judge,
             next: None,
+            preference: None,
         })
+    }
+
+    /// With preference after the judge. Without it nothing here changes.
+    pub fn with_preference(mut self, preference: Preference) -> Self {
+        self.preference = Some(preference);
+        self
     }
 
     /// With this judge in place of v1's. Without it nothing here changes.
@@ -264,16 +276,25 @@ impl Arranger {
         }
         list.cut();
         let ranked: Vec<String> = list.surfaces().into_iter().map(str::to_owned).collect();
+        let before: Vec<Option<f64>> = list.candidates().iter().map(|c| c.cost).collect();
         check()?;
 
         // From here to the extras only the order changes.
+        // What names a symbol is not for preference to order.
+        let preferring = self.preference.is_some() && extras.symbols.is_empty();
+        let (entries, mut rows) = match self.next.is_some() || preferring {
+            true => (entries(&ranked, found, costs, &totals), Some(Vec::new())),
+            false => (Vec::new(), None),
+        };
         let (mut doubts, mut judgements, mut failed) = (None, None, None);
         if let Some(judge) = &mut self.next {
-            let entries = entries(&ranked, found, costs, &totals);
-            // The app itself keeps what the user registered or chose.
-            match judge.judge(&entries, reading, &|_| false) {
-                Ok(found) => judgements = Some(found),
-                Err(error) => failed = Some(error),
+            match judge.describer().rows(&entries, reading) {
+                Ok(described) => {
+                    // The app itself keeps what the user registered or chose.
+                    judgements = Some(judge.judged(&entries, &described, &|_| false));
+                    rows = Some(described);
+                }
+                Err(error) => (failed, rows) = (Some(error), None),
             }
         } else if let Some(judge) = &mut self.judge {
             match judge.judge(&ranked, reading) {
@@ -287,6 +308,36 @@ impl Arranger {
         if let Some(judgements) = &judgements {
             list.arrange(&Invalid(judgements))?;
         }
+        if let Some(preference) = self.preference.as_mut().filter(|_| preferring) {
+            check()?;
+            if let Some(describer) = preference.describer().filter(|_| self.next.is_none()) {
+                // Without a description the order stays as it is.
+                rows = describer.rows(&entries, reading).ok();
+            }
+            if let Some(rows) = &rows {
+                let threshold = self.judge.as_ref().map(Validity::threshold);
+                let invalid = |surface: &str| match (&judgements, &doubts, threshold) {
+                    (Some(judged), ..) => {
+                        judged.answer(surface, Policy::Conversion) == Answer::Invalid
+                    }
+                    (None, Some(doubts), Some(from)) => {
+                        doubts.get(surface).is_some_and(|doubt| doubt >= from)
+                    }
+                    _ => false,
+                };
+                let listed = list.candidates().iter().map(|one| preference::Listed {
+                    surface: &one.surface,
+                    cost: one.cost,
+                    invalid: invalid(&one.surface),
+                    row: (rows.iter())
+                        .find(|(at, _)| entries[*at].surface == one.surface)
+                        .map(|(_, row)| row),
+                });
+                let listed: Vec<preference::Listed> = listed.collect();
+                let order = Preferred(preference.order(&listed));
+                list.arrange(&order)?;
+            }
+        }
         list.arrange(&Names(&extras.names))?;
         // Retention a last time: each addition pushes out one of the last.
         list.add_extras(extras, reading);
@@ -299,6 +350,7 @@ impl Arranger {
             judgements,
             failed,
             ranked,
+            costs: before,
         })
     }
 

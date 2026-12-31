@@ -15,6 +15,20 @@ pub fn read(archive: &Path, entry: &str) -> Result<Vec<u8>> {
     files::output_bytes(&mut unzip(archive, entry))
 }
 
+/// The names of the entries, as the archive has them.
+pub fn names(archive: &Path) -> Result<Vec<String>> {
+    let mut command = Command::new("unzip");
+    let listed = files::output(command.arg("-Z1").arg(archive))?;
+    Ok(listed.lines().map(str::to_string).collect())
+}
+
+/// A file that is too large to keep, written to a new file.
+pub fn unpack(archive: &Path, entry: &str, to: &Path) -> Result<()> {
+    let file = std::fs::File::create_new(to)
+        .map_err(|error| Failure::from(format!("{}: {error}", to.display())))?;
+    files::succeed(unzip(archive, entry).stdout(file))
+}
+
 /// The lines of a file that is too large to keep, without their ends.
 pub fn lines(archive: &Path, entry: &str, mut each: impl FnMut(&str) -> Result<()>) -> Result<()> {
     let mut running = unzip(archive, entry).stdout(Stdio::piped()).spawn()?;
@@ -104,6 +118,12 @@ mod tests {
         assert_eq!(found, ["か", "b", "", "c"]);
         assert!(lines(&archive, "none", |_| Ok(())).is_err());
         assert!(lines(&archive, "a.txt", |_| Err("stop".into())).is_err());
+        assert_eq!(names(&archive).unwrap(), ["dir/b.txt", "a.txt"]);
+        let unpacked = folder.path("b");
+        unpack(&archive, "dir/b.txt", &unpacked).unwrap();
+        assert_eq!(files::read(&unpacked).unwrap(), "b");
+        assert!(unpack(&archive, "dir/b.txt", &unpacked).is_err());
+        assert!(unpack(&archive, "none", &folder.path("c")).is_err());
         let bytes = files::read_bytes(&archive).unwrap();
         assert_eq!(day(&bytes, "a.txt").unwrap(), "2026-12-22");
         assert_eq!(day(&bytes, "dir/b.txt").unwrap(), "1999-01-31");

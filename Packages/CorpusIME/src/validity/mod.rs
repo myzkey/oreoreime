@@ -62,12 +62,12 @@ impl From<MorphologyError> for ValidityError {
     }
 }
 
-type Result<T> = std::result::Result<T, ValidityError>;
+pub(crate) type Result<T> = std::result::Result<T, ValidityError>;
 
 const LARGEST_WEIGHTS: u64 = 1 << 20;
 
 /// A file that is read whole.
-fn read(path: &Path, name: &str, largest: u64) -> Result<Vec<u8>> {
+pub(crate) fn read(path: &Path, name: &str, largest: u64) -> Result<Vec<u8>> {
     let missing = || ValidityError::Missing(name.into());
     let too_large = || ValidityError::Budget(format!("the {name} is too large"));
     let found = fs::metadata(path).map_err(|_| missing())?;

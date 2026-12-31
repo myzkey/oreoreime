@@ -303,6 +303,66 @@ fn what_the_model_holds_is_never_of_hidden_input() {
     assert!(worker.cache.readings().is_empty());
 }
 
+#[test]
+fn what_was_asked_just_before_can_be_forgotten() {
+    let world = World::new();
+    let nothing = "([], [], 0) [] 1";
+    let mut worker = world.settled();
+    let requests = [
+        json!({"reading": "やまかわ", "limit": 9}),
+        json!({"reading": "川", "limit": 9, "written": true}),
+        json!({"reading": "やま", "limit": 2, "among": ["かわ"]}),
+    ];
+    let ask_all = |worker: &mut Worker| -> Vec<Value> {
+        let requests = requests.iter().cloned();
+        requests.map(|request| ask(worker, request)).collect()
+    };
+    let before = ask_all(&mut worker);
+    assert!(crate::tests::left(&worker.engine).contains("かわ"));
+    assert!(!worker.cache.readings().is_empty());
+    worker.forget();
+    assert_eq!(crate::tests::left(&worker.engine), nothing);
+    assert!(worker.cache.readings().is_empty());
+    assert_eq!(worker.ranking.as_ref().unwrap().held(), 0);
+    // It changes no answer.
+    assert_eq!(ask_all(&mut worker), before);
+    // Also before ranking is open, and when it cannot be used.
+    worker.give_up_ranking("damaged".into());
+    converted(&mut worker, "やま");
+    worker.forget();
+    assert_eq!(crate::tests::left(&worker.engine), nothing);
+}
+
+#[test]
+fn forgetting_waits_for_its_turn_and_has_no_answer() {
+    let world = World::new();
+    let mut worker = world.settled();
+    let lines = [
+        r#"{"id":1,"reading":"やまかわ","limit":9,"timed":true}"#,
+        r#"{"id":2,"reading":"やまかわ","limit":9,"timed":true}"#,
+        r#"{"cancel":0,"forget":true}"#,
+        r#"{"id":3,"reading":"やまかわ","limit":9,"timed":true}"#,
+        // Not asked to forget.
+        r#"{"cancel":0,"forget":"yes"}"#,
+        r#"{"id":4,"reading":"やまかわ","limit":9,"timed":true}"#,
+        r#"{"cancel":4,"forget":true}"#,
+    ];
+    let mut output = Vec::new();
+    let input = std::io::Cursor::new(lines.join("\n") + "\n");
+    server::serve(&mut worker, input, &mut output).unwrap();
+    let output = String::from_utf8(output).unwrap();
+    let found = output.lines().map(|l| l.strip_prefix("OREOREIME:"));
+    let found = found.map(|l| serde_json::from_str::<Value>(l.unwrap()).unwrap());
+    let found: Vec<Value> = found.collect();
+    assert_eq!(found.len(), 4);
+    // The last message may arrive before any of them is answered.
+    for found in found.iter().filter(|f| f.get("cancelled").is_none()) {
+        let searched = found["timings"].get("search").is_some();
+        assert_eq!(searched, [1, 3].contains(&found["id"].as_u64().unwrap()));
+    }
+    assert!(worker.cache.readings().is_empty());
+}
+
 /// The answers of WORKER are those of the search alone, and are not kept.
 fn only_the_dictionary(world: &World, worker: &mut Worker, note: &str) {
     for reading in ["やまかわ", "ねこ", "ほし"] {
@@ -410,6 +470,70 @@ fn the_next_judge_takes_the_place_of_the_first_only_when_asked_for() {
         assert_eq!(found["doubted"], other["doubted"]);
     }
     assert_eq!(next.cache.readings(), ["やまかわ"]);
+}
+
+/// A profile with preference, which likes all others better than the first.
+fn with_preference(world: &World, next: bool) -> Value {
+    let model = crate::arrange::preference::tests::numbers(0.0, &[("kanji", -99.0)]);
+    let model = model.to_string();
+    world.folder.write("preference.json", model.as_bytes());
+    let mut profile = if next {
+        with_next(world)
+    } else {
+        world.profile()
+    };
+    profile["preference"] = json!({
+        "model": world.folder.path("preference.json").to_string_lossy(),
+        "sha256": sha256::hex(model.as_bytes()),
+    });
+    profile
+}
+
+#[test]
+fn preference_orders_only_when_asked_for() {
+    for next in [false, true] {
+        let world = World::new();
+        let profile = with_preference(&world, next);
+        let mut without = profile.clone();
+        without.as_object_mut().unwrap().remove("preference");
+        let request = json!({"reading": "やまかわ", "limit": 100});
+        let [one, other] = [&without, &profile].map(|profile| {
+            let mut worker = settled(Worker::open(profile).unwrap());
+            assert_eq!(worker.unusable(), None);
+            ask(&mut worker, request.clone())
+        });
+        let sorted = |found: &Value| {
+            let mut all: Vec<String> = serde_json::from_value(found["surfaces"].clone()).unwrap();
+            all.sort();
+            all
+        };
+        assert_eq!(sorted(&one), sorted(&other));
+        // This judge calls all others invalid, and those are not for preference.
+        assert_eq!(one["surfaces"] == other["surfaces"], next);
+    }
+}
+
+#[test]
+fn a_preference_that_is_not_the_recorded_one_is_not_used() {
+    for (bytes, wanted) in [(None, "preference"), (Some(b"{}"), "not as recorded")] {
+        let world = World::new();
+        let profile = with_preference(&world, false);
+        match bytes {
+            None => fs::remove_file(world.folder.path("preference.json")).unwrap(),
+            Some(bytes) => world.folder.write("preference.json", bytes),
+        }
+        let mut worker = settled(Worker::open(&profile).unwrap());
+        let why = worker.unusable().expect(wanted).to_string();
+        assert!(why.contains(wanted), "{wanted}: {why}");
+        only_the_dictionary(&world, &mut worker, "unusable");
+    }
+    let world = World::new();
+    let mut profile = with_preference(&world, false);
+    profile["preference"]["sha256"] = Value::Null;
+    assert!(Worker::open(&profile).err().unwrap().contains("no sha256"));
+    let mut profile = with_preference(&world, false);
+    profile.as_object_mut().unwrap().remove("validity");
+    assert!(Worker::open(&profile).err().unwrap().contains("validity"));
 }
 
 #[test]

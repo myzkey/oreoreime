@@ -74,6 +74,14 @@ public actor EngineAdapter: ConversionEngine {
     public func compare(_ readings: [String], privacy: RequestPrivacy) async throws -> [ReadingCost] {
         try await exchange(.compare(readings).marked(privacy)) { try $0.comparison(of: readings) }
     }
+    /// Has no answer. In this actor it comes after the request that is running, and
+    /// one that was given up before is never sent after it. A worker that does not
+    /// know it sees the end of no request.
+    public func forgetRequests() {
+        buffered = Data(buffered)
+        guard worker?.isRunning == true else { return }
+        do { try input.write(Data("{\"cancel\":0,\"forget\":true}\n".utf8)) } catch { shutdown() }
+    }
     /// Cancelling the calling task gives up its request: before it is sent, that
     /// costs nothing. Later the worker is told, and its short answer is still
     /// awaited, so that the next request starts in step with it.
