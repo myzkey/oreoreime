@@ -7,6 +7,9 @@
  * candidates to show; without it they come with what a ranking model needs. Settings and requests may have 65536 bytes,
  * and an answer 67108864; a reading may have 256 characters.
  *
+ * Words that were looked up are kept in memory for the next requests, but none
+ * of a request with "protected": true or "private": true.
+ *
  * An engine answers one request at a time: calls from several threads wait for
  * each other. Only oreoreime_core_give_up returns at once while another call is
  * running. An engine and its text may be used and freed on any thread.

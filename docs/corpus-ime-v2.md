@@ -64,7 +64,7 @@ ValidatorとRankerはInferenceBackendを通してモデルを使います。モ�
 | mode | `automatic`（入力中の自動表示）、`manual`（変換キー）、`reconversion`（再変換） |
 | typed | 打ったキー（ローマ字など）。任意 |
 | 左の文脈 | 任意。NFCにして、カーソルのある行の、カーソルに近い64文字まで。改行などの制御文字より前は使わない |
-| 保護・プライベート | `protected`（パスワード欄、または判断できない欄）か`private`のとき、文脈は受け取った時点で捨てる。キャッシュもしない |
+| 保護・プライベート | `protected`（パスワード欄、または判断できない欄）か`private`のとき、文脈は受け取った時点で捨てる。キャッシュもしない。引いた語の一時記憶にも残さない |
 | 予算 | 候補の件数（1〜100）と、任意の制限時間（`timeout`ミリ秒、10秒まで） |
 | 要求番号・取り消し | v1と同じ`id`と`{"cancel": n}`。n以下の要求が取り消される |
 | デバッグtrace | `synthetic`（作った入力）と明示し、保護・プライベートでないときだけ許す |
@@ -101,7 +101,7 @@ ValidatorとRankerはInferenceBackendを通してモデルを使います。モ�
 - v1の探索そのものが失敗したときは、v1をもう一度呼びません。v1と同じエラーを返します。
 - 取り消された要求には、どちらも答えません。v1と同じ`{"surfaces": [], "cancelled": true}`を返します。
 - 読みからの変換（`final`あり・なし）だけがv2を通ります。表記から読みを求める要求（`written`）、読みの比較（`among`）、診断（`explain`）、コーパスの一括計測（`--corpus`）は、v1が答えます。
-- 古いCLI・C ABIの要求は、そのまま通ります。新しい項目（`mode`・`typed`・`context`・`protected`・`private`・`session`・`synthetic`・`timeout`・`engine`・`adapter`）はすべて任意で、v1は使いません。
+- 古いCLI・C ABIの要求は、そのまま通ります。新しい項目（`mode`・`typed`・`context`・`protected`・`private`・`session`・`synthetic`・`timeout`・`engine`・`adapter`）はすべて任意で、v1は使いません。ただし`protected`か`private`が付いた要求では、v1も、引いた語を一時記憶に残しません。
 
 ### 6. v1から引き継ぐもの
 

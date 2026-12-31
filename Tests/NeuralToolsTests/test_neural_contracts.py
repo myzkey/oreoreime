@@ -213,6 +213,7 @@ class NeuralContractTests(unittest.TestCase):
             def check(self,_):pass
             def ask(self,request):
                 asked.append(request)
+                if request.get('among') or request.get('written'):return 'OREOREIME:'+json.dumps(dict(surfaces=['亜']))
                 return 'OREOREIME:'+json.dumps(dict(alternatives=[dict(surface=request['reading']+s,features=[0]*9) for s in '亜伊']))
             def __iter__(self):
                 kept=[]
@@ -220,6 +221,8 @@ class NeuralContractTests(unittest.TestCase):
                     yield dict(reading=reading,limit=9,timed=True,**mark)
                     kept.append(list(words[0].cache))
                 self.kept.extend(kept)
+                for more in [{'among':['い']},{'written':True}]:
+                    for mark in [{},{'protected':True},{'private':True}]:yield dict(reading='あ',limit=9,**more,**mark)
         Requests.kept=[]
         scorer=types.SimpleNamespace(scores=lambda texts,_=None:[float(i) for i,_ in enumerate(texts)])
         search=types.SimpleNamespace(stdin=io.StringIO(),wait=lambda timeout=None:0)
@@ -235,9 +238,11 @@ class NeuralContractTests(unittest.TestCase):
                 runtime.main()
         found=[json.loads(line[10:]) for line in output.getvalue().splitlines()]
         # Only an answer from the cache was not searched for.
-        self.assertEqual(['search' in f['timings'] for f in found],[True,False,True,True,True,True,True,False])
-        self.assertEqual([f['surfaces'] for f in found],[found[0]['surfaces']]*4+[found[4]['surfaces']]*4)
-        self.assertEqual([len(asked),len(found)],[6,8])
+        self.assertEqual(['search' in f['timings'] for f in found[:8]],[True,False,True,True,True,True,True,False])
+        self.assertEqual([f['surfaces'] for f in found[:8]],[found[0]['surfaces']]*4+[found[4]['surfaces']]*4)
+        self.assertEqual([len(asked),len(found)],[12,14])
+        # The search is told, so that it does not keep the words it looked up.
+        self.assertEqual([r.get('protected') for r in asked],[None,True,True,True,True,None]+[None,True,True]*2)
         # Nor is it seen from the spellings that were looked up.
         self.assertEqual(Requests.kept,[['あ亜','あ伊']]*6+[['あ亜','あ伊','い亜','い伊']]*2)
 

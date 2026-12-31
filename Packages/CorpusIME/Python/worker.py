@@ -258,21 +258,23 @@ def main():
         reading, limit = request['reading'], request['limit']
         if not isinstance(reading, str) or not 1 <= len(reading) <= 256 or '\0' in reading:
             raise ValueError('Invalid reading')
+        # Protected and private input: no context, and nothing kept, not even in the caches.
+        # The search is told, for the words it looks up.
+        hidden = request.get('protected') is True or request.get('private') is True
+        mark = {'protected': True} if hidden else {}
         among = request.get('among')
         if among is not None:
             # Comparing readings needs no ranking.
             if not isinstance(among, list) or not 1 <= len(among) < 160 or not all(isinstance(r, str) and 1 <= len(r) <= 24 and '\0' not in r for r in among):
                 raise ValueError('Invalid comparison')
-            return json.loads(requests.ask({'reading': reading, 'limit': len(among) + 1, 'among': among, 'id': identity})[10:])
+            return json.loads(requests.ask({'reading': reading, 'limit': len(among) + 1, 'among': among, 'id': identity, **mark})[10:])
         if type(limit) is not int or not 1 <= limit <= 100:
             raise ValueError('Invalid candidate limit')
         if request.get('written') is True:
             # Readings of written text need no ranking either.
-            return json.loads(requests.ask({'reading': reading, 'limit': limit, 'written': True, 'id': identity})[10:])
+            return json.loads(requests.ask({'reading': reading, 'limit': limit, 'written': True, 'id': identity, **mark})[10:])
         started, stages = time.perf_counter(), {}
         key = normalized(reading)
-        # Protected and private input: no context, and nothing kept, not even in the caches.
-        hidden = request.get('protected') is True or request.get('private') is True
         context, cached, spelling = None, key, orthography
         if stage is not None:
             mode = request.get('mode', 'automatic')
@@ -291,7 +293,7 @@ def main():
             result = cache.pop(cached)
             cache[cached] = result
         else:
-            payload = json.loads(requests.ask({'reading': reading, 'limit': 100, 'id': identity})[10:])
+            payload = json.loads(requests.ask({'reading': reading, 'limit': 100, 'id': identity, **mark})[10:])
             asked = time.perf_counter()
             if payload.get('cancelled'):
                 raise Cancelled
