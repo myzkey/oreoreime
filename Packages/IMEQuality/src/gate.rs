@@ -27,7 +27,7 @@ fn options() -> Options {
         modes: MODES.to_vec(),
         retries: 0,
         timeout: 30.0,
-        jobs: 1,
+        ..Options::default()
     }
 }
 

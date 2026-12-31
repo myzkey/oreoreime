@@ -318,4 +318,33 @@ mod tests {
             .unwrap();
         assert_eq!(answer["reading"].as_str(), Some("きょう"));
     }
+
+    /// Where the keys of a generated input say something else than the app reads, the
+    /// input would measure nothing.
+    #[test]
+    fn the_app_reads_the_keys_as_expected() {
+        let root = crate::paths::root().unwrap();
+        if !root.join(BINARY).is_file() {
+            return;
+        }
+        let recorded = root.join("Tests/Fixtures/quality-gate/engine.jsonl");
+        let setting = Setting {
+            timeout: 30.0,
+            recorded: Some(&recorded),
+            ..Setting::default()
+        };
+        let mut probe = Probe::start(&root, setting).unwrap();
+        for record in crate::generate::generate(&root, 1000, 42, true)
+            .unwrap()
+            .records
+        {
+            let [id, reading, unfinished] =
+                ["id", "reading", "unfinished"].map(|n| record[n].as_str().unwrap());
+            if let Some(keys) = record["typed_keys"].as_str() {
+                let answer = probe.ask(id, Typed::Keys(keys), &[], 1).unwrap();
+                assert_eq!(answer["reading"].as_str(), Some(reading), "{keys}");
+                assert_eq!(answer["unfinished"].as_str(), Some(unfinished), "{keys}");
+            }
+        }
+    }
 }
