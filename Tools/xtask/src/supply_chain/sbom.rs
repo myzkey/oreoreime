@@ -2,13 +2,14 @@
 use super::assets;
 use super::pins::{self, ASSETS, ENGINE_LICENSES, ENGINE_LOCK, SOURCES};
 use crate::date;
+use crate::engine::Engine;
 use crate::failure::{Failure, Result};
 use crate::json;
 use serde_json::{json, Value};
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-pub fn sbom(root: &Path, lattice: bool) -> Result<Value> {
+pub fn sbom(root: &Path, engine: Engine) -> Result<Value> {
     let licenses = pins::collected(root, ENGINE_LICENSES)?;
     let mut components = Vec::new();
     for found in pins::crates(root, ENGINE_LOCK)? {
@@ -24,7 +25,7 @@ pub fn sbom(root: &Path, lattice: bool) -> Result<Value> {
         package["properties"] = json!([{"name": "revision", "value": found.revision}]);
         components.push(package);
     }
-    if !lattice {
+    if engine == Engine::Python {
         for found in pins::wheels(root)? {
             components.push(package("pypi", &found.name, &found.version));
         }
@@ -60,7 +61,7 @@ pub fn sbom(root: &Path, lattice: bool) -> Result<Value> {
     )
     .is_empty();
     let swift = printed(root, &["swift", "--version"]);
-    let checked = !lattice && assets::compare(root)?.is_empty();
+    let checked = engine != Engine::Lattice && assets::compare(root, engine)?.is_empty();
     let build = [
         ("commit", printed(root, &["git", "rev-parse", "HEAD"])),
         ("changedSinceCommit", changed.to_string()),
@@ -114,7 +115,7 @@ mod tests {
 
     #[test]
     fn the_list_of_a_build_names_everything() {
-        let found = sbom(&repository(), true).unwrap();
+        let found = sbom(&repository(), Engine::Lattice).unwrap();
         let components = found["components"].as_array().unwrap();
         let all = |field: &str| -> BTreeSet<&str> {
             components
@@ -133,6 +134,8 @@ mod tests {
         // Neither what the engine without a model does not use, nor this program.
         assert!(!names.contains("mlx") && !names.contains("regex"));
         assert_eq!(all("bom-ref").len(), components.len());
+        let rust = sbom(&repository(), Engine::Rust).unwrap().to_string();
+        assert!(!rust.contains("pkg:pypi/") && rust.contains("lexicon.bin"));
         if let Ok(home) = std::env::var("HOME") {
             assert!(!found.to_string().contains(&home));
         }

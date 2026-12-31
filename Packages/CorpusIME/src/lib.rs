@@ -43,6 +43,8 @@ mod sqlite;
 mod symbols;
 mod v2;
 mod validity;
+/// The whole conversion, with ranking.
+pub mod worker;
 pub use cli::run;
 use fast_hash::FastMap;
 pub use inference::sha256;

@@ -1,0 +1,245 @@
+//! What ranks the search's candidates: the character model, the morphological
+//! dictionary and the judge. They are opened beside the search, so that opening
+//! takes as long as the slowest and not as long as all of them.
+use crate::{
+    arrange::{ArrangeError, Arranged, Arranger, Found, Settings},
+    inference::{kernel::Kernel, sha256, Budget, CharacterModel, RustBackend},
+    morphology::{Analyser, Matrix, Recorded},
+    v2::stages::{Cancel, InferenceBackend},
+    validity::{self, Validity},
+};
+use serde_json::Value;
+use std::{
+    fs,
+    io::Read,
+    path::{Path, PathBuf},
+    sync::{mpsc, Arc},
+    thread,
+    time::{Duration, Instant},
+};
+
+/// `Python/model.py`, which `inference::transformer` computes the same as. A
+/// model that was trained as another one must not be scored as this one.
+const MODEL_SOURCE: &str = "98586030ccc14d87c5c2eaacb3a052ff29ae69d45829fd83acb972eddf017dbd";
+
+/// The character model's kernel: Apple's own on their processors, and the plain
+/// one everywhere else.
+fn kernel() -> Kernel {
+    #[cfg(all(
+        feature = "accelerate",
+        target_vendor = "apple",
+        target_arch = "aarch64"
+    ))]
+    return Kernel::Accelerate;
+    #[cfg(not(all(
+        feature = "accelerate",
+        target_vendor = "apple",
+        target_arch = "aarch64"
+    )))]
+    return Kernel::Portable;
+}
+
+struct Judge {
+    settings: validity::Settings,
+    weights: PathBuf,
+    morphology: PathBuf,
+    lexicon: PathBuf,
+}
+
+/// The parts of the profile that are about ranking. A mistake in it is an error
+/// at once; what is wrong with a file it names is found when that is opened.
+pub struct Plan {
+    settings: Settings,
+    model: PathBuf,
+    rows: usize,
+    /// The search's own dictionary, whose `matrix.bin` may be shared.
+    dictionary: PathBuf,
+    /// Only when spellings are compressed.
+    orthography: Option<PathBuf>,
+    judge: Option<Judge>,
+}
+
+fn path(part: &Value, field: &str) -> Result<PathBuf, String> {
+    let found = part[field].as_str().map(PathBuf::from);
+    found.ok_or(format!("The profile has no {field}"))
+}
+
+impl Plan {
+    pub fn parse(profile: &Value, dictionary: &Path) -> Result<Self, String> {
+        let settings = Settings::parse(profile).map_err(|e| e.to_string())?;
+        let rows = match profile.get("neural_batch_tokens") {
+            None => 1024,
+            Some(value) => value.as_u64().unwrap_or(0) as usize,
+        };
+        if !(256..=8192).contains(&rows) {
+            return Err("Invalid neural batch size".into());
+        }
+        let judge = match profile.get("validity") {
+            None | Some(Value::Null) => None,
+            Some(part) => Some(Judge {
+                settings: validity::Settings::parse(part).map_err(|e| e.to_string())?,
+                weights: path(part, "weights")?,
+                morphology: path(part, "morphology")?,
+                lexicon: path(part, "lexicon_table")?,
+            }),
+        };
+        let orthography = settings.compression.as_ref();
+        let orthography = orthography.map(|_| path(profile, "orthography_model"));
+        Ok(Self {
+            model: path(profile, "model")?,
+            rows,
+            dictionary: dictionary.to_owned(),
+            orthography: orthography.transpose()?,
+            judge,
+            settings,
+        })
+    }
+
+    /// Opens everything in the background. What cannot be used is an `Event`.
+    pub fn open(self) -> mpsc::Receiver<Event> {
+        let (sender, receiver) = mpsc::channel();
+        // Without a thread the receiver only learns that nothing will come.
+        let _ = thread::Builder::new()
+            .name("ranking".into())
+            .spawn(move || {
+                let (directory, rows) = (self.model.clone(), self.rows);
+                let model = thread::spawn(move || model(&directory, rows));
+                let arranger = self.arranger();
+                let model = model.join().unwrap_or(Err("the model".into()));
+                let opened = arranger.and_then(|(arranger, words)| {
+                    let model = model?;
+                    Ok((Ranking { arranger, model }, words))
+                });
+                match opened {
+                    Err(why) => drop(sender.send(Event::Unusable(why))),
+                    Ok((ranking, words)) => {
+                        if sender.send(Event::Ready(Box::new(ranking))).is_err() {
+                            return;
+                        }
+                        // The words are hundreds of megabytes: they are hashed
+                        // while the first answers are already given. Until then
+                        // every place that they point to is checked, as always.
+                        for (analyser, recorded) in words {
+                            if let Err(error) = analyser.check_words(&recorded) {
+                                drop(sender.send(Event::Unusable(error.to_string())));
+                            }
+                        }
+                    }
+                }
+            });
+        receiver
+    }
+
+    fn arranger(self) -> Result<(Arranger, Vec<Words>), String> {
+        let mut words: Vec<Words> = Vec::new();
+        let mut opened: Vec<(PathBuf, Arc<Analyser>)> = Vec::new();
+        // Usually both stages name one dictionary: it is opened once.
+        let mut analyser = |directory: PathBuf| -> Result<Arc<Analyser>, String> {
+            if let Some((_, open)) = opened.iter().find(|(path, _)| *path == directory) {
+                return Ok(open.clone());
+            }
+            let (analyser, recorded) = analyser(&directory, &self.dictionary)?;
+            words.push((analyser.clone(), recorded));
+            opened.push((directory, analyser.clone()));
+            Ok(analyser)
+        };
+        let spelling = self.orthography.map(&mut analyser).transpose()?;
+        let judge = match self.judge {
+            None => None,
+            Some(judge) => {
+                let analyser = analyser(judge.morphology)?;
+                let judge =
+                    Validity::open(&judge.weights, &judge.lexicon, analyser, judge.settings);
+                Some(judge.map_err(|e| e.to_string())?)
+            }
+        };
+        let arranger = Arranger::new(self.settings, spelling, judge).map_err(|e| e.to_string())?;
+        Ok((arranger, words))
+    }
+}
+
+type Words = (Arc<Analyser>, Recorded);
+
+fn analyser(directory: &Path, dictionary: &Path) -> Result<Words, String> {
+    let open = || {
+        let recorded = Recorded::read(directory)?;
+        // The search has the same connection costs mapped. A file that is mapped
+        // twice is in memory once.
+        let same = Recorded::read(dictionary).and_then(|other| recorded.same_matrix(&other));
+        let folder = if same == Ok(true) {
+            dictionary
+        } else {
+            directory
+        };
+        let matrix = Matrix::open(&folder.join("matrix.bin"))?;
+        let analyser = Analyser::with_recorded(directory, Arc::new(matrix), &recorded)?;
+        Ok((Arc::new(analyser), recorded))
+    };
+    let (analyser, recorded) =
+        open().map_err(|e: crate::morphology::MorphologyError| e.to_string())?;
+    if !recorded.independent() {
+        return Err("Independent morphology dictionary required".into());
+    }
+    Ok((analyser, recorded))
+}
+
+fn model(directory: &Path, rows_per_pass: usize) -> Result<RustBackend, String> {
+    let mut manifest = Vec::new();
+    fs::File::open(directory.join("manifest.json"))
+        .and_then(|file| file.take(1 << 22).read_to_end(&mut manifest))
+        .map_err(|_| "Model file missing or unreadable: manifest.json")?;
+    let source: Value = serde_json::from_slice(&manifest).unwrap_or(Value::Null);
+    if source["model_source_sha256"] != MODEL_SOURCE {
+        return Err("Model unsupported: it was trained as another one".into());
+    }
+    let budget = Budget {
+        rows_per_pass,
+        ..Budget::default()
+    };
+    let model = CharacterModel::load(directory, kernel(), budget).map_err(|e| e.to_string())?;
+    if model.manifest_sha256() != sha256::hex(&manifest) {
+        return Err("Model mismatch: manifest.json changed".into());
+    }
+    Ok(RustBackend::new(model))
+}
+
+pub enum Event {
+    Ready(Box<Ranking>),
+    /// Why, without paths. May also follow `Ready`.
+    Unusable(String),
+}
+
+pub struct Ranking {
+    pub arranger: Arranger,
+    model: RustBackend,
+}
+
+impl Ranking {
+    /// The list, and how long the character model took.
+    pub fn rank(
+        &mut self,
+        found: &Found,
+        cancel: &dyn Cancel,
+    ) -> Result<(Arranged, Duration), ArrangeError> {
+        let started = Instant::now();
+        let chosen = self.arranger.chosen(found);
+        let text = |place: &usize| found.alternatives[*place].surface.as_str();
+        let texts: Vec<&str> = chosen.iter().map(text).collect();
+        let scores = self.model.score(&texts, cancel)?;
+        let costs = self.arranger.costs(found, &chosen, &scores)?;
+        let scored = started.elapsed();
+        Ok((self.arranger.arrange(found, &costs, cancel)?, scored))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Until training is in Rust too (#140).
+    #[test]
+    fn the_model_is_still_the_one_of_model_py() {
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("Python/model.py");
+        assert_eq!(sha256::hex(&fs::read(source).unwrap()), MODEL_SOURCE);
+    }
+}

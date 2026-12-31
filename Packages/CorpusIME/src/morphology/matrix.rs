@@ -2,7 +2,7 @@
 //! bits, then a signed 16-bit cost for each pair, those of one following word
 //! together. The same file as the conversion's own dictionary uses (982 MiB), so
 //! it is mapped once and shared, never read into memory.
-use super::{check_size, u16_at, MorphologyError, Result};
+use super::{check_size, u16_at, MorphologyError, Recorded, Result};
 use crate::mapped::MappedFile;
 use std::{fs, path::Path};
 
@@ -42,14 +42,7 @@ impl Matrix {
     /// so that the system keeps its pages once. Both manifests must give the
     /// same SHA-256 for it; the file itself is not hashed here.
     pub fn open_same(directory: &Path, other: &Path) -> Result<Self> {
-        let recorded = |folder: &Path| -> Result<String> {
-            let bytes = super::read_small(folder, "manifest.json")?;
-            serde_json::from_slice::<serde_json::Value>(&bytes)
-                .ok()
-                .and_then(|m| Some(m["artifacts"][NAME]["sha256"].as_str()?.to_owned()))
-                .ok_or_else(|| MorphologyError::Corrupt("manifest.json: no matrix.bin".into()))
-        };
-        if recorded(directory)? != recorded(other)? {
+        if !Recorded::read(directory)?.same_matrix(&Recorded::read(other)?)? {
             return Err(MorphologyError::Mismatch(
                 "the folders have different matrix.bin files".into(),
             ));

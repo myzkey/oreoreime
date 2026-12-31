@@ -27,7 +27,8 @@ Usage: cargo xtask COMMAND
 Checks
   supply-chain check                    what is written down is complete and pinned; needs no network
   supply-chain audit                    ask osv.dev for known vulnerabilities of the pinned versions
-  supply-chain assets [--record]        compare the dictionaries and models with Data/engine-assets.lock.json
+  supply-chain assets [--record | --engine python|rust]
+                                        compare the dictionaries and models with Data/engine-assets.lock.json
   check-architecture                    dependencies and imports of the Swift targets
   check-python-files                    the Python files that are left are those in Tools/xtask/python-files.txt
   compare-benchmarks REPORT [--baseline REPORT] [--budgets FILE] [--set NAME]
@@ -40,11 +41,13 @@ Made from the repository
   collect-rust-licenses [--development] [--output NEW_DIRECTORY]
 
 Steps of Scripts/build.sh
-  configure-engine [--lattice] [--python FILE] [--output DIRECTORY]
+  configure-engine [--engine python|rust | --lattice] [--python FILE] [--output DIRECTORY]
+                                        python, the default, or rust (docs/rust-worker.md); --lattice: the search alone
   embed-engine APP                      the configuration of build/engine, for the engine inside of the app
   configure-update-bundle APP           public update configuration; UPDATE_FEED_URL, UPDATE_PUBLIC_KEY_FILE
   embed-sparkle APP                     the updater, signed with SIGNING_IDENTITY
-  supply-chain sbom OUTPUT [--lattice]  a CycloneDX list of everything in a build";
+  supply-chain sbom OUTPUT [--engine python|rust | --lattice]
+                                        a CycloneDX list of everything in a build";
 
 fn run(arguments: &[String]) -> Result<()> {
     let root = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).canonicalize()?;
