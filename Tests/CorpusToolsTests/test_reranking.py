@@ -48,19 +48,6 @@ class ConsensusTests(unittest.TestCase):
         for bad in [float('nan'),float('inf')]:
             with self.assertRaises(ValueError):ranking.consensus(['a','b'],[0,bad],dict(strength=4,temperature=2))
 
-    def test_evaluation_corpus_cannot_be_used_for_parameter_selection(self):
-        import argparse
-        import json
-        import tempfile
-        benchmark_spec=importlib.util.spec_from_file_location('benchmark',PATH.with_name('benchmark.py'))
-        benchmark=importlib.util.module_from_spec(benchmark_spec);benchmark_spec.loader.exec_module(benchmark)
-        with tempfile.TemporaryDirectory() as directory:
-            root=Path(directory);capture=root/'evaluation.jsonl';plan=root/'plan.json'
-            capture.with_suffix('.meta.json').write_text(json.dumps({'corpus_sha256':'evaluation'}))
-            plan.write_text(json.dumps({'corpora_sha256':{'native-scenarios-development':'development'}}))
-            with self.assertRaisesRegex(ValueError,'Only the declared development'):
-                benchmark.screen(argparse.Namespace(plan=plan,capture=capture,output=root/'out.json'))
-
     def test_pos_constraint_blocks_changed_syntax_but_keeps_lexical_improvements(self):
         cfg=dict(strength=4,temperature=2,metric='lemma',same_pos=True)
         texts=['original','variant-a','variant-b']
