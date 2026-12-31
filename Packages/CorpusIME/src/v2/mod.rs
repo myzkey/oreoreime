@@ -1,0 +1,118 @@
+//! CorpusIME v2: the skeleton of a second engine beside v1, chosen explicitly
+//! and v1 by default. See `docs/corpus-ime-v2.md` for the design.
+//!
+//! Dependencies point one way only:
+//!
+//! ```text
+//! request, candidate      data contracts, nothing of the engine
+//!        ^
+//! stages                  InputAnalyzer .. Selector, InferenceBackend: traits
+//!        ^
+//! adapter                 v1 behind the Decoder contract, and the switch
+//!        ^
+//! protocol, cli, ffi      ask for v1 or v2
+//! ```
+//!
+//! Nothing below `adapter` knows of `Engine`, the OS or a file. Until a stage
+//! of its own replaces it, v2 decodes with v1's search, so both answer alike.
+pub mod adapter;
+// The contracts are more than v1 behind the adapter needs: the later stages
+// (#78 to #85) fill them in. Their tests use all of them already.
+#[allow(dead_code)]
+pub mod candidate;
+#[allow(dead_code)]
+pub mod request;
+#[allow(dead_code)]
+pub mod stages;
+
+pub use adapter::{search, Route};
+pub use request::Fields;
+
+use serde::{Deserialize, Serialize};
+
+/// The version of the contract between the protocol and an engine. A request
+/// may name it; one it does not know is refused rather than guessed at.
+pub const ADAPTER_VERSION: u32 = 1;
+
+/// Which engine answers. v1 unless the request, or the engine's settings, say v2.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum EngineChoice {
+    #[default]
+    V1,
+    V2,
+}
+impl EngineChoice {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::V1 => "v1",
+            Self::V2 => "v2",
+        }
+    }
+    /// From `--engine v1|v2` in the settings; v1 without it.
+    pub fn from_args(args: &[String]) -> Result<Self, String> {
+        match crate::options::argument(args, "--engine").as_deref() {
+            None | Some("v1") => Ok(Self::V1),
+            Some("v2") => Ok(Self::V2),
+            Some(_) => Err("Invalid engine".into()),
+        }
+    }
+}
+
+/// Why v2 did not answer. Only `Cancelled` is passed on as it is; the others
+/// are answered by v1 instead.
+#[derive(Clone, Debug, PartialEq)]
+pub enum V2Error {
+    /// The request does not meet the contract of `ConversionRequest`.
+    Invalid(&'static str),
+    /// A contract between stages was broken, such as a span off a boundary.
+    Contract(&'static str),
+    /// The budget of the request ran out.
+    Timeout,
+    /// The request was given up. Not a failure, and not answered by v1 either.
+    Cancelled,
+    /// A stage failed, with what it said.
+    Stage(String),
+}
+impl V2Error {
+    /// What a fallback is noted as. Short and never with the input in it.
+    pub fn reason(&self) -> &'static str {
+        match self {
+            Self::Invalid(_) => "invalid",
+            Self::Contract(_) => "contract",
+            Self::Timeout => "timeout",
+            Self::Cancelled => "cancelled",
+            Self::Stage(_) => "error",
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(words: &[&str]) -> Vec<String> {
+        words.iter().map(|w| w.to_string()).collect()
+    }
+    #[test]
+    fn v1_is_chosen_unless_v2_is_asked_for() {
+        assert_eq!(EngineChoice::default(), EngineChoice::V1);
+        assert_eq!(
+            EngineChoice::from_args(&args(&["--dictionary", "x"])),
+            Ok(EngineChoice::V1)
+        );
+        assert_eq!(
+            EngineChoice::from_args(&args(&["--engine", "v1"])),
+            Ok(EngineChoice::V1)
+        );
+        assert_eq!(
+            EngineChoice::from_args(&args(&["--engine", "v2"])),
+            Ok(EngineChoice::V2)
+        );
+        assert!(EngineChoice::from_args(&args(&["--engine", "v3"])).is_err());
+        assert!(EngineChoice::from_args(&args(&["--engine"])).is_ok());
+        let parsed: EngineChoice = serde_json::from_str("\"v2\"").unwrap();
+        assert_eq!(parsed, EngineChoice::V2);
+        assert!(serde_json::from_str::<EngineChoice>("\"V2\"").is_err());
+    }
+}

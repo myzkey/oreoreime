@@ -43,3 +43,11 @@ def validate_word_ids(options):
         if hashlib.sha256(encoded).hexdigest()!=manifest['vocabulary_sha256']:
             raise ValueError('Word IDs do not match dictionary vocabulary: '+flag)
     return True
+
+
+def engine_arguments(config):
+    """The search program's arguments for the profile's "engine": v1 unless it
+    says v2. v1 gets the arguments it always got."""
+    engine=config.get('engine','v1')
+    if engine not in ('v1','v2'):raise ValueError('Invalid engine')
+    return [*config['base_arguments'],*(['--engine',engine] if engine!='v1' else [])]

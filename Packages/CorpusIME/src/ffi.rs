@@ -4,6 +4,7 @@
 use crate::{
     options,
     protocol::{respond, Request},
+    v2::EngineChoice,
     Engine,
 };
 use std::{
@@ -27,6 +28,8 @@ pub struct Handle {
     engine: Mutex<Option<Engine>>,
     /// Outside the lock, so that a request can be given up while it runs.
     given_up: Arc<AtomicU64>,
+    /// The engine for requests that do not name one: `--engine`, or v1.
+    chosen: EngineChoice,
 }
 #[repr(C)]
 pub struct Text {
@@ -82,8 +85,10 @@ pub unsafe extern "C" fn oreoreime_core_open(
         let args: Vec<String> = input(settings, length)
             .and_then(|text| serde_json::from_str(text).map_err(|e| e.to_string()))
             .map_err(|e| (INVALID, e))?;
+        let chosen = EngineChoice::from_args(&args).map_err(|e| (INVALID, e))?;
         let engine = options::open(&args).map_err(|e| (FAILED, e))?;
         *handle = Box::into_raw(Box::new(Handle {
+            chosen,
             given_up: engine.given_up.clone(),
             engine: Mutex::new(Some(engine)),
         }));
@@ -102,9 +107,10 @@ pub unsafe extern "C" fn oreoreime_core_answer(
 ) -> i32 {
     guarded(answer, || {
         let handle = handle.as_ref().ok_or((INVALID, "No engine".into()))?;
-        let request: Request = input(request, length)
+        let mut request: Request = input(request, length)
             .and_then(|text| serde_json::from_str(text).map_err(|e| e.to_string()))
             .map_err(|e| (INVALID, e))?;
+        request.engine.get_or_insert(handle.chosen);
         let mut slot = handle.engine.lock().unwrap_or_else(|e| e.into_inner());
         // Put back only if there was no panic.
         let mut engine = slot.take().ok_or((BROKEN, "Engine is broken".into()))?;
@@ -237,6 +243,46 @@ mod tests {
         }
     }
     #[test]
+    fn the_engine_is_chosen_in_the_settings_or_the_request() {
+        let f = dictionary();
+        let mut args = vec![
+            "--dictionary".to_string(),
+            f.path.to_string_lossy().into_owned(),
+            "--weights".into(),
+            serde_json::to_string(&weights()).unwrap(),
+        ];
+        let (_, v1, _) = open(&args);
+        args.extend(["--engine".into(), "v2".into()]);
+        let (status, v2, _) = open(&args);
+        assert_eq!(status, OK);
+        let request = r#"{"reading":"あ","limit":3}"#;
+        let answer = |handle| -> serde_json::Value {
+            let (status, text) = ask(handle, request.as_bytes());
+            assert_eq!(status, OK);
+            serde_json::from_str(&text).unwrap()
+        };
+        let (mut old, mut new) = (answer(v1), answer(v2));
+        assert!(old.get("engine").is_none());
+        assert_eq!(new["engine"], "v2");
+        // A request may still ask for v1 by name.
+        let named = ask(v2, r#"{"reading":"あ","limit":3,"engine":"v1"}"#.as_bytes());
+        assert!(!named.1.contains("engine"));
+        for value in [&mut old, &mut new] {
+            let value = value.as_object_mut().unwrap();
+            for key in ["searchMilliseconds", "engine", "adapter"] {
+                value.remove(key);
+            }
+        }
+        assert_eq!(old, new);
+        args.pop();
+        args.push("v9".into());
+        assert_eq!(open(&args).0, INVALID);
+        unsafe {
+            oreoreime_core_close(v1);
+            oreoreime_core_close(v2);
+        }
+    }
+    #[test]
     fn failures_and_panics_stay_inside() {
         let (status, handle, error) = open(&["--dictionary".into(), "/nowhere".into()]);
         assert!(status == FAILED && handle.is_null() && !error.is_empty());
@@ -247,6 +293,7 @@ mod tests {
         let broken = Handle {
             engine: Mutex::new(None),
             given_up: Arc::default(),
+            chosen: EngineChoice::V1,
         };
         let request = r#"{"reading":"あ","limit":1}"#;
         assert_eq!(ask(&broken, request.as_bytes()).0, BROKEN);

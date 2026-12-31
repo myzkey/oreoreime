@@ -2,6 +2,7 @@
 use crate::{
     options::{argument, open},
     protocol::{requests, respond},
+    v2::EngineChoice,
 };
 use std::{
     fs,
@@ -45,9 +46,12 @@ pub fn run(args: &[String]) -> Result<(), String> {
         eprintln!("{} cases: {:?}", rows.len(), counts);
     } else {
         let trace = args.iter().any(|v| v == "--trace");
+        let chosen = EngineChoice::from_args(args)?;
         let input = io::BufReader::new(io::stdin());
         for request in requests(input, engine.given_up.clone()) {
-            let payload = respond(&mut engine, request?, trace)?;
+            let mut request = request?;
+            request.engine.get_or_insert(chosen);
+            let payload = respond(&mut engine, request, trace)?;
             println!("OREOREIME:{payload}");
             io::stdout().flush().map_err(|e| e.to_string())?;
         }

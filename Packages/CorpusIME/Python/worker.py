@@ -16,7 +16,7 @@ import unicodedata
 # bytecode beside them, even when the invoking Python has its default settings.
 sys.dont_write_bytecode = True
 
-from contracts import validate_word_ids
+from contracts import engine_arguments, validate_word_ids
 from scorer import Scorer, mx, sha
 
 
@@ -217,7 +217,7 @@ def main():
         from validity import Validity
         doubts = Validity(config['validity'])
     cache = OrderedDict()
-    worker = subprocess.Popen([str(args.worker), *options, '--trace'], stdin=subprocess.PIPE,
+    worker = subprocess.Popen([str(args.worker), *engine_arguments(config), '--trace'], stdin=subprocess.PIPE,
                               stdout=subprocess.PIPE, stderr=sys.stderr, text=True, bufsize=1)
     requests = Requests(0, worker)
 
