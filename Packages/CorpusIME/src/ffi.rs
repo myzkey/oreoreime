@@ -217,6 +217,17 @@ mod tests {
             }
             assert_eq!((status, found), (OK, expected));
         }
+        // Nothing is kept of protected and private input.
+        let left = || {
+            let slot = unsafe { &*handle }.engine.lock().unwrap();
+            crate::tests::left(slot.as_ref().unwrap())
+        };
+        let before = left();
+        for mark in ["protected", "private"] {
+            let request = format!(r#"{{"reading":"いい","limit":9,"{mark}":true}}"#);
+            assert_eq!(ask(handle, request.as_bytes()).0, OK);
+            assert_eq!(left(), before);
+        }
         // Mistakes are reported, and the next request works.
         for wrong in [
             &b"nonsense"[..],

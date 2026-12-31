@@ -1,5 +1,12 @@
 {
   "decided": "2026-12-31, before anything was compared",
+  "changed": {
+    "when": "2027-01-01, after the first two comparisons and before the sentences of the next one were drawn",
+    "what": "doubt and cut were taken out of other, which stays at 0. Nothing else",
+    "why": "how much a candidate is doubted depends on its place before the judge, and the hundredth candidate on the last digit of a score. So worker.py itself does not meet the first rule: with MLX on the CPU instead of the GPU, 3 of 22157 lists were other (2 doubt, 1 cut)",
+    "limits": "the most that 2 and 1 of 22157 lists are compatible with (Poisson, 95%, one side): 0.028% and 0.021%, rounded",
+    "earlier results": "both comparisons failed the first rule (6 and 3 other, of 66786), and stay failed. They are not judged again by this one"
+  },
   "limit": 100,
   "seed": 134,
   "sets": {
@@ -15,6 +22,8 @@
     "moved": 0.0005,
     "first": 0.0005,
     "edge": 0.001,
+    "doubt": 0.0003,
+    "cut": 0.0002,
     "other": 0
   },
   "accuracy": ["first", "within 8", "listed"],
