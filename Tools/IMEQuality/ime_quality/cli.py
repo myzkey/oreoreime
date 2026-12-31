@@ -405,6 +405,13 @@ def _ab(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
             path.write_text(json.dumps(result, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
         arguments.exit_code = 0 if result['passed'] else 1
         return result, ab.describe_fixed(result)
+    if arguments.judged:
+        if not arguments.labels:
+            raise RefusedData('--judged needs --labels, the invalid-sample.tsv of that comparison filled in')
+        writable(arguments.judged / 'report-judged.json', new=True)
+        result = ab.judged(arguments.judged, readable(arguments.labels))
+        arguments.exit_code = 0 if result['passed'] else 1
+        return result, ab.describe(result)
     import time
     folder = arguments.output or DEFAULT_DATABASE.parent / 'ab' / time.strftime('%Y%m%d-%H%M%S')
     # Only a folder that is not there yet, inside build/.
@@ -413,8 +420,8 @@ def _ab(arguments: argparse.Namespace) -> tuple[dict[str, object], str]:
         raise RefusedData(f'{folder}: exists already')
     result = ab.run(folder, runtime=readable(arguments.engine), rules_file=readable(arguments.rules), sentence_folder=arguments.sentences,
                     diagnose_count=max(0, arguments.diagnose), engine_benchmark=not arguments.no_engine_benchmark, contracts=not arguments.no_contracts,
-                    labels=readable(arguments.labels) if arguments.labels else None, jobs=arguments.jobs)
-    arguments.exit_code = 0 if result['regressionFree'] else 1
+                    labels=readable(arguments.labels) if arguments.labels else None, jobs=arguments.jobs, change=arguments.change)
+    arguments.exit_code = 0 if result['passed'] else 1
     return result, ab.describe(result) + f'\nWrote {folder}'
 
 
@@ -587,9 +594,11 @@ def parser() -> argparse.ArgumentParser:
     item.add_argument('--program', type=Path, default=ROOT / 'Packages/CorpusIME/target/release/oreoreime-corpus', help='with --fixed: the search program')
     item.add_argument('--rules', type=Path, default=ROOT / 'Data/quality/v2-adoption.json', help='default: Data/quality/v2-adoption.json')
     item.add_argument('--engine', type=Path, default=ROOT / 'build/engine/EngineRuntime.json', help='a configuration of v1; default: build/engine/EngineRuntime.json')
-    item.add_argument('--sentences', type=Path, default=ROOT / 'build/quality/sentences', help='where development.json and holdout.json are')
+    item.add_argument('--sentences', type=Path, default=ROOT / 'build/quality/sentences', help='where development.json, regression.json and release-holdout.json are')
+    item.add_argument('--change', choices=('ranking', 'search'), help='what v2 changes: only the order of the candidates, or what is found too; without it nothing passes')
+    item.add_argument('--judged', type=Path, metavar='FOLDER', help='go on with that comparison: --labels is its invalid-sample.tsv, filled in by a person')
     item.add_argument('--diagnose', type=int, default=200, metavar='N', help='diagnose the first N development sentences with both (default: 200; 0 for none)')
-    item.add_argument('--labels', type=Path, help='a judged sample, to estimate invalid@8 of both')
+    item.add_argument('--labels', type=Path, help='a judged sample: with --judged the one of that comparison, otherwise to estimate invalid@8 on benchmark-v1')
     item.add_argument('--jobs', type=int, default=1, help='probes at once for benchmark-v1 (default: 1)')
     item.add_argument('--no-engine-benchmark', action='store_true', help='leave out EngineContractTests --benchmark; latency then does not pass')
     item.add_argument('--no-contracts', action='store_true', help='leave out the contract tests; they then do not pass')
