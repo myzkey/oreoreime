@@ -9,7 +9,7 @@
 ## 今の状態（2026-12-31）
 
 - 1回だけ使う組（release）は18,343文です。[採用の条件](../Data/quality/v2-adoption.json)が求める15,762文と、8つの分類それぞれ513文を満たしています。
-- **まだ採用の判定には使えません。** `v2-adoption.json`のrelease・regressionのハッシュは空のままです。登録するかどうかは人が決めます。
+- releaseとregressionは、[採用の条件](../Data/quality/v2-adoption.json)にハッシュで登録しました。releaseは一度しか使えないので、`ime-quality ab`に`--release`を付けたときだけ開きます。**v2の作り直し（[#137](https://github.com/myzkey/oreoreime/issues/137)）が終わり、試すものが決まるまで付けないでください。**
 - 仕事の文は、会議の会話の翻訳と、モデルが書いたメールだけです。人が書いた公開のビジネスメールは見つかっていません。
 - **モデルが書いたメールは、全文がこのリポジトリで公開されています。学習にも調整にも使ってはいけません。** 計画に書いた学習用のデータにこのメールが入ると、`dataset check`が失敗します。
 - releaseとexternalでは、変換エンジンを一度も動かしていません。
@@ -175,7 +175,7 @@ NTREXは1回目が1/43（0.4〜12.1%）で、2回目に見る新しい文が残�
 
 [`dataset-uses.json`](../Data/quality/dataset-uses.json)に、どの組を、いつ、何のために、どのコミットで使ったかを残します。
 
-- `ime-quality ab`は、releaseを開く直前に記録し、報告を書いた後に「済み」にします。
+- `ime-quality ab`は、`--release`を付けたときだけreleaseを開きます。開く直前に記録し、報告を書いた後に「済み」にします。
 - 一度使ったreleaseは開きません。記録にない組も開きません。
 - `diagnose`・`sentences`・`estimate`など、`ime-quality`のほかの命令は、release・reserve・externalのファイルを断ります。名前ではなく、中身のハッシュで見分けます。使用済みの組も同じです。新しい組と重ならないように比べる`fresh-sentences --used`だけは読めます。
 - 途中で止まった測定だけは、同じコミット・同じ目的・同じエンジンならやり直せます。
