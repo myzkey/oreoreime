@@ -3,6 +3,7 @@ mod architecture;
 mod benchmarks;
 mod date;
 mod engine;
+mod engines;
 mod exclusions;
 mod failure;
 mod files;
@@ -33,6 +34,8 @@ Checks
   check-python-files                    the Python files that are left are those in Tools/xtask/python-files.txt
   compare-benchmarks REPORT [--baseline REPORT] [--budgets FILE] [--set NAME]
                                         exit code 1: slower or larger; 2: measured under other conditions
+  compare-engines REFERENCE CANDIDATE [--benchmark FILE] [--sets NAMES] [--most N] [--jobs N] [--output FILE]
+                                        the answers of two EngineRuntime.json, by hand (docs/rust-worker.md)
 
 Made from the repository
   generate-default-exclusions [--check | --render]
@@ -59,6 +62,7 @@ fn run(arguments: &[String]) -> Result<()> {
         "check-architecture" => architecture::run(&root, rest),
         "check-python-files" => python_files::run(&root, rest),
         "compare-benchmarks" => benchmarks::run(rest),
+        "compare-engines" => engines::run(&root, rest),
         "generate-default-exclusions" => exclusions::run(&root, rest),
         "collect-licenses" => licenses::collect(&root, rest),
         "collect-rust-licenses" => licenses::collect_rust(&root, rest),
