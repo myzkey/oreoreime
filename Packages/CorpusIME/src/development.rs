@@ -21,7 +21,7 @@ use std::{path::Path, sync::Arc};
 pub use crate::arrange::preference;
 pub use crate::validity::{
     features::{COUNT, NAMES},
-    next, Doubts, Validity,
+    next, Doubts, Validity, ValidityError,
 };
 
 /// Makes the lexicon of the judges from a dictionary and a word model.
@@ -36,6 +36,7 @@ pub struct Costed {
     pub neural: f64,
     pub phrases: Vec<(usize, String)>,
     /// What all of it came to, with the spellings of the same words brought together.
+    /// NaN for what is offered as typed, though the search found it too.
     pub total: f64,
 }
 

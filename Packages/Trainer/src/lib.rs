@@ -20,6 +20,8 @@ pub mod manifest;
 pub mod measure;
 #[path = "../../IMEQuality/src/parquet.rs"]
 mod parquet;
+pub mod preference;
+pub mod preference_compare;
 #[allow(dead_code)]
 mod quality;
 #[allow(dead_code)]

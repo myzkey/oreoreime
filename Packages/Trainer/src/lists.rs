@@ -24,6 +24,12 @@ pub struct List {
 }
 
 impl List {
+    /// What the search gave a candidate; none for what is offered as typed.
+    pub fn cost(&self, at: usize) -> Option<f64> {
+        let costs = self.costs.get(at)?.as_ref()?;
+        Some(costs.total).filter(|cost| !cost.is_nan())
+    }
+
     pub fn entries(&self) -> Vec<Entry<'_>> {
         let listed = self.surfaces.iter().zip(&self.costs);
         let entries = listed.map(|(surface, costs)| Entry {

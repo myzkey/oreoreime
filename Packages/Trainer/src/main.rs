@@ -1,6 +1,7 @@
 //! `oreoreime-trainer COMMAND --name value ...`; see `docs/trainer.md`.
 use oreoreime_trainer::{
-    held_lexicon, lists, texts, validity_compare, validity_next, validity_v1, Result,
+    held_lexicon, lists, preference, preference_compare, texts, validity_compare, validity_next,
+    validity_v1, Result,
 };
 
 const HELP: &str = "Usage: oreoreime-trainer COMMAND --name value ...
@@ -10,6 +11,8 @@ const HELP: &str = "Usage: oreoreime-trainer COMMAND --name value ...
   lexicon       a lexicon without the pairs of words that were found once
   validity-next the next judge
   validity-compare  the next judge against v1's, and its thresholds
+  preference    which candidate fits best
+  preference-compare  lists with preference against those without
   validity-v1   the weights of Data/candidate-validity.json, as train_validity.py
                 fits them, and whether they are the same";
 
@@ -18,6 +21,8 @@ fn run(words: &[String]) -> Result<()> {
         Some((command, rest)) if command == "validity-v1" => validity_v1::run(rest),
         Some((command, rest)) if command == "validity-next" => validity_next::run(rest),
         Some((command, rest)) if command == "validity-compare" => validity_compare::run(rest),
+        Some((command, rest)) if command == "preference" => preference::run(rest),
+        Some((command, rest)) if command == "preference-compare" => preference_compare::run(rest),
         Some((command, rest)) if command == "lexicon" => held_lexicon::run(rest),
         Some((command, rest)) if command == "texts" => texts::run(rest),
         Some((command, rest)) if command == "lists" => lists::run(rest),

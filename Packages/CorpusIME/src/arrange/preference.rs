@@ -116,6 +116,10 @@ pub fn order(length: usize, costs: &[(usize, f64)], margin: f64) -> Permutation 
     Permutation::checked(places).unwrap_or_else(|| Permutation::first(length, 0))
 }
 
+#[cfg(test)]
+#[path = "preference_tests.rs"]
+pub(crate) mod tests;
+
 pub struct Preference {
     model: Model,
     /// None when the next judge describes the candidates anyway.

@@ -505,3 +505,55 @@ fn the_next_judge_never_changes_which_candidates_there_are_nor_the_first() {
     }
     assert!(moved > 10, "{moved}");
 }
+
+/// Preference orders and does nothing else: the candidates, what was invalid and
+/// where it is, and everything after the first page or two stay as without it.
+#[test]
+fn preference_never_changes_which_candidates_there_are() {
+    use super::preference::{tests::preference, WINDOW};
+    use crate::validity::next::tests::judge;
+    let describing = |bias, inputs: &[(&str, f64)]| {
+        let analyser = Arc::new(Analyser::open(&fixtures().join("morphology/tiny")).unwrap());
+        let lexicon = fixtures().join("validity/lexicon.bin");
+        preference(bias, inputs)
+            .describing(&lexicon, analyser)
+            .unwrap()
+    };
+    let mut chance = Chance(82);
+    let mut moved = [0; 2];
+    for profile in orderings() {
+        for next in [false, true] {
+            let make = || match next {
+                true => arranger(&profile).with_next(judge(0.0, &[("kanji", -3.0)])),
+                false => arranger(&profile),
+            };
+            let mut plain = make();
+            let mut still = make().with_preference(describing(0.0, &[]));
+            let mut with = make().with_preference(match next {
+                true => preference(0.0, &[("logrank", -9.0), ("kanji", 5.0)]),
+                false => describing(0.0, &[("logrank", -9.0), ("kanji", 5.0)]),
+            });
+            for size in [1, 2, 7, 12, 30, 128] {
+                let extras = chance.extras();
+                let request = chance.request(size, extras);
+                let before = arrange(&mut plain, &request).unwrap();
+                assert_eq!(arrange(&mut still, &request).unwrap(), before);
+                let after = arrange(&mut with, &request).unwrap();
+                assert!(after.failed.is_none());
+                assert_eq!(before.ranked, after.ranked);
+                assert_eq!(sorted(&before.surfaces), sorted(&after.surfaces));
+                let extras = &request.extras;
+                if extras.names.is_empty() && extras.symbols.is_empty() && extras.emoji.is_empty() {
+                    let rest =
+                        |all: &Arranged| all.surfaces.get(WINDOW + 8..).map(<[String]>::to_vec);
+                    assert_eq!(rest(&before), rest(&after));
+                }
+                if !request.extras.symbols.is_empty() {
+                    assert_eq!(before.surfaces, after.surfaces);
+                }
+                moved[usize::from(next)] += usize::from(before.surfaces != after.surfaces);
+            }
+        }
+    }
+    assert!(moved.iter().all(|moved| *moved > 2), "{moved:?}");
+}

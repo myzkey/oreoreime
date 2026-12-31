@@ -137,6 +137,7 @@ mod tests {
         let rust = sbom(&repository(), Engine::Rust).unwrap().to_string();
         assert!(!rust.contains("pkg:pypi/") && rust.contains("lexicon.bin"));
         assert!(rust.contains(crate::engine::NEXT_JUDGE));
+        assert!(rust.contains(crate::engine::PREFERENCE));
         if let Ok(home) = std::env::var("HOME") {
             assert!(!found.to_string().contains(&home));
         }

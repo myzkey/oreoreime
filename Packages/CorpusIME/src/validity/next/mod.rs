@@ -227,6 +227,13 @@ impl Describer {
         Ok(rows)
     }
 
+    /// Whether these are the same words, however they are written. No if one of
+    /// them is too long to be analysed.
+    pub fn same_words(&mut self, reading: &str, a: &str, b: &str) -> Result<bool> {
+        let (a, b) = (self.spelled(reading, a)?, self.spelled(reading, b)?);
+        Ok(a.zip(b).is_some_and(|(a, b)| a.same_words(&b)))
+    }
+
     /// None for a text that is too long to be analysed.
     fn spelled(&mut self, reading: &str, surface: &str) -> Result<Option<Spelled>> {
         match features::spelled(&mut self.0, reading, surface) {
