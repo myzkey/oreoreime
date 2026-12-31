@@ -1,5 +1,5 @@
 //! What the engine's profile says of ranking.
-use super::{consensus::Consensus, spelling::Mode, ArrangeError};
+use super::{consensus::Consensus, retain::Retention, spelling::Mode, ArrangeError};
 use serde_json::Value;
 
 /// The numbers of the search, then the cost of the character model.
@@ -21,6 +21,8 @@ pub struct Settings {
     /// None leaves the spellings of the same words where they are.
     pub compression: Option<(f64, Mode)>,
     pub consensus: Option<Consensus>,
+    /// Not known to `worker.py`, which always does as v1.
+    pub retention: Retention,
 }
 
 impl Settings {
@@ -63,7 +65,13 @@ impl Settings {
             // It needs the dictionary that is only opened for the compression.
             return Err(ArrangeError::Settings("consensus"));
         }
+        let retention = match profile.get("retention").map(Value::as_str) {
+            None | Some(Some("v1")) => Retention::V1,
+            Some(Some("reserved")) => Retention::Reserved,
+            _ => return Err(ArrangeError::Settings("retention")),
+        };
         Ok(Self {
+            retention,
             short_weights: weights("short_weights")?,
             long_weights: weights("long_weights")?,
             short_length: count("short_length")?,

@@ -10,7 +10,8 @@
 //!
 //! In v1 they take turns: candidates are cut and added again after they were
 //! ordered, so an order also decides about the last places. That is kept here,
-//! to be the same as `worker.py`; `Arranger::arrange` says where.
+//! to be the same as `worker.py`; `Arranger::arrange` says where. With
+//! `"retention": "reserved"` in the profile no order decides about that.
 pub(crate) mod cli;
 mod consensus;
 mod costs;
@@ -37,7 +38,7 @@ use crate::{
 };
 pub use display::{doubts, origins, shown, Shown};
 use order::{ByCost, Doubted, Invalid, Names};
-use retain::List;
+use retain::{List, Retention};
 pub use settings::Settings;
 use spelling::Spelling;
 use std::{fmt, sync::Arc};
@@ -236,7 +237,11 @@ impl Arranger {
 
         // Retention. The cost of the character model is in the totals, so it
         // decides about the hundredth place too.
-        let mut list = List::best(found.alternatives, &totals)?;
+        let mut list = match self.settings.retention {
+            Retention::V1 => List::best(found.alternatives, &totals)?,
+            // Then nothing is cut off after this, whatever the order.
+            Retention::Reserved => List::with_room(found.alternatives, &totals, extras, reading)?,
+        };
         // Ordering.
         if let (Some(spelling), Some((temperature, _))) =
             (&mut self.spelling, self.settings.compression)
