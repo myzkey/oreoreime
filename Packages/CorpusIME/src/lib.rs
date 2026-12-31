@@ -27,7 +27,8 @@ mod kana;
 mod language_model;
 mod local_costs;
 mod mapped;
-mod morphology;
+/// Also for the development tools (`Packages/IMEQuality`).
+pub mod morphology;
 mod names;
 mod options;
 mod patchwork;
@@ -40,6 +41,7 @@ mod sqlite;
 mod symbols;
 mod v2;
 pub use cli::run;
+pub use inference::sha256;
 use fast_hash::FastMap;
 use language_model::LanguageModel;
 use mapped::{MappedFile, RowIndex};

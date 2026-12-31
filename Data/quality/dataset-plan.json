@@ -1,0 +1,273 @@
+{
+ "version": 1,
+ "about": "How the evaluation sets are divided and drawn (#136). A change gives other sets: count up version, and never change it to make a result look better. The release needs what Data/quality/v2-adoption.json says: 15,762 inputs, 513 in each category.",
+ "seed": 136,
+ "near": 0.6,
+ "groups_per_family": 5,
+ "per_family": 4,
+ "shortest": 4,
+ "longest": 120,
+ "long": 25,
+ "inspected": 5,
+ "letters": 20,
+ "marks": 35,
+ "looked_at": [
+  "cv/100",
+  "cv/101",
+  "cv/102",
+  "cv/103",
+  "ita/RECITATION324_001",
+  "ita/RECITATION324_002",
+  "ita/RECITATION324_003",
+  "ita/RECITATION324_004",
+  "jmdict/1021970",
+  "jmdict/1108250",
+  "jmdict/2858503",
+  "jmultiwoz/0142jBFK/4",
+  "jmultiwoz/0397lVex/6",
+  "jmultiwoz/0753nXxw/3",
+  "jmultiwoz/0753nXxw/3#2",
+  "jmultiwoz/1090nrYv/4",
+  "jmultiwoz/1114fZDc/4",
+  "jmultiwoz/1114fZDc/4#1",
+  "jmultiwoz/1268AAru/11",
+  "jmultiwoz/1268AAru/11#1",
+  "jmultiwoz/1625Dtfi/4",
+  "jmultiwoz/1854ybko/6",
+  "jmultiwoz/3233ImrK/2",
+  "jmultiwoz/3642RnZU/3",
+  "jmultiwoz/3642RnZU/3#1",
+  "mail/mail-038/75",
+  "mail/mail-044/85",
+  "mail/mail-068/127",
+  "mail/mail-072/134",
+  "mail/mail-092/167",
+  "massive/11277",
+  "massive/17159",
+  "massive/5001",
+  "massive/6942",
+  "massive/7754",
+  "rohan/ROHAN4600_0001",
+  "rohan/ROHAN4600_0002",
+  "rohan/ROHAN4600_0284",
+  "rohan/ROHAN4600_0286",
+  "rohan/ROHAN4600_0715",
+  "rohan/ROHAN4600_0745",
+  "rohan/ROHAN4600_1181",
+  "rohan/ROHAN4600_1246",
+  "rohan/ROHAN4600_1295",
+  "rohan/ROHAN4600_1412",
+  "rohan/ROHAN4600_1670",
+  "rohan/ROHAN4600_2063",
+  "rohan/ROHAN4600_2213",
+  "rohan/ROHAN4600_2242",
+  "rohan/ROHAN4600_2284",
+  "rohan/ROHAN4600_2387",
+  "rohan/ROHAN4600_2513",
+  "rohan/ROHAN4600_2547",
+  "rohan/ROHAN4600_2779",
+  "rohan/ROHAN4600_3414",
+  "rohan/ROHAN4600_3745",
+  "rohan/ROHAN4600_4355",
+  "rohan/ROHAN4600_4449",
+  "wikibooks/44473",
+  "wikibooks/44473#4",
+  "wikivoyage/3415",
+  "wikivoyage/3415#8",
+  "wikivoyage/6859",
+  "wikivoyage/6859#1"
+ ],
+ "existing": [
+  {
+   "name": "tatoeba",
+   "file": "build/quality/datasets-input/tatoeba.tsv",
+   "form": "tatoeba",
+   "role": "training: the word and character models learned nineteen in twenty of these sentences",
+   "source": "Tatoeba",
+   "license": "CC BY 2.0 FR"
+  },
+  {
+   "name": "local-costs-training",
+   "file": "build/data/local-costs/training.json",
+   "form": "pairs",
+   "role": "training: local costs, and the preference of v2 (its pools are drawn from here)",
+   "source": "Tatoeba",
+   "license": "CC BY 2.0 FR"
+  },
+  {
+   "name": "sentences-development",
+   "file": "build/quality/sentences/development.json",
+   "form": "pairs",
+   "role": "development",
+   "source": "Tatoeba",
+   "license": "CC BY 2.0 FR"
+  },
+  {
+   "name": "sentences-holdout",
+   "file": "build/quality/sentences/holdout.json",
+   "form": "pairs",
+   "role": "used holdout",
+   "source": "Tatoeba",
+   "license": "CC BY 2.0 FR"
+  },
+  {
+   "name": "fresh-holdout",
+   "file": "build/quality/sentences/fresh-holdout.json",
+   "form": "pairs",
+   "role": "used holdout",
+   "source": "Tatoeba",
+   "license": "CC BY 2.0 FR"
+  },
+  {
+   "name": "fresh-holdout-2",
+   "file": "build/quality/sentences/fresh-holdout-2.json",
+   "form": "pairs",
+   "role": "used holdout",
+   "source": "Tatoeba",
+   "license": "CC BY 2.0 FR"
+  },
+  {
+   "name": "validity-training",
+   "file": "build/quality/validity/train-v1.tsv",
+   "form": "labels",
+   "role": "training: validity",
+   "source": "OreoreIME",
+   "license": "MIT"
+  },
+  {
+   "name": "benchmark-v1",
+   "file": "build/quality/datasets-input/benchmark-v1.jsonl",
+   "form": "inputs",
+   "role": "benchmark, all of its splits",
+   "source": "OreoreIME",
+   "license": "MIT"
+  },
+  {
+   "name": "ranking-training-made",
+   "file": "build/quality/datasets-input/made.jsonl",
+   "form": "inputs",
+   "role": "training: the made-up inputs for the preference of v2 (seed 7), all of their splits",
+   "source": "OreoreIME",
+   "license": "MIT"
+  },
+  {
+   "name": "generator-vocabulary",
+   "file": "Tools/IMEQuality/vocabulary.tsv",
+   "form": "vocabulary",
+   "role": "the words that every made-up input is built from",
+   "source": "OreoreIME",
+   "license": "MIT"
+  },
+  {
+   "name": "conversion-corpus",
+   "file": "Tests/Fixtures/conversion-corpus.json",
+   "form": "fixtures",
+   "role": "fixed cases of the repository",
+   "source": "OreoreIME",
+   "license": "MIT"
+  },
+  {
+   "name": "quality-corpus",
+   "file": "Tests/Fixtures/quality-corpus.json",
+   "form": "fixtures",
+   "role": "fixed cases of the repository",
+   "source": "OreoreIME",
+   "license": "MIT"
+  },
+  {
+   "name": "context-regression",
+   "file": "Tests/Fixtures/context-regression.json",
+   "form": "fixtures",
+   "role": "fixed cases of the repository",
+   "source": "OreoreIME",
+   "license": "MIT"
+  },
+  {
+   "name": "daily-development",
+   "file": "Tests/Fixtures/daily-development.json",
+   "form": "fixtures",
+   "role": "fixed cases of the repository",
+   "source": "OreoreIME",
+   "license": "MIT"
+  },
+  {
+   "name": "daily-validation",
+   "file": "Tests/Fixtures/daily-validation.json",
+   "form": "fixtures",
+   "role": "fixed cases of the repository",
+   "source": "OreoreIME",
+   "license": "MIT"
+  },
+  {
+   "name": "suggestion-positive-v1",
+   "file": "Tests/Fixtures/suggestion-positive-v1.json",
+   "form": "fixtures",
+   "role": "fixed cases of the repository",
+   "source": "OreoreIME",
+   "license": "MIT"
+  },
+  {
+   "name": "suggestion-accepted-variants-v1",
+   "file": "Tests/Fixtures/suggestion-accepted-variants-v1.json",
+   "form": "fixtures",
+   "role": "fixed cases of the repository",
+   "source": "OreoreIME",
+   "license": "MIT"
+  },
+  {
+   "name": "symbol-corpus",
+   "file": "Tests/Fixtures/symbol-corpus.json",
+   "form": "fixtures",
+   "role": "fixed cases of the repository",
+   "source": "OreoreIME",
+   "license": "MIT"
+  },
+  {
+   "name": "anthy-corpus-1",
+   "file": "Tests/Fixtures/anthy-corpus-1.json",
+   "form": "fixtures",
+   "role": "fixed cases of the repository",
+   "source": "Anthy",
+   "license": "Public domain"
+  }
+ ],
+ "regression": [
+  "Tests/Fixtures/conversion-corpus.json",
+  "Tests/Fixtures/quality-corpus.json",
+  "Tests/Fixtures/context-regression.json"
+ ],
+ "wanted": {
+  "development": {
+   "conversation": 700,
+   "business": 250,
+   "word": 450,
+   "general": 900,
+   "long": 500,
+   "name": 450,
+   "typo": 250,
+   "mixed": 350
+  },
+  "release": {
+   "conversation": 3000,
+   "business": 1800,
+   "word": 2200,
+   "general": 4200,
+   "long": 2600,
+   "name": 2300,
+   "typo": 1100,
+   "mixed": 1700
+  },
+  "external": {
+   "conversation": 4000,
+   "general": 1500,
+   "long": 2000,
+   "name": 1000,
+   "typo": 600,
+   "mixed": 800
+  }
+ },
+ "prefixes": {
+  "development": 300,
+  "release": 1000
+ }
+}

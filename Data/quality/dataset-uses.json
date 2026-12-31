@@ -1,0 +1,76 @@
+{
+ "about": "Which evaluation set was used when, for what and at which commit (#136). A Release Holdout decides once. Written by `ime-quality ab` and `ime-quality-rs dataset`; commit it with the report. What was before 2026-12-31 is from docs/v2-ab.md, docs/v2-ranking.md and docs/local-costs.md.",
+ "sets": {
+  "4b2125b8e001bb28119e4a715a43839fb9508efda4231bdaf2f4f436c3f5af23": {
+   "inputs": 4796,
+   "made": "2026-12-31",
+   "moved": null,
+   "name": "sentences/fresh-holdout-2.json",
+   "role": "release"
+  },
+  "6967dfc7eb77a9ec1d34b3863a5ccd91d0b082f6e2fddbe0a606f1ed99872c38": {
+   "inputs": 2576,
+   "made": "2026-12-30",
+   "moved": null,
+   "name": "sentences/holdout.json",
+   "role": "release"
+  },
+  "ea0bcf818c3d1a0d5c717fe1da1e6f36cc02cbb42dbd5ffc97523fc466f67c25": {
+   "inputs": 3010,
+   "made": "2026-12-31",
+   "moved": null,
+   "name": "sentences/fresh-holdout.json",
+   "role": "release"
+  },
+  "f5200ad3d462f898c2b35744e27caca33b4e347c7f21f223fc2e475031dd5bdd": {
+   "inputs": 1500,
+   "made": "2026-12-30",
+   "moved": null,
+   "name": "sentences/development.json",
+   "role": "development"
+  }
+ },
+ "uses": [
+  {
+   "by": "written down afterwards from the documents",
+   "commit": "13c326c",
+   "date": "2026-12-31",
+   "purpose": "v1 against the skeleton of v2 (#118)",
+   "sha256": "6967dfc7eb77a9ec1d34b3863a5ccd91d0b082f6e2fddbe0a606f1ed99872c38",
+   "status": "finished"
+  },
+  {
+   "by": "written down afterwards from the documents",
+   "commit": "c7e5293",
+   "date": "2026-12-31",
+   "purpose": "v1 against the ranking of v2, first time (#82)",
+   "sha256": "6967dfc7eb77a9ec1d34b3863a5ccd91d0b082f6e2fddbe0a606f1ed99872c38",
+   "status": "finished"
+  },
+  {
+   "by": "written down afterwards from the documents",
+   "commit": "4df4851",
+   "date": "2026-12-31",
+   "purpose": "local costs, decided twice with it (docs/local-costs.md)",
+   "sha256": "6967dfc7eb77a9ec1d34b3863a5ccd91d0b082f6e2fddbe0a606f1ed99872c38",
+   "status": "finished"
+  },
+  {
+   "by": "written down afterwards from the documents",
+   "commit": "fa5943a",
+   "date": "2026-12-31",
+   "purpose": "local costs scaled by reading length (docs/local-costs.md)",
+   "sha256": "ea0bcf818c3d1a0d5c717fe1da1e6f36cc02cbb42dbd5ffc97523fc466f67c25",
+   "status": "finished"
+  },
+  {
+   "by": "written down afterwards from the documents",
+   "commit": "f5a2a72",
+   "date": "2026-12-31",
+   "purpose": "v1 against the ranking of v2, second time (#82)",
+   "sha256": "4b2125b8e001bb28119e4a715a43839fb9508efda4231bdaf2f4f436c3f5af23",
+   "status": "finished"
+  }
+ ],
+ "version": 1
+}
