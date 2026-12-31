@@ -25,7 +25,7 @@ pub const CHANGES: [&str; 2] = ["ranking", "search"];
 /// What may be required to pass. Fixed here, so that the file only chooses among them.
 /// {output} is a file of its own; with it goes the configuration that chooses v2.
 pub const CONTRACTS: [(&str, &str); 5] = [
-    ("engine-choice", "python3 -m unittest discover -s Tests/CorpusToolsTests -p test_engine_choice.py"),
+    ("engine-choice", "cargo test --locked --manifest-path Packages/IMEQuality/Cargo.toml engine_choice"),
     ("v2-rust", "cargo test --locked --manifest-path Packages/CorpusIME/Cargo.toml v2"),
     ("security", "Scripts/test-security.sh"),
     ("conversion-corpus", "swift run -c release EngineContractTests --corpus Tests/Fixtures/conversion-corpus.json --output {output}"),

@@ -182,6 +182,22 @@ impl Value {
         text
     }
 
+    /// As `pretty`, with the keys in order.
+    pub fn sorted(&self, indent: usize) -> String {
+        let mut text = String::new();
+        self.write(
+            &mut text,
+            &Style {
+                sorted: true,
+                item: ",",
+                key: ": ",
+                indent: Some(indent),
+            },
+            0,
+        );
+        text
+    }
+
     pub fn digest(&self) -> String {
         sha256::hex(self.canonical().as_bytes())
     }

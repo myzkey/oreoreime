@@ -1,5 +1,6 @@
-//! The commands that the Python `ime-quality` had before, with the same options,
-//! output and exit codes.
+//! The commands, their options and what they print.
+mod data;
+
 use crate::{
     ab,
     arguments::{Arguments, Known},
@@ -23,6 +24,37 @@ use std::path::{Path, PathBuf};
 pub const HELP: &str = "\
 usage: ime-quality-rs [--database FILE] [--config FILE] [--json] COMMAND ...
 
+init                                    create an empty working database
+status                                  count what the database holds
+generate [--count N] [--seed N] [--include-prefixes] [--output FILE]
+                                        make input from the vocabulary of this project
+import --repository                     bring in the exclusions and accepted spellings of this repository
+import (exclusions | positive | variants) FILE [--license TEXT --origin TEXT]
+                                        the same from another file; one from elsewhere needs its terms
+import (inputs FILE | labels FOLDER)    bring in what generate made, or labels that were exported
+migrate                                 bring an older database up to date; the old file is kept
+backup FILE                             copy the database to a new file
+restore FILE                            put a backup in place; the present database is kept
+schema                                  print the tables
+collect --input FILE [--limit N] [--stage S]... [--mode M]... [--split S]... [--resume | --again]
+        [--jobs N] [--retries N] [--timeout SECONDS]
+                                        put generated input through the engine and keep what was seen
+runs [RUN]                              list the runs, or show what one of them found
+classify [--run RUN] [--dry-run]        propose what the candidates of a run are; decides nothing
+proposals [--run RUN] [--label L] [--reason R] [--limit N]
+                                        list proposals, the most important to look at first
+review --reviewer NAME [--run RUN] [--label L] [--reason R] [--status S] [--sort impact|reading] [--limit N]
+       [--scope S]                      decide about proposals one by one; --scope for each negative label
+review --write FILE [the same]          write them as a table to fill in
+review --read FILE --reviewer NAME      take over a table that was filled in; all of it or nothing
+history [READING [SURFACE]] [--limit N] show decisions
+history --withdraw ID --reviewer NAME --reason TEXT
+                                        take back the newest decision about a candidate
+export [--format jsonl] [--output FOLDER]
+                                        write the approved labels to a new folder
+build-filter [--labels FOLDER] [--approved-only] [--dry-run | --write]
+                                        show what approved labels would add to the exclusions of the app, or
+                                        change Data/default-candidate-exclusions.tsv and the Swift file
 validate [--repository] [--show N]      look for errors without changing anything
 gate [--output FILE]                    put recorded answers of the engine through the app, and compare
                                         with what is expected; needs no engine
@@ -66,12 +98,25 @@ ab --judged FOLDER --labels FILE --labelled-by WHO [--audit FILE]
                                         filled in, the audit the audit-*.tsv it drew, filled in by a person
                                         who has not seen the labels
 
-  --repository      check the files of this repository; needs no database
+  --repository      the files of this repository; validate needs no database for them
+  --count N         generate: how many, beginnings included (default: 1000)
+  --seed N          generate: another seed gives another choice (default: 42)
+  --include-prefixes
+                    make three in ten of them beginnings of others
+  --stage, --mode, --split
+                    of collect: may be repeated (default: all)
+  --resume          go on with the run that has the same engine, input and options
+  --again           do the same once more, as another run
+  --jobs N          engines at the same time, 1 to 4 (default: 1)
+  --retries N       for each input that fails (default: 2)
+  --timeout SECONDS for one input (default: 60)
+  --status S        pending, abstained or rejected (default: pending)
   --show N          print at most N problems (default: 50), or N of each kind of difference (default: 10)
   --dataset D       fixed inputs (default: benchmark-v1)
   --run RUN         default: the newest
   --baseline B      its name, or a file made by evaluate
-  --output FILE     a new file (evaluate: build/quality/measurement-….json.gz)
+  --output FILE     a new file (evaluate: build/quality/measurement-….json.gz, generate:
+                    build/quality/inputs.jsonl) or folder (export: build/quality/export)
   --database FILE   working database (default: build/quality/quality.sqlite3)
   --mode M          suggestion, conversion or handover (default: conversion)
   --engine FILE     an engine configuration (default: build/engine/EngineRuntime.json); for ab one of v1
@@ -88,13 +133,14 @@ ab --judged FOLDER --labels FILE --labelled-by WHO [--audit FILE]
 
 exit codes:
   0  done
-  1  validate found errors, inputs failed in evaluate, compare or gate found something
-     worse, or ab does not pass
+  1  validate found errors, inputs failed in collect or evaluate, compare or gate found
+     something worse, or ab does not pass
   2  wrong use of the command
   3  data was refused; nothing was changed
   4  a path that is not read or written
   5  not a database of this tool, or of another version
-  6  the database, a file or the engine could not be used";
+  6  the database, a file or the engine could not be used
+  130  stopped from outside; collect can go on with --resume";
 
 const COMMON: [&str; 2] = ["database", "config"];
 
@@ -112,6 +158,58 @@ struct Call {
 
 fn known(command: &str) -> Option<Known> {
     Some(match command {
+        "init" | "status" | "migrate" | "schema" => Known::NONE,
+        "backup" | "restore" | "runs" => Known {
+            places: 1,
+            ..Known::NONE
+        },
+        "generate" => Known {
+            flags: &["include-prefixes"],
+            values: &["count", "seed", "output"],
+            ..Known::NONE
+        },
+        "import" => Known {
+            flags: &["repository"],
+            values: &["license", "origin"],
+            places: 2,
+            ..Known::NONE
+        },
+        "collect" => Known {
+            flags: &["resume", "again"],
+            values: &["input", "limit", "jobs", "retries", "timeout"],
+            lists: &["stage", "mode", "split"],
+            ..Known::NONE
+        },
+        "classify" => Known {
+            flags: &["dry-run"],
+            values: &["run"],
+            ..Known::NONE
+        },
+        "proposals" => Known {
+            values: &["run", "label", "reason", "limit"],
+            ..Known::NONE
+        },
+        "review" => Known {
+            values: &[
+                "reviewer", "write", "read", "status", "sort", "run", "label", "reason", "limit",
+                "scope",
+            ],
+            ..Known::NONE
+        },
+        "history" => Known {
+            values: &["limit", "withdraw", "reviewer", "reason"],
+            places: 2,
+            ..Known::NONE
+        },
+        "export" => Known {
+            values: &["format", "output"],
+            ..Known::NONE
+        },
+        "build-filter" => Known {
+            flags: &["approved-only", "dry-run", "write"],
+            values: &["labels"],
+            ..Known::NONE
+        },
         "validate" => Known {
             flags: &["repository"],
             values: &["show"],
@@ -247,6 +345,9 @@ pub fn run(words: &[String]) -> Result<bool> {
 
 impl Call {
     fn run(&self, command: &str) -> Result<Done> {
+        if let Some(done) = self.data(command) {
+            return done;
+        }
         match command {
             "validate" => self.validate(),
             "gate" => self.gate(),
@@ -842,6 +943,16 @@ mod tests {
             "",
             "nothing",
             "validate --other",
+            "import odd x",
+            "collect",
+            "collect --input x --resume --again",
+            "collect --input x --mode odd",
+            "collect --input x --limit many",
+            "proposals --label odd",
+            "review --write a --read b",
+            "review --status odd",
+            "export --format csv",
+            "build-filter --dry-run --write",
             "probe",
             "probe --reading a --keys b",
             "compare x",
@@ -865,6 +976,12 @@ mod tests {
             "diagnose あ",
             "diagnose あ --set x",
             "ab --judged x",
+            "import",
+            "import positive",
+            "import --repository positive x",
+            "collect --input x --jobs 9",
+            "review",
+            "history --withdraw x",
         ] {
             assert!(matches!(call(line), Err(Error::Refused(_))), "{line}");
         }
@@ -881,6 +998,7 @@ mod tests {
         std::fs::copy(table, root.join(sentences::VARIANTS)).unwrap();
         let file = root.join("any-name.json");
         std::fs::write(&file, r#"[["ほし", "星"]]"#).unwrap();
+        Store::create(&root, &root.join(paths::DATABASE)).unwrap();
         let sha256 = crate::hash::file(&file).unwrap();
         for role in ["release", "reserve", "external"] {
             let mut known = Value::map();
@@ -889,6 +1007,10 @@ mod tests {
             std::fs::write(root.join(paths::LEDGER), ledger.line()).unwrap();
             for line in [
                 "report FILE --output build/x",
+                "import positive FILE --license a --origin b",
+                "import inputs FILE",
+                "review --read FILE --reviewer a",
+                "restore FILE",
                 "validate --config FILE",
                 "compare FILE --baseline FILE",
                 "sample FILE --output build/x",
@@ -919,6 +1041,38 @@ mod tests {
             }
         }
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_whole_round() {
+        let folder = crate::store::tests::Folder::new("round");
+        let name = |name: &str| folder.0.join(name).display().to_string();
+        let run = |line: &str| call(&format!("{line} --database {}", name("q.sqlite3")));
+        run("init").unwrap();
+        assert!(matches!(run("init"), Err(Error::Unsafe(_))));
+        let [input, backup, out] = ["i.jsonl", "b.sqlite3", "out"].map(name);
+        for line in [
+            "import --repository".to_owned(),
+            format!("generate --count 20 --output {input}"),
+            format!("import inputs {input}"),
+            format!("backup {backup}"),
+            format!("restore {backup}"),
+            "migrate".into(),
+            "status --json".into(),
+            "schema".into(),
+            "runs".into(),
+            "history".into(),
+            format!("export --output {out}"),
+            "build-filter".into(),
+            format!("build-filter --labels {out}"),
+            "validate".into(),
+        ] {
+            assert!(run(&line).unwrap(), "{line}");
+        }
+        // Who decides has to be said, and there has to be a run.
+        for line in ["review", "proposals", "runs x"] {
+            assert!(matches!(run(line), Err(Error::Refused(_))), "{line}");
+        }
     }
 
     fn known_of(command: &str) -> Known {

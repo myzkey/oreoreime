@@ -19,10 +19,14 @@ pub struct Shown {
 pub fn shown(arranged: &Arranged, judge: Option<&Validity>, limit: usize) -> Shown {
     let surfaces = &arranged.surfaces[..limit.min(arranged.surfaces.len())];
     let judged = judge.zip(arranged.doubts.as_ref());
+    let doubted = match &arranged.judgements {
+        Some(judgements) => Some(judgements.left_out(surfaces)),
+        None => judged.map(|(judge, doubts)| judge.doubted(surfaces, doubts)),
+    };
     Shown {
         surfaces: surfaces.to_vec(),
         phrases: arranged.phrases[..surfaces.len()].to_vec(),
-        doubted: judged.map(|(judge, doubts)| judge.doubted(surfaces, doubts)),
+        doubted,
     }
 }
 
@@ -50,7 +54,10 @@ pub fn origins(
 
 /// How much each is doubted, for development tools.
 pub fn doubts(arranged: &Arranged, surfaces: &[String]) -> Vec<Option<f64>> {
-    let doubts = arranged.doubts.as_ref();
-    let of = |surface: &String| Some(python::rounded(doubts?.get(surface)?));
+    let doubt = |surface: &str| match &arranged.judgements {
+        Some(judgements) => judgements.doubt(surface),
+        None => arranged.doubts.as_ref()?.get(surface),
+    };
+    let of = |surface: &String| doubt(surface).map(python::rounded);
     surfaces.iter().map(of).collect()
 }
