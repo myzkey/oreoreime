@@ -14,7 +14,8 @@ pub const ENGINE_LOCK: &str = "Packages/CorpusIME/Cargo.lock";
 pub const ENGINE_LICENSES: &str = "Licenses/rust/manifest.json";
 /// The crates of tools for development: checked and audited like those of the
 /// engine, but not in the app and so not in its SBOM. A new tool is one line here.
-pub const DEVELOPMENT_LOCKS: &[&str] = &["Tools/xtask/Cargo.lock"];
+pub const DEVELOPMENT_LOCKS: &[&str] =
+    &["Tools/xtask/Cargo.lock", "Packages/IMEQuality/Cargo.lock"];
 pub const DEVELOPMENT_LICENSES: &str = "Tools/xtask/Licenses/manifest.json";
 
 /// Every Cargo.lock of the repository.
