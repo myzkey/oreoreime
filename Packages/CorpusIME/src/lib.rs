@@ -24,6 +24,7 @@ mod ffi;
 mod finish;
 mod kana;
 mod language_model;
+mod local_costs;
 mod mapped;
 mod names;
 mod options;
@@ -144,6 +145,8 @@ struct Database {
     /// Contexts of nouns, verbs, adjectives and adverbs.
     content: HashSet<u16>,
     rarity: Option<rarity::Rarity>,
+    /// Learned corrections of single words; none without the file.
+    local: Option<local_costs::LocalCosts>,
 }
 impl Drop for Database {
     fn drop(&mut self) {
@@ -181,6 +184,7 @@ impl Database {
             name: None,
             rarity: None,
             content: HashSet::new(),
+            local: None,
         })
     }
     fn enable_names(&mut self) -> Result<(), String> {
@@ -299,6 +303,9 @@ impl Database {
             more |= names::continues(key);
         }
         kana::weigh(key, &mut values, &self.content);
+        if let Some(local) = &self.local {
+            local.apply(key, &mut values);
+        }
         values.sort_by(|a, b| {
             a.lexical
                 .total_cmp(&b.lexical)
@@ -347,6 +354,9 @@ struct Alternative {
     score: f64,
     /// Characters of the reading and the surface of each phrase.
     phrases: Vec<(usize, String)>,
+    /// Only when asked for: the words of the path, for learning local costs.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    words: Option<Vec<explain::PathWord>>,
 }
 fn normalize(s: &str) -> String {
     s.nfc()
@@ -781,6 +791,8 @@ struct Engine {
     /// For a diagnosis only: what the search is held to, what it found that
     /// way, when it must give up, and how the last search was done.
     diagnosis: explain::Diagnosis,
+    /// Whether the candidates carry the words of their paths.
+    paths: bool,
     /// How exactly the search is done, and how its beam narrows; see `reference`.
     exactness: Exactness,
     adaptive: Adaptive,
@@ -900,6 +912,7 @@ impl Engine {
             request: 0,
             given_up: Arc::new(AtomicU64::new(0)),
             diagnosis: explain::Diagnosis::default(),
+            paths: false,
             exactness: Exactness::Beam,
             adaptive: Adaptive::default(),
             narrowings: std::cell::Cell::new(0),
@@ -1538,6 +1551,7 @@ impl Engine {
                 features: arena[*id].features,
                 score: arena[*id].score,
                 phrases: self.phrases(&arena, *id, chars.len()),
+                words: self.paths.then(|| explain::steps(&arena, *id, &chars)),
             })
             .collect();
         if self.numeric_aliases {
@@ -1560,6 +1574,7 @@ impl Engine {
                         surface,
                         features: f,
                         score: self.score(&f),
+                        words: None,
                     });
                 }
             }
@@ -1864,6 +1879,45 @@ mod tests {
         let mut db = Database::open(&f.path.join("lexicon.sqlite3")).unwrap();
         assert!(db.words("い").is_err());
         assert_eq!(db.words("あ").unwrap().words[0].surface.as_ref(), "亜");
+    }
+    #[test]
+    fn local_costs_change_only_the_words_they_name_and_paths_are_told() {
+        let f = dictionary();
+        let table = f.path.join("local-costs.json");
+        fs::write(
+            &table,
+            "{\"format\":\"oreoreime-local-costs-1\",\"words\":[[\"あ\",\"亜\",0,2.0]]}",
+        )
+        .unwrap();
+        let args = |more: &[&str]| -> Vec<String> {
+            let mut v = vec![
+                "--dictionary".to_string(),
+                f.path.to_string_lossy().into(),
+                "--weights".into(),
+                "[1,1,0,0,0,0,0,0,0]".into(),
+            ];
+            v.extend(more.iter().map(|s| s.to_string()));
+            v
+        };
+        let mut plain = options::open(&args(&[])).unwrap();
+        let (before, _) = plain.candidates("あい", 100).unwrap();
+        assert_eq!(before[0], "亜胃");
+        let mut learned =
+            options::open(&args(&["--local-costs", table.to_str().unwrap()])).unwrap();
+        let (after, alternatives) = learned.candidates("あい", 100).unwrap();
+        assert_eq!(after[0], "阿胃");
+        assert!(alternatives.iter().all(|a| a.words.is_none()));
+        learned.paths = true;
+        let (_, alternatives) = learned.candidates("あい", 100).unwrap();
+        let words = alternatives[0].words.as_ref().unwrap();
+        assert_eq!(words[0], ("あ".into(), "阿".into(), 0, 0));
+        assert_eq!(words[1].1, "胃");
+        fs::write(
+            &table,
+            "{\"format\":\"oreoreime-local-costs-1\",\"words\":[[\"あ\",\"亜\",0,99]]}",
+        )
+        .unwrap();
+        assert!(options::open(&args(&["--local-costs", table.to_str().unwrap()])).is_err());
     }
     #[test]
     fn dictionary_ids_must_fit_selected_matrix() {

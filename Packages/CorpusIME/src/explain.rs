@@ -135,6 +135,28 @@ pub(crate) fn path(arena: &[Node], mut id: usize, reading: &[char]) -> Value {
     Value::Array(pieces)
 }
 
+/// One word of a path: its reading, spelling, left context and how it is made
+/// (`Node::structural`).
+pub(crate) type PathWord = (String, String, u16, u8);
+
+/// The words of a path in order, shorter than `path`: for every candidate.
+pub(crate) fn steps(arena: &[Node], mut id: usize, reading: &[char]) -> Vec<PathWord> {
+    let (mut found, mut end) = (Vec::new(), reading.len());
+    while id != 0 {
+        let n = &arena[id];
+        let start = n.start as usize;
+        found.push((
+            reading[start..end].iter().collect(),
+            n.word.to_string(),
+            n.left,
+            n.structural,
+        ));
+        (end, id) = (start, n.prev);
+    }
+    found.reverse();
+    found
+}
+
 /// Each feature times its weight, by name.
 fn contributions(features: &Features, weights: &Features) -> Value {
     FEATURES

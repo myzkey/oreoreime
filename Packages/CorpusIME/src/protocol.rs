@@ -32,6 +32,9 @@ pub struct Request {
     /// With `explain`: the most milliseconds it may take.
     #[serde(default)]
     budget: Option<u64>,
+    /// With a trace only: the words of each candidate's path, for learning.
+    #[serde(default)]
+    paths: bool,
     /// The engine that answers, v1 unless asked; see `v2`.
     #[serde(default)]
     pub engine: Option<v2::EngineChoice>,
@@ -106,13 +109,16 @@ fn answer(
         return Ok(serde_json::json!({ "surfaces": surfaces, "phrases": phrases }));
     }
     let start = Instant::now();
-    let (surfaces, alternatives) = v2::search(
+    engine.paths = trace && request.paths;
+    let found = v2::search(
         engine,
         &request.reading,
         &request.conversion,
         request.limit,
         route,
-    )?;
+    );
+    engine.paths = false;
+    let (surfaces, alternatives) = found?;
     let elapsed = start.elapsed().as_secs_f64() * 1000.0;
     if !trace {
         return Ok(serde_json::json!({ "surfaces": surfaces }));

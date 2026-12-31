@@ -24,3 +24,5 @@ build/data/wiki-tools/bin/python Packages/CorpusIME/Python/train_ranking.py buil
 | 固定1,000件のTop1（576件） | 485 | 485 |
 
 `short_weights`は変えていません。短い読みの文が少なく、学ぶには足りないためです。
+
+語ごとの補正を学ぶ試みは[語ごとの費用の補正](local-costs.md)にあります。
