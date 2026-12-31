@@ -3,7 +3,7 @@
 //! The ten weights of the ranking are the same for every word, so they cannot
 //! say that one spelling of a reading is usually meant where another is about
 //! as cheap. A table learned from sentences with known answers
-//! (`Python/train_local_costs.py`) adds a small, capped amount to the lexical
+//! (`Packages/Trainer`, `local-costs-fit`) adds a small, capped amount to the lexical
 //! cost of a few words, each known by its reading, spelling and grammar.
 //! Without the file nothing changes.
 //!

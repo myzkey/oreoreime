@@ -47,7 +47,7 @@ pub struct Variant {
     pub status: String,
 }
 
-fn is_kanji(c: char) -> bool {
+pub fn is_kanji(c: char) -> bool {
     matches!(c, '\u{3400}'..='\u{9fff}' | '\u{f900}'..='\u{faff}' | '々')
 }
 
@@ -136,14 +136,14 @@ pub fn spellings(text: &str, rows: &[&Variant]) -> HashSet<String> {
 
 // The sets -------------------------------------------------------------------
 
-fn bare(text: &str) -> String {
+pub fn bare(text: &str) -> String {
     text.nfkc()
         .filter(|c| !"。、！？!?「」 ".contains(*c))
         .collect()
 }
 
 /// As `everyday-models` decides it: the models never saw these sentences.
-fn is_left_out(bare: &str) -> bool {
+pub fn is_left_out(bare: &str) -> bool {
     gzip::checksum(bare.as_bytes()).is_multiple_of(20)
 }
 

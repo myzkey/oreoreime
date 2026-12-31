@@ -10,9 +10,10 @@
 //! seen look wrong. One in twenty is left out for good, so that conversion can be
 //! measured with it. The character model is mixed, so that a small source does not make
 //! what Wikipedia knows look unlikely.
-use crate::{arguments::Arguments, bzip2, object, texts::is_left_out, value::Value, Result};
+use crate::{arguments::Arguments, texts::is_left_out, Result};
 use oreoreime_core::morphology::{Analyser, Lattice};
 use oreoreime_core::sha256;
+use oreoreime_quality::{bzip2, object, value::Value};
 use std::{
     collections::{BTreeMap, HashMap},
     fs,

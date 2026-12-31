@@ -24,10 +24,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "oreoreime-quality"
+version = "0.1.0"
+dependencies = [
+ "oreoreime-corpus",
+ "serde",
+ "serde_json",
+ "unicode-normalization",
+]
+
+[[package]]
 name = "oreoreime-trainer"
 version = "0.1.0"
 dependencies = [
  "oreoreime-corpus",
+ "oreoreime-quality",
  "serde",
  "serde_json",
  "unicode-normalization",
