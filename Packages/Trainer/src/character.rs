@@ -39,6 +39,11 @@ const DECAY: f64 = 0.01;
 const WARM_UP: f64 = 200.0;
 const VALIDATION_ROWS: usize = 640;
 const DATA: &str = "build/data/corpus-neural-data-v5";
+/// The SHA-256 of `Python/model.py`, which both workers ask of a model's
+/// `model_source_sha256`: the model they compute. This one computes the same; the
+/// hash of its own code is `trainer_model_sha256`. It stays the name of that model
+/// when `model.py` is gone.
+pub const MODEL_SOURCE: &str = "98586030ccc14d87c5c2eaacb3a052ff29ae69d45829fd83acb972eddf017dbd";
 
 /// What a run is asked to do.
 pub struct Settings {
@@ -339,7 +344,8 @@ pub fn train(
         "pretrained_weights_used": false,
         "data_manifest_sha256": data.manifest_sha256,
         "trainer_sha256": manifest::code(),
-        "model_source_sha256": sha256::hex(include_bytes!("character_model.rs")),
+        "model_source_sha256": MODEL_SOURCE,
+        "trainer_model_sha256": sha256::hex(include_bytes!("character_model.rs")),
         "configuration": {
             "vocabulary": shape.vocabulary, "width": shape.width, "layers": shape.layers,
             "heads": shape.heads, "hidden": shape.hidden, "steps": settings.steps,
@@ -445,6 +451,16 @@ pub fn run(words: &[String]) -> Result<()> {
 mod tests {
     use super::*;
     use crate::character_model::tests::SMALL;
+
+    #[test]
+    fn models_are_named_as_the_workers_ask() {
+        let worker = include_str!("../../CorpusIME/src/worker/ranking.rs");
+        assert!(worker.contains(&format!("const MODEL_SOURCE: &str = \"{MODEL_SOURCE}\";")));
+        let model = Path::new(env!("CARGO_MANIFEST_DIR")).join("../CorpusIME/Python/model.py");
+        if let Ok(bytes) = fs::read(model) {
+            assert_eq!(sha256::hex(&bytes), MODEL_SOURCE);
+        }
+    }
 
     #[test]
     fn the_rate_is_that_of_train_py() {
@@ -580,6 +596,7 @@ mod tests {
             serde_json::from_slice(&fs::read(output.join("manifest.json")).unwrap()).unwrap();
         assert_eq!(manifest["status"], "complete");
         assert_eq!(manifest["configuration"]["parameters"], SMALL.parameters());
+        assert_eq!(manifest["model_source_sha256"], MODEL_SOURCE);
         let names: Vec<&String> = manifest["artifacts"].as_object().unwrap().keys().collect();
         assert_eq!(
             names,
