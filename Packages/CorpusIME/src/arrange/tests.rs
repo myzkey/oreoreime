@@ -307,6 +307,69 @@ fn v1_loses_the_katakana_when_something_is_added_to_a_full_list() {
     assert!(!arranged.surfaces.contains(&"アイヤマカワ".into()));
 }
 
+// The last two hold when what is added has its places from the beginning.
+
+fn reserved(mut profile: Value) -> Value {
+    profile["retention"] = "reserved".into();
+    profile
+}
+
+#[test]
+fn with_reserved_places_no_order_decides_which_candidates_there_are() {
+    let mut profiles: Vec<Value> = orderings().into_iter().map(reserved).collect();
+    for temperature in [0.1, 0.5, 1.0] {
+        let mut profile = profiles[0].clone();
+        profile["orthography_temperature"] = json!(temperature);
+        profile["consensus"] = Value::Null;
+        profiles.push(profile);
+    }
+    let mut arrangers: Vec<_> = profiles.iter().map(arranger).collect();
+    let mut chance = Chance(139);
+    let mut full = 0;
+    for size in [1, 9, 30, 97, 98, 99, 100, 101, 128, 200, 400].repeat(12) {
+        let extras = chance.extras();
+        let request = chance.request(size, extras);
+        let lists: Vec<Arranged> = (arrangers.iter_mut())
+            .map(|arranger| arrange(arranger, &request).unwrap())
+            .collect();
+        let set = sorted(&lists[0].surfaces);
+        assert!(lists.iter().all(|list| sorted(&list.surfaces) == set));
+        full += usize::from(set.len() == 100);
+        let mut once = set.clone();
+        once.dedup();
+        assert!(once.len() == set.len() && set.len() <= 100);
+        // All that is added is there, and so is what the list was judged with.
+        let extras = &request.extras;
+        let emoji = extras.emoji.iter().map(|(_, emoji)| emoji);
+        let added = extras.symbols.iter().chain(&extras.everyday).chain(emoji);
+        assert!(added.chain(&lists[0].ranked).all(|s| set.contains(s)));
+        assert!(set.contains(&request.reading) && set.contains(&"アイヤマカワ".into()));
+    }
+    assert!(full > 20, "{full}");
+}
+
+#[test]
+fn reserved_places_change_nothing_while_there_is_room() {
+    let (mut v1, mut other) = (
+        arranger(&orderings()[0]),
+        arranger(&reserved(orderings()[0].clone())),
+    );
+    let mut chance = Chance(140);
+    for size in [1, 5, 20, 40, 60].repeat(20) {
+        let extras = chance.extras();
+        let request = chance.request(size, extras);
+        assert_eq!(arrange(&mut v1, &request), arrange(&mut other, &request));
+    }
+    // And only the last ones when there is not.
+    let mut request = many(100);
+    request.scores = Some(vec![0.0; 100]);
+    request.extras.emoji = vec![(5, "🐱".into())];
+    let mut other = arranger(&reserved(unscored()));
+    let found = arrange(&mut other, &request).unwrap().surfaces;
+    assert_eq!((found.len(), found[99].as_str()), (100, "アイヤマカワ"));
+    assert_eq!(found[98], "山096");
+}
+
 // The rest.
 
 #[test]
@@ -434,6 +497,8 @@ fn settings_that_worker_py_refuses_are_refused() {
         ("orthography_temperature", json!(0)),
         ("orthography_temperature", json!(1)),
         ("orthography_mode", json!("reading")),
+        ("retention", json!("search")),
+        ("retention", Value::Null),
         ("consensus", json!({"temperature": 2})),
         ("consensus", json!({"strength": 33, "temperature": 2})),
         ("consensus", json!({"strength": 4, "temperature": 0})),
@@ -456,6 +521,9 @@ fn settings_that_worker_py_refuses_are_refused() {
         assert!(matches!(found, Err(ArrangeError::Settings(_))), "{field}");
     }
     let settings = Settings::parse(&configured).unwrap();
+    let mut named = configured.clone();
+    named["retention"] = "v1".into();
+    assert_eq!(Settings::parse(&named), Ok(settings.clone()));
     let missing = Arranger::new(settings, None, None).err();
     assert_eq!(missing, Some(ArrangeError::Settings("orthography_model")));
 }
