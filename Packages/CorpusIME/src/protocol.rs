@@ -32,6 +32,9 @@ pub struct Request {
     /// With `explain`: the most milliseconds it may take.
     #[serde(default)]
     budget: Option<u64>,
+    /// With a trace only: the words of each candidate's path, for learning.
+    #[serde(default)]
+    paths: bool,
 }
 /// Giving up a request arrives while it is being answered.
 #[derive(Deserialize)]
@@ -91,7 +94,10 @@ fn answer(engine: &mut Engine, request: Request, trace: bool) -> Result<serde_js
         return Ok(serde_json::json!({ "surfaces": surfaces, "phrases": phrases }));
     }
     let start = Instant::now();
-    let (surfaces, alternatives) = engine.candidates(&request.reading, request.limit)?;
+    engine.paths = trace && request.paths;
+    let found = engine.candidates(&request.reading, request.limit);
+    engine.paths = false;
+    let (surfaces, alternatives) = found?;
     let elapsed = start.elapsed().as_secs_f64() * 1000.0;
     if !trace {
         return Ok(serde_json::json!({ "surfaces": surfaces }));
