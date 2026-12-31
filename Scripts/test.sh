@@ -17,13 +17,15 @@ $task_xtask check-architecture
 $task_xtask check-python-files
 $task_xtask generate-default-exclusions --check
 $task_xtask supply-chain check
-Tools/IMEQuality/ime-quality validate --repository
+cargo build --quiet --locked --manifest-path Packages/IMEQuality/Cargo.toml
+task_quality=Packages/IMEQuality/target/debug/ime-quality-rs
+$task_quality validate --repository
 python3 -m unittest discover -s Tests/CorpusToolsTests
 python3 -m unittest discover -s Tests/NeuralToolsTests
 cargo fmt --manifest-path Packages/CorpusIME/Cargo.toml --check
 cargo clippy --locked --manifest-path Packages/CorpusIME/Cargo.toml --all-targets -- -D warnings
 cargo test --locked --manifest-path Packages/CorpusIME/Cargo.toml
-# The tools for the evaluation sets, apart from the product.
+# The quality tools, apart from the product.
 cargo fmt --manifest-path Packages/IMEQuality/Cargo.toml --check
 cargo clippy --locked --manifest-path Packages/IMEQuality/Cargo.toml --all-targets -- -D warnings
 cargo test --locked --manifest-path Packages/IMEQuality/Cargo.toml
@@ -48,7 +50,7 @@ $task_xtask compare-benchmarks build/qa/benchmark-without-engine.json --budgets 
 # measured by Scripts/test-quality.sh, where there is one.
 swift build -c release --product QualityProbe
 rm -f build/qa/quality-gate.html
-Tools/IMEQuality/ime-quality gate --output build/qa/quality-gate.html
+$task_quality gate --output build/qa/quality-gate.html
 if $task_engine; then
   : "${OREOREIME_ENGINE_CONFIG:?Run cargo xtask configure-engine and set OREOREIME_ENGINE_CONFIG}"
   swift run -c release EngineContractTests --corpus Tests/Fixtures/conversion-corpus.json --output build/qa/engine-contract-tests.json

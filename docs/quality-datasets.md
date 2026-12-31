@@ -177,7 +177,7 @@ NTREXは1回目が1/43（0.4〜12.1%）で、2回目に見る新しい文が残�
 
 - `ime-quality ab`は、`--release`を付けたときだけreleaseを開きます。開く直前に記録し、報告を書いた後に「済み」にします。
 - 一度使ったreleaseは開きません。記録にない組も開きません。
-- `diagnose`・`sentences`・`estimate`など、`ime-quality`のほかの命令は、release・reserve・externalのファイルを断ります。名前ではなく、中身のハッシュで見分けます。使用済みの組も同じです。新しい組と重ならないように比べる`fresh-sentences --used`だけは読めます。
+- `diagnose`・`sentences`・`estimate`など、`ime-quality`と`ime-quality-rs`のほかの命令は、release・reserve・externalのファイルを断ります。名前ではなく、中身のハッシュで見分けます。使用済みの組も同じです。新しい組と重ならないように比べる`fresh-sentences --used`だけは読めます。
 - 途中で止まった測定だけは、同じコミット・同じ目的・同じエンジンならやり直せます。
 - 使い終えた組を開発用に回すときは、`dataset move --sha256 … --reason …`で明示します。
 

@@ -365,22 +365,16 @@ class CommandTests(Folder):
         self.assertEqual(run('init')[0], 0)
         self.assertEqual(run('init')[0], 4)
         self.assertEqual(run('import', '--repository')[0], 0)
-        code, out, _ = run('--json', 'validate')
-        self.assertEqual((code, json.loads(out)['errors']), (0, 0))
         self.assertEqual(run('backup', self.folder / 'b.sqlite3')[0], 0)
         self.assertEqual(run('restore', self.folder / 'b.sqlite3')[0], 0)
         self.assertGreater(json.loads(run('status', '--json')[1])['counts']['source_records'], 600)
 
     def test_errors_have_their_own_codes_and_go_to_stderr(self):
         self.assertEqual(self.run_tool('--help')[0], 0)
-        self.assertEqual(self.run_tool('validate', '--repository')[0], 0)
         self.assertEqual(self.run_tool('unknown')[0], 2)
         code, out, err = self.run_tool('status', '--database', self.path)
         self.assertEqual((code, out), (3, ''))
         self.assertIn('no such file', err)
-        with self.store() as store:
-            store.db.execute('CREATE TABLE extra(id)')
-        self.assertEqual(self.run_tool('validate', '--database', self.path)[0], 1)
 
     def test_settings(self):
         config = self.folder / 'c.json'
