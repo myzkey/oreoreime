@@ -1,24 +1,108 @@
-//! Matrix products for the model: `out = a · wᵀ`, with `a` of `m × k` and `w`
-//! of `n × k`, both row-major, as `Linear` stores its weight.
+//! The arithmetic of the model: products with a weight matrix, and the few
+//! functions between them.
 //!
-//! The portable kernel is plain Rust. Every output is one dot product summed in
-//! one fixed order, so the result does not depend on how rows are split among
-//! threads. Accelerate is an adapter for Apple systems, built only with the
-//! `accelerate` feature; its order of summation is Apple's.
+//! All of it is plain Rust on fixed-size arrays, which the compiler turns into
+//! vector instructions; there are no intrinsics. `FUSED` says whether a product
+//! and a sum are one instruction with one rounding. That is so on every AArch64
+//! CPU, and on x86-64 CPUs with AVX2 and FMA, for which the same code is built a
+//! second time and chosen at run time (`Vector`). `Portable` needs neither.
+//!
+//! Every output is summed in one fixed order, so a result does not depend on
+//! how rows are split among threads. Accelerate is an adapter for Apple
+//! systems, built only with the `accelerate` feature; its order of summation is
+//! Apple's.
+
+/// Proof that this CPU has the instructions of the faster build. Only `detect`
+/// makes one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Vector(());
+
+impl Vector {
+    pub fn detect() -> Option<Self> {
+        #[cfg(target_arch = "x86_64")]
+        let found = std::arch::is_x86_feature_detected!("avx2")
+            && std::arch::is_x86_feature_detected!("fma");
+        #[cfg(not(target_arch = "x86_64"))]
+        let found = cfg!(all(target_arch = "aarch64", target_feature = "neon"));
+        found.then_some(Self(()))
+    }
+}
+
+#[cfg(any(target_arch = "aarch64", target_arch = "x86_64"))]
+use super::vector;
 
 /// Which code computes the products.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kernel {
     /// Plain Rust on any CPU; the reference.
     Portable,
+    /// The same with fused products, on a CPU found to have them.
+    Vector(Vector),
     /// Apple's BLAS (`cblas_sgemm`).
     #[cfg(all(feature = "accelerate", target_vendor = "apple"))]
     Accelerate,
 }
 
+/// Outputs computed side by side, on every CPU: the width of a packed panel.
+pub const LANES: usize = 16;
+/// Rows of input taken through all panels before the next ones, so that both
+/// stay in the nearest cache.
+const BAND: usize = 24;
+
+/// A weight matrix of `n` rows of `k`, as `Linear` stores it, kept in the
+/// order its kernel reads it: once in memory, not twice.
+pub struct Matrix {
+    n: usize,
+    k: usize,
+    /// In panels of `LANES` rows, the last one filled up with zeros: for each
+    /// of the `k` columns, its value in each row of the panel. Otherwise row
+    /// after row.
+    packed: bool,
+    values: Vec<f32>,
+}
+
+impl Matrix {
+    pub fn bytes(&self) -> usize {
+        self.values.len() * 4
+    }
+
+    /// Adds row `i` to `out`.
+    pub fn add_row(&self, i: usize, out: &mut [f32]) {
+        assert!(i < self.n && out.len() == self.k);
+        if self.packed {
+            let panel = &self.values[i / LANES * LANES * self.k..][..LANES * self.k];
+            for (o, line) in out.iter_mut().zip(panel.chunks_exact(LANES)) {
+                *o += line[i % LANES];
+            }
+        } else {
+            for (o, v) in out.iter_mut().zip(&self.values[i * self.k..]) {
+                *o += v;
+            }
+        }
+    }
+
+    /// Row `i` times `x`, summed as `product` sums it, so that it is the same
+    /// to the last bit. For packed matrices.
+    #[inline(always)]
+    pub fn row_dot<const FUSED: bool>(&self, i: usize, x: &[f32]) -> f32 {
+        assert!(self.packed && i < self.n && x.len() == self.k);
+        let panel = &self.values[i / LANES * LANES * self.k..][..LANES * self.k];
+        x.iter()
+            .zip(panel.chunks_exact(LANES))
+            .fold(0f32, |sum, (v, line)| {
+                add_product::<FUSED>(sum, line[i % LANES], *v)
+            })
+    }
+}
+
 impl Kernel {
+    /// The fastest plain Rust this CPU can run.
+    pub fn cpu() -> Self {
+        Vector::detect().map_or(Self::Portable, Self::Vector)
+    }
     pub fn parse(name: &str) -> Result<Self, String> {
         match name {
+            "cpu" => Ok(Self::cpu()),
             "portable" => Ok(Self::Portable),
             #[cfg(all(feature = "accelerate", target_vendor = "apple"))]
             "accelerate" => Ok(Self::Accelerate),
@@ -30,76 +114,218 @@ impl Kernel {
     pub fn name(self) -> &'static str {
         match self {
             Self::Portable => "portable",
+            Self::Vector(_) if cfg!(target_arch = "x86_64") => "avx2",
+            Self::Vector(_) => "neon",
             #[cfg(all(feature = "accelerate", target_vendor = "apple"))]
             Self::Accelerate => "accelerate",
         }
     }
+    /// Whether a row computed among others is the same to the last bit as one
+    /// computed alone: only then may it be used again.
+    pub fn is_exact(self) -> bool {
+        match self {
+            Self::Portable | Self::Vector(_) => true,
+            #[cfg(all(feature = "accelerate", target_vendor = "apple"))]
+            Self::Accelerate => false,
+        }
+    }
     /// Rows of logits made at once: the only part as wide as the vocabulary.
-    /// Few for the portable kernel; more for a BLAS, which is faster on larger
-    /// products.
+    /// Few for plain Rust; more for a BLAS, which is faster on larger products.
     pub fn logit_rows(self) -> usize {
         match self {
-            Self::Portable => 16,
+            Self::Portable | Self::Vector(_) => BAND,
             #[cfg(all(feature = "accelerate", target_vendor = "apple"))]
             Self::Accelerate => 128,
         }
     }
 
-    pub fn matmul(self, a: &[f32], m: usize, k: usize, w: &[f32], n: usize, out: &mut [f32]) {
-        assert!(a.len() >= m * k && w.len() >= n * k && out.len() >= m * n);
-        if m == 0 || n == 0 {
+    /// Takes `n` rows of `k` values in the order this kernel wants them.
+    pub fn matrix(self, values: Vec<f32>, n: usize, k: usize) -> Matrix {
+        assert!(k > 0 && values.len() == n * k);
+        let packed = match self {
+            Self::Portable | Self::Vector(_) => true,
+            #[cfg(all(feature = "accelerate", target_vendor = "apple"))]
+            Self::Accelerate => false,
+        };
+        let values = if packed {
+            let mut found = vec![0f32; n.div_ceil(LANES) * LANES * k];
+            for (panel, rows) in found
+                .chunks_exact_mut(LANES * k)
+                .zip(values.chunks(LANES * k))
+            {
+                for (lane, row) in rows.chunks_exact(k).enumerate() {
+                    for (line, v) in panel.chunks_exact_mut(LANES).zip(row) {
+                        line[lane] = *v;
+                    }
+                }
+            }
+            found
+        } else {
+            values
+        };
+        Matrix {
+            n,
+            k,
+            packed,
+            values,
+        }
+    }
+
+    /// `out = a · wᵀ` for `a` of `m` rows.
+    #[inline(always)]
+    pub fn matmul(self, a: &[f32], m: usize, w: &Matrix, out: &mut [f32]) {
+        assert!(a.len() >= m * w.k && out.len() >= m * w.n);
+        if m == 0 || w.n == 0 {
             return;
         }
         match self {
-            Self::Portable => portable(a, m, k, w, n, out),
+            Self::Portable => product(a, m, w, out, Plain),
+            #[cfg(any(target_arch = "aarch64", target_arch = "x86_64"))]
+            Self::Vector(vector) => product(a, m, w, out, vector),
+            #[cfg(not(any(target_arch = "aarch64", target_arch = "x86_64")))]
+            Self::Vector(_) => unreachable!("no CPU of this kind has them"),
             #[cfg(all(feature = "accelerate", target_vendor = "apple"))]
-            Self::Accelerate => accelerate::sgemm(a, m, k, w, n, out),
+            Self::Accelerate => accelerate::sgemm(a, m, w.k, &w.values, w.n, out),
         }
     }
 }
 
-/// `R` rows of `a` against `C` rows of `w`, four lanes at a time; `k` is a
-/// multiple of four. The lanes of one output are added the same way whatever
-/// `R` and `C` are.
+/// `sum + x · y`, rounded once or twice. Unfused where the CPU may lack the
+/// instruction: a call to a library would take many times as long.
 #[inline(always)]
-fn tile<const R: usize, const C: usize>(
-    a: &[f32],
-    w: &[f32],
-    out: &mut [f32],
-    i: usize,
-    j: usize,
-    k: usize,
-    n: usize,
-) {
-    let mut acc = [[[0f32; 4]; C]; R];
-    let mut p = 0;
-    while p < k {
-        let mut wv = [[0f32; 4]; C];
-        for c in 0..C {
-            wv[c].copy_from_slice(&w[(j + c) * k + p..(j + c) * k + p + 4]);
-        }
-        for r in 0..R {
-            let av: &[f32] = &a[(i + r) * k + p..(i + r) * k + p + 4];
-            for c in 0..C {
-                for l in 0..4 {
-                    acc[r][c][l] += av[l] * wv[c][l];
+fn add_product<const FUSED: bool>(sum: f32, x: f32, y: f32) -> f32 {
+    if FUSED {
+        x.mul_add(y, sum)
+    } else {
+        sum + x * y
+    }
+}
+
+type Line = [f32; LANES];
+
+/// `R` rows against one panel. Each output is summed from the first column to
+/// the last whatever `R` is.
+trait Tile: Copy {
+    fn tile<const R: usize>(self, rows: [&[f32]; R], panel: &[Line]) -> [Line; R];
+}
+
+/// On any CPU, without fused products.
+#[derive(Clone, Copy)]
+struct Plain;
+
+impl Tile for Plain {
+    #[inline(always)]
+    fn tile<const R: usize>(self, rows: [&[f32]; R], panel: &[Line]) -> [Line; R] {
+        let mut sums = [[0f32; LANES]; R];
+        for (p, line) in panel.iter().enumerate() {
+            for (sum, row) in sums.iter_mut().zip(&rows) {
+                let v = row[p];
+                for l in 0..LANES {
+                    sum[l] += line[l] * v;
                 }
             }
         }
-        p += 4;
+        sums
     }
-    for r in 0..R {
-        for c in 0..C {
-            let s = &acc[r][c];
-            out[(i + r) * n + j + c] = (s[0] + s[1]) + (s[2] + s[3]);
+}
+
+#[cfg(any(target_arch = "aarch64", target_arch = "x86_64"))]
+impl Tile for Vector {
+    #[inline(always)]
+    fn tile<const R: usize>(self, rows: [&[f32]; R], panel: &[Line]) -> [Line; R] {
+        // SAFETY: a `Vector` exists only if this CPU has the instructions that
+        // `vector::tile` is built for, and that is all it asks for.
+        #[allow(unused_unsafe)]
+        unsafe {
+            vector::tile(rows, panel)
         }
+    }
+}
+
+/// All of `out`: six rows at a time, as many as leave registers for the rest,
+/// and what remains of a band in as few steps as possible.
+#[inline(always)]
+fn product(a: &[f32], m: usize, w: &Matrix, out: &mut [f32], with: impl Tile) {
+    let (n, k) = (w.n, w.k);
+    let (lines, _) = w.values.as_chunks::<LANES>();
+    for first in (0..m).step_by(BAND) {
+        let last = (first + BAND).min(m);
+        for (index, panel) in lines.chunks_exact(k).enumerate() {
+            let mut i = first;
+            while i < last {
+                let at = (i, index * LANES);
+                i += match last - i {
+                    1 => rows::<1>(a, at, panel, n, out, with),
+                    2 => rows::<2>(a, at, panel, n, out, with),
+                    3 => rows::<3>(a, at, panel, n, out, with),
+                    4 => rows::<4>(a, at, panel, n, out, with),
+                    5 => rows::<5>(a, at, panel, n, out, with),
+                    _ => rows::<6>(a, at, panel, n, out, with),
+                };
+            }
+        }
+    }
+}
+
+/// Writes `R` rows of one panel's columns, from row `i` and `column` on, and
+/// says how many they are.
+#[inline(always)]
+fn rows<const R: usize>(
+    a: &[f32],
+    (i, column): (usize, usize),
+    panel: &[Line],
+    n: usize,
+    out: &mut [f32],
+    with: impl Tile,
+) -> usize {
+    let k = panel.len();
+    let sums = with.tile::<R>(std::array::from_fn(|r| &a[(i + r) * k..][..k]), panel);
+    let width = LANES.min(n - column);
+    for (r, sums) in sums.iter().enumerate() {
+        let out = &mut out[(i + r) * n + column..][..width];
+        // A copy of a size known when compiled is a few stores, not a call.
+        match out.as_chunks_mut::<LANES>().0 {
+            [whole] => *whole = *sums,
+            _ => out.copy_from_slice(&sums[..width]),
+        }
+    }
+    R
+}
+
+/// Σ x·y, eight lanes at a time.
+#[inline(always)]
+pub fn dot<const FUSED: bool>(x: &[f32], y: &[f32]) -> f32 {
+    let mut lanes = [0f32; 8];
+    let ((xs, xr), (ys, yr)) = (x.as_chunks::<8>(), y.as_chunks::<8>());
+    for (x, y) in xs.iter().zip(ys) {
+        for l in 0..8 {
+            lanes[l] = add_product::<FUSED>(lanes[l], x[l], y[l]);
+        }
+    }
+    for (lane, (x, y)) in lanes.iter_mut().zip(xr.iter().zip(yr)) {
+        *lane = add_product::<FUSED>(*lane, *x, *y);
+    }
+    total(lanes)
+}
+
+#[inline(always)]
+fn total(lanes: [f32; 8]) -> f32 {
+    ((lanes[0] + lanes[1]) + (lanes[2] + lanes[3]))
+        + ((lanes[4] + lanes[5]) + (lanes[6] + lanes[7]))
+}
+
+/// `out += scale · x`.
+#[inline(always)]
+pub fn add_scaled<const FUSED: bool>(out: &mut [f32], scale: f32, x: &[f32]) {
+    for (o, v) in out.iter_mut().zip(x) {
+        *o = add_product::<FUSED>(*o, scale, *v);
     }
 }
 
 /// e^x for x <= 0 to about one unit in the last place (Cephes' `expf`),
 /// written without branches so that eight lanes are computed at once.
 #[inline(always)]
-pub fn exp_negative(x: f32) -> f32 {
+pub fn exp_negative<const FUSED: bool>(x: f32) -> f32 {
     const LOG2E: f32 = std::f32::consts::LOG2_E;
     const LN2_HI: f32 = 0.693_359_4;
     const LN2_LO: f32 = -2.121_944_4e-4;
@@ -108,21 +334,21 @@ pub fn exp_negative(x: f32) -> f32 {
     let x = x.max(-87.0);
     // Round to nearest by the 1.5·2^23 trick; exact for |n| < 2^22.
     let n = (x * LOG2E + 12_582_912.0) - 12_582_912.0;
-    let r = x - n * LN2_HI - n * LN2_LO;
-    let p = 1.987_569_1e-4;
-    let p = p * r + 1.398_199_9e-3;
-    let p = p * r + 8.333_452e-3;
-    let p = p * r + 4.166_579_6e-2;
-    let p = p * r + 1.666_666_5e-1;
-    let p = p * r + 5e-1;
-    let y = p * r * r + r + 1.0;
+    let next = |p: f32, r: f32, c: f32| add_product::<FUSED>(c, p, r);
+    let r = next(-LN2_LO, n, next(-LN2_HI, n, x));
+    let p = next(1.987_569_1e-4, r, 1.398_199_9e-3);
+    let p = next(p, r, 8.333_452e-3);
+    let p = next(p, r, 4.166_579_6e-2);
+    let p = next(p, r, 1.666_666_5e-1);
+    let p = next(p, r, 5e-1);
+    let y = next(p, r * r, r) + 1.0;
     f32::from_bits(y.to_bits().wrapping_add(((n as i32) << 23) as u32))
 }
 
 /// x·σ(x), with e^-|x| so that the exponent never overflows.
 #[inline(always)]
-pub fn silu(x: f32) -> f32 {
-    let t = exp_negative(-x.abs());
+pub fn silu<const FUSED: bool>(x: f32) -> f32 {
+    let t = exp_negative::<FUSED>(-x.abs());
     let sigmoid = if x >= 0.0 {
         1.0 / (1.0 + t)
     } else {
@@ -131,12 +357,13 @@ pub fn silu(x: f32) -> f32 {
     x * sigmoid
 }
 
-/// The largest of `values`, eight lanes at a time. Logits are finite.
+/// The largest of `values`, sixteen lanes at a time. Logits are finite.
+#[inline(always)]
 pub fn largest(values: &[f32]) -> f32 {
-    let mut lanes = [f32::NEG_INFINITY; 8];
-    let mut chunks = values.chunks_exact(8);
+    let mut lanes = [f32::NEG_INFINITY; LANES];
+    let mut chunks = values.chunks_exact(LANES);
     for chunk in &mut chunks {
-        for l in 0..8 {
+        for l in 0..LANES {
             lanes[l] = if chunk[l] > lanes[l] {
                 chunk[l]
             } else {
@@ -151,64 +378,19 @@ pub fn largest(values: &[f32]) -> f32 {
 }
 
 /// Σ exp(v - largest) over `values`, every term at most 1.
-pub fn exp_sum(values: &[f32], largest: f32) -> f32 {
-    let mut lanes = [0f32; 8];
-    let mut chunks = values.chunks_exact(8);
+#[inline(always)]
+pub fn exp_sum<const FUSED: bool>(values: &[f32], largest: f32) -> f32 {
+    let mut lanes = [0f32; LANES];
+    let mut chunks = values.chunks_exact(LANES);
     for chunk in &mut chunks {
-        for l in 0..8 {
-            lanes[l] += exp_negative(chunk[l] - largest);
+        for l in 0..LANES {
+            lanes[l] += exp_negative::<FUSED>(chunk[l] - largest);
         }
     }
     for (l, v) in chunks.remainder().iter().enumerate() {
-        lanes[l] += exp_negative(v - largest);
+        lanes[l] += exp_negative::<FUSED>(v - largest);
     }
-    ((lanes[0] + lanes[1]) + (lanes[2] + lanes[3]))
-        + ((lanes[4] + lanes[5]) + (lanes[6] + lanes[7]))
-}
-
-/// For a `k` that is not a multiple of four: one lane, plain order. Only
-/// made-up test models have such widths.
-fn narrow(a: &[f32], m: usize, k: usize, w: &[f32], n: usize, out: &mut [f32]) {
-    for i in 0..m {
-        for j in 0..n {
-            out[i * n + j] = a[i * k..(i + 1) * k]
-                .iter()
-                .zip(&w[j * k..(j + 1) * k])
-                .map(|(x, y)| x * y)
-                .sum();
-        }
-    }
-}
-
-fn portable(a: &[f32], m: usize, k: usize, w: &[f32], n: usize, out: &mut [f32]) {
-    if !k.is_multiple_of(4) {
-        return narrow(a, m, k, w, n, out);
-    }
-    let mut i = 0;
-    while i + 4 <= m {
-        let mut j = 0;
-        while j + 4 <= n {
-            tile::<4, 4>(a, w, out, i, j, k, n);
-            j += 4;
-        }
-        while j < n {
-            tile::<4, 1>(a, w, out, i, j, k, n);
-            j += 1;
-        }
-        i += 4;
-    }
-    while i < m {
-        let mut j = 0;
-        while j + 4 <= n {
-            tile::<1, 4>(a, w, out, i, j, k, n);
-            j += 4;
-        }
-        while j < n {
-            tile::<1, 1>(a, w, out, i, j, k, n);
-            j += 1;
-        }
-        i += 1;
-    }
+    lanes.iter().sum()
 }
 
 #[cfg(all(feature = "accelerate", target_vendor = "apple"))]
@@ -278,43 +460,85 @@ mod tests {
         out
     }
 
+    /// Every kernel on this CPU, with whether its products are fused.
+    fn check(test: impl Fn(Kernel, &dyn Fn(&[f32], usize, &Matrix, &mut [f32]))) {
+        let plain = Kernel::Portable;
+        test(plain, &|a, m, w, out| plain.matmul(a, m, w, out));
+        if let Some(vector) = Vector::detect() {
+            let fused = Kernel::Vector(vector);
+            // Without the instructions enabled this is slow on x86-64, but the
+            // same: a fused product has one correct result.
+            test(fused, &|a, m, w, out| fused.matmul(a, m, w, out));
+        }
+        #[cfg(all(feature = "accelerate", target_vendor = "apple"))]
+        test(Kernel::Accelerate, &|a, m, w, out| {
+            Kernel::Accelerate.matmul(a, m, w, out)
+        });
+    }
+
     #[test]
     fn matches_a_plain_product_for_awkward_shapes() {
-        for (m, k, n) in [(1, 1, 1), (3, 5, 7), (4, 8, 4), (9, 13, 6), (17, 24, 33)] {
+        for (m, k, n) in [
+            (1, 1, 1),
+            (3, 5, 7),
+            (4, 8, 16),
+            (9, 13, 17),
+            (31, 24, 33),
+            (6, 192, 48),
+        ] {
             let a: Vec<f32> = (0..m * k)
                 .map(|i| ((i * 37 % 19) as f32 - 9.0) / 7.0)
                 .collect();
             let w: Vec<f32> = (0..n * k)
                 .map(|i| ((i * 53 % 23) as f32 - 11.0) / 5.0)
                 .collect();
-            let mut out = vec![f32::NAN; m * n];
-            Kernel::Portable.matmul(&a, m, k, &w, n, &mut out);
-            for (x, y) in out.iter().zip(reference(&a, m, k, &w, n)) {
-                assert!((*x as f64 - y).abs() <= 1e-4 * y.abs().max(1.0), "{x} {y}");
-            }
+            check(|kernel, matmul| {
+                let mut out = vec![f32::NAN; m * n];
+                let matrix = kernel.matrix(w.clone(), n, k);
+                matmul(&a, m, &matrix, &mut out);
+                for (x, y) in out.iter().zip(reference(&a, m, k, &w, n)) {
+                    assert!((*x as f64 - y).abs() <= 1e-4 * y.abs().max(1.0), "{x} {y}");
+                }
+                // Rows can be read back from whichever order they are kept in.
+                for i in 0..n {
+                    let mut row = vec![0f32; k];
+                    matrix.add_row(i, &mut row);
+                    assert_eq!(row, w[i * k..(i + 1) * k]);
+                }
+            });
         }
     }
 
     #[test]
     fn a_row_does_not_depend_on_its_neighbours() {
         // So splitting rows among threads cannot change a score.
-        let (k, n) = (21, 11);
-        let a: Vec<f32> = (0..9 * k).map(|i| (i as f32 * 0.37).sin()).collect();
+        let (m, k, n) = (29, 21, 35);
+        let a: Vec<f32> = (0..m * k).map(|i| (i as f32 * 0.37).sin()).collect();
         let w: Vec<f32> = (0..n * k).map(|i| (i as f32 * 0.11).cos()).collect();
-        let mut all = vec![0.0; 9 * n];
-        Kernel::Portable.matmul(&a, 9, k, &w, n, &mut all);
-        for row in 0..9 {
-            let mut one = vec![0.0; n];
-            Kernel::Portable.matmul(&a[row * k..(row + 1) * k], 1, k, &w, n, &mut one);
-            assert_eq!(&all[row * n..(row + 1) * n], &one[..]);
-        }
+        check(|kernel, matmul| {
+            if kernel.name() == "accelerate" {
+                return;
+            }
+            let matrix = kernel.matrix(w.clone(), n, k);
+            let mut all = vec![0.0; m * n];
+            matmul(&a, m, &matrix, &mut all);
+            for row in 0..m {
+                let mut one = vec![0.0; n];
+                matmul(&a[row * k..(row + 1) * k], 1, &matrix, &mut one);
+                assert_eq!(&all[row * n..(row + 1) * n], &one[..]);
+            }
+        });
     }
 
     #[test]
     fn exp_is_accurate_where_logits_fall() {
+        exp_is_accurate::<false>();
+        exp_is_accurate::<true>();
+    }
+    fn exp_is_accurate<const FUSED: bool>() {
         let mut x = 0f32;
         while x > -100.0 {
-            let (got, want) = (exp_negative(x) as f64, (x as f64).exp());
+            let (got, want) = (exp_negative::<FUSED>(x) as f64, (x as f64).exp());
             let floor = if x < -87.0 { (-87f64).exp() } else { 0.0 };
             assert!(
                 (got - want.max(floor)).abs() <= 4e-7 * want.max(floor),
@@ -324,18 +548,22 @@ mod tests {
         }
         let values: Vec<f32> = (0..1001).map(|i| -(i as f32) * 0.05).collect();
         let want: f64 = values.iter().map(|v| (*v as f64).exp()).sum();
-        assert!((exp_sum(&values, 0.0) as f64 - want).abs() < 1e-6 * want);
+        assert!((exp_sum::<FUSED>(&values, 0.0) as f64 - want).abs() < 1e-6 * want);
         assert_eq!(largest(&values), 0.0);
         assert_eq!(largest(&[-3.0, 7.5, 2.0]), 7.5);
     }
 
     #[test]
     fn silu_is_accurate() {
+        silu_agrees::<false>();
+        silu_agrees::<true>();
+    }
+    fn silu_agrees<const FUSED: bool>() {
         for i in -2000..2000 {
             let x = i as f32 * 0.05;
             let want = x as f64 / (1.0 + (-(x as f64)).exp());
             assert!(
-                (silu(x) as f64 - want).abs() <= 1e-6 * want.abs().max(1e-3),
+                (silu::<FUSED>(x) as f64 - want).abs() <= 1e-6 * want.abs().max(1e-3),
                 "{x}"
             );
         }
@@ -344,6 +572,7 @@ mod tests {
     #[test]
     fn names() {
         assert_eq!(Kernel::parse("portable"), Ok(Kernel::Portable));
+        assert_eq!(Kernel::parse("cpu"), Ok(Kernel::cpu()));
         assert!(Kernel::parse("gpu").is_err());
         assert_eq!(Kernel::Portable.name(), "portable");
     }

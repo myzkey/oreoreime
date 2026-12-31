@@ -1,7 +1,7 @@
 //! The Rust character model against the scores MLX gave for a tiny made-up
 //! model (`Tests/Fixtures/inference`), and its handling of bad files, budgets,
 //! cancellation and time.
-use super::*;
+use super::{kernel::Vector, *};
 use crate::v2::stages::NoBackend;
 use serde_json::Value;
 use std::{
@@ -43,12 +43,13 @@ fn never() -> impl Fn() -> bool {
 }
 
 fn load(directory: &Path, budget: Budget) -> Result<CharacterModel, InferenceError> {
-    CharacterModel::load(directory, Kernel::Portable, budget)
+    CharacterModel::load(directory, Kernel::cpu(), budget)
 }
 
 fn kernels() -> Vec<Kernel> {
     #[allow(unused_mut)]
     let mut found = vec![Kernel::Portable];
+    found.extend(Vector::detect().map(Kernel::Vector));
     #[cfg(all(feature = "accelerate", target_vendor = "apple"))]
     found.push(Kernel::Accelerate);
     found
@@ -166,6 +167,163 @@ fn threads_and_passes_do_not_change_a_score() {
         assert_eq!(model.score(&[text], &never()).unwrap()[0], one[i]);
     }
     assert!(model.score(&[], &never()).unwrap().is_empty());
+}
+
+#[test]
+fn vector_instructions_agree_with_plain_rust() {
+    let Some(vector) = Vector::detect() else {
+        return;
+    };
+    let texts = alike();
+    let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
+    let score = |kernel| {
+        CharacterModel::load(&fixture(), kernel, Budget::default())
+            .unwrap()
+            .score(&texts, &never())
+            .unwrap()
+    };
+    let (plain, fused) = (score(Kernel::Portable), score(Kernel::Vector(vector)));
+    for (a, b) in fused.iter().zip(&plain) {
+        assert!((a - b).abs() <= 1e-5 * b.abs().max(1.0), "{a} {b}");
+    }
+}
+
+/// Made-up candidates of one reading: common beginnings, one text the beginning
+/// of another, duplicates, unseen characters, and more than one chunk.
+fn alike() -> Vec<String> {
+    let mut found = vec![String::new(), "あ".into(), "xy".into()];
+    for a in ["かき", "かく", "☃く", "き"] {
+        for b in ["", "けこ", "けさし", "☃"] {
+            for c in ["", "すせ", "す。"] {
+                found.push(format!("{a}{b}{c}"));
+            }
+        }
+    }
+    for end in ["", "あ", "い", "いう"] {
+        found.push("なにぬ".repeat(42) + "ね" + end);
+        found.push("なにぬ".repeat(85) + end);
+    }
+    found.extend(found.clone().into_iter().step_by(5));
+    found
+}
+
+#[test]
+fn shared_beginnings_cost_what_they_cost_alone() {
+    let texts = alike();
+    let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
+    for kernel in kernels() {
+        let load = |threads, rows_per_pass| {
+            let budget = Budget {
+                threads,
+                rows_per_pass,
+                ..Budget::default()
+            };
+            CharacterModel::load(&fixture(), kernel, budget).unwrap()
+        };
+        // One text at a time shares nothing: the direct computation.
+        let mut model = load(1, 1024);
+        let mut direct = 0;
+        let alone: Vec<f64> = texts
+            .iter()
+            .map(|text| {
+                let cost = model.score(&[text], &never()).unwrap()[0];
+                direct += model.last_rows();
+                cost
+            })
+            .collect();
+        for (threads, rows_per_pass) in [(1, 1024), (1, 128), (2, 200), (5, 1024), (8, 128)] {
+            let mut model = load(threads, rows_per_pass);
+            let got = model.score(&texts, &never()).unwrap();
+            assert!(model.last_rows() < direct, "{kernel:?} shares nothing");
+            if kernel.is_exact() {
+                assert_eq!(got, alone, "{kernel:?} {threads} {rows_per_pass}");
+            }
+            for (a, b) in got.iter().zip(&alone) {
+                assert!((a - b).abs() <= tolerance(*b), "{kernel:?}: {a} {b}");
+            }
+        }
+        // Every distinct beginning is computed once when one thread has them all.
+        let mut model = load(1, 1 << 16);
+        model.score(&texts, &never()).unwrap();
+        let chunks = Transformer::chunks(&texts, &model.ids);
+        let distinct: std::collections::HashSet<&[u32]> = chunks
+            .iter()
+            .flat_map(|c| (1..=c.rows()).map(|n| &c.ids[..n]))
+            .collect();
+        assert_eq!(model.last_rows(), distinct.len());
+    }
+}
+
+#[test]
+fn typing_reuses_rows_without_changing_a_cost() {
+    let all = alike();
+    // One reading after another: longer, shorter, unrelated, and none.
+    let requests: Vec<Vec<&str>> = [&all[..5], &all[..20], &all[10..], &all[3..9], &[], &all[..]]
+        .iter()
+        .map(|texts| texts.iter().map(String::as_str).collect())
+        .collect();
+    let zero = CharacterModel::load(&fixture(), Kernel::cpu(), Budget::default())
+        .unwrap()
+        .transformer
+        .state_bytes();
+    for kernel in kernels() {
+        for (threads, rows_per_pass, max_memory_bytes) in [
+            (1, 1024, 8 << 20),
+            (3, 200, 8 << 20),
+            (2, 128, 9 * zero),
+            (1, 1024, 0),
+        ] {
+            let budget = Budget {
+                threads,
+                rows_per_pass,
+                max_memory_bytes,
+                ..Budget::default()
+            };
+            let mut plain = CharacterModel::load(&fixture(), kernel, budget.clone()).unwrap();
+            let mut typing = CharacterModel::load(&fixture(), kernel, budget).unwrap();
+            for texts in &requests {
+                let want = plain.score(texts, &never()).unwrap();
+                assert_eq!(typing.score_typing(texts, &never()).unwrap(), want);
+                assert!(typing.memory_bytes() <= max_memory_bytes);
+                // Threads repeat beginnings where they are split, which differs.
+                assert!(threads > 1 || typing.last_rows() <= plain.last_rows());
+                assert_eq!(plain.memory_bytes(), 0);
+            }
+            let texts = &requests[5];
+            typing.score_typing(texts, &never()).unwrap();
+            if kernel.is_exact() && max_memory_bytes == 8 << 20 {
+                // The same again: nothing is left to compute.
+                assert_eq!(typing.last_rows(), 0);
+            }
+        }
+    }
+}
+
+#[test]
+fn input_that_may_not_be_kept_is_not() {
+    let mut model = load(&fixture(), Budget::default()).unwrap();
+    model.score(&["かきくけこ"], &never()).unwrap();
+    assert_eq!(model.memory_bytes(), 0);
+    model.score_typing(&["かき"], &never()).unwrap();
+    let held = model.memory_bytes();
+    assert!(held > 0);
+    // Protected input neither uses what is held nor adds to it.
+    model.score(&["かきく"], &never()).unwrap();
+    assert_eq!((model.last_rows(), model.memory_bytes()), (4, held));
+    model.score_typing(&["かきく"], &never()).unwrap();
+    assert_eq!(model.last_rows(), 1);
+    // Given up: what there was stays usable.
+    let held = model.memory_bytes();
+    assert!(model.score_typing(&["き"], &|| true).is_err());
+    assert_eq!(model.memory_bytes(), held);
+    // Only the last request is held.
+    model.score_typing(&["き"], &never()).unwrap();
+    model.score_typing(&["かきく"], &never()).unwrap();
+    assert_eq!(model.last_rows(), 3);
+    model.score_typing(&[], &never()).unwrap();
+    assert_eq!(model.memory_bytes(), 0);
+    model.score_typing(&["かきく"], &never()).unwrap();
+    assert_eq!(model.last_rows(), 4);
 }
 
 #[test]
@@ -384,7 +542,7 @@ fn budgets_are_checked_before_the_work() {
         assert!((a - b).abs() <= tolerance(*b));
     }
     // Room for one chunk only: fewer threads, still within the budget.
-    let one = model.transformer.scratch_bytes(128, Kernel::Portable);
+    let one = model.transformer.scratch_bytes(128, Kernel::cpu());
     let mut model = load(
         &fixture(),
         Budget {
@@ -396,11 +554,22 @@ fn budgets_are_checked_before_the_work() {
     .unwrap();
     assert_eq!(model.score(&texts, &never()).unwrap(), got);
     assert!(model.last_scratch_bytes() <= one + 100);
+    // No room to hold rows either, so typing holds none.
+    assert_eq!(model.score_typing(&texts, &never()).unwrap(), got);
+    assert!(model.last_scratch_bytes() <= one + 100);
+    assert_eq!(model.memory_bytes(), 0);
 }
 
 #[test]
 fn cancellation_and_timeout_stop_between_passes() {
-    let many: Vec<String> = (0..200).map(|i| "あいうえお".repeat(1 + i % 20)).collect();
+    // Beginning differently, so that they are too many rows for one pass.
+    let starts: Vec<char> = "かきくけこさしすせそたちつてと".chars().collect();
+    let many: Vec<String> = (0..200)
+        .map(|i| {
+            let start: String = [starts[i % 15], starts[i / 15]].iter().collect();
+            start + &"あいうえお".repeat(1 + i % 20)
+        })
+        .collect();
     let texts: Vec<&str> = many.iter().map(String::as_str).collect();
     let budget = Budget {
         rows_per_pass: 256,
@@ -452,10 +621,12 @@ fn files_are_closed_and_memory_released() {
         Some(InferenceError::Mismatch(artifact::WEIGHTS))
     );
     // Working memory lives only during a call; the weights are all that stays.
-    assert_eq!(
-        model.weight_bytes(),
-        model.transformer.config.parameters() * 4
-    );
+    // Each matrix is held once, its last panel filled up.
+    let config = model.transformer.config;
+    let matrices = 1 + 4 * config.layers;
+    let filled = matrices * 15 * config.width.max(config.hidden) * 4;
+    assert!(model.weight_bytes() >= config.parameters() * 4);
+    assert!(model.weight_bytes() <= config.parameters() * 4 + filled);
     drop(model);
     // Threads are joined before `score` returns, even when it fails.
     let mut model = load(
