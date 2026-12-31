@@ -212,6 +212,38 @@ class NeuralContractTests(unittest.TestCase):
         self.assertEqual(set(before),set(after))
 
 
+    def test_how_much_is_doubted_is_only_in_a_trace(self):
+        """What the comparison with the Rust worker does not count (Data/quality/rust-worker-acceptance.json)."""
+        import contextlib
+        import io
+        import types
+        from unittest import mock
+        runtime=load('worker.py')
+        judge=types.SimpleNamespace(judge=lambda result,_:{s:0.95 for s in result[1:]},reorder=lambda result,*_:result,doubted=lambda shown,doubts:[i for i,s in enumerate(shown) if s in doubts])
+        class Requests:
+            def __init__(self,*_):pass
+            def check(self,_):pass
+            def ask(self,request):return 'OREOREIME:'+json.dumps(dict(surfaces=['亜','伊'],alternatives=[dict(surface=s,features=[0]*9) for s in '亜伊']))
+            def __iter__(self):
+                for more in [{},{},{'timed':True},{'protected':True},{'trace':True}]:yield dict(reading='あ',limit=9,id=3,**more)
+        scorer=types.SimpleNamespace(scores=lambda texts,_=None:[float(i) for i,_ in enumerate(texts)])
+        search=types.SimpleNamespace(stdin=io.StringIO(),wait=lambda timeout=None:0)
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            (root/'manifest.json').write_text(json.dumps(dict(model_source_sha256=runtime.sha(ROOT/'Packages/CorpusIME/Python/model.py'))))
+            (root/'profile.json').write_text(json.dumps(dict(base_arguments=['--dictionary',directory],short_weights=[0]*9+[1],long_weights=[0]*9+[1],short_length=8,model=directory,
+                metal_cache_bytes=0,orthography_temperature=1,orthography_mode='lemma',validity={'threshold':0.9})))
+            output=io.StringIO()
+            with mock.patch.multiple(runtime,Scorer=lambda *_,**__:scorer,Requests=Requests,mx=mock.Mock()),mock.patch.dict(sys.modules,validity=types.SimpleNamespace(Validity=lambda _:judge)), \
+                    mock.patch.object(runtime.subprocess,'Popen',lambda *_,**__:search),contextlib.redirect_stdout(output), \
+                    mock.patch.object(sys,'argv',['worker.py','--worker','x','--configuration',str(root/'profile.json')]):
+                runtime.main()
+        found=[json.loads(line[10:]) for line in output.getvalue().splitlines()]
+        plain={'surfaces','phrases','doubted','id'}
+        self.assertEqual([set(f) for f in found],[plain,plain,plain|{'timings'},plain,plain|{'decoder','origins','doubts'}])
+        self.assertEqual({len(f['doubted']) for f in found},{len(found[0]['surfaces'])-1})
+
+
     def test_nothing_is_kept_of_protected_and_private_input(self):
         import contextlib
         import io
