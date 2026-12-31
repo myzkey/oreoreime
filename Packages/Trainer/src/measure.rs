@@ -1,8 +1,5 @@
 //! How good a judge is, and how sure that is.
-use crate::chance::Chance;
-use std::collections::BTreeMap;
-
-const Z: f64 = 1.959_963_984_540_054;
+use crate::stats;
 
 /// Kana of a reading. Long readings have to be measured apart: v1 doubted right
 /// spellings eight times as often in them (docs/v2-validity-analysis.md).
@@ -59,14 +56,8 @@ impl Share {
         self.found as f64 / self.of as f64
     }
     pub fn interval(self) -> (f64, f64) {
-        if self.of == 0 {
-            return (0.0, 1.0);
-        }
-        let (n, p) = (self.of as f64, self.value());
-        let middle = p + Z * Z / (2.0 * n);
-        let half = Z * (p * (1.0 - p) / n + Z * Z / (4.0 * n * n)).sqrt();
-        let whole = 1.0 + Z * Z / n;
-        ((middle - half) / whole, (middle + half) / whole)
+        // Of nothing, anything may be true.
+        stats::wilson(self.found, self.of).unwrap_or((0.0, 1.0))
     }
 }
 impl std::fmt::Display for Share {
@@ -79,39 +70,6 @@ impl std::fmt::Display for Share {
             self.found, self.of
         )
     }
-}
-
-/// The 95% interval of what STATISTIC says of the rows, when whole families are
-/// drawn again. Rows of one family are not as many proofs as rows.
-pub fn by_family(
-    families: &[String],
-    seed: u64,
-    resamples: usize,
-    mut statistic: impl FnMut(&[usize]) -> f64,
-) -> (f64, f64) {
-    let mut rows: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
-    for (at, family) in families.iter().enumerate() {
-        rows.entry(family).or_default().push(at);
-    }
-    let rows: Vec<Vec<usize>> = rows.into_values().collect();
-    let mut chance = Chance::new(seed);
-    let mut drawn = Vec::with_capacity(families.len());
-    let mut found: Vec<f64> = (0..resamples)
-        .map(|_| {
-            drawn.clear();
-            for _ in 0..rows.len() {
-                drawn.extend_from_slice(&rows[chance.below(rows.len())]);
-            }
-            statistic(&drawn)
-        })
-        .filter(|value| value.is_finite())
-        .collect();
-    if found.is_empty() {
-        return (f64::NAN, f64::NAN);
-    }
-    found.sort_by(f64::total_cmp);
-    let at = |share: f64| found[((found.len() - 1) as f64 * share).round() as usize];
-    (at(0.025), at(0.975))
 }
 
 /// The lowest threshold at which no more than SHARE of these scores are reached.
@@ -151,24 +109,6 @@ mod tests {
         for (length, group) in [(1, 0), (16, 0), (17, 1), (24, 1), (25, 2), (200, 2)] {
             assert_eq!(length_group(&"か".repeat(length)), group, "{length}");
         }
-    }
-    #[test]
-    fn rows_of_one_family_make_the_interval_wider() {
-        let mut chance = Chance::new(9);
-        let values: Vec<f64> = (0..50)
-            .flat_map(|_| [f64::from(chance.unit() < 0.5); 8])
-            .collect();
-        let apart: Vec<String> = (0..400).map(|at| at.to_string()).collect();
-        let joined: Vec<String> = (0..400).map(|at| (at / 8).to_string()).collect();
-        let mean =
-            |rows: &[usize]| rows.iter().map(|at| values[*at]).sum::<f64>() / rows.len() as f64;
-        let width = |families: &[String]| {
-            let (low, high) = by_family(families, 1, 999, mean);
-            high - low
-        };
-        let (apart, joined) = (width(&apart), width(&joined));
-        assert!(joined > 2.0 * apart, "{joined} {apart}");
-        assert!((apart - 0.098).abs() < 0.02);
     }
     #[test]
     fn a_threshold_lets_no_more_through_than_allowed() {

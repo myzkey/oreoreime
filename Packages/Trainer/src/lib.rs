@@ -22,7 +22,13 @@ pub mod measure;
 mod parquet;
 #[allow(dead_code)]
 mod quality;
+#[allow(dead_code)]
+#[path = "../../IMEQuality/src/random.rs"]
+mod random;
 pub mod standard;
+// The intervals of the quality tools: both say the same of the same results.
+#[path = "../../IMEQuality/src/stats.rs"]
+pub mod stats;
 pub mod table;
 pub mod texts;
 pub mod validity_compare;

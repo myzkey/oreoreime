@@ -8,7 +8,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'Tools/IMEQuality'))
-from ime_quality import generate, importers, keys  # noqa: E402
+from ime_quality import evaluate, generate, importers, keys  # noqa: E402
 from ime_quality.errors import RefusedData, UnsafePath  # noqa: E402
 from ime_quality.probe import BINARY, Probe  # noqa: E402
 from ime_quality.store import Store  # noqa: E402
@@ -27,6 +27,14 @@ class InputTests(unittest.TestCase):
         self.assertEqual(self.manifest, json.loads(SMOKE.read_text()))
         self.assertEqual(generate.generate(1000, 42, True)[0], self.records)
         self.assertNotEqual(generate.generate(1000, 43, True)[1]['inputs_sha256'], self.manifest['inputs_sha256'])
+
+    def test_the_fixed_dataset_is_what_it_was(self):
+        records, described = evaluate.dataset('benchmark-v1')
+        self.assertEqual((len(records), described['name']), (1000, 'benchmark-v1'))
+        with self.assertRaisesRegex(RefusedData, 'no such dataset'):
+            evaluate.dataset('other')
+        with mock.patch.object(generate, 'generate', return_value=(records, {'inputs_sha256': 'other'})), self.assertRaisesRegex(RefusedData, 'new name'):
+            evaluate.dataset('benchmark-v1')
 
     def test_every_kind_is_there(self):
         self.assertEqual(set(self.manifest['categories']), set(generate.SHARES))

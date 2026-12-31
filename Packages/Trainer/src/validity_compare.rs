@@ -13,7 +13,8 @@ use crate::{
     items::Variants,
     lists::{self, List},
     manifest::{write_new, Manifest},
-    measure::{by_family, length_group, Share, LENGTHS},
+    measure::{length_group, Share, LENGTHS},
+    stats,
     validity_next::Labels,
     Result,
 };
@@ -241,8 +242,8 @@ impl Comparison {
     fn print_labelled(&self, labels: &Labels, kinds: &BTreeMap<(String, String), String>) {
         // Both, v1 only, next only, neither.
         let mut counts = BTreeMap::<String, [usize; 4]>::new();
+        // One for each invalid candidate: its family, and what the next judge adds.
         let mut differences = Vec::new();
-        let mut families = Vec::new();
         for one in &self.all {
             for (at, surface) in one.list.surfaces.iter().enumerate().take(WINDOW).skip(1) {
                 let key = (one.list.item.reading.clone(), surface.clone());
@@ -254,8 +255,8 @@ impl Comparison {
                 let place = 2 * usize::from(!first) + usize::from(!next);
                 counts.entry(label.clone()).or_default()[place] += 1;
                 if label == "invalid" {
-                    differences.push(f64::from(next) - f64::from(first));
-                    families.push(one.list.item.family.clone());
+                    let more = i64::from(next) - i64::from(first);
+                    differences.push((one.list.item.family.as_str(), more, 1));
                     let kind = kinds.get(&key).filter(|kind| !kind.is_empty());
                     if let Some(kind) = kind {
                         counts.entry(format!("invalid, {kind}")).or_default()[place] += 1;
@@ -273,15 +274,12 @@ impl Comparison {
                 share(both + next)
             );
         }
-        let mean = |rows: &[usize]| {
-            100.0 * rows.iter().map(|at| differences[*at]).sum::<f64>() / rows.len() as f64
-        };
-        let all: Vec<usize> = (0..differences.len()).collect();
-        let (low, high) = by_family(&families, 137, 10_000, mean);
-        println!(
-            "  invalid, next - v1: {:+.1} ({low:+.1}..{high:+.1})",
-            mean(&all)
-        );
+        let more: i64 = differences.iter().map(|(_, more, _)| more).sum();
+        if let Some((low, high)) = stats::bootstrap(&differences, 137, 9_999, 0.95) {
+            let shares = [more as f64 / differences.len() as f64, low, high];
+            let [mean, low, high] = shares.map(|share| 100.0 * share);
+            println!("  invalid, next - v1: {mean:+.1} ({low:+.1}..{high:+.1})");
+        }
     }
 
     fn orders(&self) -> Value {

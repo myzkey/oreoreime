@@ -18,7 +18,7 @@ pub const VERSION: i64 = 1;
 /// What the panel shows at once; as Observer.firstPage in Tools/QualityProbe.
 pub const PAGE: usize = 8;
 pub const DEEP: usize = 100;
-const DATASETS: &str = "Tools/IMEQuality/datasets.json";
+pub const DATASETS: &str = "Tools/IMEQuality/datasets.json";
 /// What a person gets: with corrections, where there are any.
 pub const SHOWN: &str = "shown";
 pub const SEEN_BY_PEOPLE: [&str; 3] = ["suggestion", "conversion", "handover"];
@@ -36,6 +36,24 @@ pub fn mode_name(mode: &str) -> &str {
 
 fn text(value: &Value) -> &str {
     value.as_str().unwrap_or_default()
+}
+
+/// What times depend on. No name of the computer or of its user.
+pub fn environment() -> Value {
+    let said = |program: &str, words: &[&str]| {
+        let done = std::process::Command::new(program).args(words).output();
+        let text = done.map(|done| String::from_utf8_lossy(&done.stdout).trim().to_owned());
+        text.unwrap_or_default()
+    };
+    let version = said("/usr/bin/sw_vers", &["-productVersion"]);
+    let named = said("/usr/sbin/sysctl", &["-n", "machdep.cpu.brand_string"]);
+    let processor = if named.is_empty() {
+        std::env::consts::ARCH
+    } else {
+        named.as_str()
+    };
+    let cores = std::thread::available_parallelism().map_or(0, std::num::NonZero::get);
+    object! {"system": format!("Darwin {version}"), "processor": processor, "cores": cores}
 }
 
 // What is measured -------------------------------------------------------
@@ -529,7 +547,7 @@ fn rates(count: &Count) -> Value {
 }
 
 /// The smallest value that so many are not above, of values in order.
-fn percentile(sorted: &[&Value], part: f64) -> Value {
+pub fn percentile(sorted: &[&Value], part: f64) -> Value {
     let at = (part * sorted.len() as f64).ceil() as usize;
     sorted.get(at.saturating_sub(1)).copied().into()
 }

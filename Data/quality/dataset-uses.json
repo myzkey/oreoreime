@@ -1,5 +1,5 @@
 {
- "about": "Which evaluation set was used when, for what and at which commit (#136). A Release Holdout decides once. Written by `ime-quality ab` and `ime-quality-rs dataset`; commit it with the report. What was before 2026-12-31 is from docs/v2-ab.md, docs/v2-ranking.md and docs/local-costs.md.",
+ "about": "Which evaluation set was used when, for what and at which commit (#136). A Release Holdout decides once. Written by `ime-quality-rs ab` and `ime-quality-rs dataset`; commit it with the report. What was before 2026-12-31 is from docs/v2-ab.md, docs/v2-ranking.md and docs/local-costs.md.",
  "sets": {
   "027245bbbefbfd1a2e435aa75a47834a8ee887f200187913d965c6d5ab159f65": {
    "inputs": 180,

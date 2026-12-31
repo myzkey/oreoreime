@@ -142,7 +142,7 @@ pub fn readable(root: &Path, path: &Path) -> Result<PathBuf> {
     match closed(root, &place)? {
         None => Ok(place),
         Some(role) => refused(format!(
-            "{}: held out ({role}) by dataset-uses.json; only \"ime-quality ab\" may open a release holdout, once",
+            "{}: held out ({role}) by dataset-uses.json; only \"ime-quality-rs ab\" may open a release holdout, once",
             place.file_name().unwrap_or_default().display()
         )),
     }
@@ -182,7 +182,6 @@ fn allowed(root: &Path, path: &Path, kept: &[&str]) -> Result<PathBuf> {
     Ok(place)
 }
 
-#[allow(dead_code)] // For `ab`, the next part of #141.
 pub fn writable(root: &Path, path: &Path) -> Result<PathBuf> {
     let place = allowed(root, path, &[])?;
     if place.exists() && !place.is_file() {
