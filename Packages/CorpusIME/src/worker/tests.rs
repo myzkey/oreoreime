@@ -147,7 +147,9 @@ fn everything_is_done_in_one_process() {
         let found = ask(&mut worker, json!({"reading": reading, "limit": 3}));
         assert_eq!(found["surfaces"], traced["surfaces"]);
         assert_eq!(found["doubted"], traced["doubted"]);
-        assert!(found.get("id").is_none() && found.get("timings").is_none());
+        // Nothing else reaches the app, above all not how much each is doubted.
+        let fields: Vec<&String> = found.as_object().unwrap().keys().collect();
+        assert_eq!(fields, ["doubted", "phrases", "surfaces"]);
     }
     let whole = converted(&mut worker, "やまかわ");
     let whole = whole["surfaces"].as_array().unwrap();
