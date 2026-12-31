@@ -20,17 +20,17 @@
     "fourth-short": {
       "what": "12000 readings of 4 to 16 kana: the sentences of build/data/local-costs/training.json that are still in no comparison, and clauses of longer sentences to fill up",
       "file": "build/data/worker-comparison/fourth/short.json",
-      "sha256": "to be drawn"
+      "sha256": "269b6f8a6e7718fc6e2bf7b7fc6349a39f3a9b9b9496c46f60a99186cd2ff06c"
     },
     "fourth-long": {
       "what": "10000 sentences of 17 kana and more, of the part of Tatoeba that the models were trained on, that were in no comparison",
       "file": "build/data/worker-comparison/fourth/long.json",
-      "sha256": "to be drawn"
+      "sha256": "c5ce53ddd0d4b663463fdb35ce098eb7f2d9e272623d109f55bae6e8953c5548"
     },
     "fourth-typing": {
       "what": "45000 beginnings, of 1 to 12 characters, of further clauses and sentences like these; none was asked before",
       "file": "build/data/worker-comparison/fourth/typing.json",
-      "sha256": "to be drawn"
+      "sha256": "82202b22ad1af3915cbb597657dfc7d440935aaf1d3c427d94dda62d693cbb60"
     }
   },
   "earlier sets": {
