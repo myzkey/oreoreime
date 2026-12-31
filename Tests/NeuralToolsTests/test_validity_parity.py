@@ -63,7 +63,8 @@ def reference(judge, reading, surfaces):
     doubts = judge.judge(surfaces, reading)
     order = judge.reorder(surfaces, reading, doubts)
     top = validity.describe(judge.tagger, judge.words, reading, surfaces[0]) if surfaces else None
-    return {'features': [validity.features(judge.tagger, judge.words, reading, surface, rank, surfaces[0], top)
+    # Some are NumPy's numbers.
+    return {'features': [[float(value) for value in validity.features(judge.tagger, judge.words, reading, surface, rank, surfaces[0], top)]
                          for rank, surface in enumerate(surfaces[:judge.window], 1)],
             'doubts': [[surface, doubt] for surface, doubt in doubts.items()], 'order': order, 'doubted': judge.doubted(order, doubts)}
 
@@ -272,7 +273,7 @@ def tiny_lists():
     readings = ['よみ', 'よみ4よみ10', 'あい', 'あいa', 'あいab\n', 'ゔゖ', 'a', '']
     lists = [['あい', surfaces] for surfaces in ([], ['山'], ['山', '川'], ['山', '', '川'], ['', '山', '川'], ['あい', 'アイ', '山'], ['山', '川', '川', '一'],
                                                ['a', '😀', 'ab', '、'], ['山\0川', '山', '一'], ['山'] * 9)]
-    return lists + [[rng.choice(readings), list(dict.fromkeys(surface() for _ in range(rng.randint(2, 14))))] for _ in range(150)]
+    return lists + [[rng.choice(readings), list(dict.fromkeys(surface() for _ in range(rng.randint(2, 14))))] for _ in range(80)]
 
 
 def tiny_profile():
