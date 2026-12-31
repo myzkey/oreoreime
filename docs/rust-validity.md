@@ -81,7 +81,7 @@ Packages/CorpusIME/target/release/oreoreime-corpus validity-lexicon \
 
 - `.npz`と同じ2つのファイルから、いつも同じバイト列を作ります。今のデータでは22,142,488バイト（`804cc60d…1b1522`）です。
 - 隣に`manifest.json`を書きます。語彙表と、元の2つのファイルの大きさとSHA-256が入ります。すでにあるファイルは上書きしません。
-- `Data/engine-profile.json`・`configure-engine.py`・`Data/engine-assets.lock.json`には、まだ足していません。アプリが読まないファイルがないとビルドできない、という状態を避けるためです。経路を切り替えるとき（#134）に足します。
+- `Data/engine-profile.json`・`cargo xtask configure-engine`・`Data/engine-assets.lock.json`には、まだ足していません。アプリが読まないファイルがないとビルドできない、という状態を避けるためです。経路を切り替えるとき（#134）に足します。
 - 今の`lexicon.npz`も、もともと`engine-assets.lock.json`に入っていません。
 
 ## 壊れたファイルと、判定がないとき

@@ -12,6 +12,10 @@ updates:
     directory: /Packages/IMEQuality
     schedule: { interval: monthly }
     groups: { rust: { patterns: ['*'] } }
+  - package-ecosystem: cargo
+    directory: /Tools/xtask
+    schedule: { interval: monthly }
+    groups: { xtask: { patterns: ['*'] } }
   - package-ecosystem: pip
     directory: /Packages/CorpusIME/Python
     schedule: { interval: monthly }

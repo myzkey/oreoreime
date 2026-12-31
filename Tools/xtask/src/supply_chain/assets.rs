@@ -1,0 +1,114 @@
+//! The dictionaries and models that the app uses, against their recorded hashes.
+use super::pins::ASSETS;
+use crate::failure::{Failure, Result};
+use crate::{files, json};
+use regex::Regex;
+use serde_json::{json, Map, Value};
+use std::collections::BTreeSet;
+use std::path::Path;
+
+/// In the directories of the engine's data, but never read by the app.
+const UNUSED: &str = r"(^|/)(step-\d+\.safetensors|history\.json|documents\.json|reading-documents\.json|furigana-evidence\.json|Licenses/.*|\..*)$";
+
+fn found(root: &Path) -> Result<Map<String, Value>> {
+    let unused = Regex::new(UNUSED).expect("a valid pattern");
+    let profile = json::read(&root.join("Data/engine-profile.json"))?;
+    let mut names = BTreeSet::new();
+    for field in ["dictionary", "model", "orthography_model"] {
+        names.insert(json::text(&profile, field)?);
+    }
+    let arguments = json::list(&profile, "base_arguments")?.iter();
+    names.extend(
+        arguments
+            .filter_map(Value::as_str)
+            .filter(|value| value.starts_with("build/data/")),
+    );
+    let mut found = Map::new();
+    for name in names {
+        let path = root.join(name);
+        let files = if path.is_file() {
+            vec![path]
+        } else {
+            files::below(&path)?
+        };
+        for file in files.iter().filter(|file| file.is_file()) {
+            let name = files::name_in(root, file)?;
+            if !unused.is_match(&name) {
+                let bytes = file.metadata()?.len();
+                found.insert(
+                    name,
+                    json!({"bytes": bytes, "sha256": files::sha256(file)?}),
+                );
+            }
+        }
+    }
+    Ok(found)
+}
+
+pub fn record(root: &Path) -> Result<()> {
+    let found = Value::Object(found(root)?);
+    files::write(&root.join(ASSETS), json::ascii(json::indented(&found, 1)))
+}
+
+/// What is not as recorded.
+pub fn compare(root: &Path) -> Result<Vec<String>> {
+    let expected = json::read(&root.join(ASSETS))?;
+    let expected = expected
+        .as_object()
+        .ok_or_else(|| Failure::from(format!("{ASSETS}: not an object")))?;
+    let found = found(root)?;
+    let names: BTreeSet<&String> = found.keys().chain(expected.keys()).collect();
+    Ok(names
+        .into_iter()
+        .filter_map(|name| match (found.get(name), expected.get(name)) {
+            (None, _) => Some(format!("{name}: missing")),
+            (_, None) => Some(format!("{name}: not in the lock file")),
+            (now, then) if now != then => Some(format!("{name}: changed")),
+            _ => None,
+        })
+        .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::check::tests::copy;
+    use super::*;
+
+    #[test]
+    fn changed_dictionaries_and_models_are_found() {
+        let folder = copy();
+        let profile = json::read(&folder.path("Data/engine-profile.json")).unwrap();
+        let name = |field: &str| profile[field].as_str().unwrap().to_string();
+        for field in ["dictionary", "model", "orthography_model"] {
+            folder.write(&format!("{}/data.bin", name(field)), "one");
+        }
+        for value in profile["base_arguments"].as_array().unwrap() {
+            if let Some(value) = value.as_str().filter(|value| value.ends_with(".bin")) {
+                folder.write(value, "one");
+            }
+        }
+        let model = name("model");
+        folder.write(
+            &format!("{model}/step-000100.safetensors"),
+            "kept from training",
+        );
+        folder.write(&format!("{model}/Licenses/a.txt"), "not read by the app");
+        folder.write(&format!("{model}/.DS_Store"), "not read by the app");
+        assert!(!compare(folder.root()).unwrap().is_empty());
+        record(folder.root()).unwrap();
+        assert!(compare(folder.root()).unwrap().is_empty());
+        for unused in ["step-", "Licenses", "DS_Store"] {
+            assert!(!folder.read(ASSETS).contains(unused), "{unused}");
+        }
+        folder.write(&format!("{model}/data.bin"), "two");
+        folder.write(&format!("{model}/more.bin"), "new");
+        std::fs::remove_file(folder.path(&format!("{}/data.bin", name("dictionary")))).unwrap();
+        let found = compare(folder.root()).unwrap();
+        let mut kinds: Vec<&str> = found
+            .iter()
+            .map(|line| line.rsplit(": ").next().unwrap())
+            .collect();
+        kinds.sort();
+        assert_eq!(kinds, ["changed", "missing", "not in the lock file"]);
+    }
+}

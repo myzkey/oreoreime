@@ -8,13 +8,6 @@
    "name": "datasets/regression.json",
    "role": "regression"
   },
-  "39e8b6731490a102f71ffe9912173f5ecc6243d898479608cc93dbea1e587d19": {
-   "inputs": 18442,
-   "made": "2026-12-31",
-   "moved": null,
-   "name": "datasets/release-holdout.json",
-   "role": "release"
-  },
   "4b2125b8e001bb28119e4a715a43839fb9508efda4231bdaf2f4f436c3f5af23": {
    "inputs": 4796,
    "made": "2026-12-31",
@@ -29,19 +22,33 @@
    "name": "sentences/holdout.json",
    "role": "release"
   },
-  "d999c22a6310f25b333ede07c7fe7676fc0a9de744496b090827aa15a046a57f": {
-   "inputs": 3836,
+  "9e0d8346e108ae3e123c8175be723975577702a95e33525d6085496fec8ad172": {
+   "inputs": 3850,
    "made": "2026-12-31",
    "moved": null,
    "name": "datasets/development.json",
    "role": "development"
   },
-  "e991df6546300717161a14c702b861ba974baf19570d423412ae9194a51cbd7d": {
-   "inputs": 8193,
+  "bb35b7f7893e158a4c33759c71f94d963d777f5c30be4c2ccbd895384b2cea61": {
+   "inputs": 60741,
+   "made": "2026-12-31",
+   "moved": null,
+   "name": "datasets/reserve-holdout.json",
+   "role": "reserve"
+  },
+  "e522df97dc920508b0becf0554a0045e806446fc8021a79a1d17937813b5b552": {
+   "inputs": 8183,
    "made": "2026-12-31",
    "moved": null,
    "name": "datasets/external-holdout.json",
    "role": "external"
+  },
+  "e8d63505ffa0e9d94d9b6c7287f3024025e5a5cd48ae34bd8ef8e658a9acf3ef": {
+   "inputs": 18343,
+   "made": "2026-12-31",
+   "moved": null,
+   "name": "datasets/release-holdout.json",
+   "role": "release"
   },
   "ea0bcf818c3d1a0d5c717fe1da1e6f36cc02cbb42dbd5ffc97523fc466f67c25": {
    "inputs": 3010,
@@ -49,13 +56,6 @@
    "moved": null,
    "name": "sentences/fresh-holdout.json",
    "role": "release"
-  },
-  "ec43468ef14383e14d44b9beb88fd89a5ca7d7901bd380cf7b91ad731f8f3f92": {
-   "inputs": 64112,
-   "made": "2026-12-31",
-   "moved": null,
-   "name": "datasets/reserve-holdout.json",
-   "role": "reserve"
   },
   "f5200ad3d462f898c2b35744e27caca33b4e347c7f21f223fc2e475031dd5bdd": {
    "inputs": 1500,

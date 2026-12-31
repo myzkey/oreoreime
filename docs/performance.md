@@ -17,7 +17,7 @@
 ```sh
 export OREOREIME_ENGINE_CONFIG=$PWD/build/engine/EngineRuntime.json
 swift run -c release EngineContractTests --benchmark --output build/qa/benchmark.json
-Scripts/compare-benchmarks.py build/qa/benchmark.json \
+cargo xtask compare-benchmarks build/qa/benchmark.json \
   --budgets Tests/Fixtures/performance-budgets.json \
   --baseline Tests/Fixtures/performance-baseline.json
 ```
@@ -52,7 +52,7 @@ Scripts/compare-benchmarks.py build/qa/benchmark.json \
 
 ### 上限の設定
 
-`Data/engine-profile.json`で変えられます。`Scripts/configure-engine.py`が`build/engine/profile.json`に書き出し、`Scripts/build.sh`がそれをアプリの中に写します。インストールしたアプリは写しだけを読むので、変えたらビルドとインストールをやり直します。
+`Data/engine-profile.json`で変えられます。`cargo xtask configure-engine`が`build/engine/profile.json`に書き出し、`Scripts/build.sh`がそれをアプリの中に写します。インストールしたアプリは写しだけを読むので、変えたらビルドとインストールをやり直します。
 
 | 設定 | 既定値 | 意味と、上限に達したときの動き |
 | --- | --- | --- |
