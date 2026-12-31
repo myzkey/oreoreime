@@ -508,8 +508,19 @@ mod tests {
         assert!((first.loss(&pools, &settings) - found["loss"][0].as_f64().unwrap()).abs() < 1e-12);
         let net = fit(&pools, 5, settings, Some(first));
         assert!((net.loss(&pools, &settings) - found["loss"][1].as_f64().unwrap()).abs() < 1e-9);
-        for (at, (ours, theirs)) in net.numbers.iter().zip(numbers(&found["last"])).enumerate() {
+        let theirs = numbers(&found["last"]);
+        let learned = net.numbers.len() - 1;
+        for (at, (ours, theirs)) in net.numbers.iter().zip(&theirs).take(learned).enumerate() {
             assert!((ours - theirs).abs() < 1e-9, "{at}: {ours} {theirs}");
         }
+        // The last is the bias, which Python has not: the 0 there was not learned.
+        // Here it moves all candidates of a list alike, so its slope is 0 but for
+        // rounding (about 1e-17), whose sign and size go by the processor. Adam
+        // divides that by as little as 1e-8: with 300 steps of 0.01, a slope of
+        // 1e-15 makes 3e-7 at most. It must stay that small, and mean nothing.
+        assert!(net.bias().abs() < 1e-6, "{}", net.bias());
+        let mut without = net.clone();
+        without.numbers[learned] = 0.0;
+        assert!((net.loss(&pools, &settings) - without.loss(&pools, &settings)).abs() < 1e-12);
     }
 }
