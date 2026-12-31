@@ -158,8 +158,12 @@ pub(super) fn open(profile: &Value, args: &[String]) -> Result<Arranger, String>
         }
     };
     let arranger = Arranger::new(settings, spelling, judge).map_err(|e| e.to_string())?;
-    Ok(match next {
+    let arranger = match next {
         Some(judge) => arranger.with_next(judge),
+        None => arranger,
+    };
+    Ok(match validity::cli::preference(profile, args)? {
+        Some(preference) => arranger.with_preference(preference),
         None => arranger,
     })
 }

@@ -1,6 +1,6 @@
 # Rustで小さなモデルを学習する
 
-- 状態: 土台、v1の妥当性判定の再現、[新しい妥当性の判定](validity-next.md)の学習まで（[#140](https://github.com/myzkey/oreoreime/issues/140)）
+- 状態: 土台、v1の妥当性判定の再現、[新しい妥当性の判定](validity-next.md)と[好み](preference.md)の学習まで（[#140](https://github.com/myzkey/oreoreime/issues/140)）
 - 関連: [壊れた候補を後ろへ回す](candidate-validity.md)、[判定の誤りの分析](v2-validity-analysis.md)、[Rustで動かす妥当性の判定](rust-validity.md)
 
 候補の判定や並べ替えに使う小さなモデルを学習する道具です。`Packages/Trainer`にあり、開発だけに使います。アプリには入らず、アプリからこの道具を呼ぶこともありません。
@@ -18,6 +18,7 @@
 | --- | --- |
 | `logistic.rs` | ロジスティック回帰。`train_validity.py`と同じ決まり |
 | `layer.rs` | tanhの隠れ層を1つ持つモデル。Adamで学ぶ |
+| `softmax.rs` | 同じ読みの候補の中でどれが先かを学ぶ。`train_v2_ranking.py`の好みと同じ計算もできる |
 | `calibration.rs` | 点数を確率に直す（Plattの方法） |
 | `folds.rs` | 交差検証。同じ家族（同じ入力や同じ文から作ったもの）は、学ぶ側と測る側に分かれない |
 | `measure.rs` | AUC、読みの長さごとの割合 |
@@ -70,6 +71,17 @@ Packages/Trainer/target/release/oreoreime-trainer validity-v1 \
 - 候補の一覧は、変換と同じRustのコード（`development::Converter`）で作ります。
 - `lists`と`validity-compare`は、名前に`holdout`などが入ったファイルを開きません。`"split": "holdout"`の行も読み飛ばします。
 - 文を選ぶ決まりと読みの付け方は、`Packages/IMEQuality`のファイルをそのまま使います。
+
+## 好みの学習
+
+[好み](preference.md)も、同じ道具で作ります。
+
+| コマンド | すること |
+| --- | --- |
+| `texts --for preference` | 文に加えて、短い句と、数で始まる句も選ぶ。「3.5」の読みは「3てん5」にする |
+| `lists` | 上と同じ。並べ替えた後の費用も書くので、前に作った一覧は使えない |
+| `preference` | 交差検証で余白を選んで学習する。`--opponents`で比べる相手、`--cap`で補正の上限を変える |
+| `preference-compare` | 好みを使ったときと使わないときを、2つの判定のそれぞれで比べる |
 
 ## 並べ替えの重みと、語ごとの費用
 
@@ -149,4 +161,4 @@ Packages/Trainer/target/release/oreoreime-trainer everyday-models   # build/data
 
 ## まだしていないこと
 
-- 好み、語の頻度、文字モデルの学習。Pythonの学習プログラムは、置き換えが終わるまで残します。
+- 語の頻度、文字モデルの学習。Pythonの学習プログラムは、置き換えが終わるまで残します。

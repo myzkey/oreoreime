@@ -1,6 +1,6 @@
 //! The dictionaries and models that the app uses, against their recorded hashes.
 use super::pins::ASSETS;
-use crate::engine::{Engine, NEXT_JUDGE};
+use crate::engine::{Engine, NEXT_JUDGE, PREFERENCE};
 use crate::failure::{Failure, Result};
 use crate::{files, json};
 use regex::Regex;
@@ -25,7 +25,7 @@ fn found(root: &Path) -> Result<Map<String, Value>> {
         names.insert(json::text(&profile, field)?);
     }
     names.extend(table(&profile));
-    names.insert(NEXT_JUDGE);
+    names.extend([NEXT_JUDGE, PREFERENCE]);
     let arguments = json::list(&profile, "base_arguments")?.iter();
     names.extend(
         arguments
@@ -100,6 +100,7 @@ mod tests {
             }
         }
         folder.write(NEXT_JUDGE, "one");
+        folder.write(PREFERENCE, "one");
         let table = table(&profile).unwrap();
         folder.write(table, "one");
         let model = name("model");

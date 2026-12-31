@@ -6,7 +6,7 @@
 //! what is invalid, for it is one key away. The list after the conversion key only
 //! puts it after the others of the first `WINDOW`, and never loses anything.
 pub mod features;
-mod model;
+pub(crate) mod model;
 
 use super::{read, Result, ValidityError};
 use crate::{
@@ -147,20 +147,32 @@ impl Judge {
         trusted: &dyn Fn(&str) -> bool,
     ) -> Result<Judgements> {
         let rows = self.describer.rows(entries, reading)?;
-        let judged = rows
-            .into_iter()
-            .filter(|(at, _)| !trusted(entries[*at].surface));
+        Ok(self.judged(entries, &rows, trusted))
+    }
+
+    pub(crate) fn describer(&mut self) -> &mut Describer {
+        &mut self.describer
+    }
+
+    /// The same from ROWS that `describer` made of these ENTRIES.
+    pub(crate) fn judged(
+        &self,
+        entries: &[Entry],
+        rows: &[(usize, [f64; COUNT])],
+        trusted: &dyn Fn(&str) -> bool,
+    ) -> Judgements {
+        let judged = rows.iter().filter(|(at, _)| !trusted(entries[*at].surface));
         let list = judged.map(|(at, row)| Judgement {
-            surface: entries[at].surface.to_owned(),
-            doubt: self.model.doubt(&row),
-            grounds: features::has_grounds(&row),
-            far: self.model.is_far(&row),
+            surface: entries[*at].surface.to_owned(),
+            doubt: self.model.doubt(row),
+            grounds: features::has_grounds(row),
+            far: self.model.is_far(row),
         });
-        Ok(Judgements {
+        Judgements {
             list: list.collect(),
             typing: self.model.typing,
             conversion: self.model.conversion,
-        })
+        }
     }
 }
 
@@ -213,6 +225,13 @@ impl Describer {
             }
         }
         Ok(rows)
+    }
+
+    /// Whether these are the same words, however they are written. No if one of
+    /// them is too long to be analysed.
+    pub fn same_words(&mut self, reading: &str, a: &str, b: &str) -> Result<bool> {
+        let (a, b) = (self.spelled(reading, a)?, self.spelled(reading, b)?);
+        Ok(a.zip(b).is_some_and(|(a, b)| a.same_words(&b)))
     }
 
     /// None for a text that is too long to be analysed.
