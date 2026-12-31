@@ -1,5 +1,6 @@
-//! Which engine the app starts, and with what: the worker in Python, the worker in
-//! Rust with `--engine rust` (#134), or the search alone with `--lattice`.
+//! Which engine the app starts, and with what: the worker in Rust (#134), the one in
+//! Python with `--engine python`, the way back for now, or the search alone with
+//! `--lattice`.
 use crate::failure::{Failure, Result};
 use crate::options::Options;
 use crate::supply_chain::ASSETS;
@@ -13,6 +14,8 @@ pub const NEXT_JUDGE: &str = "Data/validity-next.json";
 /// What orders the candidates after the judge: `--preference next`.
 pub const PREFERENCE: &str = "Data/preference-next.json";
 const PROGRAM: &str = "Packages/CorpusIME/target/release/oreoreime-corpus";
+const TABLE_IS_MADE: &str =
+    "Scripts/build.sh makes this table, or see docs/rust-worker.md; --engine python does without.";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Engine {
@@ -26,10 +29,10 @@ impl Engine {
     pub fn chosen(name: Option<&str>, lattice: bool) -> Result<Self> {
         match (name, lattice) {
             (None, true) => Ok(Self::Lattice),
-            (None | Some("python"), false) => Ok(Self::Python),
-            (Some("rust"), false) => Ok(Self::Rust),
+            (None | Some("rust"), false) => Ok(Self::Rust),
+            (Some("python"), false) => Ok(Self::Python),
             _ => Err(Failure::usage(
-                "Use --engine python, --engine rust or --lattice",
+                "Use --engine rust, --engine python or --lattice",
             )),
         }
     }
@@ -121,7 +124,10 @@ fn configured(
                 validity.shift_remove(other);
             }
             for field in ["weights", "morphology", lexicon] {
-                resolve(root, validity, field)?;
+                resolve(root, validity, field).map_err(|error| match field {
+                    "lexicon_table" => Failure::from(format!("{} {TABLE_IS_MADE}", error.message)),
+                    _ => error,
+                })?;
             }
             if next.judge {
                 validity["next"] = recorded(root, NEXT_JUDGE)?;
@@ -144,7 +150,8 @@ fn configured(
         }
         if engine == Engine::Python && !python.is_file() {
             return Err(
-                "Python environment missing; create build/data/wiki-tools or use --lattice".into(),
+                "Python environment missing; create build/data/wiki-tools or leave --engine python out"
+                    .into(),
             );
         }
         let profile = output.join("profile.json");
@@ -311,7 +318,8 @@ mod tests {
     fn the_worker_in_rust_needs_its_own_table_and_no_python() {
         let folder = repository();
         let at = |name: &str| folder.path(name).to_str().unwrap().to_string();
-        assert!(make(&folder, Engine::Rust).is_err());
+        let error = make(&folder, Engine::Rust).unwrap_err().message;
+        assert!(error.contains("l.bin") && error.contains("--engine python"));
         folder.write("build/data/l.bin", "");
         for name in ["python", "build/data/l.npz"] {
             std::fs::remove_file(folder.path(name)).unwrap();
@@ -360,8 +368,10 @@ mod tests {
         for without in [&rust[..2], &["--engine", "rust", "--judge", "v1"]] {
             assert_eq!(make(without).unwrap()["validity"].get("next"), None);
         }
-        for wrong in [&rust[2..], &["--engine", "rust", "--judge", "v3"]] {
-            assert_eq!(make(wrong).unwrap_err().code, 2);
+        assert_eq!(make(&rust[2..]).unwrap(), make(&rust).unwrap());
+        for wrong in [["python", "next"], ["rust", "v3"]] {
+            let wrong = ["--engine", wrong[0], "--judge", wrong[1]];
+            assert_eq!(make(&wrong).unwrap_err().code, 2);
         }
 
         let preferring = ["--engine", "rust", "--preference", "next"];
@@ -382,7 +392,7 @@ mod tests {
     #[test]
     fn one_engine_is_chosen() {
         for (name, lattice, engine) in [
-            (None, false, Engine::Python),
+            (None, false, Engine::Rust),
             (Some("python"), false, Engine::Python),
             (Some("rust"), false, Engine::Rust),
             (None, true, Engine::Lattice),
