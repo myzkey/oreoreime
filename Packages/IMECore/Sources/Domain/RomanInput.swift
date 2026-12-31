@@ -7,8 +7,7 @@ public struct RomanInput {
     private var characters: [Character] = []
     /// Keys behind each character. A kana spelled by several characters keeps
     /// its keys on the first one; nil marks the characters that continue it.
-    /// `kana` marks a character typed with a key of a kana keyboard.
-    private struct Source { var keys: String?; var guessed = false; var kana = false }
+    private struct Source { var keys: String?; var guessed = false }
     private var sources: [Source] = []
     private var cursor = 0
     private var nasalCarry: Int?
@@ -23,7 +22,7 @@ public struct RomanInput {
     /// edit left only a guess, or when the keys no longer spell the characters.
     public func typedText(in range: Range<Int>) -> String? {
         guard range.lowerBound >= 0, range.upperBound <= characters.count, !range.isEmpty,
-              !sources[range].contains(where: { $0.guessed || $0.kana }) else { return nil }
+              !sources[range].contains(where: \.guessed) else { return nil }
         let keys = sources[range].compactMap(\.keys).joined()
         var again = RomanInput(table: table); again.insert(keys)
         let text = String(characters[range])
@@ -51,17 +50,6 @@ public struct RomanInput {
             cursor = start + converted.output.count
             if converted.carry { nasalCarry = cursor }
         }
-    }
-    /// A kana from a key of a kana keyboard, with the key as typed. It never
-    /// goes through the table. A dakuten or handakuten joins the kana typed
-    /// just before it when there is such a form, and otherwise stays alone.
-    public mutating func insertKana(_ kana: Character, keys: String) {
-        nasalCarry = nil
-        if kana == JISKanaLayout.dakuten || kana == JISKanaLayout.handakuten, cursor > 0, sources[cursor - 1].kana,
-           let previous = sources[cursor - 1].keys, let joined = JISKanaLayout.joining(characters[cursor - 1], kana) {
-            characters[cursor - 1] = joined; sources[cursor - 1].keys = previous + keys; return
-        }
-        characters.insert(kana, at: cursor); sources.insert(Source(keys: keys, kana: true), at: cursor); cursor += 1
     }
     /// Text that nobody typed here, so its letters are not romaji.
     public mutating func load(_ value: String) {
