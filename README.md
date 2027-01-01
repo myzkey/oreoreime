@@ -83,6 +83,10 @@ CSV・TSVファイル（UTF-8）、SKK辞書（UTF-8かEUC-JP）、Appleのユ�
 
 速さとメモリの測り方は[docs/performance.md](docs/performance.md)にあります。変換候補の品質を調べるツールは[docs/quality-tool.md](docs/quality-tool.md)で説明しています。ほかのOSと共有する部分は[docs/portable-core.md](docs/portable-core.md)にまとめています。次の変換エンジン（v2）の構成と、v1との切り替えは[docs/corpus-ime-v2.md](docs/corpus-ime-v2.md)にあります。
 
+## アンインストール
+
+`Scripts/uninstall.sh`でアプリを削除します。学習履歴・ユーザ辞書・設定は残し、`--delete-data`を付けたときだけ消します（[詳細](docs/uninstall.md)）。
+
 ## ライセンス
 
 独自コードは[MITライセンス](LICENSE)です。第三者のコード・データには、それぞれの条件が適用されます。[利用条件と帰属](Licenses/README.md)を参照してください。

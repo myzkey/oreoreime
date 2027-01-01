@@ -12,6 +12,49 @@ use std::{
 
 pub const SOURCES: &str = "Data/quality/dataset-sources.json";
 pub const PLAN: &str = "Data/quality/dataset-plan.json";
+
+/// A whole of sets that is made, checked and recorded together: its own sources,
+/// plan and manifest, and its own names in the ledger. Another collection never
+/// changes the sets of the first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Collection {
+    /// What `--collection` says, and what the sets are called in the ledger.
+    pub name: &'static str,
+    pub sources: &'static str,
+    pub plan: &'static str,
+    /// The manifest that the repository keeps: hashes and counts, no text and no ids.
+    pub kept: &'static str,
+    /// Where the sets are, below the folder that stands for `build/`.
+    pub folder: &'static str,
+}
+
+pub const COLLECTIONS: [Collection; 2] = [
+    Collection {
+        name: "datasets",
+        sources: SOURCES,
+        plan: PLAN,
+        kept: "Data/quality/dataset-manifest.json",
+        folder: "quality/datasets",
+    },
+    // Text that nothing was trained, tuned or developed with, for the adoption of the
+    // new validity judge (#137): docs/validity-next-adoption.md.
+    Collection {
+        name: "validity-next",
+        sources: "Data/quality/validity-next-sources.json",
+        plan: "Data/quality/validity-next-plan.json",
+        kept: "Data/quality/validity-next-manifest.json",
+        folder: "quality/validity-next-datasets",
+    },
+];
+
+impl Collection {
+    pub fn named(name: &str) -> Result<Self> {
+        COLLECTIONS
+            .into_iter()
+            .find(|one| one.name == name)
+            .map_or_else(|| refused(format!("{name}: no such collection")), Ok)
+    }
+}
 pub const CATEGORIES: [&str; 8] = [
     "conversation",
     "business",
@@ -75,6 +118,12 @@ pub struct Source {
     /// Sentences of one family that a set may take from here.
     #[serde(default)]
     pub per_family: Option<usize>,
+    /// Of a wiki: only pages whose header gives a year from this one on. The spelling
+    /// of today was set down in 1946 and its letters in 1949; older texts are not typed
+    /// as they are written. A sentence with the old kana or old forms of kanji is left
+    /// out too, for a page may quote older text.
+    #[serde(default)]
+    pub since: Option<u32>,
     pub files: Vec<SourceFile>,
 }
 
@@ -196,8 +245,8 @@ fn below(file: &str, root: &Path, data: &Path) -> PathBuf {
     }
 }
 
-pub fn sources(root: &Path) -> Result<Sources> {
-    let found: Sources = json::read(&root.join(SOURCES))?;
+pub fn sources(root: &Path, file: &str) -> Result<Sources> {
+    let found: Sources = json::read(&root.join(file))?;
     let mut seen = HashSet::new();
     for source in &found.sources {
         let id = &source.id;
@@ -234,6 +283,9 @@ pub fn sources(root: &Path) -> Result<Sources> {
         {
             return refused(format!("{id}: a kind or shares that are not known"));
         }
+        if source.since.is_some() && source.format != "wiki" {
+            return refused(format!("{id}: only the pages of a wiki have a year"));
+        }
         if source.license.contains("NC") || source.license.contains("ND") {
             return refused(format!("{id}: {} does not allow this use", source.license));
         }
@@ -241,8 +293,8 @@ pub fn sources(root: &Path) -> Result<Sources> {
     Ok(found)
 }
 
-pub fn plan(root: &Path) -> Result<Plan> {
-    let found: Plan = json::read(&root.join(PLAN))?;
+pub fn plan(root: &Path, file: &str) -> Result<Plan> {
+    let found: Plan = json::read(&root.join(file))?;
     let sane = (0.3..=0.95).contains(&found.near)
         && found.groups_per_family >= 1
         && found.per_family >= 1
@@ -255,7 +307,7 @@ pub fn plan(root: &Path) -> Result<Plan> {
     let known =
         |set: &BTreeMap<String, usize>| set.keys().all(|c| CATEGORIES.contains(&c.as_str()));
     if !sane || !found.wanted.values().all(known) {
-        return refused("dataset-plan.json: a limit or a category that makes no sense");
+        return refused(format!("{file}: a limit or a category that makes no sense"));
     }
     Ok(found)
 }
@@ -289,6 +341,7 @@ pub mod tests {
             shares: Source::shares(),
             most_groups: None,
             per_family: None,
+            since: None,
             files: vec![],
         }
     }
@@ -301,14 +354,16 @@ pub mod tests {
     fn the_training_text_is_the_one_of_the_engine() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let lock: serde_json::Value = json::read(&root.join("Data/sources.lock.json")).unwrap();
-        let named = plan(&root).unwrap().trained_on;
-        assert_eq!(named.len(), 1);
-        assert_eq!(lock["text"]["sha256"], named[0].sha256.as_str());
+        for collection in COLLECTIONS {
+            let named = plan(&root, collection.plan).unwrap().trained_on;
+            assert_eq!(named.len(), 1);
+            assert_eq!(lock["text"]["sha256"], named[0].sha256.as_str());
+        }
     }
 
     #[test]
     fn what_the_repository_says_is_whole() {
-        let found = sources(&root()).unwrap();
+        let found = sources(&root(), SOURCES).unwrap();
         // The licenses have been read at the source, and forbid nothing that is done.
         assert!(found.sources.iter().any(|s| s.zone == Zone::External));
         assert!(found
@@ -316,15 +371,20 @@ pub mod tests {
             .iter()
             .filter(|s| s.zone == Zone::External)
             .all(|s| !s.own));
-        plan(&root()).unwrap();
+        for collection in COLLECTIONS {
+            sources(&root(), collection.sources).unwrap();
+            plan(&root(), collection.plan).unwrap();
+        }
     }
 
     #[test]
     fn what_existed_in_the_repository_is_found_where_it_is_now() {
         let (root, data) = (root(), Path::new("/nowhere"));
-        for set in plan(&root).unwrap().existing {
-            let path = set.path(&root, data);
-            assert!(path.starts_with(data) || path.is_file(), "{}", set.file);
+        for collection in COLLECTIONS {
+            for set in plan(&root, collection.plan).unwrap().existing {
+                let path = set.path(&root, data);
+                assert!(path.starts_with(data) || path.is_file(), "{}", set.file);
+            }
         }
         let moved = below("Tools/IMEQuality/vocabulary.tsv", &root, data);
         assert_eq!(moved, root.join(crate::generate::VOCABULARY));
@@ -335,7 +395,7 @@ pub mod tests {
         let rules: serde_json::Value =
             json::read(&root().join("Data/quality/v2-adoption.json")).unwrap();
         let release = &rules["release"];
-        let wanted = &plan(&root()).unwrap().wanted["release"];
+        let wanted = &plan(&root(), PLAN).unwrap().wanted["release"];
         let total: usize = wanted.values().sum();
         assert!(total as u64 >= release["minimum"]["sentences"].as_u64().unwrap());
         for category in release["categories"].as_array().unwrap() {

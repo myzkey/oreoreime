@@ -3,7 +3,7 @@
 - 状態: 既定の変換worker（[Rustのworker](rust-worker.md)）が使います
 - 関連: #84（この文書）、#75（親）、[CorpusIME v2の構成](corpus-ime-v2.md)、[共通コアとほかのOS](portable-core.md)
 
-並べ替えに使っている文字のTransformer（`Python/model.py`）を、Pythonを使わずにRustの中で動かせるようにしました。v2の`InferenceBackend`として`Packages/CorpusIME/src/inference/`にあります。最終的な一致と速さの判定は、v2で使うモデルが決まってからです。
+並べ替えに使っている文字のTransformer（もとはPythonの`model.py`。今は[Rustで学習](character-model-trainer.md)します）を、Pythonを使わずにRustの中で動かせるようにしました。v2の`InferenceBackend`として`Packages/CorpusIME/src/inference/`にあります。最終的な一致と速さの判定は、v2で使うモデルが決まってからです。
 
 ## 結論
 
@@ -74,7 +74,7 @@ F32の足し算の順番はMLXとRustで違うので、ビット単位では一�
 
 ## 使い方
 
-v2の段階からは、`RustBackend`（`InferenceBackend`）として使います。今はどの段階もこれを選んでいません。v2の並べ替え（#82）がモデルを使うようになったら、明示したときだけ渡します。
+変換workerの並べ替え（`src/arrange/`）が、`RustBackend`（`InferenceBackend`）として使います。v2の段階は、今もモデルなし（`NoBackend`）で動きます。モデルを使うはずだったv2の並べ替え（#82）は、採用を見送って消しました。
 
 試すときは、コマンドラインの`score-texts`を使います。アプリは使いません。
 
@@ -127,7 +127,7 @@ Apple silicon（14コア）の手元のMacで、`build/data/engine/neural`を使
 
 | 経路 | 起動（読み込み） | p50 | p95 | 最大 | プロセスのメモリ（peak footprint） |
 | --- | --- | --- | --- | --- | --- |
-| 今: Python + MLX（GPU） | 88ms（importを含む） | 7.3ms | 9.6ms | 15.1ms（初回のコンパイル） | 352MB |
+| 当時の既定: Python + MLX（GPU） | 88ms（importを含む） | 7.3ms | 9.6ms | 15.1ms（初回のコンパイル） | 352MB |
 | Python + MLX（CPU） | 82ms | 153ms | 208ms | 212ms | 353MB |
 | Rust純粋、1スレッド | 48ms | 364ms | 540ms | 589ms | 64MB |
 | Rust純粋、8スレッド | 42ms | 64ms | 97ms | 111ms | 68MB |
@@ -272,8 +272,7 @@ MLXと比べた結果です。許容誤差は変えていません。ランダ�
 
 ## まだしていないこと
 
-- v2の並べ替え・妥当性判定から`RustBackend`を使うこと（#82のあと）。
+- v2の段階から`RustBackend`を使うこと。v2の並べ替え（#82）を消したので、使う段階はまだありません。
 - 採用するv2のモデルが決まってからの、最終の一致と性能の判定。そのモデルの形と演算がここと違えば、改めて調べます。
-- 表記の比較（`orthography.py`、MeCab形式の辞書）はRustに移していません。解析器と[妥当性判定](rust-validity.md)は作ってありますが、どの経路からも使っていません。
 - Accelerate以外の加速（Metal、WindowsのDirectML）。加速が要るかどうかは採用するモデルで決めます。
 - 速くする余地: F16や量子化（品質を測ってから）、初めての読みの1スレッド。Windows・iPhone・Intelの実機での速さも測っていません。

@@ -8,6 +8,8 @@ pub const HOLE: char = '\u{fffc}';
 pub struct Page {
     pub id: String,
     pub text: String,
+    /// The year that the header of the page gives (`| year = 1950`), if it gives one.
+    pub year: Option<u32>,
 }
 
 fn between<'a>(text: &'a str, open: &str, close: &str) -> Option<&'a str> {
@@ -46,16 +48,35 @@ pub fn pages(dump: &str) -> Result<Vec<Page>> {
         else {
             continue;
         };
-        let text = page[start..].split("</text>").next().unwrap_or_default();
+        let text = unescaped(page[start..].split("</text>").next().unwrap_or_default());
         found.push(Page {
             id: id.to_owned(),
-            text: plain(&unescaped(text)),
+            year: year(&text),
+            text: plain(&text),
         });
     }
     if found.is_empty() {
         return refused("no articles in the dump");
     }
     Ok(found)
+}
+
+/// The first `| year = NNNN` (or `| 年 = NNNN`) of a page: of its header, where there is one.
+fn year(text: &str) -> Option<u32> {
+    text.split('|').skip(1).find_map(|part| {
+        let part = part.trim_start();
+        let english = part.get(..4).filter(|key| key.eq_ignore_ascii_case("year"));
+        let key = english.or_else(|| part.get(..3).filter(|key| *key == "年"))?;
+        let value = part[key.len()..]
+            .trim_start()
+            .strip_prefix('=')?
+            .trim_start();
+        let digits: String = value.chars().take_while(char::is_ascii_digit).collect();
+        (3..=4)
+            .contains(&digits.len())
+            .then(|| digits.parse().ok())
+            .flatten()
+    })
 }
 
 /// Takes out everything from `open` to the `close` that belongs to it.
@@ -166,6 +187,17 @@ mod tests {
             found[0].text
         );
         assert!(!found[0].text.contains("見出し") && !found[0].text.contains("項目"));
+    }
+
+    #[test]
+    fn the_year_is_read_from_the_header() {
+        assert_eq!(
+            year("{{header\n | title = 法\n | year = 1951\n}}本文"),
+            Some(1951)
+        );
+        assert_eq!(year("{{Header|title=詩|年=1890年|notes=}}"), Some(1890));
+        assert_eq!(year("{{header|years=x|year = |title=a}}"), None);
+        assert_eq!(year("本文だけ"), None);
     }
 
     #[test]

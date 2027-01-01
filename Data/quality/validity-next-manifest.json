@@ -1,0 +1,585 @@
+{
+ "existing": [
+  {
+   "file": "build/quality/datasets-input/tatoeba.tsv",
+   "inputs": 249030,
+   "license": "CC BY 2.0 FR",
+   "name": "tatoeba",
+   "role": "training: the word and character models learned nineteen in twenty of these sentences",
+   "sha256": "5847e7d7d86d61467e09ea9114714847d339c3d45e43f5c66c61e53519a2cb87",
+   "source": "Tatoeba"
+  },
+  {
+   "file": "build/data/local-costs/training.json",
+   "inputs": 79331,
+   "license": "CC BY 2.0 FR",
+   "name": "local-costs-training",
+   "role": "training: local costs, and the preference of v2 (its pools are drawn from here)",
+   "sha256": "a583ae16163d13493e95bf28e756147024042ed8cc5585289b5618d275fa141b",
+   "source": "Tatoeba"
+  },
+  {
+   "file": "build/quality/sentences/development.json",
+   "inputs": 1500,
+   "license": "CC BY 2.0 FR",
+   "name": "sentences-development",
+   "role": "development",
+   "sha256": "f5200ad3d462f898c2b35744e27caca33b4e347c7f21f223fc2e475031dd5bdd",
+   "source": "Tatoeba"
+  },
+  {
+   "file": "build/quality/sentences/holdout.json",
+   "inputs": 2576,
+   "license": "CC BY 2.0 FR",
+   "name": "sentences-holdout",
+   "role": "used holdout",
+   "sha256": "6967dfc7eb77a9ec1d34b3863a5ccd91d0b082f6e2fddbe0a606f1ed99872c38",
+   "source": "Tatoeba"
+  },
+  {
+   "file": "build/quality/sentences/fresh-holdout.json",
+   "inputs": 3010,
+   "license": "CC BY 2.0 FR",
+   "name": "fresh-holdout",
+   "role": "used holdout",
+   "sha256": "ea0bcf818c3d1a0d5c717fe1da1e6f36cc02cbb42dbd5ffc97523fc466f67c25",
+   "source": "Tatoeba"
+  },
+  {
+   "file": "build/quality/sentences/fresh-holdout-2.json",
+   "inputs": 4796,
+   "license": "CC BY 2.0 FR",
+   "name": "fresh-holdout-2",
+   "role": "used holdout",
+   "sha256": "4b2125b8e001bb28119e4a715a43839fb9508efda4231bdaf2f4f436c3f5af23",
+   "source": "Tatoeba"
+  },
+  {
+   "file": "build/quality/validity/train-v1.tsv",
+   "inputs": 2000,
+   "license": "MIT",
+   "name": "validity-training",
+   "role": "training: validity",
+   "sha256": "7aa80d25c2857d98e637c16db6e09d2ae6f9cb452b4cbf17ed7d35f18a8175f2",
+   "source": "OreoreIME"
+  },
+  {
+   "file": "build/quality/datasets-input/benchmark-v1.jsonl",
+   "inputs": 1469,
+   "license": "MIT",
+   "name": "benchmark-v1",
+   "role": "benchmark, all of its splits",
+   "sha256": "abb9742bda1bec536e6439b7aa13854f27e04db466078fcf059400c073d2edf4",
+   "source": "OreoreIME"
+  },
+  {
+   "file": "build/quality/datasets-input/made.jsonl",
+   "inputs": 19879,
+   "license": "MIT",
+   "name": "ranking-training-made",
+   "role": "training: the made-up inputs for the preference of v2 (seed 7), all of their splits",
+   "sha256": "e8babb0c3fa3971d9f8b187fc66ccf2d72583eb26b4667e0fbca1772fc394461",
+   "source": "OreoreIME"
+  },
+  {
+   "file": "Tools/IMEQuality/vocabulary.tsv",
+   "inputs": 581,
+   "license": "MIT",
+   "name": "generator-vocabulary",
+   "role": "the words that every made-up input is built from",
+   "sha256": "f1e0100a35dc82d7cc55b34b55a2538ccd7e641a949cb7e0a33c6ae900280aa0",
+   "source": "OreoreIME"
+  },
+  {
+   "file": "Tests/Fixtures/conversion-corpus.json",
+   "inputs": 28,
+   "license": "MIT",
+   "name": "conversion-corpus",
+   "role": "fixed cases of the repository",
+   "sha256": "42a3ef91c2e5afa41c50d437de8e6f7a832e7ca819069395a34eaf696bb80616",
+   "source": "OreoreIME"
+  },
+  {
+   "file": "Tests/Fixtures/quality-corpus.json",
+   "inputs": 163,
+   "license": "MIT",
+   "name": "quality-corpus",
+   "role": "fixed cases of the repository",
+   "sha256": "0dd93f90d136d4fd0d08ef4e5a2ce832789aa3da7c32ddad225bd24950ba0701",
+   "source": "OreoreIME"
+  },
+  {
+   "file": "Tests/Fixtures/context-regression.json",
+   "inputs": 43,
+   "license": "MIT",
+   "name": "context-regression",
+   "role": "fixed cases of the repository",
+   "sha256": "c6eb067bc59d304ec66ed70d18d7706768f88461088f3991952d6f5a109a943e",
+   "source": "OreoreIME"
+  },
+  {
+   "file": "Tests/Fixtures/daily-development.json",
+   "inputs": 92,
+   "license": "MIT",
+   "name": "daily-development",
+   "role": "fixed cases of the repository",
+   "sha256": "f24a2a5d13acfc2bfcdb912597c1145950e5cf1cb26986b7e593e4efb338d549",
+   "source": "OreoreIME"
+  },
+  {
+   "file": "Tests/Fixtures/daily-validation.json",
+   "inputs": 97,
+   "license": "MIT",
+   "name": "daily-validation",
+   "role": "fixed cases of the repository",
+   "sha256": "9207cdd19ccd9de099c781c2d19ad1fa60fc51d3755de428616d5292bb4ababd",
+   "source": "OreoreIME"
+  },
+  {
+   "file": "Tests/Fixtures/suggestion-positive-v1.json",
+   "inputs": 366,
+   "license": "MIT",
+   "name": "suggestion-positive-v1",
+   "role": "fixed cases of the repository",
+   "sha256": "3954c0c684ae31011e0dd5953ce211b182a9abe99720ecd29483eb7163eaa6f1",
+   "source": "OreoreIME"
+  },
+  {
+   "file": "Tests/Fixtures/suggestion-accepted-variants-v1.json",
+   "inputs": 115,
+   "license": "MIT",
+   "name": "suggestion-accepted-variants-v1",
+   "role": "fixed cases of the repository",
+   "sha256": "c67c10904a595b367a6cbad46c148a4a7d9728f92d569f1c15100824c6793a03",
+   "source": "OreoreIME"
+  },
+  {
+   "file": "Tests/Fixtures/symbol-corpus.json",
+   "inputs": 61,
+   "license": "MIT",
+   "name": "symbol-corpus",
+   "role": "fixed cases of the repository",
+   "sha256": "bb6ca8041212866653024e7150b57453221b920b59881f0aacb9a09f85e8dac9",
+   "source": "OreoreIME"
+  },
+  {
+   "file": "Tests/Fixtures/anthy-corpus-1.json",
+   "inputs": 1745,
+   "license": "Public domain",
+   "name": "anthy-corpus-1",
+   "role": "fixed cases of the repository",
+   "sha256": "24c8b23733f619448765730aa7f9be1b91edcf9baf9594e8408425b5f7e20830",
+   "source": "Anthy"
+  },
+  {
+   "file": "build/quality/datasets/development.json",
+   "inputs": 3850,
+   "license": "as its sources",
+   "name": "datasets-development",
+   "role": "development",
+   "sha256": "9e0d8346e108ae3e123c8175be723975577702a95e33525d6085496fec8ad172",
+   "source": "Data/quality/dataset-sources.json"
+  },
+  {
+   "file": "build/quality/datasets/release-holdout.json",
+   "inputs": 18343,
+   "license": "as its sources",
+   "name": "datasets-release",
+   "role": "release holdout of v2, only compared",
+   "sha256": "e8d63505ffa0e9d94d9b6c7287f3024025e5a5cd48ae34bd8ef8e658a9acf3ef",
+   "source": "Data/quality/dataset-sources.json"
+  },
+  {
+   "file": "build/quality/datasets/reserve-holdout.json",
+   "inputs": 60741,
+   "license": "as its sources",
+   "name": "datasets-reserve",
+   "role": "reserve, only compared",
+   "sha256": "bb35b7f7893e158a4c33759c71f94d963d777f5c30be4c2ccbd895384b2cea61",
+   "source": "Data/quality/dataset-sources.json"
+  },
+  {
+   "file": "build/quality/datasets/external-holdout.json",
+   "inputs": 8183,
+   "license": "as its sources",
+   "name": "datasets-external",
+   "role": "external holdout, only compared",
+   "sha256": "e522df97dc920508b0becf0554a0045e806446fc8021a79a1d17937813b5b552",
+   "source": "Data/quality/dataset-sources.json"
+  },
+  {
+   "file": "build/quality/datasets/inspected.json",
+   "inputs": 5635,
+   "license": "as its sources",
+   "name": "datasets-inspected",
+   "role": "looked at for the readings",
+   "sha256": "de4a5514cc5121f7219891e6efe479fb0854e52dfcbe83443fc6b23e0a46b91d",
+   "source": "Data/quality/dataset-sources.json"
+  },
+  {
+   "file": "build/quality/validity-next/texts.json",
+   "inputs": 2990,
+   "license": "CC BY 2.0 FR; CC BY-SA 3.0 / GFDL",
+   "name": "validity-next-training",
+   "role": "training: the sentences of the new validity judge",
+   "sha256": "e49efabbcb999498974e92b588cd4c64b6298bc7addeaa566d117842bcbe75ae",
+   "source": "Tatoeba and Japanese Wikipedia"
+  }
+ ],
+ "format": "oreoreime-datasets-1",
+ "plan_sha256": "c6a6ca428f3acdebcde04e2e8b17ffd8b9d75de75ec3324630918c980673999b",
+ "plan_version": 1,
+ "seed": 137,
+ "sets": {
+  "development": {
+   "categories": {
+    "general": {
+     "by_writer": {
+      "people": {
+       "families": 86,
+       "inputs": 220
+      }
+     },
+     "families": 86,
+     "inputs": 220,
+     "reading_by": {
+      "unidic": 220
+     },
+     "sources": {
+      "wikisource": 220
+     },
+     "written_by": {
+      "people": 220
+     }
+    },
+    "long": {
+     "by_writer": {
+      "people": {
+       "families": 241,
+       "inputs": 1110
+      }
+     },
+     "families": 241,
+     "inputs": 1110,
+     "reading_by": {
+      "unidic": 1110
+     },
+     "sources": {
+      "wikisource": 1110
+     },
+     "written_by": {
+      "people": 1110
+     }
+    },
+    "mixed": {
+     "by_writer": {
+      "people": {
+       "families": 248,
+       "inputs": 753
+      }
+     },
+     "families": 248,
+     "inputs": 753,
+     "reading_by": {
+      "unidic": 753
+     },
+     "sources": {
+      "wikisource": 753
+     },
+     "written_by": {
+      "people": 753
+     }
+    },
+    "name": {
+     "by_writer": {
+      "people": {
+       "families": 16,
+       "inputs": 25
+      }
+     },
+     "families": 16,
+     "inputs": 25,
+     "reading_by": {
+      "unidic": 25
+     },
+     "sources": {
+      "wikisource": 25
+     },
+     "written_by": {
+      "people": 25
+     }
+    },
+    "typo": {
+     "by_writer": {
+      "people": {
+       "families": 177,
+       "inputs": 177
+      }
+     },
+     "families": 177,
+     "inputs": 177,
+     "reading_by": {
+      "unidic": 177
+     },
+     "sources": {
+      "wikisource": 177
+     },
+     "written_by": {
+      "people": 177
+     }
+    }
+   },
+   "families": 283,
+   "file": "development.json",
+   "inputs": 2285,
+   "lengths": {
+    "17-24": 270,
+    "25-40": 477,
+    "41-": 1469,
+    "5-8": 6,
+    "9-16": 63
+   },
+   "not_drawn": 2560,
+   "prefixes": {
+    "file": "development-prefixes.json",
+    "inputs": 300,
+    "presses": 15790,
+    "sha256": "205aa5b4a64d2485c80afe4e959aff6b1e89e57b761724c21b27383344406fca"
+   },
+   "rules": {
+    "-": 1893,
+    "doubled": 62,
+    "dropped": 59,
+    "marks": 215,
+    "swapped": 56
+   },
+   "sha256": "f93754773a71699e0ce8d52c5ac4ef9b046e3fc21d68ebc49d3c49e3c54d77de"
+  },
+  "external": {
+   "categories": {},
+   "families": 0,
+   "file": "external-holdout.json",
+   "inputs": 0,
+   "lengths": {},
+   "not_drawn": 0,
+   "rules": {},
+   "sha256": "3fbbd4c6d76130399b0c79cdf41758669224a91e05b7b216953f0c9728750865"
+  },
+  "inspected": {
+   "categories": {},
+   "families": 0,
+   "file": "inspected.json",
+   "inputs": 0,
+   "lengths": {},
+   "not_drawn": 0,
+   "rules": {},
+   "sha256": "3fbbd4c6d76130399b0c79cdf41758669224a91e05b7b216953f0c9728750865"
+  },
+  "regression": {
+   "categories": {},
+   "families": 0,
+   "file": "regression.json",
+   "inputs": 0,
+   "lengths": {},
+   "not_drawn": 0,
+   "rules": {},
+   "sha256": "3fbbd4c6d76130399b0c79cdf41758669224a91e05b7b216953f0c9728750865"
+  },
+  "release": {
+   "categories": {
+    "general": {
+     "by_writer": {
+      "people": {
+       "families": 259,
+       "inputs": 713
+      }
+     },
+     "families": 259,
+     "inputs": 713,
+     "reading_by": {
+      "unidic": 713
+     },
+     "sources": {
+      "wikisource": 713
+     },
+     "written_by": {
+      "people": 713
+     }
+    },
+    "long": {
+     "by_writer": {
+      "people": {
+       "families": 630,
+       "inputs": 3011
+      }
+     },
+     "families": 630,
+     "inputs": 3011,
+     "reading_by": {
+      "unidic": 3011
+     },
+     "sources": {
+      "wikisource": 3011
+     },
+     "written_by": {
+      "people": 3011
+     }
+    },
+    "mixed": {
+     "by_writer": {
+      "people": {
+       "families": 622,
+       "inputs": 2124
+      }
+     },
+     "families": 622,
+     "inputs": 2124,
+     "reading_by": {
+      "unidic": 2124
+     },
+     "sources": {
+      "wikisource": 2124
+     },
+     "written_by": {
+      "people": 2124
+     }
+    },
+    "name": {
+     "by_writer": {
+      "people": {
+       "families": 69,
+       "inputs": 162
+      }
+     },
+     "families": 69,
+     "inputs": 162,
+     "reading_by": {
+      "unidic": 162
+     },
+     "sources": {
+      "wikisource": 162
+     },
+     "written_by": {
+      "people": 162
+     }
+    },
+    "typo": {
+     "by_writer": {
+      "people": {
+       "families": 471,
+       "inputs": 471
+      }
+     },
+     "families": 471,
+     "inputs": 471,
+     "reading_by": {
+      "unidic": 471
+     },
+     "sources": {
+      "wikisource": 471
+     },
+     "written_by": {
+      "people": 471
+     }
+    }
+   },
+   "families": 734,
+   "file": "release-holdout.json",
+   "inputs": 6481,
+   "lengths": {
+    "1-4": 2,
+    "17-24": 845,
+    "25-40": 1439,
+    "41-": 3914,
+    "5-8": 15,
+    "9-16": 266
+   },
+   "not_drawn": 8208,
+   "prefixes": {
+    "file": "release-holdout-prefixes.json",
+    "inputs": 1000,
+    "presses": 50220,
+    "sha256": "7c8f96147ad7ba97c8419dede373c9153eb4daff93f7ee7ea72a5d2c3a9bcc36"
+   },
+   "rules": {
+    "-": 5457,
+    "doubled": 145,
+    "dropped": 178,
+    "marks": 553,
+    "swapped": 148
+   },
+   "sha256": "8182cae4c3c5081932734a98c6f82d2ee9e7567dbb23a71eb76f13630eaa3207"
+  },
+  "reserve": {
+   "categories": {},
+   "families": 0,
+   "file": "reserve-holdout.json",
+   "inputs": 0,
+   "lengths": {},
+   "not_drawn": 0,
+   "rules": {},
+   "sha256": "3fbbd4c6d76130399b0c79cdf41758669224a91e05b7b216953f0c9728750865"
+  }
+ },
+ "sources": [
+  {
+   "attribution": "Contributors of Japanese Wikisource; the page is named by the number in each id (https://ja.wikisource.org/?curid=NUMBER). The works are in the public domain or under a free license (https://ja.wikisource.org/wiki/Wikisource:著作権)",
+   "candidates": 18118,
+   "checked": "2027-01-01",
+   "files": [
+    {
+     "download_sha256": "3cd9b6c3ff87731e3f460a6bcf96cdc6e18bf545a636ddc85a1f064fe9a2370a",
+     "file": "wikisource/articles.xml",
+     "sha256": "4f0bf7302b3dc63871a62d0e0951a832856c3a71c0ae4f03582632d4dd6ef376",
+     "unpack": "bunzip2 -c download > articles.xml",
+     "url": "https://dumps.wikimedia.org/jawikisource/20261201/jawikisource-20261201-pages-articles.xml.bz2"
+    }
+   ],
+   "home": "https://ja.wikisource.org/",
+   "id": "wikisource",
+   "left_out": {
+    "brackets": 898,
+    "contact": 126,
+    "counter": 13983,
+    "family-of-an-existing-set": 274,
+    "family-too-large": 15,
+    "filler": 73,
+    "fragment": 501,
+    "in-training-text": 54,
+    "length": 1847,
+    "name-of-a-person": 3305,
+    "near-duplicate": 985,
+    "no-kanji": 140,
+    "number-in-kanji": 20586,
+    "old-spelling": 842,
+    "other-characters": 25180,
+    "same-reading": 30,
+    "same-sentence": 1718,
+    "unknown-word": 19,
+    "word-of-several-readings": 11338
+   },
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0/legalcode",
+   "name": "Japanese Wikisource, pages whose header gives 1950 or later",
+   "records": 5280,
+   "sentences": 100032,
+   "terms": [],
+   "zone": "internal"
+  }
+ ],
+ "sources_sha256": "fdbcdca654510e9e0309aa27ce256737cecffc0473f13379b243a4f91bc05b82",
+ "sources_version": 1,
+ "trained_on": [
+  {
+   "column": "text",
+   "file": "build/data/raw/wikipedia-ja-20231101-shard0.parquet",
+   "license": "CC BY-SA 3.0 / GFDL",
+   "name": "wikipedia-20231101-shard0",
+   "role": "training: the character and word language models",
+   "sha256": "4751c14478e712fd637bd83c2cf3537b0e299ea5115e9a78ddededf42f34c29d",
+   "source": "Japanese Wikipedia, Data/sources.lock.json"
+  }
+ ],
+ "use": "For evaluation only. Nothing here may be trained with.",
+ "version": 2
+}
