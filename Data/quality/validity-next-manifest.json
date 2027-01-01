@@ -227,8 +227,8 @@
   }
  ],
  "format": "oreoreime-datasets-1",
- "plan_sha256": "c6a6ca428f3acdebcde04e2e8b17ffd8b9d75de75ec3324630918c980673999b",
- "plan_version": 1,
+ "plan_sha256": "e6423077cbb2cb7982530a370b7794dd3ad24b300caafe42a7008007022ca4e6",
+ "plan_version": 2,
  "seed": 137,
  "sets": {
   "development": {
@@ -327,33 +327,53 @@
      "written_by": {
       "people": 177
      }
+    },
+    "word": {
+     "by_writer": {
+      "people": {
+       "families": 3655,
+       "inputs": 3911
+      }
+     },
+     "families": 3655,
+     "inputs": 3911,
+     "reading_by": {
+      "people": 3911
+     },
+     "sources": {
+      "lexemes": 3911
+     },
+     "written_by": {
+      "people": 3911
+     }
     }
    },
-   "families": 283,
+   "families": 3935,
    "file": "development.json",
-   "inputs": 2285,
+   "inputs": 6196,
    "lengths": {
-    "17-24": 270,
-    "25-40": 477,
+    "1-4": 1737,
+    "17-24": 277,
+    "25-40": 478,
     "41-": 1469,
-    "5-8": 6,
-    "9-16": 63
+    "5-8": 1772,
+    "9-16": 463
    },
-   "not_drawn": 2560,
+   "not_drawn": 2562,
    "prefixes": {
     "file": "development-prefixes.json",
     "inputs": 300,
-    "presses": 15790,
-    "sha256": "205aa5b4a64d2485c80afe4e959aff6b1e89e57b761724c21b27383344406fca"
+    "presses": 6048,
+    "sha256": "9125219a9538a39db53f34130b2729fea5980c3c33271d34153e58b67e5ac90f"
    },
    "rules": {
-    "-": 1893,
+    "-": 5804,
     "doubled": 62,
     "dropped": 59,
     "marks": 215,
     "swapped": 56
    },
-   "sha256": "f93754773a71699e0ce8d52c5ac4ef9b046e3fc21d68ebc49d3c49e3c54d77de"
+   "sha256": "123cbc475c3c48cad3df82c0add2b4fe0099556d9d9384243439cb935bf58c30"
   },
   "external": {
    "categories": {},
@@ -481,34 +501,53 @@
      "written_by": {
       "people": 471
      }
+    },
+    "word": {
+     "by_writer": {
+      "people": {
+       "families": 8473,
+       "inputs": 9091
+      }
+     },
+     "families": 8473,
+     "inputs": 9091,
+     "reading_by": {
+      "people": 9091
+     },
+     "sources": {
+      "lexemes": 9091
+     },
+     "written_by": {
+      "people": 9091
+     }
     }
    },
-   "families": 734,
+   "families": 9202,
    "file": "release-holdout.json",
-   "inputs": 6481,
+   "inputs": 15572,
    "lengths": {
-    "1-4": 2,
-    "17-24": 845,
+    "1-4": 3943,
+    "17-24": 858,
     "25-40": 1439,
     "41-": 3914,
-    "5-8": 15,
-    "9-16": 266
+    "5-8": 4259,
+    "9-16": 1159
    },
-   "not_drawn": 8208,
+   "not_drawn": 8215,
    "prefixes": {
     "file": "release-holdout-prefixes.json",
     "inputs": 1000,
-    "presses": 50220,
-    "sha256": "7c8f96147ad7ba97c8419dede373c9153eb4daff93f7ee7ea72a5d2c3a9bcc36"
+    "presses": 21295,
+    "sha256": "81e4a7ce94f9e036ba284eb0b5b152e386985700e92a72da390fb968d65bbae4"
    },
    "rules": {
-    "-": 5457,
+    "-": 14548,
     "doubled": 145,
     "dropped": 178,
     "marks": 553,
     "swapped": 148
    },
-   "sha256": "8182cae4c3c5081932734a98c6f82d2ee9e7567dbb23a71eb76f13630eaa3207"
+   "sha256": "2187092fa51384528a4b7581d90de47acc322bb9fd2c0a25aab32f6b581a2885"
   },
   "reserve": {
    "categories": {},
@@ -565,9 +604,49 @@
    "sentences": 100032,
    "terms": [],
    "zone": "internal"
+  },
+  {
+   "attribution": "Contributors of Wikidata; the lexeme is named by the number in each id (https://www.wikidata.org/wiki/Lexeme:NUMBER). No attribution is required. JMdict (CC BY-SA 4.0, EDRDG) is only read to leave out a lexeme whose reading has another spelling in general use; nothing of it becomes an input",
+   "candidates": 13011,
+   "checked": "2027-01-02",
+   "files": [
+    {
+     "download_sha256": "f73702d88ffe6407fbe91bec35425cd5c7266b2ed9562c2ae597e90cac82098a",
+     "file": "lexemes/ja-lexemes.json",
+     "sha256": "4e46b0901e9ea55f61668b9ce5bc2d4389ca829afc4cbde7fdbdbafd3e5810c9",
+     "unpack": "bunzip2 -c download | grep -F '\"language\":\"Q5287\"' > ja-lexemes.json",
+     "url": "https://dumps.wikimedia.org/wikidatawiki/entities/20261230/wikidata-20261230-lexemes.json.bz2"
+    },
+    {
+     "download_sha256": "d2f07cd5df3115ebdf93475378f1495e55eb514bee869c2ffabb14315eb2301b",
+     "file": "lexemes/jmdict.json",
+     "sha256": "2aec5579a2d5822a6838a07c32e74a1b84d61b48790e11a4fd30d69e425e17d9",
+     "unpack": "tar -xzOf download > jmdict.json",
+     "url": "https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20261228215504/jmdict-eng-3.6.2%2B20261228215504.json.tgz"
+    }
+   ],
+   "home": "https://www.wikidata.org/wiki/Wikidata:Lexicographical_data/Documentation",
+   "id": "lexemes",
+   "left_out": {
+    "family-of-an-existing-set": 3686,
+    "family-too-large": 5,
+    "name-of-a-person": 161,
+    "near-duplicate": 19,
+    "no-kanji": 1,
+    "proper-noun": 163,
+    "same-reading": 80,
+    "same-sentence": 2481
+   },
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+   "name": "Japanese lexemes of Wikidata (language Q5287) with a reading in hiragana, proper nouns and names left out",
+   "records": 19607,
+   "sentences": 19607,
+   "terms": [],
+   "zone": "internal"
   }
  ],
- "sources_sha256": "fdbcdca654510e9e0309aa27ce256737cecffc0473f13379b243a4f91bc05b82",
+ "sources_sha256": "44be57616626f0c089ab31658d8009a3ccb1c174a2f87117ef1887e2d86e4f4f",
  "sources_version": 1,
  "trained_on": [
   {

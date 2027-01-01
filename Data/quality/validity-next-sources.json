@@ -28,6 +28,38 @@
      "unpack": "bunzip2 -c download > articles.xml"
     }
    ]
+  },
+  {
+   "id": "lexemes",
+   "name": "Japanese lexemes of Wikidata (language Q5287) with a reading in hiragana, proper nouns and names left out",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+   "attribution": "Contributors of Wikidata; the lexeme is named by the number in each id (https://www.wikidata.org/wiki/Lexeme:NUMBER). No attribution is required. JMdict (CC BY-SA 4.0, EDRDG) is only read to leave out a lexeme whose reading has another spelling in general use; nothing of it becomes an input",
+   "home": "https://www.wikidata.org/wiki/Wikidata:Lexicographical_data/Documentation",
+   "checked": "2027-01-02",
+   "kind": "word",
+   "format": "lexemes",
+   "zone": "internal",
+   "shares": [
+    30,
+    70
+   ],
+   "files": [
+    {
+     "file": "lexemes/ja-lexemes.json",
+     "sha256": "4e46b0901e9ea55f61668b9ce5bc2d4389ca829afc4cbde7fdbdbafd3e5810c9",
+     "url": "https://dumps.wikimedia.org/wikidatawiki/entities/20261230/wikidata-20261230-lexemes.json.bz2",
+     "download_sha256": "f73702d88ffe6407fbe91bec35425cd5c7266b2ed9562c2ae597e90cac82098a",
+     "unpack": "bunzip2 -c download | grep -F '\"language\":\"Q5287\"' > ja-lexemes.json"
+    },
+    {
+     "file": "lexemes/jmdict.json",
+     "sha256": "2aec5579a2d5822a6838a07c32e74a1b84d61b48790e11a4fd30d69e425e17d9",
+     "url": "https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20261228215504/jmdict-eng-3.6.2%2B20261228215504.json.tgz",
+     "download_sha256": "d2f07cd5df3115ebdf93475378f1495e55eb514bee869c2ffabb14315eb2301b",
+     "unpack": "tar -xzOf download > jmdict.json"
+    }
+   ]
   }
  ]
 }

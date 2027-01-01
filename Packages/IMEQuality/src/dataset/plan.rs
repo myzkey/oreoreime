@@ -318,7 +318,7 @@ pub mod tests {
 
     pub fn source(id: &str, format: &str) -> Source {
         let kind = match format {
-            "jmdict" => "word",
+            "jmdict" | "lexemes" => "word",
             "jmnedict" => "name",
             "ami" | "mail" => "business",
             "jmultiwoz" | "real-persona-chat" => "conversation",

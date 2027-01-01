@@ -103,7 +103,7 @@ pub fn run(places: &Places, reader: &mut Reader, folder: &Path) -> Result<Found>
     let words: HashSet<&str> = all
         .sources
         .iter()
-        .filter(|source| sources::is_dictionary(source))
+        .filter(|source| sources::is_word_list(source))
         .map(|source| source.id.as_str())
         .collect();
     let sentences: Vec<(&str, Vec<&Item>)> = finished

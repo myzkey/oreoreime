@@ -549,14 +549,14 @@ pub fn run(
     // A word is not new because it is not in Wikipedia: only sentences are compared.
     let sentences: HashSet<&str> = groups
         .iter()
-        .filter(|g| !sources::is_dictionary(g.source))
+        .filter(|g| !sources::is_word_list(g.source))
         .flat_map(|g| g.candidates.iter().map(|c| c.item.surface.as_str()))
         .collect();
     let trained = trained::known(&plan.trained_on, &places.root, &places.data, &sentences)?;
     let mut groups = groups;
     for group in groups
         .iter_mut()
-        .filter(|g| !sources::is_dictionary(g.source))
+        .filter(|g| !sources::is_word_list(g.source))
     {
         let before = group.candidates.len();
         group
