@@ -15,6 +15,29 @@ OreoreIMEは、このMacで打つ文字をすべて受け取ります。その�
 
 通信するのは更新の確認と取得だけです。変換では通信しません。AIなどの外部接続の機能はありません。加えるときは、使う人がその都度頼むこと、送る範囲を見せること、鍵をmacOSのキーチェーンに置くこと、応答を信用しないことを条件にします。
 
+## 変換エンジンの実行
+
+変換エンジンは、アプリが子プロセスとして起動します（`--engine-worker`）。どのエンジンを起動できるかは、ビルドの種類で決まります。種類はコンパイルのときに決まり、実行中には変えられません。
+
+| | 配布版（`RELEASE_BUILD=1 Scripts/build.sh`） | 開発版（それ以外） |
+| --- | --- | --- |
+| 読む設定 | アプリの`Contents/Resources/EngineRuntime.json`だけ | `OREOREIME_ENGINE_CONFIG`があればそれ、なければアプリの設定 |
+| `OREOREIME_ENGINE_CONFIG` | 使わない。使わなかったことをログに書く | 使う |
+| 起動するプログラム | アプリの`Contents/Resources/Engine`の中にあるものだけ | 絶対パスで、実行できるファイルなら何でも |
+| 引数 | `worker --configuration`と、`Engine`の中の`profile.json`だけ | 設定のとおり |
+
+配布版は、プログラムと`profile.json`のパスのシンボリックリンクをすべてたどってから確かめ、たどった先のパスで起動します。リンクで`Engine`の外を指していれば起動しません。`Engine`のフォルダー自体がリンクでも同じです。起動しなかった理由は、パスも入力も含まない決まった文で、`EngineLaunch`のカテゴリーのログに書きます。
+
+- 配布版は`--lattice`では作れません。
+- 配布版は`-DOREOREIME_RELEASE`を付けてコンパイルします。`Scripts/build.sh`は、できたアプリに`--check-engine-scope`で種類を尋ね、違えば止まります。
+- 開発版では今までどおり、`OREOREIME_ENGINE_CONFIG=... swift run EngineContractTests`や品質を測る道具で、ほかのエンジンを試せます。
+- 規則は`EngineLaunchPolicy`にあり、`EngineLaunchPolicyTests`が作り物のフォルダーで確かめます。
+
+まだ足りないこと:
+
+- `profile.json`が指す辞書とモデルは、今はアプリの外（`build/data`）にあります。配布版でアプリの中に入れ、その場所も確かめるまで、一般には配れません。
+- 配布版を作って確かめるCIはありません（[依存するものの管理](supply-chain.md#配布版を作るとき)）。
+
 ## 考える脅威
 
 - **漏れる:** パスワードや見せたくない文が、学習・設定・バックアップ・ログ・履歴に残る。別のアプリや入力欄に出る。
@@ -40,6 +63,7 @@ OreoreIMEは、このMacで打つ文字をすべて受け取ります。その�
 | データベースと一時ファイル・バックアップの権限、消した語がファイルと順位に残らないこと、暗号化したバックアップの改ざん・違うパスフレーズ | `StorageProtectionTests` |
 | 壊れた・大きすぎる・細工したファイル | `ImportHardeningTests` |
 | エンジンの停止、壊れた応答、制御文字、返らない応答 | `EngineTransportTests`、`SecurityTests` |
+| 配布版が、アプリの外のエンジン・リンクで外へ出るパス・相対パス・`OREOREIME_ENGINE_CONFIG`を受け付けない | `EngineLaunchPolicyTests` |
 | 通信・ログ・画面の取得などの機能が、決めた場所の外で使われていない | `cargo xtask check-architecture` |
 
 Rustのエンジンと外部とのやりとり（FFI）は`cargo test`、エンジンを組み込む形は`cargo xtask test-portable-core`が、macOS・iOSシミュレータ・Windowsで調べます。更新の署名は`cargo xtask test-update-packaging`、既知の脆弱性は週に1回の`Dependency audit`が調べます。
