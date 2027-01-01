@@ -11,8 +11,7 @@ use std::path::Path;
 /// In the directories of the engine's data, but never read by the app.
 const UNUSED: &str = r"(^|/)(step-\d+\.safetensors|history\.json|documents\.json|reading-documents\.json|furigana-evidence\.json|Licenses/.*|\..*)$";
 
-/// Read by the worker in Rust only (docs/rust-worker.md): the others are built
-/// without it.
+/// Read by the worker (docs/rust-worker.md): the search alone is built without it.
 fn table(profile: &Value) -> Option<&str> {
     profile["validity"]["lexicon_table"].as_str()
 }
@@ -62,7 +61,7 @@ pub fn record(root: &Path) -> Result<()> {
 /// What is not as recorded, of what ENGINE needs.
 pub fn compare(root: &Path, engine: Engine) -> Result<Vec<String>> {
     let profile = json::read(&root.join("Data/engine-profile.json"))?;
-    let unneeded = table(&profile).filter(|_| engine != Engine::Rust);
+    let unneeded = table(&profile).filter(|_| engine == Engine::Lattice);
     let expected = json::read(&root.join(ASSETS))?;
     let expected = expected
         .as_object()
@@ -116,7 +115,7 @@ mod tests {
         std::fs::remove_file(folder.path(table)).unwrap();
         let missing = [format!("{table}: missing")];
         assert_eq!(compare(folder.root(), Engine::Rust).unwrap(), missing);
-        assert!(compare(folder.root(), Engine::Python).unwrap().is_empty());
+        assert!(compare(folder.root(), Engine::Lattice).unwrap().is_empty());
         folder.write(table, "one");
         for unused in ["step-", "Licenses", "DS_Store"] {
             assert!(!folder.read(ASSETS).contains(unused), "{unused}");

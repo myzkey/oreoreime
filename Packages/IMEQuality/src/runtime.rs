@@ -84,22 +84,13 @@ impl Runtime {
     }
 
     pub fn engine(&self) -> Option<&str> {
-        self.profile
-            .get("engine")
-            .map_or(Some("v1"), Value::as_str)
-            .filter(|name| ["v1", "v2"].contains(name))
+        engine_of(&self.profile)
     }
 
     /// The arguments of the search as both workers make them: v1 gets those it always
     /// got.
     pub fn search_arguments(&self) -> Result<Vec<String>> {
-        let mut words = self.base()?;
-        match self.engine() {
-            Some("v1") => {}
-            Some(other) => words.extend(["--engine".into(), other.into()]),
-            None => return refused("the profile chooses an engine that there is not"),
-        }
-        Ok(words)
+        arguments_of(self.base()?, self.engine())
     }
 
     /// Where a file or folder is that follows this argument.
@@ -168,6 +159,25 @@ impl Runtime {
         }
         Ok(runtime)
     }
+}
+
+/// Which engine PROFILE chooses: v1 unless it says v2. None for one that there is not.
+pub fn engine_of(profile: &Value) -> Option<&str> {
+    profile
+        .get("engine")
+        .map_or(Some("v1"), Value::as_str)
+        .filter(|name| ["v1", "v2"].contains(name))
+}
+
+/// The arguments of the search, from the profile's BASE and the ENGINE that it
+/// chooses: v1 gets those it always got.
+pub fn arguments_of(mut words: Vec<String>, engine: Option<&str>) -> Result<Vec<String>> {
+    match engine {
+        Some("v1") => {}
+        Some(other) => words.extend(["--engine".into(), other.into()]),
+        None => return refused("the profile chooses an engine that there is not"),
+    }
+    Ok(words)
 }
 
 #[cfg(test)]

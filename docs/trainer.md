@@ -151,7 +151,7 @@ Packages/Trainer/target/release/oreoreime-trainer everyday-models   # build/data
 - 失敗するとき（出力がすでにある、アーカイブがない、ハッシュが違う、辞書の文脈番号が行列の外）も、どちらも終了コード1で止まります。
 - `prepare-dictionary`は、標準出力に数をJSONで書きます。Pythonの版はPythonの辞書の形で書いていました。
 
-`orthography.py`はまだ消せません。Pythonの変換の本体（`worker.py`）だけが使っているためです。同じ処理はRustの`src/arrange/spelling.rs`にあります。Pythonの本体と一緒に消します（[#134](https://github.com/myzkey/oreoreime/issues/134)）。
+`orthography.py`は、Pythonの変換の本体（`worker.py`）と一緒に消しました。同じ処理はRustの`src/arrange/spelling.rs`にあります（[#134](https://github.com/myzkey/oreoreime/issues/134)）。
 
 ## 記録
 

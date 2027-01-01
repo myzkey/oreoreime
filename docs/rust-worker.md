@@ -1,6 +1,6 @@
 # Rustだけで動く変換worker
 
-- 状態: 既定です。Pythonの`worker.py`は、`--engine python`で戻せるように残しています
+- 状態: 既定で、ただ1つの変換workerです。Pythonの`worker.py`と`--engine python`は消しました
 - 関連: #134（この文書）、#130（親）、[並べ替えの後段](rust-arrange.md)、[妥当性の判定](rust-validity.md)、[文字モデルの採点](rust-inference.md)、[形態素解析](rust-morphology.md)
 
 ## 結論
@@ -17,20 +17,18 @@
 ```sh
 # Rustのworkerを入れたアプリを作る
 Scripts/build.sh
-
-# Pythonのworkerに戻す
-Scripts/build.sh --engine python
 ```
 
 - `Scripts/install.sh`も同じ指定を受け取ります。
+- `--engine rust`は、前と同じように受け取りますが、何も変えません。`--engine python`は、もう受け取りません。
 - 語彙の表（下）がなければ、`Scripts/build.sh`が1度だけ作ります。
-- アプリに入るのは`oreoreime-corpus`と`profile.json`だけです。Pythonのファイルは入らず、`build/data/wiki-tools`がなくても作れます。
+- アプリに入るのは`oreoreime-corpus`と`profile.json`だけです。Pythonは要りません。
 - アプリを作らずに試すときは、`cargo build --release --features accelerate --manifest-path Packages/CorpusIME/Cargo.toml`のあと、`cargo xtask configure-engine`で`build/engine`に設定を書きます。`accelerate`を付けないと、採点が数倍遅くなります。
 - 前のv2の並べ替え（`v2_ranking`）は、もうありません。`engine`が`v2`で`v2_ranking`もある設定では、理由を出して起動しません。
 
 ### 語彙の表
 
-`lexicon.bin`は、Pythonが使う`lexicon.npz`と同じ中身を、Rustがそのまま参照できる形にしたものです。作ったデータなのでGitには入れません。同じ辞書からは同じファイルができ、SHA-256は`Data/engine-assets.lock.json`にあります。`cargo xtask supply-chain assets`で確かめられます。Pythonのworkerだけを使うなら、なくても構いません。手で作るときは次のようにします。
+`lexicon.bin`は、判定が使う辞書の語を、Rustがそのまま参照できる形にしたものです。前にPythonが使っていた`lexicon.npz`と同じ中身です。作ったデータなのでGitには入れません。同じ辞書からは同じファイルができ、SHA-256は`Data/engine-assets.lock.json`にあります。`cargo xtask supply-chain assets`で確かめられます。手で作るときは次のようにします。
 
 ```sh
 Packages/CorpusIME/target/release/oreoreime-corpus validity-lexicon \
@@ -41,7 +39,7 @@ Packages/CorpusIME/target/release/oreoreime-corpus validity-lexicon \
 
 ## 動き
 
-- 標準入出力のやりとりは`worker.py`と同じです。アプリ側は、起動する相手が変わるだけです。
+- 標準入出力のやりとりは、前の`worker.py`と同じです。アプリ側は、起動する相手が変わっただけです。
 - 要求は順に答えます。取り消しは別のスレッドが受け取り、探索・採点・並べ替えの途中でも止まります。
 - 要求として正しくないものが来たら、エラーで終わります。アプリが新しいworkerを起動します。1行は1MBまでです。
 - 入力が閉じたら、それまでの要求に答えてから終わります。
@@ -50,8 +48,8 @@ Packages/CorpusIME/target/release/oreoreime-corpus validity-lexicon \
 
 | 何が | どうなるか |
 | --- | --- |
-| 探索の辞書、単語モデル、設定 | 起動しない（Pythonと同じ） |
-| 文字モデル、形態素の辞書、語彙の表、判定の重み | 辞書だけで答える。Pythonのworkerは起動しない |
+| 探索の辞書、単語モデル、設定 | 起動しない（前のPythonと同じ） |
+| 文字モデル、形態素の辞書、語彙の表、判定の重み | 辞書だけで答える（前のPythonのworkerは起動しなかった） |
 | 並べ替えの途中の失敗 | その回だけ、辞書だけで答える。判定だけの失敗なら、判定の前の並びで答える |
 | まだ読み込んでいる | 0.3秒待ち、間に合わなければ、その回だけ辞書だけで答える |
 
@@ -62,7 +60,7 @@ Packages/CorpusIME/target/release/oreoreime-corpus validity-lexicon \
 - 答えは、最近の256件だけをメモリに置きます。ファイル・ログ・ネットワークには出しません。
 - `protected`か`private`が付いた要求は、キャッシュを読まず、残しもしません。
 - 文字モデルも、この2つの要求では、前の計算を使わず、何も残しません。ふつうの要求の計算は、Accelerateでないときだけ、直前の1回分を4MiBまで残します。並べ替えをやめるときは、答えのキャッシュと一緒に消えます。
-- 辞書を引いた結果の一時記憶も、この2つの要求では使い捨てです。ふつうの要求の一時記憶は、読みも書きもせず、消しもしません。消すと「印のある入力があった」ことがわかるためです。Pythonのworkerが使う探索と、アプリの中で動かす形（FFI）も同じです。関連: [プライベート入力](private-input.md)、[保護された入力](protected-input.md)。
+- 辞書を引いた結果の一時記憶も、この2つの要求では使い捨てです。ふつうの要求の一時記憶は、読みも書きもせず、消しもしません。消すと「印のある入力があった」ことがわかるためです。探索だけのプログラムと、アプリの中で動かす形（FFI）も同じです。関連: [プライベート入力](private-input.md)、[保護された入力](protected-input.md)。
 - 印を付ける前の要求で残ったものは、[忘れる合図](#忘れる合図)で捨てます。
 - 印のある要求は、辞書を毎回引き直すので、少しだけ遅くなります。答えは変わりません（下の表の1,560件で、違いは0件）。
 
@@ -89,7 +87,7 @@ Packages/CorpusIME/target/release/oreoreime-corpus validity-lexicon \
 - 順番に処理します。先に送った要求に答えてから捨てます。この行への答えはありません。
 - アプリは、印のない要求がもう出ないことを確かめてから送ります。
 - 送るのは、欄が変わったときだけです。ふつうに打っている間は送りません。捨てるのは1〜3msで終わります。次の1回は、辞書を引き直すので約1ms遅くなります（12文字までの60件で、中央値15.3msが16.6ms、95%が25.4msと27.1ms）。
-- この合図を知らない前のworkerには、何も取り消さない`cancel`に見えます。エラーにはなりません。Pythonのworkerは同じように捨て、裏の探索にも伝えます。アプリの中で動かす形（FFI）は`oreoreime_core_forget`です。
+- この合図を知らない前のworkerには、何も取り消さない`cancel`に見えます。エラーにはなりません。アプリの中で動かす形（FFI）は`oreoreime_core_forget`です。
 - 気づくのは、キーを受け取ったとき、答えが届いたとき、候補ウインドウの0.12秒ごとの確認、欄を離れたときです。それまでは残ります。
 - 捨てたメモリはシステムや次の処理に返しますが、中身を0で上書きはしません。
 
@@ -99,7 +97,7 @@ Packages/CorpusIME/target/release/oreoreime-corpus validity-lexicon \
 | --- | --- |
 | 文字モデル、語彙の表、形態素の辞書の小さいファイル | 使う前にSHA-256 |
 | 形態素の辞書の`sys.dic`（271MB） | 最初の答えと並行してSHA-256。違っていたら、並べ替えをやめてキャッシュも消す |
-| 単語モデル | 辞書の語彙と番号が合うかを、使う前に確かめる（Pythonと同じ） |
+| 単語モデル | 辞書の語彙と番号が合うかを、使う前に確かめる（前のPythonと同じ） |
 | 探索の辞書、`matrix.bin`（1GB） | 起動時には大きさと範囲だけ。SHA-256は`supply-chain assets`で |
 
 `matrix.bin`は、探索の辞書と形態素の辞書に同じものがあります。manifestのSHA-256が同じなら、探索の側の1つだけを使います。
@@ -169,7 +167,7 @@ PythonとRustのworkerに同じ読みを同じ順で送り、100件ずつ答え�
 
 **3回目の比較の結果を見たあと、プロジェクトの持ち主が決めた変更です。** 3回目の違反は、アプリに届かない数だけの違いでした。それを報告したうえで、次のように決めました。4回目の文を選ぶ前に改めています。前の3回の結果は「満たさない」のままです。
 
-- **数えないのは、候補ごとの疑わしさの数（`doubts`）だけです。** `trace`を付けた要求の答えにだけ入り、アプリへのふつうの答えには入りません。Rustのworkerは`src/worker/tests.rs`、Pythonのworkerは`test_neural_contracts.py`が、答えの項目を調べて確かめます。
+- **数えないのは、候補ごとの疑わしさの数（`doubts`）だけです。** `trace`を付けた要求の答えにだけ入り、アプリへのふつうの答えには入りません。Rustのworkerは`src/worker/tests.rs`、当時のPythonのworkerは`test_neural_contracts.py`が、答えの項目を調べて確かめました。
 - **アプリが受け取るものは、今までどおり、どの順位でも数えます。** 候補、並び、文節、`doubted`（入力中の一覧で外す候補）、失敗、辞書だけの答えです。候補の出どころと探索の答えも、`trace`だけのものですが、今までどおり数えます。
 - この数だけのための種類だった`doubt`はなくしました。ほかの上限、`other`の0件、正解の数、「Pythonの点数を渡すと同じになること」は変えません。
 - 1つ厳しくしました。並びが違う一覧でも、`doubted`の候補が同じかを比べます。前の道具は、並びが同じときしか比べていませんでした。前の3回の違いを調べ直すと、`doubted`の候補が違ったのは1回目の1件だけで、それは別の理由でもう`other`でした。
@@ -474,35 +472,23 @@ Apple M4 Pro・メモリ24GB。`EngineContractTests --benchmark`を、PythonとR
 
 ### 比べ直すとき
 
+Pythonのworkerは消したので、上の比較はもう同じ形ではやり直せません。2つの設定の答えを比べる道具は残っています。たとえば、前と今のプログラムで作った`EngineRuntime.json`を比べます。
+
 ```sh
-cargo xtask configure-engine --engine python --output build/engine-python
-cargo xtask configure-engine --output build/engine-rust
-cargo xtask compare-engines build/engine-python/EngineRuntime.json build/engine-rust/EngineRuntime.json \
+cargo xtask compare-engines build/engine-before/EngineRuntime.json build/engine/EngineRuntime.json \
   --benchmark build/quality/datasets-input/benchmark-v1.jsonl --jobs 4 --output build/qa/compare-engines.json
 ```
 
-条件の数を満たさなければ、理由を出して終了コード1になります。満たしたときも、違った一覧が、Pythonの点数で1件残らず同じになることを、次の方法で確かめます。確認用の組は、名前で断ります。`benchmark-v1`は、学習用と開発用の行だけを使います。
+条件の数を満たさなければ、理由を出して終了コード1になります。確認用の組は、名前で断ります。`benchmark-v1`は、学習用と開発用の行だけを使います。
 
-違った一覧の`[読み, 文]`を`different.json`に書き出し、`Tests/NeuralToolsTests/test_arrange_parity.py --worker build/engine-python/profile.json build/data/engine/validity/lexicon.bin different.json 件数`を実行します。
+## Pythonのworkerを消したこと
 
-## Pythonのファイルを消せる時期
+`worker.py`と、それだけが使っていたPythonのファイル（`Packages/CorpusIME/Python/`）、一致の試験（`Tests/NeuralToolsTests/`、`Tests/CorpusToolsTests/`）を消しました。`--engine python`もなくしました。
 
-既定をRustにしましたが、すぐに消せるファイルはありません。診断と比較が、まだ`worker.py`の関数を使うためです。残っている使い道がなくなった順に消せます。
-
-| ファイル（`Packages/CorpusIME/Python/`） | アプリのほかに、まだ使うもの |
-| --- | --- |
-| `benchmark.py` | 自分のテストだけ（`test_benchmark_parity.py`、`test_reranking.py`の一部）。最初に消せる |
-| `reranking.py` | `worker.py`、`benchmark.py` |
-| `worker.py` | 診断（`Tools/IMEQuality/ime_quality/stages.py`）、`benchmark.py`、一致の試験 |
-| `orthography.py` | `worker.py`、`benchmark.py`、`stages.py`、一致の試験 |
-| `contracts.py` | `worker.py`、`benchmark.py`、`ime-quality-rs ab --fixed`（`Packages/IMEQuality/src/ab/fixed.rs`） |
-| `scorer.py` | `worker.py`、`benchmark.py`、`stages.py`、文字モデルの一致の試験 |
-| `validity.py` | `worker.py`、`train_validity.py`、`stages.py`、一致の試験 |
-| `model.py` | `scorer.py`。Rustの試験も、モデルの記録と合うかを確かめるために読む |
-
-- 一致の試験は、`Tests/NeuralToolsTests/`の`test_arrange_parity.py`・`test_validity_parity.py`・`test_inference_parity.py`・`test_morphology_parity.py`です。作った答えは`Tests/Fixtures`にあるので、Pythonを消しても`cargo test`での比較は残ります。
-- `train_validity.py`、`add_sentences.py`、`prepare_dictionary.py`は、アプリの変換とは別の、学習とデータ作りのプログラムです。
-- `--engine python`をやめるまでは、一致の試験を続けます。CIが確かめるのは、保存してあるPythonの答えとRustの答えが同じことです。CIにはMLXなどがないので、`worker.py`を実際に動かす試験は飛ばします。`worker.py`を変えたら、手元で`build/data/wiki-tools/bin/python -m unittest discover -s Tests/NeuralToolsTests`を実行してください。
+- 一致の試験が作った答えは`Tests/Fixtures`に残しています。`cargo test`が、今もRustの答えと比べます。
+- `ime-quality-rs ab --fixed`は、探索の引数を`contracts.py`ではなく、Rustで組み立てます（`Packages/IMEQuality/src/runtime.rs`）。
+- 文字モデルの記録（`model_source_sha256`）は、消した`model.py`のSHA-256のままです。Rustの試験は、この値を定数として持ちます。
+- 診断の`Tools/IMEQuality/ime_quality/stages.py`は、Pythonのworkerの関数を使っていたので、もう動きません。消すかどうかは別に決めます。
 
 ## 次に使うために
 

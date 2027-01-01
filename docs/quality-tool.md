@@ -22,14 +22,14 @@ Packages/IMEQuality/target/release/ime-quality-rs --help
 - `--output`を`--out`のように縮めては書けません。`collect`の`--stage`、`--mode`、`--split`のほかは、同じオプションを2回書くと断ります。
 - 割合の分子が0か1のとき、JSONとページに`false`や`true`と出ることがありました。いつも数を出します。測定ファイルの中身とハッシュは変わりません。
 - `sentence-sets`と`fresh-sentences`は、`fugashi`の入ったPythonがなくても動きます。UniDicの読みは、`build/data/engine/orthography`の辞書を直接読んで付けます。結果は同じです。
-- `collect`、`diagnose`、`ab`は、変換の本体がPythonでもRustでも動きます（[どちらで動かすか](v2-ab.md#変換の本体はどちらか一方)）。
+- `collect`、`diagnose`、`ab`は、Rustの変換の本体で動きます（[詳しく](v2-ab.md#変換の本体)）。
 - 新しい収集の記録（`manifests`）に、Pythonの版は入りません。
 - `collect`の`--timeout`に0以下を書くと、始める前に断ります。前は、始めてから落ちました。
 - 壊れたbzip2のファイルと、同じ監査をもう一度出そうとしたときの終了コードは、6ではなく3と4です。
 
-Pythonの`Tools/IMEQuality/ime_quality`に残っているのは、Pythonの変換の本体が使う部分だけです。
+Pythonの`Tools/IMEQuality/ime_quality`に残っているのは、Pythonの変換の本体のための部分だけです。その本体（`worker.py`）は消したので、今は動きません。消すかどうかは別に決めます。
 
-| ファイル | 使うもの | なくす課題 |
+| ファイル | 使っていたもの | なくす課題 |
 | --- | --- | --- |
 | `stages.py` | 変換の本体がPythonのときの`diagnose` | [#134](https://github.com/myzkey/oreoreime/issues/134) |
 

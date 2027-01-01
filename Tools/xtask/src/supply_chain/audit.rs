@@ -31,9 +31,6 @@ pub fn audit(root: &Path, ask: Ask, today: Date) -> Result<Vec<String>> {
             }
         }
     }
-    for found in pins::wheels(root)? {
-        packages.push(("PyPI".into(), found.name.clone(), found.version, found.name));
-    }
     for found in pins::swift_packages(root)? {
         let version = found.release()?.to_string();
         let address = found.short().to_string();
@@ -155,7 +152,7 @@ mod tests {
     use super::super::check::tests::{accept, copy, today};
     use super::*;
 
-    /// One made-up report for numpy, with some fields changed.
+    /// One made-up report for regex, with some fields changed.
     fn answers(changes: Value) -> impl Fn(&str, Option<&Value>) -> Result<Value> {
         move |url, body| {
             let Some(body) = body else {
@@ -176,7 +173,7 @@ mod tests {
                         query["package"].as_object().unwrap().keys().collect();
                     assert_eq!(fields, ["ecosystem", "name"]);
                     match query["package"]["name"].as_str() {
-                        Some("numpy") => json!({"vulns": [{"id": "GHSA-1"}]}),
+                        Some("regex") => json!({"vulns": [{"id": "GHSA-1"}]}),
                         _ => json!({}),
                     }
                 })

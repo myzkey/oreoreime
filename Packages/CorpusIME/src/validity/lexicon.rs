@@ -1,6 +1,6 @@
 //! What the features need of the everyday sentences: the words by a hash of
 //! each, how often each is found, and which pairs are found. What
-//! `make_lexicon` of `validity.py` puts in `lexicon.npz`, in a file of our own.
+//! `make_lexicon` of `validity.py` put in `lexicon.npz`, in a file of our own.
 //!
 //! All numbers are little-endian, and every table starts at a multiple of its
 //! numbers' size, so that the file can be mapped:

@@ -1,5 +1,5 @@
 //! The last steps of a list of candidates, for `arrange` and for callers
-//! without a ranking model. `Python/worker.py` does the same: change both.
+//! without a ranking model.
 use crate::{emoji, everyday, names, symbols, Alternative};
 use std::collections::{HashMap, HashSet};
 use unicode_normalization::UnicodeNormalization;

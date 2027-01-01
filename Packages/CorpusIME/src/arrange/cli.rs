@@ -1,5 +1,5 @@
-//! `oreoreime-corpus arrange`: ranking on the command line, to compare it with
-//! `worker.py` and to measure it. Not used by the app.
+//! `oreoreime-corpus arrange`: ranking on the command line, to compare it and to
+//! measure it. Not used by the app.
 //!
 //!   arrange --profile PROFILE.json [--lexicon FILE] [--matrix-from DIR]
 //!           [--model DIR [--kernel portable|accelerate]]

@@ -21,12 +21,12 @@ pub struct Settings {
     /// None leaves the spellings of the same words where they are.
     pub compression: Option<(f64, Mode)>,
     pub consensus: Option<Consensus>,
-    /// Not known to `worker.py`, which always does as v1.
+    /// Not known to `worker.py`, which always did as v1.
     pub retention: Retention,
 }
 
 impl Settings {
-    /// What `worker.py` refuses at the first request is refused here.
+    /// What `worker.py` refused at the first request is refused here.
     pub fn parse(profile: &Value) -> Result<Self, ArrangeError> {
         let weights = |field: &'static str| {
             let list = profile[field].as_array().into_iter().flatten();

@@ -1,5 +1,5 @@
 //! `oreoreime-corpus validity` and `validity-lexicon`: the judge on the command
-//! line, to compare it with `validity.py`, to measure it, and to give training
+//! line, to compare it, to measure it, and to give training
 //! its features. Not used by the app.
 //!
 //!   validity --profile PROFILE.json --lexicon FILE [--matrix-from DIR] [--bench LISTS.json [--passes N]]

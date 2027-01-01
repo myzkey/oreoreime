@@ -49,10 +49,10 @@ F32の足し算の順番はMLXとRustで違うので、ビット単位では一�
 
 文字列はすべて作ったものです（空、知らない文字、サロゲートペアの文字、127文字と128文字の境目、長い繰り返し、ランダムな並び）。利用者の入力は使っていません。
 
-- `Tests/NeuralToolsTests/test_inference_parity.py`: 作り物のモデルで、保存した期待値がMLXの計算と同じこと、Rustのコマンドが許容誤差に収まることを調べます（MLXがある環境だけ）。`OREOREIME_PARITY_MODEL`に学習済みモデルを指定すると、それでも調べます。
+- `test_inference_parity.py`: MLXの計算と比べていた試験です。Pythonのworkerと一緒に消しました。保存した期待値は残っています。
 - `cargo test`（`src/inference/tests.rs`）: MLXなしで、保存した期待値と比べます。スレッド数や一度に計算する量を変えても、費用がビット単位で同じことも確かめます。
 
-作り物のモデルは、乱数の重み（約3万パラメータ）で、何も学習していません。作り直すときは`python3 Tests/NeuralToolsTests/test_inference_parity.py --write`です。
+作り物のモデルは、乱数の重み（約3万パラメータ）で、何も学習していません。作り直した試験は消したので、今は作り直せません。
 
 ## ライブラリの選び方
 
@@ -268,7 +268,7 @@ MLXと比べた結果です。許容誤差は変えていません。ランダ�
 
 - 確認していない環境には、既定で配りません。
 - モデルが読めない・壊れている・予算を超えるときは、`RustBackend`を作れません。v2はモデルなし（`NoBackend`）で動き、並べ替えはデコーダーの順番のままです。v2そのものが答えられないときは、今までどおりv1が答えます。
-- 既定の変換workerはRustです。Python workerとMLX（GPU）は、`Scripts/build.sh --engine python`で選んだときだけ使います。
+- 変換workerはRustだけです。Pythonのworkerと、MLX（GPU）で採点する道（`--engine python`）は消しました。
 
 ## まだしていないこと
 

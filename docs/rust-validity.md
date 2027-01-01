@@ -1,6 +1,6 @@
 # Rustで動かす妥当性の判定
 
-- 状態: 既定の変換worker（[Rustのworker](rust-worker.md)）が使います。Pythonのworkerは`validity.py`を使います
+- 状態: 変換worker（[Rustのworker](rust-worker.md)）が使います。比べた相手の`validity.py`は、Pythonのworkerと一緒に消しました。下の比較と数は、消す前のものです
 - 関連: #133（この文書）、#130（親）、[壊れた候補を後ろへ回す](candidate-validity.md)、[Rustで動かす形態素解析](rust-morphology.md)
 
 v1で使っている`validity.py`と同じ答えを返す判定を、`Packages/CorpusIME/src/validity/`に作りました。特徴量、重み、しきい値は変えていません。
@@ -82,7 +82,7 @@ Packages/CorpusIME/target/release/oreoreime-corpus validity-lexicon \
 - `.npz`と同じ2つのファイルから、いつも同じバイト列を作ります。今のデータでは22,142,488バイト（`804cc60d…1b1522`）です。
 - 隣に`manifest.json`を書きます。語彙表と、元の2つのファイルの大きさとSHA-256が入ります。すでにあるファイルは上書きしません。
 - `Data/engine-profile.json`・`cargo xtask configure-engine`・`Data/engine-assets.lock.json`に入っています（#134）。
-- 今の`lexicon.npz`も、もともと`engine-assets.lock.json`に入っていません。
+- 前の`lexicon.npz`も、`engine-assets.lock.json`に入っていませんでした。今は使いません。
 
 ## 壊れたファイルと、判定がないとき
 
@@ -116,17 +116,11 @@ echo '{"reading": "びじゅつかん", "surfaces": ["美術館", "美術観", "
   Packages/CorpusIME/target/release/oreoreime-corpus validity \
   --profile Data/engine-profile.json --lexicon build/validity/lexicon.bin \
   [--matrix-from build/data/engine/dictionary]
-
-# validity.pyとの比較
-P="build/data/wiki-tools/bin/python Tests/NeuralToolsTests/test_validity_parity.py"
-${=P} --edges build/qa/edge.json
-${=P} --lists build/engine/profile.json build/quality/sentences/development.json 1500 build/qa/development.json
-${=P} --compare build/validity/lexicon.bin build/qa/edge.json build/qa/development.json
 ```
 
 1行ごとに、特徴量（`features`）、疑わしさ（`doubts`）、並び（`order`）、入力中に外してよい場所（`doubted`）を返します。`{"reading", "surface", "rank", "first"}`を渡すと、1つの候補の特徴量を返します。学習はこの形で読めます。
 
-`Tests/Fixtures/validity`は、作った語だけの語彙表、重み、候補の列と、それに対する`validity.py`の答えです。辞書は`Tests/Fixtures/morphology`の小さなものを使います。本物のデータもPythonのライブラリも要らないので、`cargo test`でいつも比べます。
+`Tests/Fixtures/validity`は、作った語だけの語彙表、重み、候補の列と、それに対する`validity.py`の答えです。`validity.py`と比べた試験（`test_validity_parity.py`）は消しましたが、答えは消す前に保存してあります。辞書は`Tests/Fixtures/morphology`の小さなものを使います。本物のデータもPythonのライブラリも要らないので、`cargo test`でいつも比べます。
 
 ## まだしていないこと・確かめていないこと
 

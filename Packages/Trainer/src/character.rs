@@ -14,7 +14,7 @@
 //! The directory holds what `train.py` writes: `config.json`, `characters.json`,
 //! `Licenses`, a checkpoint every so many steps, `best.safetensors` (the lowest loss
 //! on the first 640 validation rows), `history.json` and `manifest.json`, which
-//! `src/inference` and `scorer.py` read.
+//! `src/inference` reads, as `scorer.py` did.
 use crate::{
     arguments::Arguments,
     blas,
@@ -39,10 +39,10 @@ const DECAY: f64 = 0.01;
 const WARM_UP: f64 = 200.0;
 const VALIDATION_ROWS: usize = 640;
 const DATA: &str = "build/data/corpus-neural-data-v5";
-/// The SHA-256 of `Python/model.py`, which both workers ask of a model's
-/// `model_source_sha256`: the model they compute. This one computes the same; the
-/// hash of its own code is `trainer_model_sha256`. It stays the name of that model
-/// when `model.py` is gone.
+/// The SHA-256 of `Python/model.py`, which the worker asks of a model's
+/// `model_source_sha256`: the model it computes. This one computes the same; the
+/// hash of its own code is `trainer_model_sha256`. `model.py` is gone, and this
+/// stays the name of that model.
 pub const MODEL_SOURCE: &str = "98586030ccc14d87c5c2eaacb3a052ff29ae69d45829fd83acb972eddf017dbd";
 
 /// What a run is asked to do.
@@ -456,10 +456,6 @@ mod tests {
     fn models_are_named_as_the_workers_ask() {
         let worker = include_str!("../../CorpusIME/src/worker/ranking.rs");
         assert!(worker.contains(&format!("const MODEL_SOURCE: &str = \"{MODEL_SOURCE}\";")));
-        let model = Path::new(env!("CARGO_MANIFEST_DIR")).join("../CorpusIME/Python/model.py");
-        if let Ok(bytes) = fs::read(model) {
-            assert_eq!(sha256::hex(&bytes), MODEL_SOURCE);
-        }
     }
 
     #[test]

@@ -4,7 +4,7 @@
 //! x += Wout·(silu(gate)·value) with [gate, value] = Win·RMSNorm(x), then logits
 //! RMSNorm(x)·Eᵀ with the token embeddings E, and the mean cross-entropy of every
 //! next character that is not padding. Parameters are named and shaped as MLX saves
-//! them, so that `src/inference` and `scorer.py` read the result unchanged.
+//! them, so that `src/inference` reads the result unchanged, as `scorer.py` did.
 //!
 //! Matrices are row-major; a linear layer holds W as outputs×inputs and computes
 //! y = x·Wᵀ. Rows are split among threads only where each output has one writer,

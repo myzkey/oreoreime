@@ -1,7 +1,7 @@
 //! The last answers, in memory only. They are gone when the worker ends.
 use crate::arrange::Arranged;
 
-/// As many as `worker.py` keeps.
+/// As many as `worker.py` kept.
 const LARGEST: usize = 256;
 
 /// The latest is last.

@@ -1,5 +1,5 @@
-//! With the made-up lists of `Tests/Fixtures/arrange`, whose answers are those of
-//! `worker.py` (`Tests/NeuralToolsTests/test_arrange_parity.py`), and with lists
+//! With the made-up lists of `Tests/Fixtures/arrange`, whose answers are those that
+//! `worker.py` gave before it was removed, and with lists
 //! made here for what must hold for any list.
 use super::{
     cli::{written, Request},

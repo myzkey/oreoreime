@@ -25,11 +25,6 @@ pub fn sbom(root: &Path, engine: Engine) -> Result<Value> {
         package["properties"] = json!([{"name": "revision", "value": found.revision}]);
         components.push(package);
     }
-    if engine == Engine::Python {
-        for found in pins::wheels(root)? {
-            components.push(package("pypi", &found.name, &found.version));
-        }
-    }
     for (key, source) in json::object(&json::read(&root.join(SOURCES))?)? {
         let id = json::text(source, "id")?;
         let license = [source.get("license"), source.get("license_selection")]

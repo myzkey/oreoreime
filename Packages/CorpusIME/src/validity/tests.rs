@@ -1,5 +1,5 @@
 //! With the made-up files of `Tests/Fixtures/validity`, whose answers are those of
-//! `validity.py` (`Tests/NeuralToolsTests/test_validity_parity.py`).
+//! `validity.py`, saved before it was removed.
 use super::*;
 use crate::{inference::sha256, morphology::LONGEST_TEXT};
 use serde_json::json;

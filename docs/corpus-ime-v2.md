@@ -5,7 +5,7 @@
 
 ## 背景
 
-v1の変換は、`Packages/CorpusIME/src/lib.rs`の探索と、`Python/worker.py`の並べ替えでできています。候補の作り方、探索、並べ替え、妥当性の判定が一つの流れにまとまっていて、一部だけを差し替えて比べることができません。
+v1の変換は、`Packages/CorpusIME/src/lib.rs`の探索と、その後の並べ替え（当時は`Python/worker.py`、今はRustの`src/arrange`）でできています。候補の作り方、探索、並べ替え、妥当性の判定が一つの流れにまとまっていて、一部だけを差し替えて比べることができません。
 
 #75の集計では、次のことがわかっています。
 
@@ -22,7 +22,7 @@ v1の変換は、`Packages/CorpusIME/src/lib.rs`の探索と、`Python/worker.py
 - 既定はv1です。v2を使うのは、次のどれかで指定したときだけです。
   - 要求のJSONに`"engine": "v2"`
   - コマンドラインまたはC ABIの設定に`--engine v2`
-  - エンジンのプロファイル（`build/engine/profile.json`）に`"engine": "v2"`。`worker.py`と`ime-quality-rs`の診断が`--engine v2`を付けて探索を起動します
+  - エンジンのプロファイル（`build/engine/profile.json`）に`"engine": "v2"`。Rustのworkerはv2で答え、`ime-quality-rs`の診断は`--engine v2`を付けて探索を起動します
 - 要求の指定が、設定の指定より優先します。
 - 設定、ユーザー辞書、学習データの形式は変えていません。
 
@@ -106,7 +106,7 @@ ValidatorとRankerはInferenceBackendを通してモデルを使います。モ�
 ### 6. v1から引き継ぐもの
 
 - 探索: `V1Decoder`は、v2の生成器が作った型付きラティスの辺を、v1の`Engine::candidates`の探索に渡します（[7](#7-入力解析生成器型付きラティス78)）。探索のアルゴリズムは、#80で置き換えるまでv1のままです。
-- 妥当性の判定: `Python/validity.py`と`Data/candidate-validity.json`（[candidate-validity.md](candidate-validity.md)）。#81でValidatorに移すときの基準線にします。
+- 妥当性の判定: `src/validity`（前は`Python/validity.py`）と`Data/candidate-validity.json`（[candidate-validity.md](candidate-validity.md)）。#81でValidatorに移すときの基準線にします。
 - 学習済みの重み: `Data/engine-profile.json`の重みと、並べ替えモデル（[ranking-weights.md](ranking-weights.md)）。#82のRankerの基準線です。v2の並べ替え（[v2-ranking.md](v2-ranking.md)）は、この費用に補正を足します。
 - 診断: `ime-quality-rs diagnose`（`Packages/IMEQuality/src/diagnose.rs`）と、エンジンの`src/explain.rs`。正解がどの段階で消えるかを、v2でも同じ分類で数えます。段階を分ける`Tools/IMEQuality/ime_quality/stages.py`はプロファイルの`engine`に従います。
 - 正規化（NFC、カタカナをひらがな）と、文節の数え方。
@@ -245,4 +245,4 @@ cargo test --manifest-path Packages/CorpusIME/Cargo.toml v2
 - 古い要求の互換、知らない版の拒否、制限時間を超えたときのv1への切り替え、取り消し、保護入力で文脈が渡らないこと、spanの境界も、`src/v2/`のテストにあります。
 - C ABIの`--engine v2`は`ffi.rs`のテスト、プロファイルの`engine`は`Packages/IMEQuality/src/runtime.rs`のテスト（`engine_choice`）が確かめます。
 
-実データで比べるには、プロファイルに`"engine": "v2"`を足した写しを作り、`worker.py --configuration`にその写しを渡します。答えの`surfaces`と`phrases`がv1と同じになります。
+実データで比べるには、プロファイルに`"engine": "v2"`を足した写しを作り、`oreoreime-corpus worker --configuration`にその写しを渡します。答えの`surfaces`と`phrases`がv1と同じになります。

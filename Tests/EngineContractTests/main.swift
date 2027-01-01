@@ -141,9 +141,9 @@ if CommandLine.arguments.contains("--engine-worker") {
         let forgotten = try await engine.timedCandidates(reading: "さっきのことば", limit: 100)
         checks.append(EngineCheck(id: "ENGFORGET", passed: known.stages["search"] == nil && forgotten.stages["search"] != nil && forgotten.candidates == asked.candidates,
             detail: "What was asked before is forgotten when the engine is told so", milliseconds: milliseconds(start)))
-        // One process does it all, or a Python that has the search as its child.
+        // One process does it all.
         let runtime = ProcessInfo.processInfo.environment["OREOREIME_ENGINE_CONFIG"].flatMap { try? String(contentsOfFile: $0, encoding: .utf8) } ?? ""
-        let expected = runtime.contains("\"worker\"") ? ["ranker+search"] : runtime.contains("worker.py") ? ["ranker", "search"] : processes
+        let expected = runtime.contains("\"worker\"") ? ["ranker+search"] : processes
         checks.append(EngineCheck(id: "ENGPROCESS", passed: processes == expected, detail: "The engine runs as \(expected.joined(separator: " and "))", milliseconds: 0))
         await engine.shutdown()
         let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

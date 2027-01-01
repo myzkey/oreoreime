@@ -11,20 +11,13 @@ use crate::{
     error::{refused, unusable, Error, Result},
     evaluate::DEEP,
     object, paths,
+    runtime::{arguments_of, engine_of},
     sentences::Seen,
     value::{Map, Value},
 };
-use std::{
-    collections::BTreeMap,
-    io::Write,
-    path::Path,
-    process::{Command, Stdio},
-    time::Instant,
-};
+use std::{collections::BTreeMap, path::Path, process::Command, time::Instant};
 
 const WHO: [&str; 3] = ["engine", "adapter", "fallback"];
-/// The rules of the profile, as the worker of the app has them.
-const ARGUMENTS: &str = "import json, sys; sys.path.insert(0, sys.argv[1]); from contracts import engine_arguments; print(json.dumps([engine_arguments(profile) for profile in json.load(sys.stdin)]))";
 
 /// The answer as it was written, and how long it took; None when there was none.
 type Answer = (Option<Vec<u8>>, Option<f64>);
@@ -66,34 +59,6 @@ fn surfaces(answer: Option<&Value>) -> Seen {
     let answer = answer.filter(|answer| crate::store::fault(answer).is_none())?;
     let words = answer["surfaces"].as_list()?.iter();
     words.map(|word| word.as_str().map(str::to_owned)).collect()
-}
-
-/// What the program is started with for each of the profiles, by the engine's own code.
-fn engine_arguments(root: &Path, profiles: Vec<Value>) -> Result<Vec<Vec<String>>> {
-    let run = || -> std::io::Result<_> {
-        let mut child = Command::new("python3")
-            .args(["-B", "-c", ARGUMENTS])
-            .arg(root.join("Packages/CorpusIME/Python"))
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .spawn()?;
-        if let Some(mut input) = child.stdin.take() {
-            input.write_all(Value::from(profiles).line().as_bytes())?;
-        }
-        child.wait_with_output()
-    };
-    let done = run().map_err(|e| Error::Unusable(format!("python3: {e}")))?;
-    let found = Value::parse(&done.stdout).ok().and_then(|value| {
-        let words = |list: &Value| -> Option<Vec<String>> {
-            let words = list.as_list()?.iter();
-            words.map(|word| word.as_str().map(str::to_owned)).collect()
-        };
-        value.as_list()?.iter().map(words).collect()
-    });
-    match found {
-        Some(found) if done.status.success() => Ok(found),
-        _ => unusable("contracts.py did not say how the search is started"),
-    }
 }
 
 pub fn fixed(root: &Path, program: &Path, rules: &Rules) -> Result<Value> {
@@ -150,18 +115,16 @@ fn compare(root: &Path, program: &Path, dictionary: &Path, rules: &Rules) -> Res
         profile.set("engine", engine);
         profile
     };
-    let profiles = vec![choosing("v1"), choosing("v2"), profile.clone()];
-    let chosen = engine_arguments(root, profiles)?;
+    let chosen = |profile: &Value| arguments_of(base.clone(), engine_of(profile));
+    let (by_v1, by_v2) = (chosen(&choosing("v1"))?, chosen(&choosing("v2"))?);
+    let by_none = chosen(&profile)?;
     let with = |engine: &str| {
         let more = ["--engine".to_owned(), engine.to_owned()];
         [&base[..], &more].concat()
     };
-    let [by_v1, by_v2, by_none] = &chosen[..] else {
-        return unusable("contracts.py answered for other profiles");
-    };
     let ask = |arguments: &[String]| answers(program, arguments, &readings, ci.timeout_seconds);
-    let raw = [ask(by_v1)?, ask(by_v2)?];
-    let (unnamed, named) = (ask(by_none)?, ask(&with("v1"))?);
+    let raw = [ask(&by_v1)?, ask(&by_v2)?];
+    let (unnamed, named) = (ask(&by_none)?, ask(&with("v1"))?);
 
     let told = raw
         .each_ref()

@@ -66,8 +66,7 @@ impl World {
         }
         let manifest = fs::read(fixtures().join("inference/tiny/manifest.json")).unwrap();
         let mut manifest: Value = serde_json::from_slice(&manifest).unwrap();
-        manifest["model_source_sha256"] =
-            sha256::hex(include_bytes!("../../Python/model.py")).into();
+        manifest["model_source_sha256"] = ranking::model_source().into();
         folder.write("model/manifest.json", manifest.to_string().as_bytes());
         for name in ["weights.json", "lexicon.bin"] {
             let bytes = fs::read(fixtures().join("validity").join(name)).unwrap();
@@ -82,12 +81,11 @@ impl World {
             "base_arguments": ["--dictionary", self.dictionary.path.to_string_lossy(), "--weights", "[1,1,1,0,0,0,0,0,0]"],
             "short_weights": [1, 1, 1, 0, 0, 0, 0, 0, 0, 1],
             "long_weights": [1, 1, 1, 0, 0, 0, 0, 0, 0, 0.5],
-            "short_length": 8, "neural_limit": 128, "metal_cache_bytes": 0,
+            "short_length": 8, "neural_limit": 128,
             "orthography_temperature": 0.93, "orthography_mode": "lemma",
             "orthography_model": at("words"), "model": at("model"),
             "consensus": {"name": "made up", "strength": 4, "temperature": 2, "metric": "lemma", "support": 16, "decision": 8, "same_pos": true},
-            "validity": {"weights": at("weights.json"), "morphology": at("words"), "lexicon": at("lexicon.npz"),
-                "lexicon_table": at("lexicon.bin"), "threshold": 0.9, "automatic_threshold": 0.85, "window": 20},
+            "validity": {"weights": at("weights.json"), "morphology": at("words"), "lexicon_table": at("lexicon.bin"), "threshold": 0.9, "automatic_threshold": 0.85, "window": 20},
         })
     }
 

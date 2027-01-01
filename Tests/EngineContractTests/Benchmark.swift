@@ -37,7 +37,7 @@ struct ProcessMemory: Codable {
         let ticks = Double(usage.ri_user_time + usage.ri_system_time) * Double(timebase.numer) / Double(timebase.denom)
         let label = String(decoding: name.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
         // The worker in Rust is both in one process (docs/rust-worker.md).
-        let program = label.lowercased().hasPrefix("python") ? "ranker" : label.hasPrefix("oreoreime-corpus") ? (pid == engine ? "ranker+search" : "search") : nil
+        let program = label.hasPrefix("oreoreime-corpus") ? (pid == engine ? "ranker+search" : "search") : nil
         return ProcessMemory(name: program ?? (pid == getpid() ? "client" : "engine"),
                              footprintBytes: usage.ri_phys_footprint, peakFootprintBytes: usage.ri_lifetime_max_phys_footprint,
                              residentBytes: usage.ri_resident_size, cpuSeconds: ticks / 1e9)

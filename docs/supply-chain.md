@@ -11,17 +11,11 @@ OreoreIMEが外から取り入れているものと、その確かめ方です�
 | 品質を測る道具のRustのライブラリ | `Packages/IMEQuality/Cargo.lock` | 同じ。アプリに入らないので、SBOMには載せません。SQLite、zlib、bzip2は、macOSに入っているものを使います |
 | 学習の道具のRustのライブラリ | `Packages/Trainer/Cargo.lock` | 同じ。アプリに入らないので、SBOMには載せません |
 | Sparkle | `Package.resolved` | コミット。配布ファイルのハッシュは、そのコミットの`Package.swift`にあります |
-| Pythonのライブラリ | `Packages/CorpusIME/Python/requirements.txt` | バージョンとSHA-256（Apple silicon・Python 3.14） |
 | 元データ | `Data/sources.lock.json` | URL、版、SHA-256、ライセンス、用途 |
 | アプリが使う辞書とモデル | `Data/engine-assets.lock.json` | 大きさとSHA-256 |
 | GitHub Actions | `.github/workflows` | コミット |
 
-アプリの変換にPythonは要りません（[Rustのworker](rust-worker.md)）。学習と、`--engine python`で作るときだけ使います。環境は次のように作ります。
-
-```sh
-python3.14 -m venv build/data/wiki-tools
-build/data/wiki-tools/bin/pip install --require-hashes --only-binary :all: -r Packages/CorpusIME/Python/requirements.txt
-```
+アプリの変換にも学習にも、Pythonのライブラリは要りません（[Rustのworker](rust-worker.md)）。Pythonのworkerと、その`requirements.txt`は消しました。新しい`requirements*.txt`を置くと、`check`が「確かめていない固定のファイル」として失敗します。
 
 ## いつ、何を確かめるか
 
@@ -52,7 +46,7 @@ build/data/wiki-tools/bin/pip install --require-hashes --only-binary :all: -r Pa
 Dependabotが毎月、更新のPull Requestを作ります。取り込む前に次を確かめます。
 
 1. 変更点とライセンス。Rustは、`Licenses/rust`を消してから`cargo xtask collect-rust-licenses`でライセンスの一覧も作り直します。開発用のコマンドの分は、`Tools/xtask/Licenses`を消してから`--development`を付けて実行します。作り直すまで`check`は失敗します。開発用のRustの道具を増やすときは、`Tools/xtask/src/supply_chain/pins.rs`の`DEVELOPMENT_LOCKS`に1行足します。
-2. `Scripts/test.sh`。Pythonのライブラリを上げるときは、`--engine`で変換の品質と速さも調べます。
+2. `Scripts/test.sh`。
 
 ## 配布版を作るとき
 
