@@ -7,6 +7,8 @@ use crate::{files, json};
 use serde_json::{json, Value};
 use std::path::Path;
 
+mod bundle;
+
 /// The judge that may take the place of v1's: `--judge next`.
 pub const NEXT_JUDGE: &str = "Data/validity-next.json";
 /// What orders the candidates after the judge: `--preference next`.
@@ -143,25 +145,39 @@ fn artifact(root: &Path, name: &str) -> Result<String> {
 }
 
 /// Writes the configuration of build/engine into an app, for the engine that
-/// Scripts/build.sh has put there.
+/// Scripts/build.sh has put there. With `--bundle-data`, for release builds, the
+/// dictionaries and models go into the app too (`bundle`).
 pub fn embed(root: &Path, arguments: &[String]) -> Result<()> {
-    let options = Options::parse(arguments, &[], &[], 1)?;
+    let options = Options::parse(arguments, &[], &["--bundle-data"], 1)?;
+    let bundled = options.has("--bundle-data");
     let resources = Path::new(&options.rest[0]).join("Contents/Resources");
     let mut config = json::read(&root.join("build/engine/EngineRuntime.json"))?;
     let program = json!("@RESOURCES@/Engine/oreoreime-corpus");
     let arguments = json::list(&config, "arguments")?.clone();
+    let profile = "@RESOURCES@/Engine/profile.json";
     // A copy: what is tried in build/engine later must not change the app.
-    let take = |profile: &Value| -> Result<&str> {
-        let profile = profile.as_str().ok_or("The configuration is not a path")?;
-        files::copy(Path::new(profile), &resources.join("Engine/profile.json"))?;
-        Ok("@RESOURCES@/Engine/profile.json")
+    let take = |from: &Value| -> Result<Value> {
+        let from = Path::new(from.as_str().ok_or("The configuration is not a path")?);
+        let to = resources.join("Engine/profile.json");
+        if !bundled {
+            files::copy(from, &to)?;
+            return Ok(json!(["worker", "--configuration", profile]));
+        }
+        let mut config = json::read(from)?;
+        let bytes = bundle::bundle(root, &mut config, &resources.join("Engine"))?;
+        files::write(&to, json::indented(&config, 2))?;
+        println!("Engine data in the app: {} MB", bytes / 1_000_000);
+        Ok(json!(["worker", "--configuration", profile, "--bundled"]))
     };
     let texts: Vec<&str> = arguments.iter().filter_map(Value::as_str).collect();
     match texts[..] {
+        ["--dictionary", ..] if bundled => {
+            return Err("--bundle-data is for the worker, not --lattice".into())
+        }
         ["--dictionary", ..] => config["executable"] = program,
         ["worker", "--configuration", _] => {
             config["executable"] = program;
-            config["arguments"] = json!(["worker", "--configuration", take(&arguments[2])?]);
+            config["arguments"] = take(&arguments[2])?;
         }
         _ => return Err("build/engine/EngineRuntime.json: unexpected arguments".into()),
     }
@@ -375,6 +391,8 @@ mod tests {
         let runtime =
             json::read(&folder.path("A.app/Contents/Resources/EngineRuntime.json")).unwrap();
         assert_eq!(runtime["executable"], "@RESOURCES@/Engine/oreoreime-corpus");
+        let bundled = arguments(&[folder.path("A.app").to_str().unwrap(), "--bundle-data"]);
+        assert!(embed(folder.root(), &bundled).is_err());
         // What the worker in Python was started with is not taken any more.
         for old in [
             r#"{"executable": "a", "arguments": ["b", "c"]}"#,
@@ -383,5 +401,44 @@ mod tests {
             folder.write("build/engine/EngineRuntime.json", old);
             assert!(embed(folder.root(), &app).is_err());
         }
+    }
+
+    #[test]
+    fn a_release_app_holds_its_data_and_names_it_relative() {
+        let folder = repository();
+        let mut lock = serde_json::Map::new();
+        for name in [
+            "build/data/d/manifest.json",
+            "build/data/m/a",
+            "build/data/o/a",
+            "build/data/l.bin",
+        ] {
+            let sha256 = files::sha256(&folder.path(name)).unwrap();
+            lock.insert(name.into(), json!({"bytes": 0, "sha256": sha256}));
+        }
+        folder.write(ASSETS, Value::Object(lock).to_string());
+        folder.write("A.app/Contents/Resources/Engine/oreoreime-corpus", "");
+        make(&folder, Engine::Rust).unwrap();
+        let app = arguments(&[folder.path("A.app").to_str().unwrap(), "--bundle-data"]);
+        embed(folder.root(), &app).unwrap();
+        let resources = folder.path("A.app/Contents/Resources");
+        let runtime = json::read(&resources.join("EngineRuntime.json")).unwrap();
+        assert_eq!(
+            runtime["arguments"],
+            json!([
+                "worker",
+                "--configuration",
+                "@RESOURCES@/Engine/profile.json",
+                "--bundled"
+            ])
+        );
+        let profile = json::read(&resources.join("Engine/profile.json")).unwrap();
+        assert_eq!(profile["model"], "data/m");
+        assert_eq!(profile["base_arguments"][1], "data/d");
+        assert_eq!(profile["validity"]["weights"], "data/Data/v.json");
+        assert!(resources.join("Engine/data/l.bin").is_file());
+        assert!(!folder
+            .read("A.app/Contents/Resources/Engine/profile.json")
+            .contains(folder.root().to_str().unwrap()));
     }
 }

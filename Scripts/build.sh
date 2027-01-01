@@ -49,7 +49,11 @@ cp Data/postal-codes.tsv "$task_app/Contents/Resources/postal-codes.tsv"
 cp Data/loanwords.tsv "$task_app/Contents/Resources/loanwords.tsv"
 mkdir -p "$task_app/Contents/Resources/Engine"
 cp Packages/CorpusIME/target/release/oreoreime-corpus "$task_app/Contents/Resources/Engine/"
-$task_xtask embed-engine "$task_app"
+task_embed_flags=()
+# A release app holds its dictionaries and models, checked against the lock file,
+# and its engine reads nothing outside (docs/security.md#変換エンジンの実行).
+if [[ "${RELEASE_BUILD:-0}" == "1" ]]; then task_embed_flags=(--bundle-data); fi
+$task_xtask embed-engine "$task_app" "${task_embed_flags[@]}"
 codesign --force --sign "${SIGNING_IDENTITY:--}" "$task_app/Contents/Resources/Engine/oreoreime-corpus"
 $task_xtask collect-licenses
 ditto Licenses "$task_app/Contents/Resources/Licenses"

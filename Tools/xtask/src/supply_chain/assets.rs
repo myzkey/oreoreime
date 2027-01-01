@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 /// In the directories of the engine's data, but never read by the app.
-const UNUSED: &str = r"(^|/)(step-\d+\.safetensors|history\.json|documents\.json|reading-documents\.json|furigana-evidence\.json|Licenses/.*|\..*)$";
+pub const UNUSED: &str = r"(^|/)(step-\d+\.safetensors|history\.json|documents\.json|reading-documents\.json|furigana-evidence\.json|Licenses/.*|\..*)$";
 
 /// Read by the worker (docs/rust-worker.md): the search alone is built without it.
 fn table(profile: &Value) -> Option<&str> {
@@ -34,10 +34,11 @@ fn found(root: &Path) -> Result<Map<String, Value>> {
     let mut found = Map::new();
     for name in names {
         let path = root.join(name);
-        let files = if path.is_file() {
-            vec![path]
-        } else {
+        let files = if path.is_dir() {
             files::below(&path)?
+        } else {
+            // What the engine reads beside a model of one file (vocabulary.rs).
+            vec![path.with_file_name("manifest.json"), path]
         };
         for file in files.iter().filter(|file| file.is_file()) {
             let name = files::name_in(root, file)?;
@@ -61,7 +62,14 @@ pub fn record(root: &Path) -> Result<()> {
 /// What is not as recorded, of what ENGINE needs.
 pub fn compare(root: &Path, engine: Engine) -> Result<Vec<String>> {
     let profile = json::read(&root.join("Data/engine-profile.json"))?;
-    let unneeded = table(&profile).filter(|_| engine == Engine::Lattice);
+    // The table, and the manifest beside it.
+    let table = table(&profile).filter(|_| engine == Engine::Lattice);
+    let unneeded = |name: &str| {
+        table.is_some_and(|table| {
+            let manifest = Path::new(table).with_file_name("manifest.json");
+            name == table || Path::new(name) == manifest
+        })
+    };
     let expected = json::read(&root.join(ASSETS))?;
     let expected = expected
         .as_object()
@@ -71,7 +79,7 @@ pub fn compare(root: &Path, engine: Engine) -> Result<Vec<String>> {
     Ok(names
         .into_iter()
         .filter_map(|name| match (found.get(name), expected.get(name)) {
-            (None, _) if unneeded == Some(name.as_str()) => None,
+            (None, _) if unneeded(name) => None,
             (None, _) => Some(format!("{name}: missing")),
             (_, None) => Some(format!("{name}: not in the lock file")),
             (now, then) if now != then => Some(format!("{name}: changed")),
@@ -112,6 +120,18 @@ mod tests {
         assert!(!compare(folder.root(), Engine::Rust).unwrap().is_empty());
         record(folder.root()).unwrap();
         assert!(compare(folder.root(), Engine::Rust).unwrap().is_empty());
+        // The engine reads the manifest beside a model of one file.
+        let beside = Path::new(table).with_file_name("manifest.json");
+        let beside = beside.to_str().unwrap();
+        folder.write(beside, "{}");
+        let unknown = [format!("{beside}: not in the lock file")];
+        assert_eq!(compare(folder.root(), Engine::Rust).unwrap(), unknown);
+        record(folder.root()).unwrap();
+        std::fs::remove_file(folder.path(beside)).unwrap();
+        let missing = [format!("{beside}: missing")];
+        assert_eq!(compare(folder.root(), Engine::Rust).unwrap(), missing);
+        assert!(compare(folder.root(), Engine::Lattice).unwrap().is_empty());
+        folder.write(beside, "{}");
         std::fs::remove_file(folder.path(table)).unwrap();
         let missing = [format!("{table}: missing")];
         assert_eq!(compare(folder.root(), Engine::Rust).unwrap(), missing);

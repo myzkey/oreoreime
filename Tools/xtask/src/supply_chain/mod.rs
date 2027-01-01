@@ -7,6 +7,7 @@ mod pins;
 mod sbom;
 mod workflow;
 
+pub use assets::UNUSED;
 pub use pins::{ASSETS, DEVELOPMENT_LICENSES, DEVELOPMENT_LOCKS, ENGINE_LICENSES, ENGINE_LOCK};
 
 use crate::date::Date;
