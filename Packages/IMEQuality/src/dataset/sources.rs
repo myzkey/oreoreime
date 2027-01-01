@@ -112,8 +112,15 @@ pub fn read(source: &Source, root: &Path, corpora: &Path) -> Result<Vec<Record>>
         "conllu" => conllu(source, &texts()?),
         "wiki" => {
             let pages = wiki::pages(texts()?[0])?;
+            // Without a year, a page may be of any time.
+            let recent = |page: &&wiki::Page| {
+                source
+                    .since
+                    .is_none_or(|since| page.year.is_some_and(|year| year >= since))
+            };
             pages
                 .iter()
+                .filter(recent)
                 .map(|page| Record::new(source, &page.id, "", &page.text))
                 .collect()
         }

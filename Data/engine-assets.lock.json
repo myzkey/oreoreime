@@ -35,17 +35,33 @@
   "bytes": 21860516,
   "sha256": "d471bafc6b7580f598597bc93166d93c1307ff260ab8cd39b268bd02470c3459"
  },
+ "build/data/engine/everyday/content/manifest.json": {
+  "bytes": 3594,
+  "sha256": "8de8c58c1e18129c7e7999f6c6056b6c48386032bfe7856680a2499736e29afd"
+ },
  "build/data/engine/everyday/context/context.bin": {
   "bytes": 27149704,
   "sha256": "9446b8d1471901f80543c52169b62d84070141ac62dea3256bff29561beddf53"
+ },
+ "build/data/engine/everyday/context/manifest.json": {
+  "bytes": 3326,
+  "sha256": "30a91b2e5fe3dcf8477b8319c2386c3271d1ec068d61d2b0c25ca2ed5e298e3f"
  },
  "build/data/engine/everyday/word/wordlm.bin": {
   "bytes": 17284052,
   "sha256": "d90ecdf406389a4ccaebbf754b13b37546bcdfa75526aeb22af497517911358e"
  },
+ "build/data/engine/everyday/word/manifest.json": {
+  "bytes": 3594,
+  "sha256": "8f912919f29a67bb01e33f432a6152198a42e194f371ce54cc14fc5cc0d51d8c"
+ },
  "build/data/engine/frequency/frequency.bin": {
   "bytes": 814345,
   "sha256": "2746f5bdd1526453a346f9f12bebe8891b6b106e1c5705dd3ab808797efb9353"
+ },
+ "build/data/engine/frequency/manifest.json": {
+  "bytes": 1029,
+  "sha256": "8762fe556b16d2cc5ef9a6a126529de78fcd27d00e225a6be61649102b1f037c"
  },
  "build/data/engine/neural/best.safetensors": {
   "bytes": 13477056,
@@ -94,5 +110,9 @@
  "build/data/engine/validity/lexicon.bin": {
   "bytes": 22142488,
   "sha256": "804cc60dc107740a61a77fdf106eb010606f7f4e6458ab15c56714ba721b1522"
+ },
+ "build/data/engine/validity/manifest.json": {
+  "bytes": 777,
+  "sha256": "d20939b5e2594a21016cc99378d3483c40ba01614ce7a3138a614c5574dd603c"
  }
 }

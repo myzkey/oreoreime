@@ -7,6 +7,9 @@ $task_xtask generate-default-exclusions --check
 # Scripts/build.sh [--lattice]: without, one program in Rust (docs/rust-worker.md).
 task_engine=rust
 if (( ${@[(I)--lattice]} )); then task_engine=lattice; fi
+# A release build runs only the engine in the app, with its bundled profile: the
+# Rust worker (docs/security.md#変換エンジンの実行).
+if [[ "${RELEASE_BUILD:-0}" == "1" && $task_engine == lattice ]]; then print -u2 "Release builds use the Rust worker, not --lattice"; exit 1; fi
 task_features=()
 # Its character model runs in this program, on Apple's kernels.
 if [[ $task_engine == rust ]]; then task_features=(--features accelerate); fi
@@ -35,8 +38,10 @@ elif ! $task_xtask supply-chain assets; then
     if [[ "${RELEASE_BUILD:-0}" == "1" ]]; then print -u2 'Release builds use only the recorded dictionaries and models'; exit 1; fi
     print -u2 'Continuing with other dictionaries or models than recorded'
 fi
-swift build -c release --product OreoreIME
-task_bin_dir=$(swift build -c release --show-bin-path)
+task_swift_flags=()
+if [[ "${RELEASE_BUILD:-0}" == "1" ]]; then task_swift_flags=(-Xswiftc -DOREOREIME_RELEASE); fi
+swift build -c release "${task_swift_flags[@]}" --product OreoreIME
+task_bin_dir=$(swift build -c release "${task_swift_flags[@]}" --show-bin-path)
 task_app="$PWD/build/OreoreIME.app"
 rm -rf "$task_app"
 mkdir -p "$task_app/Contents/MacOS" "$task_app/Contents/Resources/Licenses"
@@ -51,7 +56,11 @@ cp Data/postal-codes.tsv "$task_app/Contents/Resources/postal-codes.tsv"
 cp Data/loanwords.tsv "$task_app/Contents/Resources/loanwords.tsv"
 mkdir -p "$task_app/Contents/Resources/Engine"
 cp Packages/CorpusIME/target/release/oreoreime-corpus "$task_app/Contents/Resources/Engine/"
-$task_xtask embed-engine "$task_app"
+task_embed_flags=()
+# A release app holds its dictionaries and models, checked against the lock file,
+# and its engine reads nothing outside (docs/security.md#変換エンジンの実行).
+if [[ "${RELEASE_BUILD:-0}" == "1" ]]; then task_embed_flags=(--bundle-data); fi
+$task_xtask embed-engine "$task_app" "${task_embed_flags[@]}"
 codesign --force --sign "${SIGNING_IDENTITY:--}" "$task_app/Contents/Resources/Engine/oreoreime-corpus"
 $task_xtask collect-licenses
 ditto Licenses "$task_app/Contents/Resources/Licenses"
@@ -73,4 +82,7 @@ if [[ "${RELEASE_BUILD:-0}" == "1" ]]; then task_sign_flags+=(--timestamp); fi
 codesign --force --sign "${SIGNING_IDENTITY:--}" "${task_sign_flags[@]}" "$task_app"
 codesign --verify --strict "$task_app"
 "$task_app/Contents/MacOS/OreoreIME" --check-controller
+task_scope=development
+if [[ "${RELEASE_BUILD:-0}" == "1" ]]; then task_scope=release; fi
+[[ "$("$task_app/Contents/MacOS/OreoreIME" --check-engine-scope)" == "Engine scope: $task_scope" ]] || { print -u2 "The app is not a $task_scope build"; exit 1; }
 echo "$task_app"

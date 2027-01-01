@@ -5,6 +5,7 @@
 //!
 //! Readings and candidates are only in memory: nothing is written, logged or
 //! sent. What is reported about a failure never has them.
+mod bundled;
 mod cache;
 mod ranking;
 pub(crate) mod server;

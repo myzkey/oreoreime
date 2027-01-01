@@ -50,7 +50,7 @@ protocol, cli, ffi   要求を受けて、v1かv2へ渡す
 | Selector | 候補 | 表示する候補（予算の件数まで） | `Best` |
 | InferenceBackend | 文字列の列 | 文字列ごとのスコア | `NoBackend` |
 
-ValidatorとRankerはInferenceBackendを通してモデルを使います。モデルがどこで動くか（MLX、Rust、別プロセス）は、段階からは見えません。今の基準の実装（#82）は、文字のモデル（MLX）がある並べ替えのプロセスで動きます。Rustの推論（#84、[土台](rust-inference.md)）が採用されたら、同じモデルのファイルと特徴でRustの段階に移します。
+ValidatorとRankerはInferenceBackendを通してモデルを使います。モデルがどこで動くか（MLX、Rust、別プロセス）は、段階からは見えません。文字のモデルはRustの推論（#84、[土台](rust-inference.md)）で動きます。v1の並べ替えはこれを使いますが、v2の段階はまだモデルを使いません（`NoBackend`）。基準にしていたPythonの並べ替え（#82）は、採用を見送って消しました。
 
 `Pipeline::run`は段階を順に呼び、各段階のあいだで取り消しと予算を確かめます。
 

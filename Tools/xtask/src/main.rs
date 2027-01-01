@@ -37,6 +37,8 @@ mod test_dictionary;
 mod testing;
 mod text;
 mod ui;
+#[cfg(unix)]
+mod uninstall;
 mod update_packaging;
 mod updates;
 mod word_frequency;
@@ -82,7 +84,8 @@ Data of the app and the engine, from the sources in Data/sources.lock.json
 Steps of Scripts/build.sh
   configure-engine [--engine rust | --lattice] [--output DIRECTORY]
                                         the worker in Rust (docs/rust-worker.md); --lattice: the search alone
-  embed-engine APP                      the configuration of build/engine, for the engine inside of the app
+  embed-engine APP [--bundle-data]      the configuration of build/engine, for the engine inside of the app;
+                                        --bundle-data: with its dictionaries and models, for release builds
   configure-update-bundle APP           public update configuration; UPDATE_FEED_URL, UPDATE_PUBLIC_KEY_FILE
   embed-sparkle APP                     the updater, signed with SIGNING_IDENTITY
   supply-chain sbom OUTPUT [--engine rust | --lattice]
@@ -94,6 +97,10 @@ Steps of Scripts/install.sh
                                         exchange the installed app, or put the old one back
   check-saved-input-source APP          exit code 3: the input menu still has names of an old version;
                                         4: the input source was not added yet
+
+Steps of Scripts/uninstall.sh
+  uninstall-files [--dry-run] [--delete-data]
+                                        remove the installed app; with --delete-data what it saved, too
 
 Tests
   test-update-packaging                 sign updates with throwaway keys and refuse changed ones
@@ -150,6 +157,8 @@ fn run(arguments: &[String]) -> Result<()> {
         #[cfg(unix)]
         "install-transaction" => install::run(rest),
         "check-saved-input-source" => input_sources::run(rest),
+        #[cfg(unix)]
+        "uninstall-files" => uninstall::run(rest),
         "test-update-packaging" => update_packaging::run(&root, rest),
         "test-portable-core" => portable::test(&root, rest),
         "build-core-library" => portable::build_library(&root, rest),

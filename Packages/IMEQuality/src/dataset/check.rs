@@ -39,11 +39,11 @@ pub fn run(places: &Places, reader: &mut Reader, folder: &Path) -> Result<Found>
     if manifest["format"] != build::FORMAT {
         return refused("a manifest of another version");
     }
-    let plan = plan::plan(&places.root)?;
+    let plan = plan::plan(&places.root, places.collection.plan)?;
     let mut problems = Vec::new();
     for (name, set) in [
-        ("plan_sha256", plan::PLAN),
-        ("sources_sha256", plan::SOURCES),
+        ("plan_sha256", places.collection.plan),
+        ("sources_sha256", places.collection.sources),
     ] {
         if manifest[name] != sha256::hex(&paths::read(&places.root.join(set))?) {
             problems.push(format!("{set} has changed since the sets were made"));
@@ -52,7 +52,7 @@ pub fn run(places: &Places, reader: &mut Reader, folder: &Path) -> Result<Found>
     let mut compared: Vec<Vec<(Marks, String)>> = Vec::new();
     // First what existed before.
     let mut before = Vec::new();
-    let all = plan::sources(&places.root)?;
+    let all = plan::sources(&places.root, places.collection.sources)?;
     let mut own = Vec::new();
     for source in all.sources.iter().filter(|source| source.own) {
         for record in sources::read(source, &places.root, &places.corpora)? {

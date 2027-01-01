@@ -12,7 +12,7 @@ OreoreIMEが外から取り入れているものと、その確かめ方です�
 | 学習の道具のRustのライブラリ | `Packages/Trainer/Cargo.lock` | 同じ。アプリに入らないので、SBOMには載せません |
 | Sparkle | `Package.resolved` | コミット。配布ファイルのハッシュは、そのコミットの`Package.swift`にあります |
 | 元データ | `Data/sources.lock.json` | URL、版、SHA-256、ライセンス、用途 |
-| アプリが使う辞書とモデル | `Data/engine-assets.lock.json` | 大きさとSHA-256 |
+| アプリが使う辞書とモデル | `Data/engine-assets.lock.json` | 大きさとSHA-256。1つのファイルのモデルは、エンジンが隣で読む`manifest.json`も |
 | GitHub Actions | `.github/workflows` | コミット |
 
 アプリの変換にも学習にも、Pythonのライブラリは要りません（[Rustのworker](rust-worker.md)）。Pythonのworkerと、その`requirements.txt`は消しました。新しい`requirements*.txt`を置くと、`check`が「確かめていない固定のファイル」として失敗します。
@@ -24,6 +24,7 @@ OreoreIMEが外から取り入れているものと、その確かめ方です�
 | `cargo xtask supply-chain check` | 上の表の固定に漏れがないこと、Rustのライブラリのライセンスが揃っていること、CIの権限 | `Scripts/test.sh`、アプリのビルド、CI |
 | `cargo xtask supply-chain audit` | 固定した版に既知の脆弱性がないこと | 毎週月曜と、依存するものを変えるPull Request |
 | `cargo xtask supply-chain assets` | 手元の辞書とモデルが、記録と同じこと | アプリのビルド |
+| `cargo xtask embed-engine APP --bundle-data` | 配布版のアプリに写した辞書とモデルが、記録と同じこと | `RELEASE_BUILD=1`のビルド |
 | `cargo xtask test-update-packaging` | 使い捨ての鍵で、更新の署名と改ざんの検出が働くこと | CI |
 | `cargo xtask check-python-files` | Pythonのファイルがないこと。残っているのは`Tools/xtask/python-files.txt`にあるものだけで、一覧は減るだけ | `Scripts/test.sh`、CI |
 
@@ -53,7 +54,7 @@ Dependabotが毎月、更新のPull Requestを作ります。取り込む前に�
 配布用のCIはまだありません。配布版は、鍵を持つMacで作ります。
 
 1. `cargo xtask supply-chain audit`が通ることを確かめます。
-2. `RELEASE_BUILD=1`とDeveloper IDの`SIGNING_IDENTITY`を指定して`Scripts/build.sh`を実行します。Hardened Runtimeとタイムスタンプが付きます。
+2. `RELEASE_BUILD=1`とDeveloper IDの`SIGNING_IDENTITY`を指定して`Scripts/build.sh`を実行します。Hardened Runtimeとタイムスタンプが付きます。アプリは、中にある変換エンジンだけを起動します（[変換エンジンの実行](security.md#変換エンジンの実行)）。
 3. Appleの公証を受け、`codesign --verify --strict --deep`と`spctl --assess`で確かめます。
 4. 更新のファイルとフィードにSparkleの鍵で署名します。アプリは、署名のない更新とHTTPS以外のフィードを受け付けません。
 
@@ -70,4 +71,5 @@ CIは読み取りの権限だけで動き、秘密の値を使いません。ほ
 
 - WindowsとiOSの配布版の署名と検証。配布の形が決まってから作ります。
 - 同じ入力から同じアプリができることの確認と、ビルドの由来の証明。
-- アプリの起動時に辞書とモデルを確かめること。今の確認はビルドのときだけです。
+- 辞書とモデルが記録と同じかを、アプリが使うときに確かめること。記録（`Data/engine-assets.lock.json`）と比べるのは、今はビルドのときだけです。エンジンは読み込むとき、文字のモデル、形態素解析、妥当性の判定のファイルを、それぞれの`manifest.json`や中に書いたSHA-256と比べます。ただ、これは記録との比較ではありません。
+- 配布版を作って確かめるCI。

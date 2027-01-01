@@ -91,6 +91,10 @@ pub fn candidate(
     if !written.chars().all(known) {
         return Ok(Err("other-characters"));
     }
+    // Nobody types the spelling of old texts today.
+    if source.since.is_some() && written.chars().any(text::is_old_spelling) {
+        return Ok(Err("old-spelling"));
+    }
     let surface = text::bare(&written);
     let wanted = matches!(source.kind.as_str(), "word" | "name");
     if !surface

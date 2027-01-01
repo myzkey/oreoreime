@@ -81,6 +81,11 @@ while IFS= read -r line; do
       rest=${payload#'OREOREIME:{"s'}
       printf %s "${rest%?}"; sleep 0.01
       printf '%s\n' "}" ;;
+    environment)
+      # What the worker was given: its variables, its folder and whether the
+      # descriptor $3 of the app reached it.
+      [ -e "/dev/fd/$3" ] && descriptor=open || descriptor=closed
+      printf 'OREOREIME:{"surfaces":["%s","%s","%s"]}\n' "$(env | cut -d= -f1 | sort | tr '\n' ' ')" "$PATH $(pwd)" "$descriptor" ;;
     debug-prefix) printf 'fixed upstream debug line\n%s\n' "$payload" ;;
     *) printf '%s\n' "$payload" ;;
   esac

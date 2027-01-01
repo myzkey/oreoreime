@@ -49,4 +49,8 @@ enum IMKDiagnostics {
         let connection = Bundle.main.object(forInfoDictionaryKey: "InputMethodConnectionName") as? String ?? "missing"
         logger.notice("build=\(build, privacy: .public) connection=\(connection, privacy: .public) pid=\(ProcessInfo.processInfo.processIdentifier, privacy: .public)")
     }
+    /// Always: why the engine worker did not start. A fixed sentence, never a path or input.
+    static func engineLaunch(_ message: StaticString) {
+        Logger(subsystem: "io.github.myzkey.inputmethod.oreoreime", category: "EngineLaunch").error("\(String(describing: message), privacy: .public)")
+    }
 }

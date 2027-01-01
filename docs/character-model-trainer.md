@@ -34,7 +34,7 @@ nice -n 10 Packages/Trainer/target/release/oreoreime-trainer character-model \
 
 - 最初の重みは、MLXの乱数を再現できないので、SplitMix64で引きます。分布はMLXと同じです（埋め込みは標準偏差1/√192の正規分布、線形の層は±1/√入力数の一様分布、正規化は1）。
 - 計算はCPUです。MLXはGPUで計算します。
-- `model_source_sha256`には、`model.py`のハッシュ（`98586030…`）を書きます。2つのworkerは、このハッシュのモデルしか読まないからです。この道具が計算するのも同じモデルです。この道具自身の`character_model.rs`のハッシュは、`trainer_model_sha256`に書きます。`model.py`を消したあとも、このハッシュはそのモデルの名前として残します。
+- `model_source_sha256`には、`model.py`のハッシュ（`98586030…`）を書きます。workerは、このハッシュのモデルしか読まないからです。この道具が計算するのも同じモデルです。この道具自身の`character_model.rs`のハッシュは、`trainer_model_sha256`に書きます。`model.py`を消したあとも、このハッシュはそのモデルの名前として残します。
 - `manifest.json`の`tools`は`{"oreoreime-trainer": 版, "blas": "Accelerate"}`です。`configuration`に`threads`が増えます。`peak_bytes`は書きません。`trainer_sha256`はTrainerのコード全体のハッシュ、`model_source_sha256`は`character_model.rs`のハッシュです。
 - 今のデータの`manifest.json`には`external_engine_assets_used`がなく、`azookey_data_used: false`があります。そのため`train.py`は今のデータで`KeyError`になって止まります。この道具は、2つのどちらかがあってfalseで、trueのものがないことを確かめます。
 - 書いた`manifest.json`の`artifacts`には、`sha256`と`bytes`を書きます。

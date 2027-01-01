@@ -27,6 +27,8 @@
 
 学習（Train）の組は作りません。外の文章は評価だけに使うと決めたためです。今ある学習用のデータは、重なりを調べる相手として`dataset-plan.json`の`existing`に書いてあります。
 
+新しい判定の採用を決めるための組は、別の集まり（`--collection validity-next`）として作ります。出どころはウィキソースで、この表の組とは重なりません。詳しくは[切り替える決まりの案](validity-next-adoption.md#新しい出どころ)にあります。
+
 `ime-quality-rs ab`が読むのは、development・regressionと、`--release`を付けたときのrelease、`--external`を付けたときのexternalです。externalの結果は[参考にするだけ](v2-ab.md#ほかの出どころの文external)で、合否には使いません。
 
 ### 分類ごとの件数
