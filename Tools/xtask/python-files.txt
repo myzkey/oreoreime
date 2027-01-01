@@ -1,5 +1,4 @@
 # The Python that is left (#130). The list may only get shorter: what is new is
 # written in Rust. Checked by cargo xtask check-python-files.
-Scripts/check-ui-session.py
 Tests/InstallIntegrationTests/main.py
 Tests/InstallIntegrationTests/runtime.py
