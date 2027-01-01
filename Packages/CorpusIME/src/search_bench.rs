@@ -20,6 +20,9 @@ pub enum Scenario {
     /// Each text whole: first with the word cache emptied (cold), then the
     /// same text again (warm).
     Whole,
+    /// Each text whole, cold only: for the slow reference, whose times do not
+    /// matter.
+    Cold,
     /// Each text typed: the cache emptied, then every prefix in order, as the
     /// application asks after each key. Prefixes are incomplete input.
     Typing,
@@ -42,13 +45,22 @@ pub fn texts(
         // The first of each is always in; a few combinations more are enough.
         let mut accepted = vec![String::new()];
         for item in group {
-            reading += item["reading"].as_str().ok_or("Missing reading")?;
-            let parts: Vec<&str> = item["accepted"]
-                .as_array()
-                .ok_or("Missing labels")?
-                .iter()
-                .filter_map(Value::as_str)
-                .collect();
+            // `{"reading", "accepted": [...]}`, or a `[reading, spelling]` pair.
+            let (part, parts): (_, Vec<&str>) = match item {
+                Value::Array(pair) if pair.len() == 2 => {
+                    (&pair[0], pair[1].as_str().into_iter().collect())
+                }
+                _ => (
+                    &item["reading"],
+                    item["accepted"]
+                        .as_array()
+                        .ok_or("Missing labels")?
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .collect(),
+                ),
+            };
+            reading += part.as_str().ok_or("Missing reading")?;
             if parts.is_empty() {
                 return Err("Missing labels".into());
             }
@@ -137,6 +149,10 @@ pub fn measure(
         engine.forget();
         let mut row = json!({"reading": reading, "accepted": accepted, "chars": chars.len()});
         let last = match scenario {
+            Scenario::Cold => {
+                let cold = search(engine, chosen, reading)?;
+                outcome(engine, &cold, pools)?
+            }
             Scenario::Whole => {
                 let cold = search(engine, chosen, reading)?;
                 let cold_row = outcome(engine, &cold, pools)?;
@@ -180,7 +196,7 @@ pub fn measure(
         rows.push(row);
     }
     Ok(json!({
-        "scenario": match scenario { Scenario::Whole => "whole", Scenario::Typing => "typing" },
+        "scenario": match scenario { Scenario::Whole => "whole", Scenario::Cold => "cold", Scenario::Typing => "typing" },
         "engine": chosen.name(),
         "exactness": match engine.exactness {
             Exactness::Beam => "beam".to_owned(),
@@ -246,7 +262,8 @@ pub fn run(
     let scenario = match argument(args, "--scenario").as_deref() {
         None | Some("whole") => Scenario::Whole,
         Some("typing") => Scenario::Typing,
-        Some(_) => return Err("--scenario is whole or typing".into()),
+        Some("cold") => Scenario::Cold,
+        Some(_) => return Err("--scenario is whole, cold or typing".into()),
     };
     let items: Vec<Value> = serde_json::from_slice(&fs::read(corpus).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())?;
@@ -388,8 +405,10 @@ pub fn summarize(run: &Value, reference: Option<&Value>, depth: usize) -> Value 
         changed += usize::from(row["same_when_warm"] == false);
         nodes.push(row["nodes"].as_f64().unwrap_or(0.0));
         let ms = row["milliseconds"].as_f64().unwrap_or(0.0);
-        if let Some(warm) = row["warm_milliseconds"].as_f64() {
+        if row.get("prefixes").is_none() {
             first.push((chars, ms));
+        }
+        if let Some(warm) = row["warm_milliseconds"].as_f64() {
             later.push((chars, warm));
         }
         let own = by_reading.get(row["reading"].as_str().unwrap_or(""));
@@ -495,6 +514,9 @@ mod tests {
         assert_eq!(texts[0].1, ["漢字時間", "感じ時間"]);
         assert_eq!(super::texts(&corpus(), 1, 2).unwrap().len(), 2);
         assert!(super::texts(&corpus(), 0, 1).is_err());
+        let pairs: Vec<Value> =
+            serde_json::from_str(r#"[["かんじ","漢字"],["じかん","時間"]]"#).unwrap();
+        assert_eq!(super::texts(&pairs, 2, 1).unwrap()[0].1, ["漢字時間"]);
     }
 
     #[test]
