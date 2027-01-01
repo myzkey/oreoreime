@@ -12,7 +12,7 @@ for task_case in "${task_cases[@]}"; do
         *) print -u2 "Unknown input-method test case: $task_case"; exit 2 ;;
     esac
 done
-python3 Scripts/check-ui-session.py
+cargo run --quiet --locked --manifest-path Tools/xtask/Cargo.toml -- check-ui-session
 task_dir="$PWD/build/qa/input-method-integration"
 task_app="$task_dir/InputMethodProbe.app"
 mkdir -p "$task_app/Contents/MacOS"

@@ -14,6 +14,8 @@ mod ime_fixture;
 mod input_sources;
 #[cfg(unix)]
 mod install;
+#[cfg(unix)]
+mod installed;
 mod json;
 mod kana;
 mod licenses;
@@ -53,7 +55,7 @@ Checks
   supply-chain assets [--record | --engine rust]
                                         compare the dictionaries and models with Data/engine-assets.lock.json
   check-architecture                    dependencies and imports of the Swift targets
-  check-python-files                    the Python files that are left are those in Tools/xtask/python-files.txt
+  check-python-files                    no Python, but what is still listed in Tools/xtask/python-files.txt
   compare-benchmarks REPORT [--baseline REPORT] [--budgets FILE] [--set NAME]
                                         exit code 1: slower or larger; 2: measured under other conditions
   compare-engines REFERENCE CANDIDATE [--benchmark FILE] [--sets NAMES] [--most N] [--jobs N] [--output FILE]
@@ -103,7 +105,14 @@ Tests
   make-test-dictionary NEW_DIRECTORY    a few made-up words
   check-ui-session                      exit code 77: the screen is locked
   serve-ime-fixture [--port PORT]       the pages that the probes in Tools/ type into, for a browser here
-  run-test-app APP REPORT               open an app that tests itself, and read its report";
+  run-test-app APP REPORT               open an app that tests itself, and read its report
+
+Tests of the app installed on this Mac, by hand; without --run they only refuse
+  test-install-recovery --run           replace the installed app for a while, make Scripts/install.sh
+                                        fail on purpose, and check that the old one is back;
+                                        build/qa/install-recovery
+  test-installed-engine --run           the engine of the installed app against the conversion and
+                                        symbol corpora; build/qa/install-runtime";
 
 fn run(arguments: &[String]) -> Result<()> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -148,6 +157,10 @@ fn run(arguments: &[String]) -> Result<()> {
         "check-ui-session" => ui::check_session(&root, rest),
         "serve-ime-fixture" => ime_fixture::run(&root, rest),
         "run-test-app" => ui::run_app(rest),
+        #[cfg(unix)]
+        "test-install-recovery" => installed::recovery(&root, rest),
+        #[cfg(unix)]
+        "test-installed-engine" => installed::engine(&root, rest),
         "help" | "--help" | "-h" => {
             println!("{USAGE}");
             Ok(())
