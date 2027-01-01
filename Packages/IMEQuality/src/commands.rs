@@ -9,7 +9,7 @@ use crate::{
     evaluate::{self, Judge},
     explain,
     gate::Gate,
-    importers, names, object, paths,
+    importers, name_list, names, object, paths,
     probe::{Answers, Probe, Setting, Typed, ENGINE},
     report,
     runtime::Runtime,
@@ -89,6 +89,9 @@ place-names --archive FILE [--engine FILE] [--output FILE]
                                         count the (reading, town) pairs of Japan Post's utf_ken_all.zip that
                                         are not one entry of the dictionary; the archive is the one in
                                         Data/sources.lock.json
+name-list [--fetch]                     make the list of well-known names from Wikidata (P1814): the
+                                        development part and a check held out like a release holdout,
+                                        from the pages of Data/quality/name-list.json or fetched anew
 explain READING SURFACE                 say where the spelling wanted for one made-up reading is lost
 diagnose (READING --expect SPELLING | --set FILE [--limit N]) [--budget MS] [--no-app] [--engine FILE]
          [--variants FILE] [--output FILE]
@@ -281,6 +284,10 @@ fn known(command: &str) -> Option<Known> {
             values: &["archive", "engine", "output"],
             ..Known::NONE
         },
+        "name-list" => Known {
+            flags: &["fetch"],
+            ..Known::NONE
+        },
         "explain" => Known {
             places: 2,
             ..Known::NONE
@@ -377,6 +384,7 @@ impl Call {
             "fresh-sentences" => self.fresh_sentences(),
             "proper-nouns" => self.proper_nouns(),
             "place-names" => self.place_names(),
+            "name-list" => self.name_list(),
             "explain" => self.explain(),
             "diagnose" => self.diagnose(),
             "ab" => self.ab(),
@@ -741,6 +749,15 @@ impl Call {
         self.write_output(&result)?;
         Ok(Done {
             message: names::describe(&result, show),
+            result,
+            good: true,
+        })
+    }
+
+    fn name_list(&self) -> Result<Done> {
+        let result = name_list::make(&self.root, self.given.flag("fetch"))?;
+        Ok(Done {
+            message: name_list::describe(&result),
             result,
             good: true,
         })

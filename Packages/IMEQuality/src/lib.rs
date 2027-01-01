@@ -24,6 +24,7 @@ mod importers;
 mod json;
 mod keys;
 mod lexicon;
+mod name_list;
 mod names;
 mod order;
 mod parquet;
