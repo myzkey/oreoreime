@@ -53,7 +53,7 @@ Dependabotが毎月、更新のPull Requestを作ります。取り込む前に�
 配布用のCIはまだありません。配布版は、鍵を持つMacで作ります。
 
 1. `cargo xtask supply-chain audit`が通ることを確かめます。
-2. `RELEASE_BUILD=1`とDeveloper IDの`SIGNING_IDENTITY`を指定して`Scripts/build.sh`を実行します。Hardened Runtimeとタイムスタンプが付きます。
+2. `RELEASE_BUILD=1`とDeveloper IDの`SIGNING_IDENTITY`を指定して`Scripts/build.sh`を実行します。Hardened Runtimeとタイムスタンプが付きます。アプリは、中にある変換エンジンだけを起動します（[変換エンジンの実行](security.md#変換エンジンの実行)）。
 3. Appleの公証を受け、`codesign --verify --strict --deep`と`spctl --assess`で確かめます。
 4. 更新のファイルとフィードにSparkleの鍵で署名します。アプリは、署名のない更新とHTTPS以外のフィードを受け付けません。
 
@@ -70,4 +70,6 @@ CIは読み取りの権限だけで動き、秘密の値を使いません。ほ
 
 - WindowsとiOSの配布版の署名と検証。配布の形が決まってから作ります。
 - 同じ入力から同じアプリができることの確認と、ビルドの由来の証明。
-- アプリの起動時に辞書とモデルを確かめること。今の確認はビルドのときだけです。
+- 辞書とモデルが記録と同じかを、アプリが使うときに確かめること。記録（`Data/engine-assets.lock.json`）と比べるのは、今はビルドのときだけです。エンジンは読み込むとき、文字のモデル、形態素解析、妥当性の判定のファイルを、それぞれの`manifest.json`や中に書いたSHA-256と比べます。ただ、これは記録との比較ではありません。
+- 配布版のアプリに辞書とモデルを入れること。今は`build/data`を指しています（[変換エンジンの実行](security.md#変換エンジンの実行)）。
+- 配布版を作って確かめるCI。

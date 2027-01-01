@@ -145,23 +145,23 @@ public actor EngineAdapter: ConversionEngine {
         // A crashed worker must produce a write error instead of terminating IME.
         _ = fcntl(stdin.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
     }
-    public static func runWorker() throws {
+    /// Replaces this process with the engine that `EngineLaunchPolicy` allows for
+    /// this build. `notice` hears why an override or a configuration was refused,
+    /// in words that hold no path.
+    public static func runWorker(notice: (StaticString) -> Void = { _ in }) throws {
         struct Configuration: Decodable { let executable: String; let arguments: [String] }
-        let configured = ProcessInfo.processInfo.environment["OREOREIME_ENGINE_CONFIG"].map { URL(fileURLWithPath: $0) }
-        guard let url = configured ?? Bundle.main.resourceURL?.appendingPathComponent("EngineRuntime.json"),
-              let data = try? Data(contentsOf: url),
+        let resources = Bundle.main.resourceURL
+        let chosen = EngineLaunchPolicy.configurationFile(scope: .current, override: ProcessInfo.processInfo.environment[EngineLaunchPolicy.overrideVariable], resources: resources)
+        if chosen.ignoredOverride { notice(EngineLaunchPolicy.ignoredOverride) }
+        guard let url = chosen.file, let data = try? Data(contentsOf: url),
               let configuration = try? JSONDecoder().decode(Configuration.self, from: data) else { throw EngineError.invalidRequest }
-        func expanded(_ value: String) -> String {
-            value.replacingOccurrences(of: "@RESOURCES@", with: Bundle.main.resourceURL?.path ?? "")
-        }
-        let executable = expanded(configuration.executable)
-        let values = [executable] + configuration.arguments.map(expanded)
-        guard executable.hasPrefix("/"), FileManager.default.isExecutableFile(atPath: executable),
-              !values.contains(where: { $0.contains("\0") }) else { throw EngineError.invalidRequest }
-        let strings = values.map { strdup($0) }
+        let launch: EngineLaunch
+        do { launch = try EngineLaunchPolicy.launch(executable: configuration.executable, arguments: configuration.arguments, resources: resources?.path ?? "", scope: .current) }
+        catch let refusal as EngineLaunchRefusal { notice(refusal.message); throw EngineError.invalidRequest }
+        let strings = launch.arguments.map { strdup($0) }
         defer { strings.forEach { free($0) } }
         var arguments = strings + [nil]
-        _ = executable.withCString { command in arguments.withUnsafeMutableBufferPointer { execv(command, $0.baseAddress!) } }
+        _ = launch.executable.withCString { command in arguments.withUnsafeMutableBufferPointer { execv(command, $0.baseAddress!) } }
         throw EngineError.disconnected
     }
 }

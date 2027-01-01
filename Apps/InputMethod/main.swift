@@ -13,8 +13,12 @@ if CommandLine.arguments.contains("--check-updater-framework") {
     let valid = validateControllerRegistration()
     print("IMK controller registration: \(valid ? "passed" : "failed")")
     exit(valid ? 0 : 1)
+} else if CommandLine.arguments.contains("--check-engine-scope") {
+    // Which engines this build may start (docs/security.md#変換エンジンの実行).
+    print("Engine scope: \(EngineLaunchScope.current == .release ? "release" : "development")")
+    exit(0)
 } else if CommandLine.arguments.contains("--engine-worker") {
-    try EngineAdapter.runWorker()
+    try EngineAdapter.runWorker(notice: IMKDiagnostics.engineLaunch)
 } else if CommandLine.arguments.contains("--diagnose-startup") {
     // A second server using the production connection can disrupt live clients.
     print("Use --check-controller for static validation and IMKBoundary logs for live startup diagnostics.")
