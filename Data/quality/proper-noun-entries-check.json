@@ -30,5 +30,80 @@
     "speed and memory": "swift run -c release EngineContractTests --benchmark with the candidate as the configured engine: every budget of \"reference\" in Tests/Fixtures/performance-budgets.json met, the times and peakFootprintMegabytes. The machine may be busy: it is run three times, and a budget counts as met when it is met in at least two of the three"
   },
   "adoption": "all conditions met: --proper-nouns goes into base_arguments of Data/engine-profile.json and its table into Data/engine-assets.lock.json. Any one not met: the names stay off, and the table is made only when asked for. The conditions are not changed to pass; another condition needs a change of its own, with reasons",
-  "not opened": "no set kept aside for the last check (holdout, release, reserve, external, the check part of the name list), and no input of a person"
+  "not opened": "no set kept aside for the last check (holdout, release, reserve, external, the check part of the name list), and no input of a person",
+  "result": {
+    "measured": "2027-01-01, once, after fdd4c9d was pushed; the worker of that commit, the table of Data/proper-nouns.json (7,023 names, SHA-256 caa9d5cbada1c0fa0a4ba46a296051017419acdc84455b77e5cbfe3be43a3b33). Nothing was run again",
+    "as": "[reference, candidate] of top1 and recall@8 with approved variants",
+    "sentences": {
+      "v1": {
+        "top1": [
+          1236,
+          1236
+        ],
+        "recall@8": [
+          1461,
+          1461
+        ]
+      },
+      "v2": {
+        "top1": [
+          1236,
+          1236
+        ],
+        "recall@8": [
+          1461,
+          1461
+        ]
+      }
+    },
+    "ordinary": {
+      "v1": {
+        "top1": [
+          2186,
+          2186
+        ],
+        "recall@8": [
+          2780,
+          2780
+        ]
+      },
+      "v2": {
+        "top1": [
+          2186,
+          2186
+        ],
+        "recall@8": [
+          2780,
+          2780
+        ]
+      }
+    },
+    "regression": {
+      "v1": {
+        "top1": [
+          168,
+          168
+        ],
+        "recall@8": [
+          179,
+          179
+        ]
+      },
+      "v2": {
+        "top1": [
+          168,
+          168
+        ],
+        "recall@8": [
+          179,
+          179
+        ]
+      }
+    },
+    "sentences and ordinary met": "yes: no count changed. In the ordinary set 3 lists changed below the first place (こうえきで…: 交易 -> 府中駅 first, still wrong; ニッポン放送 3rd -> 2nd; 榴ヶ岡駅 5th -> 4th)",
+    "regression met": "yes",
+    "speed and memory": "three runs of the candidate: 22 of 22 scenarios within the budgets each time. One run of the reference for comparison: also within. Peak of the worker after typing (memory-typed) 146.6, 146.6, 147.0 MB against 144.5 MB of the reference",
+    "speed and memory met": "yes",
+    "decision": "all conditions met: --proper-nouns is in base_arguments of Data/engine-profile.json, and its table in Data/engine-assets.lock.json"
+  }
 }
