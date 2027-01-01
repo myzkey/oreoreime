@@ -44,6 +44,7 @@
     30,
     70
    ],
+   "prefixes": false,
    "files": [
     {
      "file": "lexemes/ja-lexemes.json",

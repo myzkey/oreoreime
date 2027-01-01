@@ -635,7 +635,18 @@ pub fn run(
             0
         });
         if let Some(&count) = plan.prefixes.get(set) {
-            let mut bases: Vec<&Item> = items.iter().filter(|i| i.from.is_none()).collect();
+            // A beginning is part of a sentence that is being typed: not of a word of a
+            // source that says so.
+            let begun: HashSet<&str> = all
+                .sources
+                .iter()
+                .filter(|s| s.prefixes)
+                .map(|s| s.id.as_str())
+                .collect();
+            let mut bases: Vec<&Item> = items
+                .iter()
+                .filter(|i| i.from.is_none() && begun.contains(i.source.as_str()))
+                .collect();
             order.sort("prefix", &mut bases, |item| &item.id);
             let made: Vec<_> = bases
                 .into_iter()
