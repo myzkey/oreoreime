@@ -124,6 +124,10 @@ pub struct Source {
     /// out too, for a page may quote older text.
     #[serde(default)]
     pub since: Option<u32>,
+    /// Whether the beginnings that a set makes may be of its inputs. Single words are
+    /// not what a beginning stands for: part of a sentence that is being typed.
+    #[serde(default = "Source::yes")]
+    pub prefixes: bool,
     pub files: Vec<SourceFile>,
 }
 
@@ -146,6 +150,10 @@ pub struct SourceFile {
 impl Source {
     fn shares() -> [u32; 2] {
         [15, 55]
+    }
+
+    fn yes() -> bool {
+        true
     }
 }
 
@@ -318,7 +326,7 @@ pub mod tests {
 
     pub fn source(id: &str, format: &str) -> Source {
         let kind = match format {
-            "jmdict" => "word",
+            "jmdict" | "lexemes" => "word",
             "jmnedict" => "name",
             "ami" | "mail" => "business",
             "jmultiwoz" | "real-persona-chat" => "conversation",
@@ -342,6 +350,7 @@ pub mod tests {
             most_groups: None,
             per_family: None,
             since: None,
+            prefixes: true,
             files: vec![],
         }
     }

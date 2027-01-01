@@ -13,6 +13,7 @@
 | Unicode CLDR 48 日本語アノテーション / Emoji 16.0 | Unicode License V3。[著作権と本文](Unicode-3.0.txt)。絵文字の名前・キーワードをUniDicでひらがなの読みに直し、`Data/emoji.tsv`として同梱。 |
 | 日本郵便 郵便番号データ | 日本郵便は著作権を主張せず、自由な配布を認めています（[説明](https://www.post.japanpost.jp/zipcode/dl/utf-readme.html)）。町域名の注記を除き、`Data/postal-codes.tsv`として同梱。 |
 | Wikidata（よく知られた名前） | CC0 1.0。帰属の条件はありません（[Wikidataのライセンス](https://www.wikidata.org/wiki/Wikidata:Licensing)）。人・作品・施設・組織・地名の日本語のラベルと、かなの読み（P1814）だけを使います。`ime-quality-rs proper-noun-entries`で`build/data/engine/proper-nouns/entries-v2.tsv`を作ります。取得した日と各ページのハッシュは`Data/proper-nouns.json`にあります。 |
+| Wikidata（日本語の語彙素） | CC0 1.0。帰属の条件はありません（[Wikidataの著作権](https://www.wikidata.org/wiki/Wikidata:Copyright)）。2026-12-30のダンプから、日本語（Q5287）でひらがなの読みがある語彙素の見出しと読みだけを使います。新しい妥当性の判定を採用するかを決める評価だけに使い、同梱も再配布も学習もしません。JMdictは、読みが同じで別の表記がある語を外すためだけに読みます。入手先とハッシュは[Data/quality/validity-next-sources.json](../Data/quality/validity-next-sources.json)にあります。 |
 | Anthyの評価文章 | 元ファイルはpublic domainを宣言。独立した評価のためJSON化。[出典と変換内容](Anthy-corpus-notice.md)。 |
 
 評価だけに使う外部の文章は、同梱も再配布もせず、学習にも使いません。それぞれのライセンスと帰属は[Data/quality/dataset-sources.json](../Data/quality/dataset-sources.json)と[Data/quality/validity-next-sources.json](../Data/quality/validity-next-sources.json)、説明は[評価用の文の組](../docs/quality-datasets.md)にあります。

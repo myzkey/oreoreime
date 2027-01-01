@@ -105,9 +105,15 @@ pub fn candidate(
     }
     let words = reader.words(&written)?;
     let by_people = record.reading.is_some();
-    if !by_people || source.private {
+    // What a lexeme of Wikidata is, people only sometimes wrote down: the dictionary
+    // looks for names in it once more.
+    let lexeme = source.format == "lexemes";
+    if !by_people || source.private || lexeme {
         if words.iter().any(|word| word.kind[2] == "人名") {
             return Ok(Err("name-of-a-person"));
+        }
+        if lexeme && words.iter().any(|word| word.kind[1] == "固有名詞") {
+            return Ok(Err("proper-noun"));
         }
         if source.private
             && (words

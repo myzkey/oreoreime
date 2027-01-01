@@ -125,6 +125,7 @@ pub fn read(source: &Source, root: &Path, corpora: &Path) -> Result<Vec<Record>>
                 .collect()
         }
         "mail" => mail(source, texts()?[0])?,
+        "lexemes" => lexemes(source, &files)?,
         // They need to know which words the other corpora use.
         "jmdict" | "jmnedict" => Vec::new(),
         other => return refused(format!("{}: no importer for {other}", source.id)),
@@ -137,6 +138,11 @@ pub fn read(source: &Source, root: &Path, corpora: &Path) -> Result<Vec<Record>>
 
 pub fn is_dictionary(source: &Source) -> bool {
     matches!(source.format.as_str(), "jmdict" | "jmnedict")
+}
+
+/// Words alone, not sentences: a word is not new because it is not in Wikipedia.
+pub fn is_word_list(source: &Source) -> bool {
+    is_dictionary(source) || source.format == "lexemes"
 }
 
 #[derive(Deserialize)]
@@ -504,6 +510,141 @@ fn of_name(source: &Source, name: &Name) -> Option<Entry> {
     entry(source, &name.id, &kanji.text, &kana.text, false)
 }
 
+/// A lexeme of Wikidata, as a line of its dump has it: only what is read here.
+#[derive(Deserialize)]
+struct Lexeme {
+    id: String,
+    language: String,
+    #[serde(rename = "lexicalCategory")]
+    category: String,
+    lemmas: BTreeMap<String, Lemma>,
+    #[serde(default)]
+    claims: serde_json::Value,
+}
+#[derive(Deserialize)]
+struct Lemma {
+    value: String,
+}
+
+/// Japanese.
+const JAPANESE: &str = "Q5287";
+/// Proper noun.
+const PROPER_NOUN: &str = "Q147276";
+/// What a lexeme is (P31) that makes it a name: family, given and other names of
+/// people; of places, countries, settlements, cities, prefectures and stars; of
+/// peoples, organisations and trademarks.
+const NAMED: [&str; 17] = [
+    "Q101352",
+    "Q202444",
+    "Q12308941",
+    "Q11879590",
+    "Q3409032",
+    "Q10856962",
+    "Q7884789",
+    "Q11420631",
+    "Q1292091",
+    "Q65208402",
+    "Q4135718",
+    "Q117352755",
+    "Q752078",
+    "Q1137656",
+    "Q60596982",
+    "Q167270",
+    "Q82799",
+];
+
+impl Lexeme {
+    fn lemma(&self, script: &str) -> Option<String> {
+        self.lemmas
+            .get(script)
+            .map(|lemma| text::tidy(&lemma.value))
+    }
+
+    fn named(&self) -> bool {
+        let kinds = self.claims["P31"].as_array().into_iter().flatten();
+        let mut ids =
+            kinds.filter_map(|claim| claim["mainsnak"]["datavalue"]["value"]["id"].as_str());
+        self.category == PROPER_NOUN || ids.any(|id| NAMED.contains(&id))
+    }
+}
+
+/// Japanese lexemes of Wikidata with the reading in hiragana that people gave them
+/// (`ja-hira`), as words with one right answer. Names are left out. A spelling with
+/// another reading, and a reading with another spelling, either here or among the
+/// words in general use of JMdict, would make the answer doubtful: such a lexeme is
+/// left out too. Nothing of JMdict becomes an input.
+fn lexemes(source: &Source, files: &[Vec<u8>]) -> Result<Vec<Record>> {
+    let [lexemes, jmdict] = files else {
+        return refused(format!("{}: needs the lexemes and JMdict", source.id));
+    };
+    let text = std::str::from_utf8(lexemes)
+        .map_err(|_| Error::Refused(format!("{}: not UTF-8", source.id)))?;
+    let mut all = Vec::new();
+    for line in text.lines() {
+        let line = line.trim().trim_end_matches(',');
+        if matches!(line, "" | "[" | "]") {
+            continue;
+        }
+        let lexeme: Lexeme = json::parse(line.as_bytes(), &source.id)?;
+        if lexeme.language == JAPANESE {
+            all.push(lexeme);
+        }
+    }
+    let (mut readings, mut spellings) = (
+        HashMap::<String, BTreeSet<String>>::new(),
+        HashMap::<String, BTreeSet<String>>::new(),
+    );
+    let pairs = all.iter().filter_map(|lexeme| {
+        let surface = lexeme.lemma("ja")?;
+        Some((lexeme, surface, text::hiragana(&lexeme.lemma("ja-hira")?)))
+    });
+    let pairs: Vec<(&Lexeme, String, String)> = pairs.collect();
+    for (_, surface, reading) in &pairs {
+        readings
+            .entry(surface.clone())
+            .or_default()
+            .insert(reading.clone());
+        spellings
+            .entry(text::skeleton(reading))
+            .or_default()
+            .insert(surface.clone());
+    }
+    let dictionary: Dictionary<Word> = json::parse(jmdict, &source.id)?;
+    for word in &dictionary.words {
+        let kanji = word.kanji.iter().filter(|form| form.common);
+        let kanji: Vec<String> = kanji.map(|form| text::tidy(&form.text)).collect();
+        let usually_kana = word
+            .sense
+            .first()
+            .is_some_and(|sense| sense.misc.iter().any(|misc| misc == "uk"));
+        for kana in &word.kana {
+            let found = spellings
+                .entry(text::skeleton(&text::hiragana(&text::tidy(&kana.text))))
+                .or_default();
+            found.extend(kanji.iter().cloned());
+            if kana.common && (word.kanji.is_empty() || usually_kana) {
+                found.insert(text::tidy(&kana.text));
+            }
+        }
+    }
+    let mut kept = Vec::new();
+    for (lexeme, surface, reading) in pairs {
+        let length = surface.chars().count();
+        let one = readings[&surface].len() == 1
+            && spellings[&text::skeleton(&reading)].len() == 1
+            && (2..=LONGEST_WORD).contains(&length)
+            && reading.chars().all(text::is_hiragana)
+            // Words of hiragana alone ask nothing of a conversion.
+            && !surface.chars().all(text::is_hiragana);
+        if one && !lexeme.named() {
+            let mut record = Record::new(source, &lexeme.id, "", &surface);
+            record.reading = Some(reading);
+            kept.push(record);
+        }
+    }
+    Ok(kept)
+}
+
 /// Those of `wanted` that the texts contain.
 fn used<'w, 'a>(
     wanted: &HashSet<&'w str>,
@@ -605,6 +746,49 @@ mod tests {
             ),
             HashSet::from(["演算子"])
         );
+    }
+
+    #[test]
+    fn lexemes_are_kept_with_one_right_answer_and_no_name() {
+        let lexeme = |id: &str, category: &str, ja: &str, hira: &str, kind: &str| {
+            let claims = if kind.is_empty() {
+                "{}".to_owned()
+            } else {
+                format!(
+                    r#"{{"P31": [{{"mainsnak": {{"datavalue": {{"value": {{"id": "{kind}"}}}}}}}}]}}"#
+                )
+            };
+            format!(
+                r#"{{"type": "lexeme", "id": "{id}", "language": "Q5287", "lexicalCategory": "{category}", "lemmas": {{"ja": {{"language": "ja", "value": "{ja}"}}, "ja-hira": {{"language": "ja-hira", "value": "{hira}"}}}}, "claims": {claims}, "forms": []}},"#
+            )
+        };
+        let lines = [
+            "[".to_owned(),
+            lexeme("L1", "Q1084", "卵白", "らんぱく", ""),
+            lexeme("L2", "Q147276", "富士山", "ふじさん", ""),
+            lexeme("L3", "Q1084", "中川", "なかがわ", "Q101352"),
+            // Another spelling in general use, in JMdict.
+            lexeme("L4", "Q1084", "公園", "こうえん", ""),
+            // Two readings of one spelling.
+            lexeme("L5", "Q1084", "片言", "かたこと", ""),
+            lexeme("L6", "Q1084", "片言", "へんげん", ""),
+            lexeme("L7", "Q1084", "くすり", "くすり", ""),
+            r#"{"type": "lexeme", "id": "L8", "language": "Q1860", "lexicalCategory": "Q1084", "lemmas": {"ja": {"language": "ja", "value": "卵黄"}, "ja-hira": {"language": "ja-hira", "value": "らんおう"}}, "claims": {}}"#.to_owned(),
+            "]".to_owned(),
+        ];
+        let jmdict = r#"{"words": [
+            {"id": "1", "kanji": [{"text": "公演", "common": true}], "kana": [{"text": "こうえん", "common": true}], "sense": [{"misc": []}]},
+            {"id": "2", "kanji": [{"text": "卵白", "common": true}], "kana": [{"text": "らんぱく", "common": true}], "sense": [{"misc": []}]}]}"#;
+        let made = lexemes(
+            &source("lexemes", "lexemes"),
+            &[lines.join("\n").into_bytes(), jmdict.as_bytes().to_vec()],
+        )
+        .unwrap();
+        let kept: Vec<(&str, &str, Option<&str>)> = made
+            .iter()
+            .map(|r| (r.id.as_str(), r.text.as_str(), r.reading.as_deref()))
+            .collect();
+        assert_eq!(kept, [("lexemes/L1", "卵白", Some("らんぱく"))]);
     }
 
     #[test]
