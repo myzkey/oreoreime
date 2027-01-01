@@ -26,12 +26,12 @@ import ProcessEngine
         try Data("{}".utf8).write(to: outside.appendingPathComponent("profile.json"))
     }
     private func clean() { try? FileManager.default.removeItem(at: root) }
-    private let bundled = ["worker", "--configuration", "@RESOURCES@/Engine/profile.json"]
+    private let bundled = ["worker", "--configuration", "@RESOURCES@/Engine/profile.json", "--bundled"]
 
     @Test func releaseRunsTheEngineInTheBundle() throws {
         defer { clean() }
         let launch = try EngineLaunchPolicy.launch(executable: "@RESOURCES@/Engine/oreoreime-corpus", arguments: bundled, resources: resources.path, scope: .release)
-        #expect(launch == EngineLaunch(executable: engine.path, arguments: [engine.path, "worker", "--configuration", profile.path]))
+        #expect(launch == EngineLaunch(executable: engine.path, arguments: [engine.path, "worker", "--configuration", profile.path, "--bundled"]))
     }
     @Test func releaseRefusesAnEngineOutsideTheBundle() {
         defer { clean() }
@@ -42,7 +42,7 @@ import ProcessEngine
             try EngineLaunchPolicy.launch(executable: "@RESOURCES@/Engine/../../../../elsewhere/engine", arguments: bundled, resources: resources.path, scope: .release)
         }
         #expect(throws: EngineLaunchRefusal.outsideBundle) {
-            try EngineLaunchPolicy.launch(executable: "@RESOURCES@/Engine/oreoreime-corpus", arguments: ["worker", "--configuration", outside.appendingPathComponent("profile.json").path], resources: resources.path, scope: .release)
+            try EngineLaunchPolicy.launch(executable: "@RESOURCES@/Engine/oreoreime-corpus", arguments: ["worker", "--configuration", outside.appendingPathComponent("profile.json").path, "--bundled"], resources: resources.path, scope: .release)
         }
     }
     @Test func releaseRefusesSymbolicLinksThatLeaveTheBundle() throws {
@@ -55,14 +55,14 @@ import ProcessEngine
         let profileLink = resources.appendingPathComponent("Engine/linked.json")
         try FileManager.default.createSymbolicLink(at: profileLink, withDestinationURL: outside.appendingPathComponent("profile.json"))
         #expect(throws: EngineLaunchRefusal.outsideBundle) {
-            try EngineLaunchPolicy.launch(executable: engine.path, arguments: ["worker", "--configuration", profileLink.path], resources: resources.path, scope: .release)
+            try EngineLaunchPolicy.launch(executable: engine.path, arguments: ["worker", "--configuration", profileLink.path, "--bundled"], resources: resources.path, scope: .release)
         }
         // An Engine folder that is itself a link out of the bundle.
         let other = root.appendingPathComponent("B.app/Contents/Resources")
         try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
         try FileManager.default.createSymbolicLink(at: other.appendingPathComponent("Engine"), withDestinationURL: outside)
         #expect(throws: EngineLaunchRefusal.outsideBundle) {
-            try EngineLaunchPolicy.launch(executable: "@RESOURCES@/Engine/engine", arguments: ["worker", "--configuration", "@RESOURCES@/Engine/profile.json"], resources: other.path, scope: .release)
+            try EngineLaunchPolicy.launch(executable: "@RESOURCES@/Engine/engine", arguments: bundled, resources: other.path, scope: .release)
         }
     }
     @Test func releaseRefusesRelativeMissingAndOtherArguments() {
@@ -71,7 +71,7 @@ import ProcessEngine
             try EngineLaunchPolicy.launch(executable: "Engine/oreoreime-corpus", arguments: bundled, resources: resources.path, scope: .release)
         }
         #expect(throws: EngineLaunchRefusal.notAbsolute) {
-            try EngineLaunchPolicy.launch(executable: engine.path, arguments: ["worker", "--configuration", "Engine/profile.json"], resources: resources.path, scope: .release)
+            try EngineLaunchPolicy.launch(executable: engine.path, arguments: ["worker", "--configuration", "Engine/profile.json", "--bundled"], resources: resources.path, scope: .release)
         }
         #expect(throws: EngineLaunchRefusal.outsideBundle) {
             try EngineLaunchPolicy.launch(executable: "@RESOURCES@/Engine/oreoreime-corpus", arguments: bundled, resources: "", scope: .release)
@@ -84,6 +84,12 @@ import ProcessEngine
         }
         #expect(throws: EngineLaunchRefusal.unexpectedArguments) {
             try EngineLaunchPolicy.launch(executable: engine.path, arguments: ["--dictionary", outside.path], resources: resources.path, scope: .release)
+        }
+        // Without --bundled the engine would read files that its profile names anywhere.
+        for arguments in [Array(bundled.prefix(3)), bundled + ["--bundled"], ["worker", "--configuration", "@RESOURCES@/Engine/profile.json", "--other"]] {
+            #expect(throws: EngineLaunchRefusal.unexpectedArguments) {
+                try EngineLaunchPolicy.launch(executable: engine.path, arguments: arguments, resources: resources.path, scope: .release)
+            }
         }
         #expect(throws: EngineLaunchRefusal.invalidText) {
             try EngineLaunchPolicy.launch(executable: engine.path, arguments: ["worker\0"], resources: resources.path, scope: .release)
@@ -110,6 +116,15 @@ import ProcessEngine
         #expect(throws: EngineLaunchRefusal.notExecutable) {
             try EngineLaunchPolicy.launch(executable: outside.appendingPathComponent("profile.json").path, arguments: [], resources: resources.path, scope: .development)
         }
+    }
+    @Test func theWorkerIsGivenNoneOfTheAppsVariables() {
+        let inherited = ["HOME": "/home/someone", "DYLD_INSERT_LIBRARIES": "/tmp/x.dylib", "PATH": "/opt/bin", EngineLaunchPolicy.overrideVariable: "build/engine/EngineRuntime.json"]
+        #expect(EngineLaunchPolicy.workerEnvironment(scope: .release, inherited: inherited, directory: "/repo") == ["PATH": "/usr/bin:/bin"])
+        // The worker runs in /, so the override is made absolute.
+        #expect(EngineLaunchPolicy.workerEnvironment(scope: .development, inherited: inherited, directory: "/repo") == ["PATH": "/usr/bin:/bin", EngineLaunchPolicy.overrideVariable: "/repo/build/engine/EngineRuntime.json"])
+        var absolute = inherited; absolute[EngineLaunchPolicy.overrideVariable] = "/a/../b/EngineRuntime.json"
+        #expect(EngineLaunchPolicy.workerEnvironment(scope: .development, inherited: absolute, directory: "/repo")[EngineLaunchPolicy.overrideVariable] == "/b/EngineRuntime.json")
+        #expect(EngineLaunchPolicy.workerEnvironment(scope: .development, inherited: [:], directory: "/repo") == EngineLaunchPolicy.engineEnvironment)
     }
     @Test func theseTestsAreADevelopmentBuild() {
         #expect(EngineLaunchScope.current == .development)

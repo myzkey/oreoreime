@@ -1,5 +1,6 @@
-//! `oreoreime-corpus worker --configuration PROFILE`: the worker over lines of
-//! JSON, as `worker.py` was spoken to.
+//! `oreoreime-corpus worker --configuration PROFILE [--bundled]`: the worker over
+//! lines of JSON, as `worker.py` was spoken to. With `--bundled`, the files of the
+//! profile are in its folder (`bundled`).
 //!
 //! Requests are answered in order. One that is given up (`{"cancel": N}`) is
 //! noted at once, while an earlier one is still being answered. With
@@ -14,6 +15,7 @@ use serde_json::Value;
 use std::{
     fs,
     io::{self, BufRead, Read, Write},
+    path::Path,
     sync::{atomic::AtomicU64, mpsc, Arc},
     thread,
 };
@@ -113,11 +115,18 @@ pub fn run(args: &[String]) -> Result<(), String> {
     }));
     let path = argument(args, "--configuration").ok_or("--configuration required")?;
     let mut profile = Vec::new();
-    fs::File::open(path)
+    fs::File::open(&path)
         .and_then(|file| file.take(LONGEST_PROFILE).read_to_end(&mut profile))
         .map_err(|e| format!("The configuration cannot be read: {}", e.kind()))?;
-    let profile: Value =
+    let mut profile: Value =
         serde_json::from_slice(&profile).map_err(|_| "The configuration is not JSON")?;
+    if args.iter().any(|a| a == "--bundled") {
+        // Its own folder once every link is resolved, as the app started it.
+        let real = Path::new(&path).canonicalize();
+        let real = real.map_err(|_| "The configuration cannot be resolved")?;
+        let folder = real.parent().ok_or("The configuration has no folder")?;
+        super::bundled::resolve(&mut profile, folder)?;
+    }
     let mut worker = Worker::open(&profile)?;
     serve(
         &mut worker,

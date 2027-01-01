@@ -123,4 +123,27 @@ import ProcessEngine
             #expect(FileManager.default.fileExists(atPath: directory.appendingPathComponent("state").path))
         }
     }
+    /// The worker has none of the app's variables, folder or descriptors; after a
+    /// restart neither.
+    @Test func theWorkerIsGivenOnlyWhatItNeeds() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("oreoreime-worker-test-\(UUID())")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appendingPathComponent("open"); try Data().write(to: file)
+        // Without close-on-exec, as a library of the app might leave one.
+        let descriptor = open(file.path, O_RDONLY); defer { close(descriptor) }
+        #expect(descriptor > 2 && ProcessInfo.processInfo.environment["HOME"] != nil)
+        let script = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Fixtures/engine-worker.sh")
+        let engine = EngineAdapter(executable: URL(fileURLWithPath: "/bin/sh"), arguments: [script.path, "environment", directory.appendingPathComponent("state").path, "\(descriptor)"])
+        for _ in 0..<2 {
+            let found = try await engine.candidates(reading: "あ", limit: 3).map(\.key.surface)
+            #expect(found.count == 3)
+            // What the shell sets itself is all there is besides PATH.
+            let names = Set(found.first?.split(separator: " ").map(String.init) ?? [])
+            #expect(names.contains("PATH") && names.isSubset(of: ["PATH", "PWD", "OLDPWD", "SHLVL", "_"]))
+            #expect(found.dropFirst().first == "/usr/bin:/bin /")
+            #expect(found.last == "closed")
+            await engine.shutdown()
+        }
+    }
 }

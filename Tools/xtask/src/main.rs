@@ -84,7 +84,8 @@ Data of the app and the engine, from the sources in Data/sources.lock.json
 Steps of Scripts/build.sh
   configure-engine [--engine rust | --lattice] [--output DIRECTORY]
                                         the worker in Rust (docs/rust-worker.md); --lattice: the search alone
-  embed-engine APP                      the configuration of build/engine, for the engine inside of the app
+  embed-engine APP [--bundle-data]      the configuration of build/engine, for the engine inside of the app;
+                                        --bundle-data: with its dictionaries and models, for release builds
   configure-update-bundle APP           public update configuration; UPDATE_FEED_URL, UPDATE_PUBLIC_KEY_FILE
   embed-sparkle APP                     the updater, signed with SIGNING_IDENTITY
   supply-chain sbom OUTPUT [--engine rust | --lattice]

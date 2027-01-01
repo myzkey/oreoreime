@@ -24,9 +24,38 @@ OreoreIMEは、このMacで打つ文字をすべて受け取ります。その�
 | 読む設定 | アプリの`Contents/Resources/EngineRuntime.json`だけ | `OREOREIME_ENGINE_CONFIG`があればそれ、なければアプリの設定 |
 | `OREOREIME_ENGINE_CONFIG` | 使わない。使わなかったことをログに書く | 使う |
 | 起動するプログラム | アプリの`Contents/Resources/Engine`の中にあるものだけ | 絶対パスで、実行できるファイルなら何でも |
-| 引数 | `worker --configuration`と、`Engine`の中の`profile.json`だけ | 設定のとおり |
+| 引数 | `worker --configuration`と、`Engine`の中の`profile.json`と、`--bundled`だけ | 設定のとおり |
+| 辞書とモデル | アプリの`Engine/data`の中。`profile.json`はそのフォルダーからの相対パスで書く | `build/data`。`profile.json`は絶対パスで書く |
 
 配布版は、プログラムと`profile.json`のパスのシンボリックリンクをすべてたどってから確かめ、たどった先のパスで起動します。リンクで`Engine`の外を指していれば起動しません。`Engine`のフォルダー自体がリンクでも同じです。起動しなかった理由は、パスも入力も含まない決まった文で、`EngineLaunch`のカテゴリーのログに書きます。
+
+### 配布版の辞書とモデル
+
+`Scripts/build.sh`は配布版のとき、`profile.json`が指す辞書とモデルを`Contents/Resources/Engine/data`に写します（`cargo xtask embed-engine APP --bundle-data`）。
+
+- `build/data`のファイルは、写したものを`Data/engine-assets.lock.json`のSHA-256と比べます。違うもの、記録にないもの、足りないものがあれば止まります。リポジトリのファイル（`Data/candidate-validity.json`）はそのまま写します。
+- 学習の途中の重みやライセンスの文書など、エンジンが読まないものは写しません。ライセンスは`Contents/Resources/Licenses`にあります。
+- 形態素解析の辞書の`matrix.bin`は、検索の辞書と同じもの（`manifest.json`のSHA-256が同じ）なら写しません。エンジンは検索の辞書のほうを使います。これで約1GB減ります。
+
+エンジンは`--bundled`のとき、`profile.json`が指すパスを、`profile.json`のあるフォルダーから探します。絶対パス、`..`や`.`を含むパス、たどると外に出るシンボリックリンクは拒み、起動しません。エラーの文には、項目の名前だけを書き、パスは書きません。規則は`Packages/CorpusIME/src/worker/bundled.rs`にあり、そのテストが確かめます。読み込むときには、今までどおり、それぞれの`manifest.json`などと比べます。
+
+アプリの大きさ（2027年1月1日の`build/data`で測りました）:
+
+| | 開発版 | 配布版 |
+| --- | --- | --- |
+| アプリ | 約18MB | 約1.56GB（辞書とモデルが1,545MB） |
+| zip（`ditto -c -k`） | 約5MB | 約790MB |
+
+### 子プロセスに渡すもの
+
+- 環境変数は`PATH=/usr/bin:/bin`だけです。アプリの環境変数（`HOME`や`DYLD_*`など）は渡しません。開発版だけ、`OREOREIME_ENGINE_CONFIG`を絶対パスにして`--engine-worker`に渡します。エンジン自体には渡しません。
+- 作業フォルダーは`/`です。
+- ファイル記述子は、標準入力・出力・エラーの3つだけです。`Process`は、ほかの記述子を子プロセスに渡しません。`--engine-worker`からエンジンに替わるときも、`posix_spawn`の`POSIX_SPAWN_CLOEXEC_DEFAULT`で、3つ以外をすべて閉じます。シグナルの設定も初期値に戻します。
+- コアダンプは作りません（`RLIMIT_CORE`を0）。変換中の文字がファイルに残らないようにするためです。
+- 壊れたときにworkerを作り直す動きは変わりません。
+- `EngineTransportTests`が、テスト用のworkerから見える環境変数、作業フォルダー、記述子を確かめます。
+
+メモリやCPUの上限は付けていません。macOSでは`RLIMIT_AS`が効かないためです。応答の大きさと時間の上限は、今までどおりアプリの側にあります。
 
 - 配布版は`--lattice`では作れません。
 - 配布版は`-DOREOREIME_RELEASE`を付けてコンパイルします。`Scripts/build.sh`は、できたアプリに`--check-engine-scope`で種類を尋ね、違えば止まります。
@@ -35,8 +64,10 @@ OreoreIMEは、このMacで打つ文字をすべて受け取ります。その�
 
 まだ足りないこと:
 
-- `profile.json`が指す辞書とモデルは、今はアプリの外（`build/data`）にあります。配布版でアプリの中に入れ、その場所も確かめるまで、一般には配れません。
-- 配布版を作って確かめるCIはありません（[依存するものの管理](supply-chain.md#配布版を作るとき)）。
+- 配布版を作って確かめるCIはありません（[依存するものの管理](supply-chain.md#配布版を作るとき)）。配布版を作るには、Developer IDの鍵を持つMacが要ります。
+- 辞書とモデルを、使うときに`Data/engine-assets.lock.json`の記録と比べてはいません。アプリの署名が、中のファイルが変わっていないことを保証します。
+- 1.5GBを超えるアプリの配り方（更新の差分など）は、まだ決めていません。
+- `--engine-worker`からエンジンに替わるところ（`posix_spawn`と`RLIMIT_CORE`）には自動のテストがありません。配布版のアプリでエンジンを動かし、`ps -E`と`lsof`で、環境変数が`PATH`だけ、記述子が3つとエンジン自身が開いたファイルだけであることを確かめました。
 
 ## 考える脅威
 

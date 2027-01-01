@@ -29,7 +29,7 @@ public enum EngineLaunchRefusal: Error, Equatable, Sendable {
         case .notAbsolute: "The engine path is not absolute"
         case .outsideBundle: "The engine or its settings are outside the app's Engine folder"
         case .notExecutable: "The engine is not an executable file"
-        case .unexpectedArguments: "The engine arguments are not the bundled worker's"
+        case .unexpectedArguments: "The engine arguments are not the bundled worker's with --bundled"
         }
     }
 }
@@ -58,7 +58,8 @@ public enum EngineLaunchPolicy {
     /// What to run for a configuration whose paths may start with `@RESOURCES@`.
     /// In a release build the executable and the `--configuration` file must be
     /// in `resources/Engine` once every symbolic link is resolved, and they are
-    /// run by those resolved paths.
+    /// run by those resolved paths, with `--bundled`: the engine then reads only
+    /// files in the profile's folder.
     public static func launch(executable: String, arguments: [String], resources: String, scope: EngineLaunchScope) throws -> EngineLaunch {
         func expanded(_ value: String) -> String { value.replacingOccurrences(of: "@RESOURCES@", with: resources) }
         let program = expanded(executable), values = arguments.map(expanded)
@@ -79,9 +80,22 @@ public enum EngineLaunchPolicy {
         }
         let engine = try inside(program)
         guard FileManager.default.isExecutableFile(atPath: engine) else { throw EngineLaunchRefusal.notExecutable }
-        guard values.count == 3, values[0] == "worker", values[1] == "--configuration" else { throw EngineLaunchRefusal.unexpectedArguments }
+        guard values.count == 4, values[0] == "worker", values[1] == "--configuration", values[3] == "--bundled" else { throw EngineLaunchRefusal.unexpectedArguments }
         let profile = try inside(values[2])
-        return EngineLaunch(executable: engine, arguments: [engine, values[0], values[1], profile])
+        return EngineLaunch(executable: engine, arguments: [engine, values[0], values[1], profile, values[3]])
+    }
+
+    /// Everything the engine is given of the environment: nothing of the app's.
+    public static let engineEnvironment = ["PATH": "/usr/bin:/bin"]
+
+    /// What the app gives its `--engine-worker` child, which runs in `/`: the
+    /// engine's, and in a development build the override, made absolute.
+    public static func workerEnvironment(scope: EngineLaunchScope, inherited: [String: String], directory: String) -> [String: String] {
+        var environment = engineEnvironment
+        if scope == .development, let override = inherited[overrideVariable], !override.isEmpty {
+            environment[overrideVariable] = URL(fileURLWithPath: override, relativeTo: URL(fileURLWithPath: directory, isDirectory: true)).standardizedFileURL.path
+        }
+        return environment
     }
 
     private static func resolved(_ path: String) -> String? {

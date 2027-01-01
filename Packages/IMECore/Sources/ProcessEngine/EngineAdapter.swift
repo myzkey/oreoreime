@@ -139,6 +139,10 @@ public actor EngineAdapter: ConversionEngine {
     private func start() throws {
         let process = Process(), stdin = Pipe(), stdout = Pipe()
         process.executableURL = executable; process.arguments = arguments
+        // Nothing of the app's environment or folder (docs/security.md#変換エンジンの実行).
+        // Process gives the child no descriptor but these three (EngineTransportTests).
+        process.environment = EngineLaunchPolicy.workerEnvironment(scope: .current, inherited: ProcessInfo.processInfo.environment, directory: FileManager.default.currentDirectoryPath)
+        process.currentDirectoryURL = URL(fileURLWithPath: "/", isDirectory: true)
         process.standardInput = stdin; process.standardOutput = stdout; process.standardError = FileHandle.nullDevice
         try process.run()
         worker = process; input.use(stdin.fileHandleForWriting); output = stdout.fileHandleForReading; buffered.removeAll()
@@ -158,10 +162,32 @@ public actor EngineAdapter: ConversionEngine {
         let launch: EngineLaunch
         do { launch = try EngineLaunchPolicy.launch(executable: configuration.executable, arguments: configuration.arguments, resources: resources?.path ?? "", scope: .current) }
         catch let refusal as EngineLaunchRefusal { notice(refusal.message); throw EngineError.invalidRequest }
-        let strings = launch.arguments.map { strdup($0) }
-        defer { strings.forEach { free($0) } }
-        var arguments = strings + [nil]
-        _ = launch.executable.withCString { command in arguments.withUnsafeMutableBufferPointer { execv(command, $0.baseAddress!) } }
+        // No core file of what was being converted.
+        var noCore = rlimit(rlim_cur: 0, rlim_max: 0)
+        _ = setrlimit(RLIMIT_CORE, &noCore)
+        replaceProcess(with: launch, environment: EngineLaunchPolicy.engineEnvironment)
         throw EngineError.disconnected
+    }
+    /// Becomes the engine, which keeps only the pipes of the standard input, output
+    /// and error: whatever else this process opened is closed. Returns if it fails.
+    private static func replaceProcess(with launch: EngineLaunch, environment: [String: String]) {
+        var attributes: posix_spawnattr_t?
+        guard posix_spawnattr_init(&attributes) == 0 else { return }
+        defer { posix_spawnattr_destroy(&attributes) }
+        var actions: posix_spawn_file_actions_t?
+        guard posix_spawn_file_actions_init(&actions) == 0 else { return }
+        defer { posix_spawn_file_actions_destroy(&actions) }
+        for descriptor in Int32(0)...2 { guard posix_spawn_file_actions_addinherit_np(&actions, descriptor) == 0 else { return } }
+        var everySignal = sigset_t(), noSignal = sigset_t()
+        sigfillset(&everySignal); sigemptyset(&noSignal)
+        let flags = POSIX_SPAWN_SETEXEC | POSIX_SPAWN_CLOEXEC_DEFAULT | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK
+        guard posix_spawnattr_setflags(&attributes, Int16(flags)) == 0, posix_spawnattr_setsigdefault(&attributes, &everySignal) == 0,
+              posix_spawnattr_setsigmask(&attributes, &noSignal) == 0 else { return }
+        let strings = launch.arguments.map { strdup($0) }, variables = environment.sorted { $0.key < $1.key }.map { strdup("\($0.key)=\($0.value)") }
+        defer { (strings + variables).forEach { free($0) } }
+        var arguments = strings + [nil], values = variables + [nil]
+        _ = arguments.withUnsafeMutableBufferPointer { argv in values.withUnsafeMutableBufferPointer { envp in
+            posix_spawn(nil, launch.executable, &actions, &attributes, argv.baseAddress!, envp.baseAddress!)
+        } }
     }
 }

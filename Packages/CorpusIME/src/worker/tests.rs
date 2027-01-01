@@ -750,3 +750,37 @@ fn lines_are_answered_in_order_until_the_end() {
         assert_eq!(answers.len(), 1);
     }
 }
+
+/// What the app holds: the profile names its files relative to its own folder.
+#[test]
+fn a_profile_inside_the_app_names_only_its_own_files() {
+    let world = World::new();
+    for entry in fs::read_dir(&world.dictionary.path).unwrap() {
+        let entry = entry.unwrap().path();
+        let name = entry.file_name().unwrap().to_str().unwrap();
+        world
+            .folder
+            .write(&format!("dictionary/{name}"), &fs::read(&entry).unwrap());
+    }
+    let mut profile = world.profile();
+    let relative = |value: &mut Value| {
+        let text = value.as_str().unwrap();
+        let path = Path::new(text).strip_prefix(&world.folder.0).unwrap();
+        *value = path.to_str().unwrap().into();
+    };
+    for field in ["/orthography_model", "/model"] {
+        relative(profile.pointer_mut(field).unwrap());
+    }
+    for field in ["weights", "morphology", "lexicon_table"] {
+        relative(&mut profile["validity"][field]);
+    }
+    profile["base_arguments"][1] = "dictionary".into();
+    let mut bundled = profile.clone();
+    super::bundled::resolve(&mut bundled, &world.folder.0).unwrap();
+    let mut worker = settled(Worker::open(&bundled).unwrap());
+    assert_eq!(worker.unusable(), None);
+    let expected = converted(&mut world.settled(), "やまかわ");
+    assert_eq!(converted(&mut worker, "やまかわ"), expected);
+    // Without `--bundled` nothing is resolved: the same words are not found.
+    assert!(Worker::open(&profile).is_err());
+}
