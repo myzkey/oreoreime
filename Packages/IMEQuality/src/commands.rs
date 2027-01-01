@@ -9,7 +9,7 @@ use crate::{
     evaluate::{self, Judge},
     explain,
     gate::Gate,
-    importers, object, paths,
+    importers, names, object, paths,
     probe::{Answers, Probe, Setting, Typed, ENGINE},
     report,
     runtime::Runtime,
@@ -82,6 +82,13 @@ sentence-sets [--archive FILE] [--output FOLDER]
                                         and a hold-out set
 fresh-sentences --used FILE... [--archive FILE] [--output FOLDER] [--count N] [--seed N] [--name NAME]
                 [--longest N]           make a new hold-out set from left-out sentences no set has used
+proper-nouns [--set FILE] [--engine FILE] [--variants FILE] [--output FILE] [--show N]
+                                        convert the names of a development set (category name) and count
+                                        top1, recall@8, one entry of the dictionary or not, and kinds of error
+place-names --archive FILE [--engine FILE] [--output FILE]
+                                        count the (reading, town) pairs of Japan Post's utf_ken_all.zip that
+                                        are not one entry of the dictionary; the archive is the one in
+                                        Data/sources.lock.json
 explain READING SURFACE                 say where the spelling wanted for one made-up reading is lost
 diagnose (READING --expect SPELLING | --set FILE [--limit N]) [--budget MS] [--no-app] [--engine FILE]
          [--variants FILE] [--output FILE]
@@ -266,6 +273,14 @@ fn known(command: &str) -> Option<Known> {
             lists: &["used"],
             ..Known::NONE
         },
+        "proper-nouns" => Known {
+            values: &["set", "engine", "variants", "output", "show"],
+            ..Known::NONE
+        },
+        "place-names" => Known {
+            values: &["archive", "engine", "output"],
+            ..Known::NONE
+        },
         "explain" => Known {
             places: 2,
             ..Known::NONE
@@ -360,6 +375,8 @@ impl Call {
             "sentences" => self.sentences(),
             "sentence-sets" => self.sentence_sets(),
             "fresh-sentences" => self.fresh_sentences(),
+            "proper-nouns" => self.proper_nouns(),
+            "place-names" => self.place_names(),
             "explain" => self.explain(),
             "diagnose" => self.diagnose(),
             "ab" => self.ab(),
@@ -676,6 +693,95 @@ impl Call {
         let result = sample::estimate(&value, mode, &sample::read(bytes, labels)?)?;
         Ok(Done {
             message: sample::describe(&result),
+            result,
+            good: true,
+        })
+    }
+
+    /// The dictionary of an engine configuration.
+    fn lexicon_of(&self, engine: &Path) -> Result<crate::lexicon::Lexicon> {
+        let runtime = Runtime::read(engine)?;
+        let Some(folder) = runtime.profile["dictionary"].as_str() else {
+            return unusable(format!("{}: names no dictionary", engine.display()));
+        };
+        crate::lexicon::Lexicon::open(&Path::new(folder).join("lexicon.sqlite3"))
+    }
+
+    fn write_output(&self, result: &Value) -> Result<()> {
+        if let Some(output) = self.given.path("output") {
+            let place = paths::writable(&self.root, &output)?;
+            paths::put(&place, (result.pretty(1) + "\n").as_bytes())?;
+        }
+        Ok(())
+    }
+
+    fn proper_nouns(&self) -> Result<Done> {
+        let show = self.given.number("show", 5)?;
+        let set = self.readable(&self.path("set", "build/quality/datasets/development.json"))?;
+        let name = set.file_name().unwrap_or_default().to_string_lossy();
+        let names = names::read(&paths::limited(&self.root, &set, paths::LARGEST)?, &name)?;
+        let rows = self.path("variants", sentences::VARIANTS);
+        let rows = sentences::variants(&self.root, &rows)?;
+        let engine = self.readable(&self.path("engine", ENGINE))?;
+        let lexicon = self.lexicon_of(&engine)?;
+        let setting = Setting {
+            engine: Some(&engine),
+            ..Setting::default()
+        };
+        // The worker answers from the dictionary alone until it has opened the model.
+        Runtime::read(&engine)?.check()?;
+        let mut probe = Probe::start(&self.root, setting)?;
+        probe.ask("ready", Typed::Reading("きょう"), &["diagnostic"], 1)?;
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        let shown = names::ask(&names, &mut probe)?;
+        let (parts, _) = crate::fingerprints::engine(&self.root, &engine)?;
+        let set_hash = crate::hash::file(&set).map_err(crate::error::about(&set))?;
+        let mut result = object! {"set": name.into_owned(), "sha256": set_hash, "engine": parts};
+        result.merge(&names::score(&names, &shown, &rows, &lexicon)?);
+        self.write_output(&result)?;
+        Ok(Done {
+            message: names::describe(&result, show),
+            result,
+            good: true,
+        })
+    }
+
+    fn place_names(&self) -> Result<Done> {
+        let archive = self.readable(Path::new(self.given.need("archive")?))?;
+        let lock = self.root.join("Data/sources.lock.json");
+        let lock = Value::parse(&paths::limited(&self.root, &lock, paths::MAX_FILE)?)
+            .map_err(|e| Error::Refused(format!("Data/sources.lock.json: {e}")))?;
+        let digest = crate::hash::file(&archive).map_err(crate::error::about(&archive))?;
+        let wanted = lock["postal_codes"]["sha256"].as_str().unwrap_or_default();
+        if digest != wanted {
+            return refused(format!(
+                "{}: SHA-256 {digest}, not {wanted} of Data/sources.lock.json",
+                archive.display()
+            ));
+        }
+        let output = std::process::Command::new("unzip")
+            .arg("-p")
+            .arg(&archive)
+            .arg("utf_ken_all.csv")
+            .output()
+            .map_err(|e| Error::Unusable(format!("unzip: {e}")))?;
+        if !output.status.success() {
+            return unusable(format!("{}: unzip failed", archive.display()));
+        }
+        let text = String::from_utf8(output.stdout)
+            .map_err(|_| Error::Refused("utf_ken_all.csv is not UTF-8".into()))?;
+        let pairs = names::towns(&text)?;
+        let lexicon = self.lexicon_of(&self.readable(&self.path("engine", ENGINE))?)?;
+        let mut result = object! {
+            "archive": object! {
+                "sha256": digest,
+                "revision": lock["postal_codes"]["revision"].clone(),
+            },
+        };
+        result.merge(&names::count_towns(&pairs, &lexicon)?);
+        self.write_output(&result)?;
+        Ok(Done {
+            message: names::describe_towns(&result),
             result,
             good: true,
         })
