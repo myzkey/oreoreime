@@ -27,7 +27,12 @@ Packages/IMEQuality/target/release/ime-quality-rs --help
 - `collect`の`--timeout`に0以下を書くと、始める前に断ります。前は、始めてから落ちました。
 - 壊れたbzip2のファイルと、同じ監査をもう一度出そうとしたときの終了コードは、6ではなく3と4です。
 
-Pythonの`Tools/IMEQuality/ime_quality`は消しました。最後に残っていた`stages.py`は、変換の本体がPythonのときの`diagnose`だけが使っていました（[#134](https://github.com/myzkey/oreoreime/issues/134)）。道具も、Pythonの本体の設定（`EngineRuntime.json`）は受け取りません。
+Pythonの`Tools/IMEQuality`は、テストも含めて消しました。最後に残っていた`stages.py`は、変換の本体がPythonのときの`diagnose`だけが使っていました（[#134](https://github.com/myzkey/oreoreime/issues/134)）。道具も、Pythonの本体の設定（`EngineRuntime.json`）は受け取りません。
+
+残っていたデータの`datasets.json`と`vocabulary.tsv`は、`Data/quality/`に移しました。古い場所の`Tools/IMEQuality/...`と書いたファイルは、書き換えていません。
+
+- `dataset-plan.json`と`dataset-manifest.json`: 作った組が計画のハッシュを持っているので、変えると組を作り直すことになります。`Tools/IMEQuality/vocabulary.tsv`は、道具が`Data/quality/vocabulary.tsv`と読み替えます。
+- `v2-adoption.json`の説明文にある`ab.py`: 今は`ime-quality-rs ab`です。このファイルは、それだけのプルリクエストでしか変えません。
 
 入力の生成器はRustだけです（`generate.rs`、`keys.rs`）。Pythonのほうは、使っていた学習がなくなったので消しました。
 
@@ -57,7 +62,7 @@ Packages/IMEQuality/target/release/ime-quality-rs generate --count 10000 --seed 
 Packages/IMEQuality/target/release/ime-quality-rs import inputs build/quality/inputs.jsonl
 ```
 
-- `Tools/IMEQuality/vocabulary.tsv`の、このプロジェクトのために書いた語を組み合わせます。既存の正例と許容表記も使います。保留中の表記は答えに入れません。
+- `Data/quality/vocabulary.tsv`の、このプロジェクトのために書いた語を組み合わせます。既存の正例と許容表記も使います。保留中の表記は答えに入れません。
 - 種類は、一般語、外来語、IT・業務用語、固有の英字名、地名と人名、同音異義、会話、複合語、文、打ち間違い、数・日付・計算、記号です。内訳は`….manifest.json`に残ります。
 - `--include-prefixes`を付けると、3割が入力の途中になります。途中のものには答えを付けません。かなになっていない英字は`unfinished`に分けます。
 - `accepted`は「正しいとわかっている表記」です。ここにない候補が誤りとは限りません。打ち間違いでは、打とうとした語が入ります。
@@ -241,7 +246,7 @@ Packages/IMEQuality/target/release/ime-quality-rs compare build/quality/measurem
 Packages/IMEQuality/target/release/ime-quality-rs report build/quality/measurement-….json.gz --baseline previous --format html --output build/quality/report.html
 ```
 
-`benchmark-v1`は、`generate --count 1000 --seed 42 --include-prefixes`と同じ1,000件です。`Tools/IMEQuality/datasets.json`にハッシュを固定しています。生成器や語彙を変えて中身が変わったときは、測るのを断るので、新しい名前を付けます。
+`benchmark-v1`は、`generate --count 1000 --seed 42 --include-prefixes`と同じ1,000件です。`Data/quality/datasets.json`にハッシュを固定しています。生成器や語彙を変えて中身が変わったときは、測るのを断るので、新しい名前を付けます。
 
 ### 数字の読み方
 

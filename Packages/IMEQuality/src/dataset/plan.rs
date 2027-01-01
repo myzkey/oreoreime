@@ -178,7 +178,18 @@ impl Trained {
     }
 }
 
+/// Files that moved after the plan was written. The plan, whose hash the made sets
+/// keep, still names the old place.
+const MOVED: [(&str, &str); 1] = [(
+    "Tools/IMEQuality/vocabulary.tsv",
+    crate::generate::VOCABULARY,
+)];
+
 fn below(file: &str, root: &Path, data: &Path) -> PathBuf {
+    let file = MOVED
+        .iter()
+        .find(|(old, _)| *old == file)
+        .map_or(file, |(_, new)| new);
     match file.strip_prefix("build/") {
         Some(rest) => data.join(rest),
         None => root.join(file),
@@ -306,6 +317,17 @@ pub mod tests {
             .filter(|s| s.zone == Zone::External)
             .all(|s| !s.own));
         plan(&root()).unwrap();
+    }
+
+    #[test]
+    fn what_existed_in_the_repository_is_found_where_it_is_now() {
+        let (root, data) = (root(), Path::new("/nowhere"));
+        for set in plan(&root).unwrap().existing {
+            let path = set.path(&root, data);
+            assert!(path.starts_with(data) || path.is_file(), "{}", set.file);
+        }
+        let moved = below("Tools/IMEQuality/vocabulary.tsv", &root, data);
+        assert_eq!(moved, root.join(crate::generate::VOCABULARY));
     }
 
     #[test]

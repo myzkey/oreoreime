@@ -26,7 +26,7 @@ mkdir "$task_folder"
 task_database=(--database "$task_folder/quality.sqlite3")
 $task_quality init $task_database
 $task_quality import --repository $task_database
-# The same inputs as benchmark-v1 in Tools/IMEQuality/datasets.json; evaluate refuses others.
+# The same inputs as benchmark-v1 in Data/quality/datasets.json; evaluate refuses others.
 $task_quality generate --count 1000 --seed 42 --include-prefixes --output "$task_folder/inputs.jsonl"
 $task_quality collect --input "$task_folder/inputs.jsonl" $task_database
 $task_quality evaluate --dataset benchmark-v1 --output "$task_folder/measurement.json.gz" $task_database
