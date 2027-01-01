@@ -1,5 +1,5 @@
 //! Which engine is configured, as `cargo xtask configure-engine` writes it: the
-//! worker in Python, or the one in Rust (docs/rust-worker.md).
+//! worker in Rust (docs/rust-worker.md).
 use crate::{
     child::Lines,
     error::{about, refused, unusable, Error, Result},
@@ -12,19 +12,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-#[derive(Debug, PartialEq)]
-pub enum Worker {
-    /// `worker.py`, which starts the search as a program of its own.
-    Python { script: PathBuf },
-    /// One program for all.
-    Rust,
-}
-
 #[derive(Debug)]
 pub struct Runtime {
     pub executable: PathBuf,
-    pub worker: Worker,
-    /// The program that has the search in it.
+    /// The program that has the search in it: the worker itself.
     pub search: PathBuf,
     pub configuration: PathBuf,
     pub profile: Value,
@@ -46,20 +37,17 @@ impl Runtime {
         let arguments = given["arguments"].as_list().unwrap_or_default();
         let words: Option<Vec<&str>> = arguments.iter().map(Value::as_str).collect();
         let executable = given["executable"].as_str().ok_or_else(unknown)?;
-        let (worker, search, place) = match words.ok_or_else(unknown)?[..] {
-            ["worker", "--configuration", _] => (Worker::Rust, executable, 2),
-            [script, "--worker", search, "--configuration", _] => {
-                let script = script.into();
-                (Worker::Python { script }, search, 4)
-            }
+        // One program for all; what the worker in Python was started with is not
+        // taken any more.
+        let place = match words.ok_or_else(unknown)?[..] {
+            ["worker", "--configuration", _] => 2,
             _ => return Err(unknown()),
         };
         let configuration = PathBuf::from(arguments[place].as_str().unwrap_or_default());
         let profile = parsed(&configuration).filter(|profile| profile.as_map().is_some());
-        let (executable, search) = (executable.into(), search.into());
+        let (executable, search) = (executable.into(), executable.into());
         let found = Self {
             executable,
-            worker,
             search,
             configuration,
             profile: profile.ok_or_else(unknown)?,
@@ -184,27 +172,14 @@ pub fn arguments_of(mut words: Vec<String>, engine: Option<&str>) -> Result<Vec<
 pub mod tests {
     use super::*;
 
-    /// A made-up configuration in FOLDER for one of the two workers.
-    pub fn written(folder: &Path, rust: bool, profile: &Value) -> PathBuf {
+    /// A made-up configuration of the worker in FOLDER.
+    pub fn written(folder: &Path, profile: &Value) -> PathBuf {
         let configuration = folder.join("profile.json").display().to_string();
         std::fs::write(&configuration, profile.line()).unwrap();
         let program = folder.join("search").display().to_string();
-        let (executable, words) = if rust {
-            let words = vec!["worker".into(), "--configuration".into(), configuration];
-            (program, words)
-        } else {
-            let script = folder.join("python/worker.py").display().to_string();
-            let words = [
-                script,
-                "--worker".into(),
-                program,
-                "--configuration".into(),
-                configuration,
-            ];
-            (folder.join("python3").display().to_string(), words.to_vec())
-        };
+        let words = vec!["worker".to_owned(), "--configuration".into(), configuration];
         let file = folder.join("EngineRuntime.json");
-        let value = object! {"executable": executable, "arguments": words};
+        let value = object! {"executable": program, "arguments": words};
         std::fs::write(&file, value.line()).unwrap();
         file
     }
@@ -218,28 +193,22 @@ pub mod tests {
     }
 
     #[test]
-    fn both_workers_are_known_and_differ_in_the_engine_only() {
+    fn the_worker_is_known_and_the_engine_is_chosen() {
         let folder = folder("runtime");
         let profile = object! {"base_arguments": vec!["--dictionary", "d"], "model": "m"};
-        for rust in [false, true] {
-            let runtime = Runtime::read(&written(&folder, rust, &profile)).unwrap();
-            assert_eq!(runtime.worker == Worker::Rust, rust);
-            assert_eq!(runtime.search, folder.join("search"));
-            assert_eq!(runtime.executable == runtime.search, rust);
-            assert_eq!(runtime.argument("--dictionary").unwrap(), Path::new("d"));
-            for engine in ["v1", "v2"] {
-                let made = runtime
-                    .choosing(engine, &folder.join(format!("{engine}-{rust}")))
-                    .unwrap();
-                let made = Runtime::read(&made).unwrap();
-                assert_eq!(made.worker, runtime.worker);
-                assert_eq!(made.search, runtime.search);
-                assert_eq!(made.engine(), Some(engine));
-                assert_eq!(made.profile.without(&["engine"]), profile);
-                let words = made.search_arguments().unwrap();
-                assert_eq!(words[..2], ["--dictionary", "d"]);
-                assert_eq!(words[2..].is_empty(), engine == "v1");
-            }
+        let runtime = Runtime::read(&written(&folder, &profile)).unwrap();
+        assert_eq!(runtime.search, folder.join("search"));
+        assert_eq!(runtime.executable, runtime.search);
+        assert_eq!(runtime.argument("--dictionary").unwrap(), Path::new("d"));
+        for engine in ["v1", "v2"] {
+            let made = runtime.choosing(engine, &folder.join(engine)).unwrap();
+            let made = Runtime::read(&made).unwrap();
+            assert_eq!(made.search, runtime.search);
+            assert_eq!(made.engine(), Some(engine));
+            assert_eq!(made.profile.without(&["engine"]), profile);
+            let words = made.search_arguments().unwrap();
+            assert_eq!(words[..2], ["--dictionary", "d"]);
+            assert_eq!(words[2..].is_empty(), engine == "v1");
         }
         std::fs::remove_dir_all(&folder).unwrap();
     }
@@ -247,11 +216,7 @@ pub mod tests {
     /// A made-up worker in Rust that gives these answers, one a request.
     pub fn answering(name: &str, answers: &[&str]) -> Runtime {
         let folder = folder(name);
-        let file = written(
-            &folder,
-            true,
-            &object! {"base_arguments": Vec::<Value>::new()},
-        );
+        let file = written(&folder, &object! {"base_arguments": Vec::<Value>::new()});
         let lines = answers.join("\n");
         let script = format!("#!/bin/sh\nwhile read -r line; do read -r answer <&3 || exit 0; echo \"OREOREIME:$answer\"; done 3<<'END'\n{lines}\nEND\n");
         let program = folder.join("search");
@@ -281,12 +246,14 @@ pub mod tests {
     #[test]
     fn what_is_no_configuration_of_a_worker_is_told() {
         let folder = folder("runtime-wrong");
-        let file = written(&folder, true, &object! {"model": "m"});
+        let file = written(&folder, &object! {"model": "m"});
         assert!(Runtime::read(&file).is_err(), "no base_arguments");
         for text in [
             r#"{"executable": "x", "arguments": ["--dictionary", "d"]}"#,
             r#"{"executable": "x", "arguments": ["worker", "--configuration"]}"#,
             r#"{"arguments": ["worker", "--configuration", "p"]}"#,
+            // The worker in Python, which is gone.
+            r#"{"executable": "p", "arguments": ["w.py", "--worker", "s", "--configuration", "c"]}"#,
             "{",
         ] {
             std::fs::write(&file, text).unwrap();
@@ -305,7 +272,7 @@ pub mod tests {
         if let Some(engine) = engine {
             profile.set("engine", engine);
         }
-        let read = Runtime::read(&written(&folder, true, &profile));
+        let read = Runtime::read(&written(&folder, &profile));
         read.and_then(|runtime| runtime.search_arguments())
     }
 

@@ -4,7 +4,7 @@ use crate::{
     error::{Error, Result},
     hash, object,
     probe::BINARY,
-    runtime::{Runtime, Worker},
+    runtime::Runtime,
     value::{Map, Value},
 };
 use oreoreime_core::sha256;
@@ -15,7 +15,6 @@ use std::{
 };
 
 const LOOKUPS: [&str; 2] = ["Data/postal-codes.tsv", "Data/loanwords.tsv"];
-const PACKAGES: &str = r#"import importlib.metadata as m, json, sys; print(json.dumps([sys.version, sorted((d.metadata["Name"], d.version) for d in m.distributions())]))"#;
 
 fn file(path: &Path) -> Result<String> {
     hash::file(path)
@@ -124,28 +123,10 @@ pub fn engine(root: &Path, configuration: &Path) -> Result<(Value, Value)> {
         let own = own.parent().unwrap_or(Path::new("."));
         data.set(name.trim_start_matches('-'), folder(own)?);
     }
-    match &runtime.worker {
-        Worker::Python { script } => {
-            let said = output(root, &runtime.executable, &["-c", PACKAGES])?;
-            let said = Value::parse(&said)
-                .map_err(|e| Error::Unusable(format!("the packages of Python: {e}")))?;
-            program.set("packages", said.digest());
-            let beside = script.parent().unwrap_or(Path::new("."));
-            let files = std::fs::read_dir(beside)
-                .map_err(|e| Error::Unusable(format!("the engine is not complete: {e}")))?;
-            let files = files.filter_map(|entry| Some(entry.ok()?.path()));
-            for path in files.filter(|path| path.extension().is_some_and(|e| e == "py")) {
-                let name = path.file_name().unwrap_or_default().to_string_lossy();
-                program.set(&name, file(&path)?);
-            }
-        }
-        Worker::Rust => {
-            program.set("worker", "rust");
-            // Only this worker reads its words from a table of its own.
-            if let Some(table) = profile["validity"]["lexicon_table"].as_str() {
-                data.set("lexicon", object! {"lexicon.bin": file(Path::new(table))?});
-            }
-        }
+    program.set("worker", "rust");
+    // The worker reads its words from a table of its own.
+    if let Some(table) = profile["validity"]["lexicon_table"].as_str() {
+        data.set("lexicon", object! {"lexicon.bin": file(Path::new(table))?});
     }
     for name in LOOKUPS {
         data.set(name, file(&root.join(name))?);
@@ -168,7 +149,7 @@ mod tests {
     use crate::runtime::tests as made;
 
     /// A made-up repository with an engine in it.
-    fn engine_in(name: &str, rust: bool) -> (PathBuf, PathBuf) {
+    fn engine_in(name: &str) -> (PathBuf, PathBuf) {
         let root = made::folder(name);
         let put = |name: &str, text: &str| {
             let path = root.join(name);
@@ -179,12 +160,6 @@ mod tests {
         for name in LOOKUPS.into_iter().chain([BINARY, "search"]) {
             put(name, name);
         }
-        put("python/worker.py", "import model");
-        put("python/notes.txt", "x");
-        // What stands for Python says what is installed.
-        let python = PathBuf::from(put("python3", "#!/bin/sh\necho '[\"3.14\", []]'\n"));
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&python, std::fs::Permissions::from_mode(0o755)).unwrap();
         let folder = |name: &str| {
             let path = put(&format!("data/{name}/a.bin"), name);
             put(&format!("data/{name}/Licenses/MIT"), name);
@@ -206,61 +181,42 @@ mod tests {
             "orthography_model": above(folder("orthography")),
             "validity": object! {"lexicon_table": put("data/lexicon.bin", "words"), "threshold": 0.9},
         };
-        let runtime = made::written(&root, rust, &profile);
+        let runtime = made::written(&root, &profile);
         (root, runtime)
     }
 
     #[test]
-    fn each_part_has_its_own_hash_for_both_workers() {
-        let mut seen = Vec::new();
-        for rust in [false, true] {
-            let (root, runtime) = engine_in(&format!("prints-{rust}"), rust);
-            let (before, parts) = engine(&root, &runtime).unwrap();
-            // Nobody learns from it where this computer keeps what.
-            assert!(!parts.line().contains(root.to_str().unwrap()));
-            assert!(!parts.line().contains("MIT\""));
-            assert_eq!(engine(&root, &runtime).unwrap().0, before);
-            let of_python = [
-                ("python/worker.py", "engine"),
-                ("python3", "engine"),
-                ("data/lexicon.bin", "none"),
-            ];
-            let of_rust = [
-                ("data/lexicon.bin", "dictionary"),
-                ("python/worker.py", "none"),
-                ("python3", "none"),
-            ];
-            let changes = [
-                ("search", "engine"),
-                (BINARY, "engine"),
-                ("data/model/a.bin", "model"),
-                ("data/word/a.bin", "dictionary"),
-                ("data/orthography/a.bin", "dictionary"),
-                ("data/word/Licenses/MIT", "none"),
-                ("Data/loanwords.tsv", "dictionary"),
-            ];
-            for (name, part) in changes
-                .into_iter()
-                .chain(if rust { of_rust } else { of_python })
-            {
-                let place = root.join(name);
-                let old = std::fs::read_to_string(&place).unwrap();
-                std::fs::write(&place, old.replace("3.14", "3.15") + "\n#").unwrap();
-                let (after, _) = engine(&root, &runtime).unwrap();
-                for name_of in ["engine", "model", "dictionary", "profile"] {
-                    let same = before[name_of] == after[name_of];
-                    // Of Python itself only what it says counts.
-                    assert_eq!(same, name_of != part, "{name}: {name_of}, rust {rust}");
-                }
-                std::fs::write(&place, old).unwrap();
+    fn each_part_has_its_own_hash() {
+        let (root, runtime) = engine_in("prints");
+        let (before, parts) = engine(&root, &runtime).unwrap();
+        // Nobody learns from it where this computer keeps what.
+        assert!(!parts.line().contains(root.to_str().unwrap()));
+        assert!(!parts.line().contains("MIT\""));
+        assert_eq!(engine(&root, &runtime).unwrap().0, before);
+        let changes = [
+            ("search", "engine"),
+            (BINARY, "engine"),
+            ("data/model/a.bin", "model"),
+            ("data/word/a.bin", "dictionary"),
+            ("data/orthography/a.bin", "dictionary"),
+            ("data/lexicon.bin", "dictionary"),
+            ("data/word/Licenses/MIT", "none"),
+            ("Data/loanwords.tsv", "dictionary"),
+        ];
+        for (name, part) in changes {
+            let place = root.join(name);
+            let old = std::fs::read_to_string(&place).unwrap();
+            std::fs::write(&place, old.clone() + "\n#").unwrap();
+            let (after, _) = engine(&root, &runtime).unwrap();
+            for name_of in ["engine", "model", "dictionary", "profile"] {
+                let same = before[name_of] == after[name_of];
+                assert_eq!(same, name_of != part, "{name}: {name_of}");
             }
-            seen.push(before);
-            std::fs::remove_file(root.join("data/lexicon.bin")).unwrap();
-            assert_eq!(engine(&root, &runtime).is_err(), rust);
-            std::fs::remove_dir_all(&root).unwrap();
+            std::fs::write(&place, old).unwrap();
         }
-        assert!(seen[0]["engine"] != seen[1]["engine"]);
-        assert!(seen[0]["model"] == seen[1]["model"]);
+        std::fs::remove_file(root.join("data/lexicon.bin")).unwrap();
+        assert!(engine(&root, &runtime).is_err());
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]

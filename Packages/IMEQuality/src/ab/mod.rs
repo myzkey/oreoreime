@@ -1,7 +1,7 @@
 //! CorpusIME v1 and v2 side by side (#85): the same dictionary, data, settings and
 //! inputs, and nothing personal. The two differ in one setting only, the "engine" of the
 //! profile, which is also the way back to v1. Both run under the worker that is
-//! configured, the one in Python or the one in Rust, never one under each.
+//! configured, the one in Rust.
 //!
 //! - `fixed`: a small comparison for every change, without engine data.
 //! - `run`: the large comparison, by hand, with the configured engine: benchmark-v1
@@ -35,7 +35,7 @@ use crate::{
     error::{about, refused, Error, Result},
     evaluate::{self, DEEP, PAGE, SHOWN},
     hash, object, paths,
-    runtime::{Runtime, Worker},
+    runtime::Runtime,
     sample,
     sentences::{self, Item, Variant, VARIANTS},
     value::{Map, Value},
@@ -731,10 +731,9 @@ pub fn run(engines: &dyn Engines, settings: &Settings, say: Say) -> Result<Value
     if let Some(labels) = &settings.labels {
         data.set(&format!("labels/{}", file_name(labels)), file(labels)?);
     }
-    let worker = match Runtime::read(&settings.runtime)?.worker {
-        Worker::Python { .. } => "python",
-        Worker::Rust => "rust",
-    };
+    // The worker in Python is gone; what it was started with is refused here.
+    Runtime::read(&settings.runtime)?;
+    let worker = "rust";
     let own = file(&settings.rules)?;
     let manifest = object! {
         "commit": &commit,

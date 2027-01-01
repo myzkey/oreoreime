@@ -8,12 +8,12 @@
 //! - search: whether the search keeps it among what it ranks; if not, whether the beam
 //!   lost it, a rule of the search took it away, or it scores worse than what is kept.
 //!   The search is run once more, held to the spelling, to tell these apart
-//! - features, neural, orthography, consensus, validity, worker: the steps of
-//!   `worker.py`, run one by one by `stages.py` with its own functions
+//! - features, neural, orthography, consensus, validity, worker: the steps of the
+//!   ranking. `stages.py` ran them one by one for the worker in Python, which is gone
 //! - app: what the app shows, from the probe
 //!
 //! The worker in Rust does not show its steps one by one. Between the features and its
-//! answer nothing is told apart then, and that is called the ranking.
+//! answer nothing is told apart, and that is called the ranking.
 //!
 //! A search that ran out of time or room says so, and nothing is said of where the
 //! spelling was lost there. A step that cannot be seen is not guessed: when the steps do
@@ -24,7 +24,7 @@ use crate::{
     error::{refused, unusable, Error, Result},
     object,
     probe::{Answers, Probe, Setting, Typed},
-    runtime::{Runtime, Worker},
+    runtime::Runtime,
     sentences::{self, count, having, most, surfaces, Variant},
     store::fault,
     value::{Map, Value},
@@ -72,7 +72,6 @@ const LIMITS: [&str; 6] = [
 /// Milliseconds for the search of one reading; also the most.
 pub const BUDGET: i64 = 20000;
 const PATIENCE: f64 = 120.0;
-const STAGES_SCRIPT: &str = "Tools/IMEQuality/ime_quality/stages.py";
 
 /// Where it was lost, for people.
 fn place(name: &str) -> &'static str {
@@ -203,11 +202,11 @@ pub trait Stages {
     fn app(&mut self, reading: &str, number: usize) -> Result<Value>;
 }
 
-enum Steps {
-    /// `stages.py`, run by the Python of the engine.
-    Python(Lines),
-    /// The search with a trace, and the worker.
-    Rust(Box<Runtime>, Lines, Lines),
+/// The search with a trace, and the worker.
+struct Steps {
+    runtime: Runtime,
+    search: Lines,
+    worker: Lines,
 }
 
 /// For any number of readings.
@@ -234,25 +233,15 @@ impl Session {
             Lines::start(command)
                 .map_err(|e| Error::Unusable(format!("the stages did not start: {e}")))
         };
-        let steps = match &runtime.worker {
-            Worker::Python { script } => {
-                let mut command = Command::new(&runtime.executable);
-                command.arg(root.join(STAGES_SCRIPT));
-                command.arg("--worker-script").arg(script);
-                command.arg("--worker").arg(&runtime.search);
-                command.arg("--configuration").arg(&runtime.configuration);
-                let mut lines = start(&mut command)?;
-                next(&mut lines, "the stages")?;
-                Steps::Python(lines)
-            }
-            Worker::Rust => {
-                runtime.check()?;
-                let mut command = Command::new(&runtime.search);
-                command.args(runtime.search_arguments()?).arg("--trace");
-                let search = start(&mut command)?;
-                let worker = runtime.worker()?;
-                Steps::Rust(Box::new(runtime), search, worker)
-            }
+        runtime.check()?;
+        let mut command = Command::new(&runtime.search);
+        command.args(runtime.search_arguments()?).arg("--trace");
+        let search = start(&mut command)?;
+        let worker = runtime.worker()?;
+        let steps = Steps {
+            runtime,
+            search,
+            worker,
         };
         let setting = Setting {
             timeout: PATIENCE,
@@ -266,47 +255,44 @@ impl Session {
 
 impl Stages for Session {
     fn stages(&mut self, reading: &str, expect: &str, budget: i64) -> Result<Value> {
-        match &mut self.steps {
-            Steps::Python(lines) => {
-                lines.send(&object! {"reading": reading, "expect": expect, "budget": budget});
-                next(lines, "the stages")
-            }
-            Steps::Rust(runtime, search, worker) => {
-                let mut explain = |surface: &str| {
-                    search.send(&object! {"reading": reading, "limit": 100usize, "explain": surface, "budget": budget});
-                    next(search, "the search")
-                };
-                let payload = explain(expect)?;
-                if let Some(error) = fault(&payload) {
-                    return Ok(object! {"error": error});
-                }
-                // While the model is still being opened, the worker answers without it.
-                let until = Instant::now() + Duration::from_secs_f64(PATIENCE);
-                let answer = loop {
-                    worker.send(&object! {"reading": reading, "limit": 100usize, "trace": true});
-                    let answer = next(worker, "the worker")?;
-                    if text(&answer["ranking"]) != "opening" || Instant::now() > until {
-                        break answer;
-                    }
-                    std::thread::sleep(Duration::from_millis(50));
-                };
-                if let Some(why) = answer["ranking"].as_str() {
-                    return Ok(
-                        object! {"error": format!("the worker answered from the dictionary alone: {why}")},
-                    );
-                }
-                let mut found = steps(&runtime.profile, reading, expect, &payload, &answer);
-                let first = text(answer["surfaces"].items().next().unwrap_or(&Value::Null));
-                let explained = &payload["explanation"]["first"]["surface"];
-                let known = [expect, text(explained), ""].contains(&first);
-                if !known && text(&found["origins"][first]) == "search" {
-                    // How the first that is shown is made, when the search did not put it first.
-                    let other = explain(first)?;
-                    found.set("shownFirst", &other["explanation"]["reference"]);
-                }
-                Ok(found)
-            }
+        let Steps {
+            runtime,
+            search,
+            worker,
+        } = &mut self.steps;
+        let mut explain = |surface: &str| {
+            search.send(&object! {"reading": reading, "limit": 100usize, "explain": surface, "budget": budget});
+            next(search, "the search")
+        };
+        let payload = explain(expect)?;
+        if let Some(error) = fault(&payload) {
+            return Ok(object! {"error": error});
         }
+        // While the model is still being opened, the worker answers without it.
+        let until = Instant::now() + Duration::from_secs_f64(PATIENCE);
+        let answer = loop {
+            worker.send(&object! {"reading": reading, "limit": 100usize, "trace": true});
+            let answer = next(worker, "the worker")?;
+            if text(&answer["ranking"]) != "opening" || Instant::now() > until {
+                break answer;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        };
+        if let Some(why) = answer["ranking"].as_str() {
+            return Ok(
+                object! {"error": format!("the worker answered from the dictionary alone: {why}")},
+            );
+        }
+        let mut found = steps(&runtime.profile, reading, expect, &payload, &answer);
+        let first = text(answer["surfaces"].items().next().unwrap_or(&Value::Null));
+        let explained = &payload["explanation"]["first"]["surface"];
+        let known = [expect, text(explained), ""].contains(&first);
+        if !known && text(&found["origins"][first]) == "search" {
+            // How the first that is shown is made, when the search did not put it first.
+            let other = explain(first)?;
+            found.set("shownFirst", &other["explanation"]["reference"]);
+        }
+        Ok(found)
     }
 
     fn app(&mut self, reading: &str, number: usize) -> Result<Value> {
@@ -334,8 +320,8 @@ impl Stages for Session {
     }
 }
 
-/// What `stages.py` says of `worker.py`, as far as the search and the answer of the
-/// worker in Rust show it: the order by the features and weights alone, and the answer.
+/// The steps of the ranking, as far as the search and the answer of the worker in
+/// Rust show them: the order by the features and weights alone, and the answer.
 fn steps(profile: &Value, reading: &str, expect: &str, payload: &Value, answer: &Value) -> Value {
     let alternatives = payload["alternatives"].as_list().unwrap_or_default();
     let kana = normalized_reading(reading);

@@ -108,7 +108,7 @@ ValidatorとRankerはInferenceBackendを通してモデルを使います。モ�
 - 探索: `V1Decoder`は、v2の生成器が作った型付きラティスの辺を、v1の`Engine::candidates`の探索に渡します（[7](#7-入力解析生成器型付きラティス78)）。探索のアルゴリズムは、#80で置き換えるまでv1のままです。
 - 妥当性の判定: `src/validity`（前は`Python/validity.py`）と`Data/candidate-validity.json`（[candidate-validity.md](candidate-validity.md)）。#81でValidatorに移すときの基準線にします。
 - 学習済みの重み: `Data/engine-profile.json`の重みと、並べ替えモデル（[ranking-weights.md](ranking-weights.md)）。#82のRankerの基準線です。v2の並べ替え（[v2-ranking.md](v2-ranking.md)）は、この費用に補正を足します。
-- 診断: `ime-quality-rs diagnose`（`Packages/IMEQuality/src/diagnose.rs`）と、エンジンの`src/explain.rs`。正解がどの段階で消えるかを、v2でも同じ分類で数えます。段階を分ける`Tools/IMEQuality/ime_quality/stages.py`はプロファイルの`engine`に従います。
+- 診断: `ime-quality-rs diagnose`（`Packages/IMEQuality/src/diagnose.rs`）と、エンジンの`src/explain.rs`。正解がどの段階で消えるかを、v2でも同じ分類で数えます。探索はプロファイルの`engine`に従います。
 - 正規化（NFC、カタカナをひらがな）と、文節の数え方。
 
 ### 7. 入力解析・生成器・型付きラティス（#78）

@@ -8,7 +8,7 @@ use crate::{
     error::{refused, Result},
     evaluate, fingerprints, importers, object,
     probe::{Answers, Probe, Setting, Typed},
-    runtime::{Runtime, Worker},
+    runtime::Runtime,
     sentences::{surfaces, Seen},
     store::{fault, Source, Store},
     value::{Map, Value},
@@ -74,10 +74,9 @@ fn probe(root: &Path, runtime: &Path, stop: Arc<AtomicBool>) -> Result<Probe> {
         ..Setting::default()
     };
     let mut probe = Probe::start(root, setting)?;
-    if Runtime::read(runtime)?.worker == Worker::Rust {
-        probe.ask("ready", Typed::Reading("きょう"), &["diagnostic"], 1)?;
-        std::thread::sleep(Duration::from_secs(2));
-    }
+    Runtime::read(runtime)?;
+    probe.ask("ready", Typed::Reading("きょう"), &["diagnostic"], 1)?;
+    std::thread::sleep(Duration::from_secs(2));
     Ok(probe)
 }
 

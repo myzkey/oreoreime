@@ -138,7 +138,7 @@ fn settings(root: &Path) -> Settings<'_> {
     Settings {
         root,
         folder: root.join(format!("build/out-{runs}")),
-        runtime: written(&engine, false, &profile),
+        runtime: written(&engine, &profile),
         rules: root.join(ADOPTION),
         sentences: root.join("build/sets"),
         diagnose: 0,
@@ -581,29 +581,25 @@ fn the_external_holdout_is_for_information_only() {
 fn the_two_run_under_the_same_worker() {
     let root = folder("ab-prepare");
     let profile = object! {"base_arguments": vec!["--dictionary", "d"], "model": "m"};
-    for rust in [false, true] {
-        let given = written(&root, rust, &profile);
-        let place = root.join(format!("out-{rust}"));
-        std::fs::create_dir(&place).unwrap();
-        let made = prepare(&given, &place).unwrap();
-        let made = made.map(|runtime| Runtime::read(&runtime).unwrap());
-        assert_eq!(made[0].worker == Worker::Rust, rust);
-        assert_eq!(made[0].worker, made[1].worker);
-        assert_eq!(made[0].executable, made[1].executable);
-        let details = made.each_ref().map(|one| {
-            let same = Value::Null;
-            object! {"engine": &same, "model": &same, "dictionary": &same, "profile": &one.profile}
-        });
-        assert!(differing(&details).is_empty());
-        let engines = made.each_ref().map(Runtime::engine);
-        assert_eq!(engines, [Some("v1"), Some("v2")]);
-        let mut other = details[1].clone();
-        other.set("engine", "another worker");
-        assert_eq!(differing(&[details[0].clone(), other]), ["engine"]);
-    }
+    let given = written(&root, &profile);
+    let place = root.join("out");
+    std::fs::create_dir(&place).unwrap();
+    let made = prepare(&given, &place).unwrap();
+    let made = made.map(|runtime| Runtime::read(&runtime).unwrap());
+    assert_eq!(made[0].executable, made[1].executable);
+    let details = made.each_ref().map(|one| {
+        let same = Value::Null;
+        object! {"engine": &same, "model": &same, "dictionary": &same, "profile": &one.profile}
+    });
+    assert!(differing(&details).is_empty());
+    let engines = made.each_ref().map(Runtime::engine);
+    assert_eq!(engines, [Some("v1"), Some("v2")]);
+    let mut other = details[1].clone();
+    other.set("engine", "another worker");
+    assert_eq!(differing(&[details[0].clone(), other]), ["engine"]);
     let mut chosen = profile.clone();
     chosen.set("engine", "v2");
-    let given = written(&root, true, &chosen);
+    let given = written(&root, &chosen);
     assert!(prepare(&given, &root.join("again")).is_err());
     std::fs::remove_dir_all(&root).unwrap();
 }

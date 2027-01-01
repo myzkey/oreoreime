@@ -27,11 +27,7 @@ Packages/IMEQuality/target/release/ime-quality-rs --help
 - `collect`の`--timeout`に0以下を書くと、始める前に断ります。前は、始めてから落ちました。
 - 壊れたbzip2のファイルと、同じ監査をもう一度出そうとしたときの終了コードは、6ではなく3と4です。
 
-Pythonの`Tools/IMEQuality/ime_quality`に残っているのは、Pythonの変換の本体のための部分だけです。その本体（`worker.py`）は消したので、今は動きません。消すかどうかは別に決めます。
-
-| ファイル | 使っていたもの | なくす課題 |
-| --- | --- | --- |
-| `stages.py` | 変換の本体がPythonのときの`diagnose` | [#134](https://github.com/myzkey/oreoreime/issues/134) |
+Pythonの`Tools/IMEQuality/ime_quality`は消しました。最後に残っていた`stages.py`は、変換の本体がPythonのときの`diagnose`だけが使っていました（[#134](https://github.com/myzkey/oreoreime/issues/134)）。道具も、Pythonの本体の設定（`EngineRuntime.json`）は受け取りません。
 
 入力の生成器はRustだけです（`generate.rs`、`keys.rs`）。Pythonのほうは、使っていた学習がなくなったので消しました。
 

@@ -1,8 +1,7 @@
 import Foundation
 
 /// JSON lines between ime-quality and the probe. The other side is
-/// Packages/IMEQuality/src/probe.rs, and Tools/IMEQuality/ime_quality/probe.py for the
-/// commands that are still in Python; all change together with the version.
+/// Packages/IMEQuality/src/probe.rs; both change together with the version.
 public enum ProbeProtocol { public static let version = 1 }
 
 /// Where in the way to the user candidates were seen.
