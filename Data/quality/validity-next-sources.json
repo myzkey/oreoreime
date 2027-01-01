@@ -1,0 +1,33 @@
+{
+ "version": 1,
+ "about": "Where the text of the sets for the adoption of the new validity judge comes from (#137). Nothing of the project was trained, tuned or developed with it. For evaluation only, never for training. The text is not in the repository; `ime-quality-rs dataset steps --collection validity-next` prints how to get it. docs/validity-next-adoption.md explains it in Japanese.",
+ "sources": [
+  {
+   "id": "wikisource",
+   "name": "Japanese Wikisource, pages whose header gives 1950 or later",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0/legalcode",
+   "attribution": "Contributors of Japanese Wikisource; the page is named by the number in each id (https://ja.wikisource.org/?curid=NUMBER). The works are in the public domain or under a free license (https://ja.wikisource.org/wiki/Wikisource:著作権)",
+   "home": "https://ja.wikisource.org/",
+   "checked": "2027-01-01",
+   "kind": "general",
+   "format": "wiki",
+   "zone": "internal",
+   "shares": [
+    30,
+    70
+   ],
+   "per_family": 10,
+   "since": 1950,
+   "files": [
+    {
+     "file": "wikisource/articles.xml",
+     "sha256": "4f0bf7302b3dc63871a62d0e0951a832856c3a71c0ae4f03582632d4dd6ef376",
+     "url": "https://dumps.wikimedia.org/jawikisource/20261201/jawikisource-20261201-pages-articles.xml.bz2",
+     "download_sha256": "3cd9b6c3ff87731e3f460a6bcf96cdc6e18bf545a636ddc85a1f064fe9a2370a",
+     "unpack": "bunzip2 -c download > articles.xml"
+    }
+   ]
+  }
+ ]
+}
