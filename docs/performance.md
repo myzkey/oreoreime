@@ -24,7 +24,7 @@ cargo xtask compare-benchmarks build/qa/benchmark.json \
 
 - 基準値（`performance-budgets.json`の`reference`）は、Apple M4 Pro・メモリ24GBで測った値に余裕を持たせたものです。
 - 前回の結果とは、機種・メモリ容量・ビルド・エンジンの構成が同じときだけ比べます。違うときは終了コード2で止まります。構成は`profile.json`のハッシュで見ます。中に絶対パスがあるので、リポジトリの場所が違っても止まります。
-- 記録してある前回の結果は、Pythonのworkerのものです。既定のRustのworkerとは比べられないので、いつも測る場所で1度測り直し、`Tests/Fixtures/performance-baseline.json`を置き換えてください。
+- 記録してある前回の結果は、消したPythonのworkerのものです。今のRustのworkerとは比べられないので、いつも測る場所で1度測り直し、`Tests/Fixtures/performance-baseline.json`を置き換えてください。
 - p50が1.25倍かつ2ミリ秒、p95が1.35倍かつ4ミリ秒、メモリが1.15倍かつ24MBを超えて増えると、悪化として終了コード1になります。
 - 入力はリポジトリ内の検証用の文と、合成した履歴だけです。個人の入力や辞書は使いません。
 - 変換の順位が変わっていないことは、`Scripts/test.sh --engine`で併せて確かめます。
@@ -47,8 +47,7 @@ cargo xtask compare-benchmarks build/qa/benchmark.json \
 
 ### どこで使っているか
 
-- 既定の[Rustのworker](rust-worker.md)は、1つのプロセスです。モデル本体の13MBのほか、下の辞書探索の分が主です。
-- `--engine python`で作ったときは、並べ替えモデル（`ranker`）が別のプロセスになり、いちばん多く使います。残りの多くはMetalの実行環境と計算用の領域です。
+- [Rustのworker](rust-worker.md)は、1つのプロセスです。モデル本体の13MBのほか、下の辞書探索の分が主です。
 - 計算に使う量は、1回にまとめる文字数で決まります。
 - 辞書探索（`search`）では、読み込んだ文字・単語モデルの索引、調べた単語のキャッシュ、探索中の候補が主です。モデルと連接表はファイルをそのまま参照します。
 - 郵便番号などの付属の表もファイルを参照するだけなので、使わないときに残るデータはありません。
@@ -60,7 +59,6 @@ cargo xtask compare-benchmarks build/qa/benchmark.json \
 | 設定 | 既定値 | 意味と、上限に達したときの動き |
 | --- | --- | --- |
 | `neural_batch_tokens` | 1024 | 1回に計算する文字数（256〜8192）。長い候補は少しずつに分けて計算します。結果は同じです |
-| `metal_cache_bytes` | 64MB | Pythonのworkerだけが使います。計算後に取っておく領域。小さくすると遅くなることがあります |
 | `base_arguments`の`--cache-megabytes` | 24 | 調べた単語のキャッシュ（推定容量、1〜1024）。古い半分から捨てます。結果は同じです |
 | `base_arguments`の`--search-nodes` | 1000000 | 探索中に持つ候補の数（10000〜8000000）。足りないときは候補を絞って探し直すので、結果の質が少し下がることがあります |
 | `base_arguments`の`--pool-margin` | 40 | 並べ替えに渡す候補を、一番安い候補からこの費用の差までに絞る（下限は`--pool-floor`の128件）。[探索の幅](search-beam.md)を参照 |

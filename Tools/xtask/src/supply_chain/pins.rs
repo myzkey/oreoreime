@@ -4,7 +4,6 @@ use crate::date::Date;
 use crate::failure::{Failure, Result};
 use crate::text::lines;
 use crate::{files, json};
-use regex::Regex;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -26,7 +25,6 @@ pub fn cargo_locks() -> impl Iterator<Item = &'static str> {
     std::iter::once(ENGINE_LOCK).chain(DEVELOPMENT_LOCKS.iter().copied())
 }
 
-pub const PYTHON: &str = "Packages/CorpusIME/Python/requirements.txt";
 pub const SWIFT: &str = "Package.resolved";
 pub const SOURCES: &str = "Data/sources.lock.json";
 pub const ASSETS: &str = "Data/engine-assets.lock.json";
@@ -108,37 +106,6 @@ fn parse_lock(text: &str) -> std::result::Result<Vec<Crate>, String> {
         return Err("a package without a name or version".into());
     }
     found.retain(|package| !package.source.is_empty());
-    Ok(found)
-}
-
-#[derive(Debug)]
-pub struct Wheel {
-    pub name: String,
-    pub version: String,
-}
-
-/// Name and version of each requirement; a line without a hash is an error.
-pub fn wheels(root: &Path) -> Result<Vec<Wheel>> {
-    let pinned = Regex::new(r"^([A-Za-z0-9._-]+)==([^\s;]+)((?:\s+--hash=sha256:[0-9a-f]{64})+)$")
-        .expect("a valid pattern");
-    let text = files::read(&root.join(PYTHON))?
-        .replace("\r\n", "\n")
-        .replace("\\\n", " ");
-    let mut found = Vec::new();
-    for line in lines(&text) {
-        let line = line.split('#').next().unwrap_or_default().trim();
-        if line.is_empty() {
-            continue;
-        }
-        let Some(parts) = pinned.captures(line) else {
-            let start: String = line.chars().take(60).collect();
-            return Err(format!("{PYTHON}: not pinned with a hash: {start}").into());
-        };
-        found.push(Wheel {
-            name: parts[1].into(),
-            version: parts[2].into(),
-        });
-    }
     Ok(found)
 }
 

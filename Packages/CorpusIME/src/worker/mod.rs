@@ -1,5 +1,5 @@
 //! Search, scoring, ranking and the last touches in one process (#134): what
-//! `Python/worker.py` does with the search as its child. `Worker` is the whole of
+//! `worker.py` did with the search as its child. `Worker` is the whole of
 //! it as a library, for `server` (the program's `worker` command) and later for
 //! `ffi`; see `docs/rust-worker.md`.
 //!

@@ -2,14 +2,14 @@
 
 変換候補の2番目以降には、「美術観」（美術館）、「一書」（一緒）、「ガメン設計」のような、日本語として成り立たない候補が多く混じります。固定の1,000件で無作為に選んだ300件を判定すると、上位8件の約56%がそうでした（#75）。
 
-`Packages/CorpusIME/Python/validity.py`は、並べ替えが終わった候補の列を見て、疑わしい候補を、上位20件の中で疑わしくない候補の後ろへ回します。候補を消すことはありません。次の候補は動かしません。
+この判定は、並べ替えが終わった候補の列を見て、疑わしい候補を、上位20件の中で疑わしくない候補の後ろへ回します。候補を消すことはありません。次の候補は動かしません。
 
 - 1番目の候補
 - 読みそのもの（かなのまま）
 - 読みのカタカナ
 - 英字・記号・絵文字だけの候補（打った英字をそのまま出す候補など、わざと出しているもの）
 
-同じ判定を[Rustでも動かせます](rust-validity.md)が、製品ではまだ使っていません。作り直した[新しい判定](validity-next.md)もありますが、既定では使いません。
+判定は[Rustのworker](rust-validity.md)の中で動きます。前はPythonの`validity.py`でしたが、消しました。作り直した[新しい判定](validity-next.md)もありますが、既定では使いません。
 
 ## 判定のしかた
 
@@ -24,19 +24,24 @@
 
 重みは`Data/candidate-validity.json`にあり、疑わしさが`threshold`（0.9）以上の候補を後ろへ回します。しきい値は`Data/engine-profile.json`の`validity`にあります。固定の1,000件では、この値で正しい答えが下がることはありませんでした。
 
-語の数え方は`build/data/engine/validity/lexicon.npz`にまとめます（約22 MB、語は64ビットのハッシュで引きます）。辞書か日常の文のモデルを作り直したら、作り直します。
+語の数え方は`build/data/engine/validity/lexicon.bin`にまとめます（語は64ビットのハッシュで引きます）。辞書か日常の文のモデルを作り直したら、作り直します。`Scripts/build.sh`は、ないときに1度だけ作ります。
 
 ```sh
-build/data/wiki-tools/bin/python Packages/CorpusIME/Python/train_validity.py --lexicon
+Packages/CorpusIME/target/release/oreoreime-corpus validity-lexicon \
+  --vocabulary build/data/engine/dictionary/vocabulary.json \
+  --word-model build/data/engine/everyday/word/wordlm.bin \
+  --output build/data/engine/validity/lexicon.bin
 ```
 
 ## 学習のしかた
 
 ```sh
-build/data/wiki-tools/bin/python Packages/CorpusIME/Python/train_validity.py LABELS.tsv --source "誰が、どの入力の候補を判定したか"
+Packages/Trainer/target/release/oreoreime-trainer validity-v1 \
+  --labels LABELS.tsv --dictionary build/data/engine/orthography \
+  --lexicon build/data/engine/validity/lexicon.bin --output NEW.json
 ```
 
-`LABELS.tsv`の列は`reading`、`surface`、`rank`、`first`、`label`（valid、invalid、unsure）です。`unsure`は使いません。
+学習はRustの`oreoreime-trainer`でします（[詳しく](trainer.md)）。前の`train_validity.py`は消しました。`LABELS.tsv`の列は`reading`、`surface`、`rank`、`first`、`label`（valid、invalid、unsure）です。`unsure`は使いません。
 
 今の重みは、`ime-quality generate --seed 7`で作った入力（benchmark-v1と同じ読みは除いた1,289件）に表示された候補から、2,000件を無作為に選んで学習しました。判定したのは人ではなく、言語モデルです。評価に使った固定の1,000件と、その標本300件（`build/quality/evaluation-labels/v1-conversion.tsv`）は、学習に使っていません。
 

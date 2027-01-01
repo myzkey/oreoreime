@@ -21,9 +21,16 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// `Python/model.py`, which `inference::transformer` computes the same as. A
-/// model that was trained as another one must not be scored as this one.
+/// The hash of `model.py`, the model in Python that `inference::transformer`
+/// computes the same as; that file is gone, and the hash stays its name. A model
+/// that was trained as another one must not be scored as this one.
 const MODEL_SOURCE: &str = "98586030ccc14d87c5c2eaacb3a052ff29ae69d45829fd83acb972eddf017dbd";
+
+/// For the tests of the worker, which make a model of this name.
+#[cfg(test)]
+pub(super) fn model_source() -> &'static str {
+    MODEL_SOURCE
+}
 
 /// What one thread computes at most between two looks at whether the request was
 /// given up: a few milliseconds. More is hardly faster.
@@ -309,17 +316,5 @@ impl Ranking {
     /// Bytes that the model holds of the last request.
     pub fn held(&self) -> usize {
         self.model.model().memory_bytes()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Until training is in Rust too (#140).
-    #[test]
-    fn the_model_is_still_the_one_of_model_py() {
-        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("Python/model.py");
-        assert_eq!(sha256::hex(&fs::read(source).unwrap()), MODEL_SOURCE);
     }
 }

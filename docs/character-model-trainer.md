@@ -39,7 +39,7 @@ nice -n 10 Packages/Trainer/target/release/oreoreime-trainer character-model \
 - 今のデータの`manifest.json`には`external_engine_assets_used`がなく、`azookey_data_used: false`があります。そのため`train.py`は今のデータで`KeyError`になって止まります。この道具は、2つのどちらかがあってfalseで、trueのものがないことを確かめます。
 - 書いた`manifest.json`の`artifacts`には、`sha256`と`bytes`を書きます。
 
-書いたモデルは、`src/inference`もPythonの`scorer.py`も、そのまま読めます。版を上げる必要はありません。1,000歩のモデルで、3つの文の点数は次のとおりでした。
+書いたモデルは、`src/inference`も、当時のPythonの`scorer.py`も、そのまま読めます。版を上げる必要はありません。1,000歩のモデルで、3つの文の点数は次のとおりでした。
 
 | 文 | `src/inference` | `scorer.py` |
 | --- | --- | --- |
@@ -116,5 +116,6 @@ Rustのworkerで、候補は100までです。左が今のモデル、右が新�
 ## Pythonで消せるもの
 
 - `train.py`: ほかに使うものがないので、消しました。
-- `model.py`: 既定はRustのworkerになりましたが、`--engine python`で戻せるように残しているPythonのworkerが、`scorer.py`と`worker.py`でモデルを読むのに使います。worker.pyがなくなるまで残します。
-- `mlx`、`numpy`（`requirements.txt`）: `scorer.py`が使うので残します。
+- `model.py`、`scorer.py`、`worker.py`: Pythonのworkerを消したときに、一緒に消しました。`--engine python`もありません。
+- `mlx`、`numpy`（`requirements.txt`）: 使うものがなくなったので、消しました。
+- モデルの`model_source_sha256`は、消した`model.py`のSHA-256のままです。名前として使い続けます。

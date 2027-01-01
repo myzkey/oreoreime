@@ -27,7 +27,6 @@
   "neural_limit": 128,
   "orthography_temperature": 0.93,
   "orthography_mode": "lemma",
-  "metal_cache_bytes": 67108864,
   "dictionary": "build/data/engine/dictionary",
   "model": "build/data/engine/neural",
   "orthography_model": "build/data/engine/orthography",
@@ -67,7 +66,6 @@
   "validity": {
     "weights": "Data/candidate-validity.json",
     "morphology": "build/data/engine/orthography",
-    "lexicon": "build/data/engine/validity/lexicon.npz",
     "lexicon_table": "build/data/engine/validity/lexicon.bin",
     "threshold": 0.9,
     "automatic_threshold": 0.85,

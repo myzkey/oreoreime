@@ -1,6 +1,6 @@
 # Rustで動かす形態素解析
 
-- 状態: 既定の変換worker（[Rustのworker](rust-worker.md)）が使います。Pythonのworkerはfugashiを使います
+- 状態: 変換worker（[Rustのworker](rust-worker.md)）が使います。fugashiを使っていたPythonのworkerは消しました。下の比較と数は、消す前のものです
 - 関連: #131（この文書）、#130（親）、[Rustで動かす並べ替えモデル](rust-inference.md)、[共通コアとほかのOS](portable-core.md)
 
 `orthography.py`・`validity.py`・`v2_ranking.py`（今はない）は、fugashi（MeCab）でUniDicを引いています。同じ答えを返す解析器を`Packages/CorpusIME/src/morphology/`に作りました。この3つをRustに移すときの部品です。
@@ -119,19 +119,12 @@ Apple M4 Pro、macOS。開発用の候補から選んだ20,000件（139,077語�
 cargo build --release --manifest-path Packages/CorpusIME/Cargo.toml
 echo '"東京都に住む"' | Packages/CorpusIME/target/release/oreoreime-corpus morphemes \
   --dictionary build/data/engine/orthography [--matrix-from build/data/engine/dictionary]
-
-# fugashiとの比較
-P="build/data/wiki-tools/bin/python Tests/NeuralToolsTests/test_morphology_parity.py"
-${=P} --texts build/qa/edge.json
-${=P} --candidates build/quality/sentences/development.json 1500 build/qa/development.json
-${=P} --compare build/data/engine/orthography build/qa/edge.json build/qa/development.json
 ```
 
-`Tests/Fixtures/morphology`は、作った語だけの小さな辞書と、それに対するfugashiの答えです。同点が多くなるように作ってあります。本物の辞書もfugashiも要らないので、`cargo test`でいつも比べます。
+`Tests/Fixtures/morphology`は、作った語だけの小さな辞書と、それに対するfugashiの答えです。同点が多くなるように作ってあります。本物の辞書もfugashiも要らないので、`cargo test`でいつも比べます。fugashiと比べた試験（`test_morphology_parity.py`）は、Pythonのworkerと一緒に消しました。
 
 ## まだしていないこと・確かめていないこと
 
-- `orthography.py`の移行と、製品の経路の切り替え（#132、#134）。`validity.py`は[移してあります](rust-validity.md)。
 - `sys.dic`を小さくすること。
 - iOSとWindowsは、`cargo check`が通ることだけを確かめました。動作、速さ、メモリは未確認です。
 - UniDic 202512以外の辞書。利用者辞書と、複数の候補（n-best）には対応していません。

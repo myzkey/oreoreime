@@ -1,5 +1,5 @@
 //! With the made-up dictionary of `Tests/Fixtures/morphology`, whose answers are
-//! fugashi's (`Tests/NeuralToolsTests/test_morphology_parity.py`).
+//! fugashi's, saved before the Python that asked it was removed.
 use super::*;
 use serde_json::Value;
 use std::{

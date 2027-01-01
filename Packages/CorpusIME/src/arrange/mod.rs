@@ -1,5 +1,5 @@
 //! From what the search found and what the character model says of it to the list
-//! that is shown, as `worker.py` does it for v1 (#132). Used by `worker`; see
+//! that is shown, as `worker.py` did it for v1 (#132). Used by `worker`; see
 //! `docs/rust-arrange.md`.
 //!
 //! Three kinds of steps, which stay apart:
@@ -10,7 +10,7 @@
 //!
 //! In v1 they take turns: candidates are cut and added again after they were
 //! ordered, so an order also decides about the last places. That is kept here,
-//! to be the same as `worker.py`; `Arranger::arrange` says where. With
+//! to be the same as `worker.py` was; `Arranger::arrange` says where. With
 //! `"retention": "reserved"` in the profile no order decides about that.
 pub(crate) mod cli;
 mod consensus;

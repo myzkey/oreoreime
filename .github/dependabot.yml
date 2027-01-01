@@ -20,10 +20,6 @@ updates:
     directory: /Tools/xtask
     schedule: { interval: monthly }
     groups: { xtask: { patterns: ['*'] } }
-  - package-ecosystem: pip
-    directory: /Packages/CorpusIME/Python
-    schedule: { interval: monthly }
-    groups: { python: { patterns: ['*'] } }
   - package-ecosystem: swift
     directory: /
     schedule: { interval: monthly }

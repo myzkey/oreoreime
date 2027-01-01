@@ -1,6 +1,6 @@
 //! Whether what is written down is complete and pinned. Needs no network.
 use super::pins::{
-    self, ASSETS, DEVELOPMENT_LICENSES, ENGINE_LICENSES, ENGINE_LOCK, PYTHON, SOURCES, SWIFT,
+    self, ASSETS, DEVELOPMENT_LICENSES, ENGINE_LICENSES, ENGINE_LOCK, SOURCES, SWIFT,
 };
 use super::workflow;
 use crate::date::Date;
@@ -41,9 +41,6 @@ pub fn check(root: &Path, today: Date) -> Result<Vec<String>> {
                 ));
             }
         }
-    }
-    if let Err(error) = pins::wheels(root) {
-        problems.push(error.message);
     }
     for package in pins::swift_packages(root)? {
         if !is_hex(&package.revision, 40) || !package.url.starts_with("https://") {
@@ -95,9 +92,7 @@ fn has_origin(key: &str, source: &Value) -> bool {
 
 /// Lock files that nothing here looks at.
 pub fn unknown_locks(names: &[String]) -> Vec<String> {
-    let known = |name: &str| {
-        pins::cargo_locks().any(|lock| lock == name) || name == PYTHON || name == SWIFT
-    };
+    let known = |name: &str| pins::cargo_locks().any(|lock| lock == name) || name == SWIFT;
     names
         .iter()
         .filter(|name| {
@@ -126,7 +121,6 @@ pub mod tests {
         folder.take(&[
             ENGINE_LICENSES,
             DEVELOPMENT_LICENSES,
-            PYTHON,
             SWIFT,
             SOURCES,
             ASSETS,
@@ -185,8 +179,6 @@ pub mod tests {
                 "\"declared_license\": \"\", \"x\": \"",
             ),
             (DEVELOPMENT_LICENSES, "\"version\": \"", "\"version\": \"9"),
-            (PYTHON, "numpy==", "numpy>="),
-            (PYTHON, "--hash=sha256:", "--hash=md5:"),
             (SWIFT, "\"revision\" : \"", "\"revision\" : \"main"),
             (SWIFT, "\"location\" : \"https:", "\"location\" : \"http:"),
             (SOURCES, "\"url\": \"https:", "\"url\": \"http:"),

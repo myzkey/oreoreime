@@ -1,6 +1,5 @@
-//! Which engine the app starts, and with what: the worker in Rust (#134), the one in
-//! Python with `--engine python`, the way back for now, or the search alone with
-//! `--lattice`.
+//! Which engine the app starts, and with what: the worker in Rust (#134), or the
+//! search alone with `--lattice`. `--engine rust` is still taken, and changes nothing.
 use crate::failure::{Failure, Result};
 use crate::options::Options;
 use crate::supply_chain::ASSETS;
@@ -8,18 +7,15 @@ use crate::{files, json};
 use serde_json::{json, Value};
 use std::path::Path;
 
-const WORKER: &str = "Packages/CorpusIME/Python/worker.py";
 /// The judge that may take the place of v1's: `--judge next`.
 pub const NEXT_JUDGE: &str = "Data/validity-next.json";
 /// What orders the candidates after the judge: `--preference next`.
 pub const PREFERENCE: &str = "Data/preference-next.json";
 const PROGRAM: &str = "Packages/CorpusIME/target/release/oreoreime-corpus";
-const TABLE_IS_MADE: &str =
-    "Scripts/build.sh makes this table, or see docs/rust-worker.md; --engine python does without.";
+const TABLE_IS_MADE: &str = "Scripts/build.sh makes this table, or see docs/rust-worker.md.";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Engine {
-    Python,
     Rust,
     Lattice,
 }
@@ -30,32 +26,22 @@ impl Engine {
         match (name, lattice) {
             (None, true) => Ok(Self::Lattice),
             (None | Some("rust"), false) => Ok(Self::Rust),
-            (Some("python"), false) => Ok(Self::Python),
-            _ => Err(Failure::usage(
-                "Use --engine rust, --engine python or --lattice",
-            )),
+            _ => Err(Failure::usage("Use --engine rust or --lattice")),
         }
     }
 }
 
 /// Resolves the data of this computer into build/engine, which Git ignores.
 pub fn configure(root: &Path, arguments: &[String]) -> Result<()> {
-    let valued = [
-        "--engine",
-        "--python",
-        "--output",
-        "--judge",
-        "--preference",
-    ];
+    let valued = ["--engine", "--output", "--judge", "--preference"];
     let options = Options::parse(arguments, &valued, &["--lattice"], 0)?;
     let engine = Engine::chosen(options.value("--engine"), options.has("--lattice"))?;
     let path = |name: &str, default: &str| match options.value(name) {
         Some(path) => path.into(),
         None => root.join(default),
     };
-    let python = path("--python", "build/data/wiki-tools/bin/python");
     let output = path("--output", "build/engine");
-    // Only the worker in Rust has these (docs/validity-next.md, docs/preference.md).
+    // Not for the search alone (docs/validity-next.md, docs/preference.md).
     let asked = |name: &str, present: &str| match options.value(name) {
         None => Ok(false),
         Some(value) if value == present => Ok(false),
@@ -68,7 +54,7 @@ pub fn configure(root: &Path, arguments: &[String]) -> Result<()> {
         judge: asked("--judge", "v1")?,
         preference: asked("--preference", "none")?,
     };
-    let written = configured(root, engine, next, &python, &output)?;
+    let written = configured(root, engine, next, &output)?;
     println!("{written}");
     Ok(())
 }
@@ -89,13 +75,7 @@ fn recorded(root: &Path, name: &str) -> Result<Value> {
     }))
 }
 
-fn configured(
-    root: &Path,
-    engine: Engine,
-    next: Next,
-    python: &Path,
-    output: &Path,
-) -> Result<String> {
+fn configured(root: &Path, engine: Engine, next: Next, output: &Path) -> Result<String> {
     let mut config = json::read(&root.join("Data/engine-profile.json"))?;
     let dictionary = artifact(root, json::text(&config, "dictionary")?)?;
     let manifest = json::read(&Path::new(&dictionary).join("manifest.json"))?;
@@ -115,15 +95,7 @@ fn configured(
             resolve(root, &mut config, field)?;
         }
         if let Some(validity) = config.get_mut("validity") {
-            // The words of the dictionary, in the form that each of them reads.
-            let (lexicon, other) = match engine {
-                Engine::Rust => ("lexicon_table", "lexicon"),
-                _ => ("lexicon", "lexicon_table"),
-            };
-            if let Some(validity) = validity.as_object_mut() {
-                validity.shift_remove(other);
-            }
-            for field in ["weights", "morphology", lexicon] {
+            for field in ["weights", "morphology", "lexicon_table"] {
                 resolve(root, validity, field).map_err(|error| match field {
                     "lexicon_table" => Failure::from(format!("{} {TABLE_IS_MADE}", error.message)),
                     _ => error,
@@ -145,28 +117,10 @@ fn configured(
                 *value = artifact(root, text)?.into();
             }
         }
-        if engine == Engine::Python && !python.is_file() {
-            return Err(
-                "Python environment missing; create build/data/wiki-tools or leave --engine python out"
-                    .into(),
-            );
-        }
         let profile = output.join("profile.json");
         files::write(&profile, json::indented(&config, 2))?;
         let profile = files::path_text(&profile)?;
-        if engine == Engine::Rust {
-            json!({"executable": program, "arguments": ["worker", "--configuration", profile]})
-        } else {
-            json!({
-                // Not resolved: the environment is where the link to Python lies.
-                "executable": files::path_text(&std::path::absolute(python)?)?,
-                "arguments": [
-                    files::path_text(&root.join(WORKER))?,
-                    "--worker", program,
-                    "--configuration", profile,
-                ],
-            })
-        }
+        json!({"executable": program, "arguments": ["worker", "--configuration", profile]})
     };
     let file = output.join("EngineRuntime.json");
     files::write(&file, json::indented(&runtime, 2))?;
@@ -209,15 +163,6 @@ pub fn embed(root: &Path, arguments: &[String]) -> Result<()> {
             config["executable"] = program;
             config["arguments"] = json!(["worker", "--configuration", take(&arguments[2])?]);
         }
-        [_, "--worker", _, "--configuration", _] => {
-            config["arguments"] = json!([
-                "@RESOURCES@/Engine/worker.py",
-                "--worker",
-                program,
-                "--configuration",
-                take(&arguments[4])?,
-            ]);
-        }
         _ => return Err("build/engine/EngineRuntime.json: unexpected arguments".into()),
     }
     files::write(
@@ -233,7 +178,7 @@ mod tests {
 
     const PROFILE: &str = r#"{"weights": [1, 0.5], "dictionary": "build/data/d", "model": "build/data/m",
         "orthography_model": "build/data/o", "base_arguments": ["--dictionary", "build/data/d", "--rarity", "[1.5,1e7,9]"],
-        "validity": {"weights": "Data/v.json", "morphology": "build/data/o", "lexicon": "build/data/l.npz", "lexicon_table": "build/data/l.bin", "threshold": 0.9}}"#;
+        "validity": {"weights": "Data/v.json", "morphology": "build/data/o", "lexicon_table": "build/data/l.bin", "threshold": 0.9}}"#;
 
     fn repository() -> Folder {
         let folder = Folder::new();
@@ -245,9 +190,8 @@ mod tests {
         for name in [
             "build/data/m/a",
             "build/data/o/a",
-            "build/data/l.npz",
+            "build/data/l.bin",
             "Data/v.json",
-            "python",
             PROGRAM,
         ] {
             folder.write(name, "");
@@ -263,7 +207,6 @@ mod tests {
                 judge: false,
                 preference: false,
             },
-            &folder.path("python"),
             &folder.path("build/engine"),
         )
     }
@@ -272,12 +215,12 @@ mod tests {
     fn paths_of_this_computer_are_filled_in() {
         let folder = repository();
         let at = |name: &str| folder.path(name).to_str().unwrap().to_string();
-        let written = make(&folder, Engine::Python).unwrap();
+        let written = make(&folder, Engine::Rust).unwrap();
         assert_eq!(written, at("build/engine/EngineRuntime.json"));
         let runtime = json::read(Path::new(&written)).unwrap();
         assert_eq!(
             runtime,
-            json!({"executable": at("python"), "arguments": [at(WORKER), "--worker", at(PROGRAM), "--configuration", at("build/engine/profile.json")]})
+            json!({"executable": at(PROGRAM), "arguments": ["worker", "--configuration", at("build/engine/profile.json")]})
         );
         let profile = json::read(&folder.path("build/engine/profile.json")).unwrap();
         assert_eq!(
@@ -291,54 +234,31 @@ mod tests {
         );
         assert_eq!(
             profile["validity"],
-            json!({"weights": at("Data/v.json"), "morphology": at("build/data/o"), "lexicon": at("build/data/l.npz"), "threshold": 0.9})
+            json!({"weights": at("Data/v.json"), "morphology": at("build/data/o"), "lexicon_table": at("build/data/l.bin"), "threshold": 0.9})
         );
         assert_eq!(profile["weights"], json!([1, 0.5]));
     }
 
     #[test]
-    fn the_search_alone_needs_neither_python_nor_models() {
+    fn the_search_alone_needs_no_models() {
         let folder = repository();
-        for name in ["python", "build/data/m/a", "Data/v.json"] {
+        for name in ["build/data/m/a", "Data/v.json", "build/data/l.bin"] {
             std::fs::remove_file(folder.path(name)).unwrap();
         }
-        assert!(make(&folder, Engine::Python).is_err());
+        assert!(make(&folder, Engine::Rust).is_err());
         let runtime = json::read(Path::new(&make(&folder, Engine::Lattice).unwrap())).unwrap();
         assert_eq!(runtime["arguments"][0], "--dictionary");
         assert_eq!(runtime["arguments"][3], "[1,1,0.5,0,0,0,0,0,0]");
     }
 
     #[test]
-    fn the_worker_in_rust_needs_its_own_table_and_no_python() {
+    fn the_worker_needs_its_own_table() {
         let folder = repository();
-        let at = |name: &str| folder.path(name).to_str().unwrap().to_string();
+        std::fs::remove_file(folder.path("build/data/l.bin")).unwrap();
         let error = make(&folder, Engine::Rust).unwrap_err().message;
-        assert!(error.contains("l.bin") && error.contains("--engine python"));
+        assert!(error.contains("l.bin") && error.contains("Scripts/build.sh"));
         folder.write("build/data/l.bin", "");
-        for name in ["python", "build/data/l.npz"] {
-            std::fs::remove_file(folder.path(name)).unwrap();
-        }
-        let runtime = json::read(Path::new(&make(&folder, Engine::Rust).unwrap())).unwrap();
-        assert_eq!(
-            runtime,
-            json!({"executable": at(PROGRAM), "arguments": ["worker", "--configuration", at("build/engine/profile.json")]})
-        );
-        let profile = json::read(&folder.path("build/engine/profile.json")).unwrap();
-        assert_eq!(
-            profile["validity"],
-            json!({"weights": at("Data/v.json"), "morphology": at("build/data/o"), "lexicon_table": at("build/data/l.bin"), "threshold": 0.9})
-        );
-        folder.write("A.app/Contents/Resources/Engine/oreoreime-corpus", "");
-        let app = arguments(&[&at("A.app")]);
-        embed(folder.root(), &app).unwrap();
-        assert_eq!(
-            folder.read("A.app/Contents/Resources/EngineRuntime.json"),
-            "{\"executable\": \"@RESOURCES@/Engine/oreoreime-corpus\", \"arguments\": [\"worker\", \"--configuration\", \"@RESOURCES@/Engine/profile.json\"]}\n"
-        );
-        assert_eq!(
-            folder.read("A.app/Contents/Resources/Engine/profile.json"),
-            folder.read("build/engine/profile.json")
-        );
+        assert!(make(&folder, Engine::Rust).is_ok());
     }
 
     #[test]
@@ -348,7 +268,6 @@ mod tests {
             configure(folder.root(), &arguments(more))?;
             json::read(&folder.path("build/engine/profile.json"))
         };
-        folder.write("build/data/l.bin", "");
         folder.write(NEXT_JUDGE, "{}");
         folder.write(ASSETS, "{}");
         let rust = ["--engine", "rust", "--judge", "next"];
@@ -367,6 +286,7 @@ mod tests {
             let wrong = ["--engine", wrong[0], "--judge", wrong[1]];
             assert_eq!(make(&wrong).unwrap_err().code, 2);
         }
+        assert_eq!(make(&["--lattice", "--judge", "next"]).unwrap_err().code, 2);
 
         let preferring = ["--engine", "rust", "--preference", "next"];
         folder.write(PREFERENCE, "{}");
@@ -380,7 +300,7 @@ mod tests {
         );
         assert_eq!(made["validity"].get("next"), None);
         assert_eq!(make(&rust[..2]).unwrap().get("preference"), None);
-        // Rust is the default, and the only one that has it.
+        // --engine rust is the default, and changes nothing.
         assert_eq!(make(&preferring[2..]).unwrap(), made);
         let python = ["--engine", "python", "--preference", "next"];
         assert_eq!(make(&python).unwrap_err().code, 2);
@@ -390,14 +310,15 @@ mod tests {
     fn one_engine_is_chosen() {
         for (name, lattice, engine) in [
             (None, false, Engine::Rust),
-            (Some("python"), false, Engine::Python),
             (Some("rust"), false, Engine::Rust),
             (None, true, Engine::Lattice),
         ] {
             assert_eq!(Engine::chosen(name, lattice).unwrap(), engine);
         }
+        // The worker in Python is gone.
         for (name, lattice) in [
             (Some("rust"), true),
+            (Some("python"), false),
             (Some("python"), true),
             (Some("swift"), false),
         ] {
@@ -408,7 +329,7 @@ mod tests {
     #[test]
     fn missing_data_and_dictionaries_of_others_are_refused() {
         let folder = repository();
-        for name in ["build/data/m/a", "build/data/l.npz", "python", PROGRAM] {
+        for name in ["build/data/m/a", "build/data/l.bin", PROGRAM] {
             let path = folder.path(name);
             let away = folder.path("away");
             // The directory of the model, not a file in it.
@@ -418,13 +339,13 @@ mod tests {
                 path
             };
             std::fs::rename(&path, &away).unwrap();
-            assert!(make(&folder, Engine::Python).is_err(), "{name}");
+            assert!(make(&folder, Engine::Rust).is_err(), "{name}");
             std::fs::rename(&away, &path).unwrap();
         }
-        assert!(make(&folder, Engine::Python).is_ok());
+        assert!(make(&folder, Engine::Rust).is_ok());
         for manifest in [r#"{"external_engine_assets_used": true}"#, "{}"] {
             folder.write("build/data/d/manifest.json", manifest);
-            for engine in [Engine::Python, Engine::Rust, Engine::Lattice] {
+            for engine in [Engine::Rust, Engine::Lattice] {
                 let error = make(&folder, engine).unwrap_err();
                 assert_eq!(
                     error.message,
@@ -437,13 +358,13 @@ mod tests {
     #[test]
     fn the_app_refers_only_to_itself() {
         let folder = repository();
-        folder.write("A.app/Contents/Resources/Engine/worker.py", "");
+        folder.write("A.app/Contents/Resources/Engine/oreoreime-corpus", "");
         let app = arguments(&[folder.path("A.app").to_str().unwrap()]);
-        make(&folder, Engine::Python).unwrap();
+        make(&folder, Engine::Rust).unwrap();
         embed(folder.root(), &app).unwrap();
         assert_eq!(
             folder.read("A.app/Contents/Resources/EngineRuntime.json"),
-            format!("{{\"executable\": \"{}\", \"arguments\": [\"@RESOURCES@/Engine/worker.py\", \"--worker\", \"@RESOURCES@/Engine/oreoreime-corpus\", \"--configuration\", \"@RESOURCES@/Engine/profile.json\"]}}\n", folder.path("python").display())
+            "{\"executable\": \"@RESOURCES@/Engine/oreoreime-corpus\", \"arguments\": [\"worker\", \"--configuration\", \"@RESOURCES@/Engine/profile.json\"]}\n"
         );
         assert_eq!(
             folder.read("A.app/Contents/Resources/Engine/profile.json"),
@@ -454,10 +375,13 @@ mod tests {
         let runtime =
             json::read(&folder.path("A.app/Contents/Resources/EngineRuntime.json")).unwrap();
         assert_eq!(runtime["executable"], "@RESOURCES@/Engine/oreoreime-corpus");
-        folder.write(
-            "build/engine/EngineRuntime.json",
+        // What the worker in Python was started with is not taken any more.
+        for old in [
             r#"{"executable": "a", "arguments": ["b", "c"]}"#,
-        );
-        assert!(embed(folder.root(), &app).is_err());
+            r#"{"executable": "p", "arguments": ["w.py", "--worker", "s", "--configuration", "c"]}"#,
+        ] {
+            folder.write("build/engine/EngineRuntime.json", old);
+            assert!(embed(folder.root(), &app).is_err());
+        }
     }
 }

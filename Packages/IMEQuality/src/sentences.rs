@@ -32,7 +32,7 @@ const STATUSES: [&str; 3] = ["proposed", "approved", "rejected"];
 const DEVELOPMENT: usize = 1500;
 const SHORTEST: usize = 4;
 const LONGEST: usize = 16;
-/// The longest reading the engine takes (worker.py).
+/// The longest reading the engine takes.
 const READING_LIMIT: usize = 256;
 const LIMIT: usize = 512;
 

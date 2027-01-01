@@ -1,5 +1,5 @@
 //! `validity-v1`: the weights of `Data/candidate-validity.json` as
-//! `Packages/CorpusIME/Python/train_validity.py` fits them, to know that what is
+//! `train_validity.py` fitted them before it was removed, to know that what is
 //! trained here is what was trained there.
 //!
 //!   validity-v1 --labels FILE.tsv --dictionary DIR --lexicon lexicon.bin

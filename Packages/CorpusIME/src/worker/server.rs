@@ -1,5 +1,5 @@
 //! `oreoreime-corpus worker --configuration PROFILE`: the worker over lines of
-//! JSON, as `worker.py` is spoken to.
+//! JSON, as `worker.py` was spoken to.
 //!
 //! Requests are answered in order. One that is given up (`{"cancel": N}`) is
 //! noted at once, while an earlier one is still being answered. With

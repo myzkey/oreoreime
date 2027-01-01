@@ -20,8 +20,6 @@ $task_xtask supply-chain check
 cargo build --quiet --locked --manifest-path Packages/IMEQuality/Cargo.toml
 task_quality=Packages/IMEQuality/target/debug/ime-quality-rs
 $task_quality validate --repository
-python3 -m unittest discover -s Tests/CorpusToolsTests
-python3 -m unittest discover -s Tests/NeuralToolsTests
 cargo fmt --manifest-path Packages/CorpusIME/Cargo.toml --check
 cargo clippy --locked --manifest-path Packages/CorpusIME/Cargo.toml --all-targets -- -D warnings
 cargo test --locked --manifest-path Packages/CorpusIME/Cargo.toml

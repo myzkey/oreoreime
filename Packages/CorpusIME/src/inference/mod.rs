@@ -1,10 +1,9 @@
 //! Running the reranker's character model in this process, without Python.
 //!
-//! `CharacterModel` reads a model directory made by `Python/train.py`, checks it
-//! against its manifest, and scores texts exactly as `Python/scorer.py` does,
-//! within the tolerance stated in `docs/rust-inference.md`. `RustBackend` offers
-//! it to v2 as an `InferenceBackend`. Nothing here is on by default: the Python
-//! worker stays the runtime, and this is chosen explicitly.
+//! `CharacterModel` reads a model directory as `train.py` made it and the trainer
+//! makes it now, checks it against its manifest, and scores texts exactly as
+//! `scorer.py` did, within the tolerance stated in `docs/rust-inference.md`.
+//! `RustBackend` offers it to v2 as an `InferenceBackend`, and the worker uses it.
 //!
 //! Only the model directory is read. Texts are scored in memory and forgotten;
 //! nothing is written, logged with its input, or sent anywhere.

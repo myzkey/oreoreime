@@ -1,6 +1,6 @@
 # Rustで動かす並べ替えの後段
 
-- 状態: 既定の変換worker（[Rustのworker](rust-worker.md)）が使います
+- 状態: 変換worker（[Rustのworker](rust-worker.md)）が使います。比べた相手の`worker.py`は、あとで消しました。下の比較と数は、消す前のものです
 - 関連: #132（この文書）、#130（親）、#134（1プロセスのworker）、[妥当性の判定](rust-validity.md)、[形態素解析](rust-morphology.md)、[文字モデルの採点](rust-inference.md)
 
 探索の答えと文字モデルの点数から、表示する一覧を作るまでを`Packages/CorpusIME/src/arrange/`に作りました。v1の答えは変えていません。v2の並べ替え（`v2_ranking.py`）は移さずに、[好み](preference.md)と[新しい判定](validity-next.md)として作り直しました。
@@ -138,7 +138,7 @@ v1は、3つの段階を行き来します。同じ答えを返すため、そ�
 | 並べ替えの時間（1,500件、6回の中央値と範囲） | p50 1.18（1.16〜1.20）ms、v1は1.20（1.18〜1.24）ms。p95 1.72（1.69〜1.76）ms、v1は1.73（1.71〜1.79）ms |
 | 設定を書かないとき | 上の一覧を1つおきに選んだ9,393件で、変更前のプログラムと`trace`まで同じ |
 
-- `worker.py`はこの設定を知らず、書いてあっても今までどおりに答えます。Rustとの比較は、設定なしで行います。
+- 消した`worker.py`は、この設定を知りませんでした。Rustとの比較は、設定なしで行いました。
 - 記号だけを足す読み（「かっこ」など）は、この数に入れていません。性質テストには入っています。
 
 ### 既定にするときの決め方の案
@@ -148,11 +148,11 @@ v1は、3つの段階を行き来します。同じ答えを返すため、そ�
 1. 条件を先にコミットします。案は、先頭の30件と`doubted`の違いが0件、100件の中の正解がv1より少なくない、カタカナのない一覧が0件、並べ替えのp95がv1の1.1倍まで、です。
 2. 文は、[4回目の比較](rust-worker.md#4回目の比較の文)で使わなかった長い文の残り（約70,000文）と、その節・先頭から、新しい種で選びます。選び方とSHA-256を、測る前に記録します。
 3. 1回だけ測ります。違いは0件のはずの変更なので、holdoutを開く必要はありません。
-4. `worker.py`への戻り道（`--engine python`）をやめてからにします。それまでは、既定の設定で2つのworkerの答えが同じであることが、確かめ方の前提だからです。
+4. `worker.py`への戻り道（`--engine python`）をやめてからにする、としていました。もうやめたので、この条件は満たしています。
 
 ## 取り消しと予算
 
-- 取り消しは、始める前と段階の間で確かめます。`worker.py`が確かめるのは始める前だけなので、途中で届いた取り消しにも早く応じます。取り消されなければ、答えは同じです。
+- 取り消しは、始める前と段階の間で確かめます。`worker.py`が確かめたのは始める前だけだったので、途中で届いた取り消しにも早く応じます。取り消されなければ、答えは同じです。
 - v1の後段には、今も時間の上限がありません。ここでも足していません。採点の時間は`InferenceBackend`の予算で決まります。
 - 答えのキャッシュは、workerの仕事なので移していません（#134）。
 
@@ -171,7 +171,7 @@ v1は、3つの段階を行き来します。同じ答えを返すため、そ�
 
 - 名前・日常の表記・記号・絵文字を入れるコードは、`finish.rs`の1つだけにしました。前は、探索の答えに足すもの（`symbols.rs`と`emoji.rs`）と、`final`の答えに足すもの（`finish.rs`）が別々でした。
 - `sum`とかなの変換は`python.rs`にまとめ、妥当性の判定と共に使います。v2の`generators.rs`と`request.rs`は、ほかに頼らない決まりなので、自前のものを残しました。
-- #134でworkerを切り替えたら、`worker.py`の`ranked`以降、`reranking.py`、`orthography.py`を消せます。
+- `worker.py`、`reranking.py`、`orthography.py`は、Pythonのworkerと一緒に消しました（#134）。
 
 ## 計測
 
@@ -197,18 +197,13 @@ cargo build --release --manifest-path Packages/CorpusIME/Cargo.toml
 Packages/CorpusIME/target/release/oreoreime-corpus arrange \
   --profile Data/engine-profile.json --lexicon build/validity/lexicon.bin \
   [--model build/data/engine/neural] < requests.jsonl
-
-# worker.pyとの比較
-P="build/data/wiki-tools/bin/python Tests/NeuralToolsTests/test_arrange_parity.py"
-C="build/engine/profile.json build/validity/lexicon.bin"
-${=P} --edges ${=C} 4000
-${=P} --worker ${=C} build/quality/sentences/development.json 1500 --rust-model --save build/qa/requests.jsonl
-${=P} --worker ${=C} --tables 3000
 ```
+
+`worker.py`と比べた試験（`test_arrange_parity.py`）は、`worker.py`と一緒に消しました。
 
 1行に`{"reading", "limit", "payload", "scores"}`を渡します。`payload`は探索の`--trace`の答え、`scores`は文字モデルに聞いた候補の点数です。`--model`があれば、`scores`がなくてもRustで採点します。語彙表の作り方は[妥当性の判定](rust-validity.md)にあります。
 
-`Tests/Fixtures/arrange`は、作った候補だけの一覧と、それに対する`worker.py`の答えです。本物のデータがなくても`cargo test`で比べます。
+`Tests/Fixtures/arrange`は、作った候補だけの一覧と、それに対する`worker.py`の答えです。消す前に保存しました。本物のデータがなくても`cargo test`で比べます。
 
 ## まだしていないこと・確かめていないこと
 
