@@ -159,6 +159,6 @@ Packages/Trainer/target/release/oreoreime-trainer everyday-models   # build/data
 
 コードのハッシュは、この道具と、特徴量を作るRustのファイルから計算します。ファイルを足したのに一覧に入れ忘れると、テストが失敗します。
 
-## まだしていないこと
+## Pythonの学習プログラム
 
-- 語の頻度、文字モデルの学習。Pythonの学習プログラムは、置き換えが終わるまで残します。
+すべてRustに移し、Pythonの学習プログラムは消しました。語の頻度は`cargo xtask generate-word-frequency`、文字のモデルは`character-model`（[詳しく](character-model-trainer.md)）で作ります。
