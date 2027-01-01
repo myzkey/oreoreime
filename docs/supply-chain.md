@@ -25,7 +25,7 @@ OreoreIMEが外から取り入れているものと、その確かめ方です�
 | `cargo xtask supply-chain audit` | 固定した版に既知の脆弱性がないこと | 毎週月曜と、依存するものを変えるPull Request |
 | `cargo xtask supply-chain assets` | 手元の辞書とモデルが、記録と同じこと | アプリのビルド |
 | `cargo xtask test-update-packaging` | 使い捨ての鍵で、更新の署名と改ざんの検出が働くこと | CI |
-| `cargo xtask check-python-files` | Pythonのファイルが増えていないこと | `Scripts/test.sh`、CI |
+| `cargo xtask check-python-files` | Pythonのファイルがないこと。残っているのは`Tools/xtask/python-files.txt`にあるものだけで、一覧は減るだけ | `Scripts/test.sh`、CI |
 
 `audit`は[OSV](https://osv.dev)に、公開されているパッケージの名前とバージョンだけを送ります。辞書とモデルが記録と違うとき、手元用のビルドは知らせて続け、`RELEASE_BUILD=1`のビルドは止まります。辞書やモデルを作り直したときは、変換の品質を確かめてから`cargo xtask supply-chain assets --record`で記録します。
 
