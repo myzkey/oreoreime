@@ -639,6 +639,23 @@ mod tests {
             assert_eq!(typed(keys), kana, "{keys}");
         }
     }
+    /// The app's `RomanTableTests` checks its standard table against the same
+    /// file, so the two copies cannot drift apart.
+    #[test]
+    fn the_table_is_the_kana_of_the_apps_standard_table() {
+        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../Tests/Fixtures/standard-roman-kana.tsv");
+        let text = std::fs::read_to_string(file).unwrap();
+        let expected: HashMap<String, String> = text
+            .lines()
+            .filter(|line| !line.starts_with('#') && !line.is_empty())
+            .map(|line| {
+                let (keys, kana) = line.split_once('\t').expect(line);
+                (keys.to_string(), kana.to_string())
+            })
+            .collect();
+        assert_eq!(table(), &expected);
+    }
     #[test]
     fn readings_are_spelled_with_keys_that_type_them() {
         for reading in [
