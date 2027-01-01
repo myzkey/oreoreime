@@ -142,14 +142,14 @@ pub(crate) fn every(ids: Vec<usize>, arena: &[Node], finals: bool, k: usize) -> 
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::tests::{fixture, weights};
     use crate::{Features, CANCELLED};
     use std::sync::atomic::Ordering;
 
     /// Homophones with costs and grammar that make the order hard to guess.
-    pub(super) fn lattice() -> crate::tests::Fixture {
+    pub(crate) fn lattice() -> crate::tests::Fixture {
         let mut sql = String::from("INSERT INTO lexicon VALUES ('か','可',0,0,3,0,1)");
         let words = [
             ("か", "化"),

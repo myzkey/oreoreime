@@ -28,6 +28,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
     if args.first().map(String::as_str) == Some("arrange") {
         return crate::arrange::cli::run(&args[1..]);
     }
+    if args.first().map(String::as_str) == Some("search-compare") {
+        return crate::search_bench::compare(&args[1..]);
+    }
     if args.first().map(String::as_str) == Some("validity-lexicon") {
         return crate::validity::cli::make(&args[1..]);
     }
@@ -50,6 +53,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
         return Ok(());
     }
     let chosen = EngineChoice::from_args(args)?;
+    if let Some(corpus) = argument(args, "--search-bench") {
+        return crate::search_bench::run(&mut engine, chosen, args, &corpus);
+    }
     if let Some(corpus) = argument(args, "--corpus") {
         let items: Vec<serde_json::Value> =
             serde_json::from_slice(&fs::read(corpus).map_err(|e| e.to_string())?)
