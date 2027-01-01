@@ -210,7 +210,7 @@ private final class ModeObservation: @unchecked Sendable {
             applyingSystemMode = true
             session.activate(client.map(IMKClient.init)); reportedEventPath = false
             if let (mode, identity) = pendingSystemMode, identity == activeClientIdentifier {
-                _ = modeSync.receive(mode, owner: diagnosticSession, client: identity)
+                _ = modeSync.receive(mode, owner: diagnosticSession, client: identity, protected: IsSecureEventInputEnabled())
             }
             pendingSystemMode = nil
             if session.inputBehaviorMode != modeSync.base { session.selectInputMode(modeSync.base) }
@@ -304,7 +304,7 @@ private final class ModeObservation: @unchecked Sendable {
             guard let client = arguments.value.1 as? any IMKTextInput else { return }
             let identity = clientIdentifier(client)
             guard session.isActive else { pendingSystemMode = (indicator, identity); lastReportedMode = indicator; return }
-            let notification = modeSync.receive(indicator, owner: diagnosticSession, client: identity)
+            let notification = modeSync.receive(indicator, owner: diagnosticSession, client: identity, protected: IsSecureEventInputEnabled())
             switch notification {
             case .acknowledgement: lastReportedMode = indicator; IMKDiagnostics.trace("mode.set.acknowledged", session: diagnosticSession)
             case .external: lastReportedMode = indicator; IMKDiagnostics.trace("mode.set.external", session: diagnosticSession)
@@ -411,6 +411,7 @@ private final class ModeObservation: @unchecked Sendable {
             if event.modifierFlags.contains(.option) { modifiers.insert(.option) }
             if event.modifierFlags.contains(.command) { modifiers.insert(.command) }
             if event.modifierFlags.contains(.shift) { modifiers.insert(.shift) }
+            modeSync.noteInput(owner: diagnosticSession)
             traceMode("handle.begin")
             let handled = session.handle(InputKey(event.keyCode, text: event.characters, modifiers: modifiers, isKeyDown: event.type == .keyDown), client: IMKClient(client))
             traceMode("handle.end")

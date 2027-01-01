@@ -313,4 +313,89 @@ import Testing
         #expect(sync.update(owner: "new", base: .direct, temporary: false) == nil)
         #expect(sync.receive(.hiragana, owner: "new", client: "new-field") == .external(.hiragana))
     }
+    /// Temporary Roman in one field, then the field is left. Replays the order
+    /// that a real run recorded: the old field deactivates while still Roman.
+    private func leaveTemporaryRoman(_ sync: InputModeSynchronization, owner: String) {
+        _ = sync.activate(owner: owner, client: "probe", reported: .hiragana)
+        _ = sync.update(owner: owner, base: .hiragana, temporary: true)
+        _ = sync.receive(.alphabetic, owner: owner, client: "probe")
+        sync.report(.alphabetic, owner: owner)
+        sync.deactivate(owner: owner)
+    }
+    /// The controller's reaction to an acknowledgement: report, then reconcile.
+    private func reconcile(_ sync: InputModeSynchronization, owner: String, reported: InputModeIndicator) -> InputModeSynchronization.Request? {
+        sync.report(reported, owner: owner)
+        return sync.update(owner: owner, base: .hiragana, temporary: false)
+    }
+    /// How the controller takes a reply: it keeps the mode as reported.
+    private func acknowledge(_ sync: InputModeSynchronization, _ mode: InputModeIndicator, owner: String, client: String) -> InputModeSynchronization.Notification {
+        let notification = sync.receive(mode, owner: owner, client: client)
+        if notification != .ignored { sync.report(mode, owner: owner) }
+        return notification
+    }
+
+    @Test func aRestoredRomanSourceAfterTheConfirmedResetOfANewFieldStaysHiragana() {
+        let sync = InputModeSynchronization()
+        leaveTemporaryRoman(sync, owner: "old")
+        #expect(sync.activate(owner: "new", client: "probe", reported: nil) == .hiragana)
+        // As the new field activates, the system reports the inherited Roman.
+        #expect(sync.receive(.alphabetic, owner: "new", client: "probe") == .acknowledgement)
+        #expect(reconcile(sync, owner: "new", reported: .alphabetic)?.mode == .hiragana)
+        #expect(acknowledge(sync, .hiragana, owner: "new", client: "probe") == .acknowledgement)
+        // About 200 ms later the text view restores its saved Roman source.
+        #expect(sync.receive(.alphabetic, owner: "new", client: "probe") == .acknowledgement)
+        #expect(sync.base == .hiragana)
+        #expect(reconcile(sync, owner: "new", reported: .alphabetic)?.mode == .hiragana)
+        #expect(acknowledge(sync, .hiragana, owner: "new", client: "probe") == .acknowledgement)
+        // Only once: a further Roman is the user's choice.
+        #expect(sync.receive(.alphabetic, owner: "new", client: "probe") == .external(.direct))
+    }
+    @Test func returningFromAnotherApplicationRecoversHiraganaAfterTheRestoredRomanSource() {
+        let sync = InputModeSynchronization()
+        leaveTemporaryRoman(sync, owner: "probe-field")
+        // The other application restores Roman for its own new field as well.
+        _ = sync.activate(owner: "peer", client: "peer", reported: nil)
+        #expect(sync.receive(.alphabetic, owner: "peer", client: "peer") == .acknowledgement)
+        #expect(reconcile(sync, owner: "peer", reported: .alphabetic)?.mode == .hiragana)
+        #expect(acknowledge(sync, .hiragana, owner: "peer", client: "peer") == .acknowledgement)
+        #expect(sync.receive(.alphabetic, owner: "peer", client: "peer") == .acknowledgement)
+        // Back in the first field, activated before the peer is deactivated.
+        #expect(sync.activate(owner: "probe-field", client: "probe", reported: .alphabetic) == .hiragana)
+        sync.deactivate(owner: "peer")
+        #expect(sync.receive(.alphabetic, owner: "probe-field", client: "probe") == .acknowledgement)
+        #expect(reconcile(sync, owner: "probe-field", reported: .alphabetic)?.mode == .hiragana)
+        #expect(acknowledge(sync, .hiragana, owner: "probe-field", client: "probe") == .acknowledgement)
+        #expect(sync.receive(.alphabetic, owner: "probe-field", client: "probe") == .acknowledgement)
+        #expect(sync.base == .hiragana)
+        #expect(reconcile(sync, owner: "probe-field", reported: .alphabetic)?.mode == .hiragana)
+    }
+    @Test func aRomanSourceChosenAfterTypingInTheNewFieldIsTheUsersChoice() {
+        let sync = InputModeSynchronization()
+        leaveTemporaryRoman(sync, owner: "old")
+        _ = sync.activate(owner: "new", client: "probe", reported: nil)
+        _ = sync.receive(.alphabetic, owner: "new", client: "probe")
+        _ = reconcile(sync, owner: "new", reported: .alphabetic)
+        _ = acknowledge(sync, .hiragana, owner: "new", client: "probe")
+        sync.noteInput(owner: "new")
+        #expect(sync.receive(.alphabetic, owner: "new", client: "probe") == .external(.direct))
+    }
+    @Test func aPasswordFieldKeepsTheSystemsRomanAndTheOldFieldStillRecoversHiragana() {
+        let sync = InputModeSynchronization()
+        leaveTemporaryRoman(sync, owner: "field")
+        // A password field: the system's Roman is taken as it is, so keys reach
+        // the field unconverted.
+        _ = sync.activate(owner: "password", client: "probe", reported: nil)
+        #expect(sync.receive(.alphabetic, owner: "password", client: "probe", protected: true) == .external(.direct))
+        sync.report(.alphabetic, owner: "password")
+        #expect(sync.update(owner: "password", base: .direct, temporary: false) == nil)
+        sync.deactivate(owner: "password")
+        // Back in the field that showed temporary Roman.
+        #expect(sync.activate(owner: "field", client: "probe", reported: .alphabetic) == .hiragana)
+        #expect(sync.receive(.alphabetic, owner: "field", client: "probe") == .acknowledgement)
+        #expect(reconcile(sync, owner: "field", reported: .alphabetic)?.mode == .hiragana)
+        #expect(acknowledge(sync, .hiragana, owner: "field", client: "probe") == .acknowledgement)
+        #expect(sync.receive(.alphabetic, owner: "field", client: "probe") == .acknowledgement)
+        #expect(reconcile(sync, owner: "field", reported: .alphabetic)?.mode == .hiragana)
+        #expect(sync.base == .hiragana)
+    }
 }
