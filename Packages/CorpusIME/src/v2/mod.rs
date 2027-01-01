@@ -22,6 +22,10 @@ pub mod analysis;
 // (#78 to #85) fill them in. Their tests use all of them already.
 #[allow(dead_code)]
 pub mod candidate;
+// The cost contract of #79: the search does not weigh by it yet; its tests and
+// the adapter's use it.
+#[allow(dead_code)]
+pub mod cost;
 #[allow(dead_code)]
 pub mod generators;
 pub mod ranking;

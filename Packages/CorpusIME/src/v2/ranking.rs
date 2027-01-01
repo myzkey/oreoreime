@@ -64,7 +64,11 @@ pub struct PathWord<'a> {
 }
 
 /// The edge of the lattice that a word of a path is, if there is one.
-fn edge_of<'l>(lattice: &'l Lattice, at: usize, word: &PathWord) -> Option<&'l LatticeEdge> {
+pub(crate) fn edge_of<'l>(
+    lattice: &'l Lattice,
+    at: usize,
+    word: &PathWord,
+) -> Option<&'l LatticeEdge> {
     lattice.starting_at(at).find(|e| {
         e.span.end() == at + word.length
             && &*e.surface == word.surface
