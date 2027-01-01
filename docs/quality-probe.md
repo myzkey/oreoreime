@@ -107,11 +107,11 @@ Packages/IMEQuality/target/release/ime-quality-rs diagnose --set build/quality/s
 | `features` | 並べ替えの重みのうち、探索の特徴量の分だけで並べた順 |
 | `neural` | それにニューラルの費用を足した順 |
 | `orthography`、`consensus` | 表記をまとめる処理と、合議の後の順 |
-| `validity` | 妥当性の判定（`validity.py`）で後ろに回した後の順 |
+| `validity` | 妥当性の判定で後ろに回した後の順 |
 | `worker` | 名前、記号、絵文字を入れた後。エンジンの答え |
 | `app` | アプリが変換で最初に見せる候補（プローブ） |
 
-`features`から`worker`までは、変換の本体がPythonだったとき、`stages.py`が`worker.py`の関数を同じ順に呼んで再現していました。Pythonの本体は消したので、今はこの道を通りません。再現した答えがエンジンの答え（プローブの`diagnostic`の`ranked`）と違うときは、`ranking`として段階を分けません。Rustの本体で動かしているときは、途中の順を外から見る方法がないので、`features`の次は`worker`です。その間で消えたものは`ranking`とします。
+`features`から`worker`までは、変換の本体がPythonだったとき、`stages.py`が`worker.py`の関数を同じ順に呼んで再現していました。どちらも消しました。Rustの本体では、途中の順を外から見る方法がないので、`features`の次は`worker`です。その間で消えたものは`ranking`とします。
 
 探索の段階では、通常の探索のあと、同じ読みをもう一度、欲しい表記だけを作る道に絞って探します（幅は8192）。こうすると、表記の費用（語ごと、特徴量ごと）がわかり、次を区別できます。
 

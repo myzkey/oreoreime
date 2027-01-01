@@ -3,5 +3,3 @@
 Scripts/check-ui-session.py
 Tests/InstallIntegrationTests/main.py
 Tests/InstallIntegrationTests/runtime.py
-Tools/IMEQuality/ime_quality/__init__.py
-Tools/IMEQuality/ime_quality/stages.py
