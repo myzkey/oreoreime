@@ -28,9 +28,11 @@ pub mod ranking;
 #[allow(dead_code)]
 pub mod request;
 #[allow(dead_code)]
+pub mod slips;
+#[allow(dead_code)]
 pub mod stages;
 
-pub use adapter::{search, Route};
+pub use adapter::{search, typos, Route};
 pub use request::Fields;
 
 use serde::{Deserialize, Serialize};
@@ -41,22 +43,26 @@ pub const ADAPTER_VERSION: u32 = 1;
 
 /// How v2 decodes: with v1's own search over v1's edges, or with v1's search
 /// over v2's typed lattice; and whether borrowed words that the analysis
-/// suspects are offered to the search, or kept for analysis only.
+/// suspects are offered to the search, or kept for analysis only; and whether
+/// words one typing slip away are offered too (off unless asked for).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Settings {
     pub lattice: bool,
     pub loanwords: candidate::Offer,
+    pub corrections: bool,
 }
 impl Default for Settings {
     fn default() -> Self {
         Self {
             lattice: true,
             loanwords: candidate::Offer::Analysis,
+            corrections: false,
         }
     }
 }
 impl Settings {
-    /// From `--v2-decoder v1|lattice` and `--v2-loanwords analysis|always`.
+    /// From `--v2-decoder v1|lattice`, `--v2-loanwords analysis|always` and
+    /// `--v2-corrections off|on`.
     pub fn from_args(args: &[String]) -> Result<Self, String> {
         let mut settings = Self::default();
         match crate::options::argument(args, "--v2-decoder").as_deref() {
@@ -70,6 +76,11 @@ impl Settings {
             Some("analysis") => settings.loanwords = candidate::Offer::Analysis,
             Some("always") => settings.loanwords = candidate::Offer::Always,
             Some(_) => return Err("Invalid v2 loanwords".into()),
+        }
+        match crate::options::argument(args, "--v2-corrections").as_deref() {
+            None | Some("off") => settings.corrections = false,
+            Some("on") => settings.corrections = true,
+            Some(_) => return Err("Invalid v2 corrections".into()),
         }
         Ok(settings)
     }
@@ -143,6 +154,7 @@ mod tests {
             ("stages", include_str!("stages.rs")),
             ("analysis", include_str!("analysis.rs")),
             ("generators", include_str!("generators.rs")),
+            ("slips", include_str!("slips.rs")),
             ("ranking", include_str!("ranking.rs")),
         ] {
             for word in ["Engine", "std::fs", "std::path", "crate::"] {
