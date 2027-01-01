@@ -2,6 +2,7 @@ import Foundation
 import Testing
 import Domain
 import Application
+import CSQLite
 @testable import Infrastructure
 @testable import SettingsFeature
 
@@ -192,5 +193,125 @@ private func traces(in directory: URL) throws -> [String] {
         let sealed = try BackupSeal.seal(Data("{}".utf8), passphrase: "正しいパスフレーズ")
         #expect(try JSONDecoder().decode(BackupSeal.Envelope.self, from: sealed).iterations == BackupSeal.iterations)
         #expect(try BackupSeal.open(sealed, passphrase: "正しいパスフレーズ") == Data("{}".utf8))
+    }
+}
+
+// How long the counts of words are kept, on a clock of the test's own.
+private let firstDay = Date(timeIntervalSince1970: 1_800_000_000)
+private func store(_ url: URL, day: Int, limit: Int = SQLiteStore.defaultStatisticsLimit) throws -> SQLiteStore {
+    try SQLiteStore(url: url, statisticsLimit: limit, now: { firstDay.addingTimeInterval(Double(day) * 86_400) })
+}
+/// What an earlier version, which knows no dates of use, may have written.
+private func write(_ url: URL, _ sql: String) throws {
+    var db: OpaquePointer?
+    guard sqlite3_open(url.path, &db) == SQLITE_OK else { throw StorageError.unavailable }
+    defer { sqlite3_close(db) }
+    guard sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK else { throw StorageError.queryFailed }
+}
+private func count(_ url: URL, _ table: String) throws -> Int {
+    var db: OpaquePointer?, statement: OpaquePointer?
+    guard sqlite3_open(url.path, &db) == SQLITE_OK else { throw StorageError.unavailable }
+    defer { sqlite3_finalize(statement); sqlite3_close(db) }
+    guard sqlite3_prepare_v2(db, "SELECT count(*) FROM \(table)", -1, &statement, nil) == SQLITE_OK, sqlite3_step(statement) == SQLITE_ROW else { throw StorageError.queryFailed }
+    return Int(sqlite3_column_int(statement, 0))
+}
+
+@Suite("学習の保持期間と上限", .timeLimit(.minutes(2))) @MainActor struct LearningRetentionTests {
+    @Test func wordsNotUsedForLongAreForgottenAndTheDictionaryAndRulesStay() async throws {
+        try await withFolder { directory in
+            let url = directory.appendingPathComponent("test.sqlite3")
+            let old = try testKey("古い語", reading: "ふるい"), skipped = try testKey("降るい", reading: "ふるい")
+            let recent = try testKey("新しい語", reading: "あたらしい"), entry = DictionaryEntry(key: try testKey("辞書の語", reading: "じしょ"))
+            let first = try store(url, day: 0)
+            try await first.saveEntry(entry)
+            try await first.setRule(CandidateRule(key: old, kind: .pin))
+            try await first.recordConfirmation(old, passedOver: [skipped], application: "a", secure: false)
+            await first.close()
+            let middle = try store(url, day: 300)
+            try await middle.recordConfirmation(recent, application: "a", secure: false)
+            await middle.close()
+            // Kept on the last day, forgotten on the next.
+            let edge = try store(url, day: SQLiteStore.statisticsDays)
+            #expect(await edge.snapshot().statistics.count == 3); await edge.close()
+            let later = try store(url, day: SQLiteStore.statisticsDays + 1), policy = await later.snapshot()
+            #expect(Set(policy.statistics.keys) == [recent])
+            #expect(policy.dictionary == [entry] && policy.rules[old]?.kind == .pin)
+            await later.close()
+            #expect(try count(url, "candidate_used") == 1)
+            // The word that was only passed over leaves no trace in the files.
+            let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            #expect(try files.allSatisfy { try Data(contentsOf: $0).range(of: Data("降るい".utf8)) == nil })
+        }
+    }
+    @Test func theNumberOfWordsIsLimitedAndTheLongestUnusedGoFirst() async throws {
+        try await withFolder { directory in
+            let url = directory.appendingPathComponent("test.sqlite3"), limited = try store(url, day: 0, limit: 10)
+            let entry = DictionaryEntry(key: try testKey("辞書の語", reading: "じしょ"))
+            try await limited.saveEntry(entry)
+            let words = try (0..<10).map { try testKey("語\($0)", reading: "ご\($0)") }, newest = try testKey("新語", reading: "しんご")
+            for word in words { try await limited.recordConfirmation(word, application: "a", secure: false) }
+            #expect(await limited.snapshot().statistics.count == 10)
+            // Chosen again, the first word is now among the latest.
+            try await limited.recordConfirmation(words[0], application: "a", secure: false)
+            try await limited.recordConfirmation(newest, application: "a", secure: false)
+            let kept = await limited.snapshot()
+            #expect(kept.statistics.count == 9 && kept.statistics[newest]?.positiveCount == 1 && kept.statistics[words[0]]?.positiveCount == 2)
+            #expect(kept.statistics[words[1]] == nil && kept.statistics[words[2]] == nil && kept.dictionary == [entry])
+            await limited.close()
+            // A smaller limit applies as soon as the file is opened.
+            let smaller = try store(url, day: 1, limit: 3)
+            #expect(Set(await smaller.snapshot().statistics.keys) == [newest, words[0], words[9]])
+            // So does it to what a backup brings.
+            let incoming = try (0..<5).map { CandidateStatistics(key: try testKey("戻す語\($0)", reading: "もどす\($0)"), positiveCount: 1) }
+            try await smaller.restore(RestoreRequest(entries: [], rules: [], statistics: incoming, learning: nil, replacing: true, preferringIncoming: false))
+            let restored = await smaller.snapshot()
+            #expect(restored.statistics.count == 3 && restored.dictionary.isEmpty)
+            await smaller.close()
+        }
+    }
+    @Test func wordsCountedByAnEarlierVersionCountFromTheDayTheyAreFound() async throws {
+        try await withFolder { directory in
+            let url = directory.appendingPathComponent("test.sqlite3"), first = try store(url, day: 0)
+            try await first.recordConfirmation(try testKey("先の語", reading: "さきの"), application: "a", secure: false)
+            await first.close()
+            // An earlier version learns a word, without a date.
+            try write(url, "INSERT INTO candidate_statistics VALUES('まえの','前の版の語',2)")
+            let found = try store(url, day: 300)
+            #expect(await found.snapshot().statistics.count == 2); await found.close()
+            #expect(try count(url, "candidate_used") == 2)
+            let later = try store(url, day: 1 + SQLiteStore.statisticsDays)
+            #expect(await later.snapshot().statistics.keys.map(\.surface) == ["前の版の語"]); await later.close()
+            let gone = try store(url, day: 301 + SQLiteStore.statisticsDays)
+            #expect(await gone.snapshot().statistics.isEmpty); await gone.close()
+            // The dates of words an earlier version forgot go too.
+            try write(url, "INSERT INTO candidate_passed_over VALUES('まえの','前の版の語',1)")
+            await (try store(url, day: 800)).close()
+            try write(url, "DELETE FROM candidate_passed_over")
+            await (try store(url, day: 800)).close()
+            #expect(try count(url, "candidate_used") == 0)
+        }
+    }
+    @Test func aLockedBackupStillCarriesTheCountsWhichCountFromTheRestore() async throws {
+        try await withPreferences { preferences in try await withFolder { directory in
+            let word = try testKey(mark, reading: "めじるし"), entry = DictionaryEntry(key: try testKey("辞書の語", reading: "じしょ"))
+            let old = try store(directory.appendingPathComponent("old.sqlite3"), day: 0)
+            try await old.saveEntry(entry)
+            try await old.recordConfirmation(word, application: "a", secure: false)
+            let file = directory.appendingPathComponent("backup.json"), writer = SettingsModel(store: old, preferences: preferences)
+            writer.backupPassphrase = "正しいパスフレーズ"; writer.backupPassphraseAgain = "正しいパスフレーズ"
+            await writer.exportBackup(to: file, includingLearning: true)
+            let written = try Data(contentsOf: file); #expect(!writer.statusIsError && BackupSeal.isSealed(written))
+            await old.close()
+            // Restored long after it was written: the counts are not dropped at once.
+            let url = directory.appendingPathComponent("new.sqlite3"), new = try store(url, day: 1_000)
+            let reader = SettingsModel(store: new, preferences: preferences)
+            await reader.prepareRestore(from: file)
+            #expect(await reader.unlockBackup(passphrase: "正しいパスフレーズ"))
+            #expect(await reader.restoreBackup())
+            #expect(await new.snapshot().statistics[word]?.positiveCount == 1); await new.close()
+            let later = try store(url, day: 1_001 + SQLiteStore.statisticsDays), policy = await later.snapshot()
+            #expect(policy.statistics.isEmpty && policy.dictionary.map(\.key) == [entry.key])
+            await later.close()
+        } }
     }
 }

@@ -38,6 +38,7 @@ OreoreIMEは、このMacで打つ文字をすべて受け取ります。その�
 | クリップボードを読むとき、機密の印、履歴の期限 | `ClipboardTests` |
 | 壊れたデータベース、極端な数 | `SecurityTests` |
 | データベースと一時ファイル・バックアップの権限、消した語がファイルと順位に残らないこと、暗号化したバックアップの改ざん・違うパスフレーズ | `StorageProtectionTests` |
+| 学習の保持期間と件数の上限、ユーザ辞書とルールが消えないこと | `LearningRetentionTests` |
 | 壊れた・大きすぎる・細工したファイル | `ImportHardeningTests` |
 | エンジンの停止、壊れた応答、制御文字、返らない応答 | `EngineTransportTests`、`SecurityTests` |
 | 通信・ログ・画面の取得などの機能が、決めた場所の外で使われていない | `cargo xtask check-architecture` |
