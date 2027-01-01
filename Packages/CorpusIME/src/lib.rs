@@ -42,6 +42,7 @@ mod python;
 mod rarity;
 mod readings;
 mod reference;
+mod search_bench;
 mod sqlite;
 mod symbols;
 mod v2;
@@ -893,6 +894,9 @@ struct Engine {
     /// again with the fixed beam for want of candidates.
     narrowings: std::cell::Cell<usize>,
     widened: bool,
+    /// The most steps a search held at once since this was last set to 0,
+    /// to measure the room searches take.
+    peak_nodes: usize,
     /// While v2 searches its own lattice: its edges by where they start, in
     /// place of those that `edges` looks up. `None` otherwise.
     given_edges: Option<Vec<Vec<GivenEdge>>>,
@@ -1024,6 +1028,7 @@ impl Engine {
             adaptive: Adaptive::default(),
             narrowings: std::cell::Cell::new(0),
             widened: false,
+            peak_nodes: 0,
             given_edges: None,
             v2: v2::Settings::default(),
         })
@@ -1656,6 +1661,7 @@ impl Engine {
                 }
             }
             if arena.len() >= next_collection.min(self.nodes) {
+                self.peak_nodes = self.peak_nodes.max(arena.len());
                 collect_arena(&mut arena, &mut at);
                 next_collection = 200000.max(arena.len() * 2);
                 if arena.len() >= self.nodes {
@@ -1749,6 +1755,7 @@ impl Engine {
             result.insert(slot.min(result.len()), s.clone());
         }
         result.truncate(limit);
+        self.peak_nodes = self.peak_nodes.max(arena.len());
         self.keep(arena);
         Ok((result, alternatives))
     }
