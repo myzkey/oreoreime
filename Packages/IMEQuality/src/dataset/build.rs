@@ -3,7 +3,7 @@ use super::{
     derive,
     item::{self, Candidate, Item},
     overlap::{self, Families, Marks, Side, EXISTING},
-    plan::{self, Existing, Plan, Source, Zone},
+    plan::{self, Collection, Existing, Plan, Source, Zone},
     reading::Reader,
     sources::{self, Record},
     text, trained,
@@ -40,6 +40,7 @@ pub const SETS: [(&str, &str); 6] = [
 pub const MANIFEST: &str = "manifest.json";
 
 pub struct Places {
+    pub collection: Collection,
     pub root: PathBuf,
     /// What stands for `build/` of the repository.
     pub data: PathBuf,
@@ -100,6 +101,16 @@ pub fn existing(set: &Existing, path: &Path) -> Result<Vec<(String, String)>> {
                 .map(|line| Some((String::new(), line.split('\t').nth(2)?.to_owned())))
                 .collect::<Option<_>>()
                 .ok_or_else(wrong)?
+        }
+        // Sets that were made here before, and other lists of inputs of the same form.
+        "items" => {
+            #[derive(Deserialize)]
+            struct Input {
+                reading: String,
+                surface: String,
+            }
+            let inputs: Vec<Input> = json::read(path)?;
+            inputs.into_iter().map(|i| (i.reading, i.surface)).collect()
         }
         "labels" => columns(0, 1)?,
         "vocabulary" => {
@@ -498,7 +509,10 @@ pub fn run(
     output: &Path,
     say: &dyn Fn(&str),
 ) -> Result<Value> {
-    let (all, plan) = (plan::sources(&places.root)?, plan::plan(&places.root)?);
+    let (all, plan) = (
+        plan::sources(&places.root, places.collection.sources)?,
+        plan::plan(&places.root, places.collection.plan)?,
+    );
     if output.join(MANIFEST).exists() {
         return Err(Error::Unsafe(format!(
             "{}: has sets already",
@@ -653,7 +667,7 @@ pub fn run(
         |name: &str| -> Result<String> { Ok(sha256::hex(&paths::read(&places.root.join(name))?)) };
     let manifest = json!({
         "format": FORMAT, "version": VERSION, "seed": plan.seed, "plan_version": plan.version, "sources_version": all.version,
-        "plan_sha256": file(plan::PLAN)?, "sources_sha256": file(plan::SOURCES)?,
+        "plan_sha256": file(places.collection.plan)?, "sources_sha256": file(places.collection.sources)?,
         "use": "For evaluation only. Nothing here may be trained with.",
         "sets": sets, "existing": described, "trained_on": plan.trained_on, "sources": from,
     });

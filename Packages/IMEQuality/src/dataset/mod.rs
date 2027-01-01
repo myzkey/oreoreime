@@ -23,11 +23,9 @@ use build::{Places, MANIFEST, SETS};
 use item::Item;
 use ledger::{Ledger, Set};
 use oreoreime_core::sha256;
+use plan::Collection;
 use serde_json::Value;
 use std::path::PathBuf;
-
-/// The manifest that the repository keeps: hashes and counts, no text and no ids.
-const KEPT: &str = "Data/quality/dataset-manifest.json";
 
 pub const HELP: &str = "\
 dataset steps                          how the corpora are downloaded, as shell commands
@@ -42,13 +40,17 @@ dataset use    --set NAME --purpose WHY [--by WHO]   note that a set is opened, 
 dataset finish --set NAME              note that the result of that use is known
 dataset move   --sha256 HASH --reason WHY            make a spent set one for development
 
+  --collection NAME datasets (default), or validity-next: new text for the
+                    adoption of the new validity judge, apart from all of datasets
   --data DIR        what stands for build/ (default: build)
-  --output DIR      the folder of the sets (default: quality/datasets in --data)
+  --output DIR      the folder of the sets (default: quality/datasets in --data,
+                    quality/validity-next-datasets for validity-next)
   --dictionary DIR  UniDic (default: data/engine/orthography in --data)
   --count N         how many to show (sample; default: 100)
   --draw NAME       another name draws another sample";
 
-const FLAGS: [&str; 12] = [
+const FLAGS: [&str; 13] = [
+    "collection",
     "draw",
     "corpora",
     "data",
@@ -64,6 +66,7 @@ const FLAGS: [&str; 12] = [
 ];
 
 struct Call {
+    collection: Collection,
     arguments: Arguments,
     root: PathBuf,
     data: PathBuf,
@@ -78,6 +81,7 @@ impl Call {
 
     fn places(&self, corpora: PathBuf) -> Places {
         Places {
+            collection: self.collection,
             root: self.root.clone(),
             data: self.data.clone(),
             corpora,
@@ -115,18 +119,23 @@ pub fn run(words: &[String]) -> Result<bool> {
         .ok_or_else(|| Error::Usage(HELP.into()))?;
     let arguments = Arguments::parse(rest, &FLAGS)?;
     let root = paths::root()?;
+    let collection = Collection::named(arguments.get("collection").unwrap_or("datasets"))?;
     let data = arguments.path("data").unwrap_or_else(|| root.join("build"));
     let output = arguments
         .path("output")
-        .unwrap_or_else(|| data.join("quality/datasets"));
+        .unwrap_or_else(|| data.join(collection.folder));
     let call = Call {
+        collection,
         arguments,
         root,
         data,
         output,
     };
     match command.as_str() {
-        "steps" => println!("{}", steps(&plan::sources(&call.root)?.sources)),
+        "steps" => println!(
+            "{}",
+            steps(&plan::sources(&call.root, collection.sources)?.sources)
+        ),
         "build" => {
             let corpora = PathBuf::from(call.arguments.need("corpora")?);
             let places = call.places(corpora);
@@ -149,7 +158,7 @@ pub fn run(words: &[String]) -> Result<bool> {
         "readings" => {
             let corpora = PathBuf::from(call.arguments.need("corpora")?);
             let mut reader = call.reader()?;
-            for source in plan::sources(&call.root)?
+            for source in plan::sources(&call.root, collection.sources)?
                 .sources
                 .iter()
                 .filter(|s| s.format == "ruby")
@@ -298,8 +307,9 @@ fn record(call: &Call) -> Result<()> {
     }
     let manifest = call.manifest()?;
     let mut ledger = Ledger::read(&call.root)?;
+    let named = |file: &str| format!("{}/{file}", call.collection.name);
     for (_, file) in SETS {
-        ledger.replace_unused(&format!("datasets/{file}"));
+        ledger.replace_unused(&named(file));
     }
     for (role, file) in SETS {
         let about = &manifest["sets"][role];
@@ -308,11 +318,12 @@ fn record(call: &Call) -> Result<()> {
         if about["sha256"] != hash {
             return refused(format!("{file} is not the one of the manifest"));
         }
-        if role == "inspected" {
+        let inputs = about["inputs"].as_u64().unwrap_or(0) as usize;
+        // A collection need not have every kind of set.
+        if role == "inspected" || inputs == 0 {
             continue;
         }
-        let inputs = about["inputs"].as_u64().unwrap_or(0) as usize;
-        let name = format!("datasets/{file}");
+        let name = named(file);
         ledger.add(
             hash,
             Set {
@@ -326,9 +337,9 @@ fn record(call: &Call) -> Result<()> {
     }
     paths::write(
         &call.root,
-        &call.root.join(KEPT),
+        &call.root.join(call.collection.kept),
         json::pretty(&manifest)?.as_bytes(),
-        &[KEPT],
+        &[call.collection.kept],
     )?;
     ledger.write(&call.root)
 }
@@ -341,15 +352,30 @@ mod tests {
     #[test]
     fn the_steps_check_what_they_download() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let all = plan::sources(&root).unwrap().sources;
-        let text = steps(&all);
-        assert_eq!(
-            text.matches("curl ").count(),
-            text.matches("shasum -a 256 -c").count()
-        );
-        assert!(all
-            .iter()
-            .filter(|s| !s.own)
-            .all(|s| text.contains(&format!("mkdir -p {}\n", s.id))));
+        for collection in plan::COLLECTIONS {
+            let all = plan::sources(&root, collection.sources).unwrap().sources;
+            let text = steps(&all);
+            assert_eq!(
+                text.matches("curl ").count(),
+                text.matches("shasum -a 256 -c").count()
+            );
+            assert!(all
+                .iter()
+                .filter(|s| !s.own)
+                .all(|s| text.contains(&format!("mkdir -p {}\n", s.id))));
+        }
+    }
+
+    #[test]
+    fn the_collections_keep_apart() {
+        let all = plan::COLLECTIONS;
+        for (at, one) in all.iter().enumerate() {
+            for other in &all[at + 1..] {
+                let files = |c: &Collection| [c.name, c.sources, c.plan, c.kept, c.folder];
+                assert!(files(one).iter().all(|file| !files(other).contains(file)));
+            }
+            assert_eq!(Collection::named(one.name).unwrap(), *one);
+        }
+        assert!(Collection::named("nothing").is_err());
     }
 }
