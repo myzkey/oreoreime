@@ -1,6 +1,6 @@
 # 費用の契約の重みを学ぶ（#79）
 
-- 状態: 学習の道具まで
+- 状態: 学習の道具まで。採用の条件は下（測る前に決めたもの）
 - 関連: #79（この文書）、[局所コストの特徴量契約](local-cost-contract.md)、[長い読みの順位の重み](ranking-weights.md)、[語ごとの費用の補正](local-costs.md)、#206（打ち間違いの補正のコスト）
 - コード: `Packages/Trainer/src/cost_weights.rs`（`cost-pools`・`cost-fit`・`cost-unseen`）、`--v2-correction-cost`（`Packages/CorpusIME/src/v2/mod.rs`）
 
@@ -47,3 +47,60 @@ $T cost-pools --set build/data/local-costs/training.json --from 18000 --count 20
 $T cost-fit --train build/data/cost-weights/train-pools.json.gz --select build/data/cost-weights/select-pools.json.gz --output build/data/cost-weights/fit-train-only.json
 ```
 
+## 採用の条件（測る前に決めたもの、2027-01-02）
+
+この節は、開発用の組で何も測る前に書いて、単独でコミットしました。測った後で緩めません。
+
+### 比べるもの
+
+重みは`build/data/cost-weights/fit-train-only.json`（trainで学び、selectで設定を選んだもの。開発用の組は見ていない。SHA-256 `107945da8dd17bb5243f5457bcfeead2e32df04b61e0ba6317ed79ea4f974995`）のものを、そのまま使います。
+
+| 名前 | 変えるもの |
+| --- | --- |
+| 今 | 何も変えない |
+| `base`・`structured`・`pairwise` | プロファイルの`short_weights`・`long_weights` |
+| `structured+search` | `structured`の`short_weights`・`long_weights`と、`search`の探索の重み（`--short-weights`・`--weights`） |
+
+同じプログラム、同じプロファイル（重み以外）で測ります。
+
+### 測る組（開発用だけ）
+
+| 名前 | 組 |
+| --- | --- |
+| D1 | `build/quality/sentences/development.json`（1,500文） |
+| D2 | `build/quality/datasets/development.json`のうち、名前（`name`）と打ち間違い（`typo`）でなく、言語モデルが書いたものでない項目 |
+| R | `build/quality/datasets/regression.json`（180件） |
+| U | D1のうち、未見の語を含む文。正解の経路（開発用の候補で一番安い正解）の辞書の語に、漢字を含み、`training.json`の先頭20,000文（trainとselectのすべて）のどの文にも文字列として出てこない語があるもの（`cost-unseen`） |
+
+数え方は`ime-quality-rs sentences`（並べ替えまで、承認した書き換えを正解に含む）の1位・8位以内・100位以内です。
+
+### 既定にしてよい条件（すべて満たすこと）
+
+1. **普通の文で減らない。** D1とD2のそれぞれで、1位が今以上。8位以内の減りが組の0.5%以内（D1では7件まで。[v2の採用](../Data/quality/v2-adoption.json)の`recall@8`の幅と同じ）。100位以内は、並べ替えの重みだけを変えるものは1件も減らない。探索の重みも変えるものは組の0.2%以内（D1では3件まで）。
+2. **開発用で良くなる。** D1の1位が今より8件（0.5%）以上多い。
+3. **回帰の組で減らない。** Rの1位・8位以内・100位以内が、どれも今以上。
+4. **未見の語を守る。** Uの1位と8位以内が、どちらも今以上。
+5. **速さとメモリ。** 同じ時間帯に、今と交互に3回ずつ測る。
+   - 並べ替えの重みだけを変えるもの: 3回のすべてで、D1を`ime-quality-rs sentences`で通す時間が今の1.10倍以内。
+   - 探索の重みも変えるもの: 3回のすべてで、D1の探索（`oreoreime-corpus --corpus`）のp50が今の1.25倍かつ2ミリ秒を超えて遅くならず、p95が1.35倍かつ4ミリ秒を超えて遅くならない（[打ち間違いの生成器](corpus-ime-v2.md)の条件3と同じ）。プロセスのメモリの最大値（`/usr/bin/time -l`）が今の1.05倍以内。
+
+条件を満たすものが複数あれば、D1の1位が一番多いもの（同じならD2の1位が多いもの）を候補にします。
+
+**満たしても、既定は変えません。** 既定を変えるには、まだ使っていない閉じた組で1度だけ確かめる必要があり、どの組を使うかは持ち主が決めます。この作業では、その提案を書くところまでにします。満たさなければ、既定は今のままで、数だけを残します。
+
+### 報告だけで、何も決めないもの
+
+- 固定の候補（開発用の候補のファイル）での1位・8位以内（D1・D2）。探索をやり直したときの数との差を見るためです。
+- 補正のコスト（下）と、打ち間違いの組の数。
+
+### 補正のコスト（報告だけ、#206のため）
+
+`--v2-correction-cost X`（費用の契約の`corrections`の重みを、`lexical`の重みに対する比で与えるもの。今は12）を、学習用の文で選びます。
+
+- 選ぶ組: `training.json`の先頭2,000文と、そこから`oreoreime-corpus typos --seed 78`で作った打ち間違い。
+- 数え方: `oreoreime-corpus --corpus`（探索まで、正確な表記）に`--engine v2 --v2-corrections on --v2-correction-cost X`を付け、X = 6・9・12・15・18・24・36で、打ち間違いの8位以内と普通の文の1位の和が一番大きいX（同じなら12に近いほう、それでも同じなら小さいほう）。
+- 開発用では、D1から種78で作ったローマ字の打ち間違い（§7の組）、D2と同じ決まりで選んだ打ち間違い（`typo`のうち言語モデルが書いたものでないもの）、D1、D2を、`off`、X = 12、選んだXで並べます。
+
+### やらないこと
+
+- 開発用の負例18件で、正しい候補と負例の分かれ方を測ることはしません。18件はすべて除外リストに入っていて並べ替えの前に消えるので、重みの効果が出ません。種類も外来語を割ったもの1つだけで、件数も少なすぎます。新しいラベルも作りません。
