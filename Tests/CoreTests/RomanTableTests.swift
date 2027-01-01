@@ -81,6 +81,21 @@ private func typed(_ keys: String, _ custom: [String: String]) -> String {
             #expect(composer.typedText.isEmpty == composer.text.isEmpty && composer.cursorUTF16 <= composer.text.utf16.count)
         }
     }
+    /// The engine's typo generator (`v2/slips.rs`) has its own copy of these
+    /// kana; both are checked against one file.
+    @Test func theStandardKanaMatchTheSharedFile() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Fixtures/standard-roman-kana.tsv")
+        var expected: [String: String] = [:]
+        for line in try String(contentsOf: file, encoding: .utf8).split(separator: "\n") where !line.hasPrefix("#") {
+            let fields = line.split(separator: "\t", omittingEmptySubsequences: false)
+            #expect(fields.count == 2, "\(line)")
+            if fields.count == 2 { expected[String(fields[0])] = String(fields[1]) }
+        }
+        let kana = RomanTable.standardOutputs.filter { entry in
+            entry.value.unicodeScalars.allSatisfy { (0x3041...0x3096).contains($0.value) || $0.value == 0x30FC }
+        }
+        #expect(kana == expected)
+    }
     @Test func validationIsQuick() {
         let table = RomanTable(custom: Dictionary(uniqueKeysWithValues: (0..<500).map { ("z\($0)", "あ") }))
         let start = ContinuousClock.now; _ = table.validationError

@@ -467,7 +467,8 @@ pub fn slip_reading(
 /// Words the input may have meant where a slip changed some of its kana.
 /// Each edge is the word of the reading meant, over the kana typed, at the
 /// word's cost and `SLIP_COST` more. Bounded by `MOST_LOOKUPS` and
-/// `MOST_EDGES`; protected input is not corrected.
+/// `MOST_EDGES`; protected input is not corrected, nor kana that are a word
+/// as they were typed.
 pub struct Slips<'a> {
     pub lexicon: &'a mut dyn Lexicon,
     pub offer: Offer,
@@ -513,6 +514,12 @@ impl Generator for Slips<'_> {
         // Whether longer readings start with the kana before a slip.
         let mut open: HashMap<(usize, usize), bool> = HashMap::new();
         let mut added: HashSet<(usize, usize, String)> = HashSet::new();
+        // Spans whose kana, as typed, are a word: they are not corrected.
+        let words: HashSet<(usize, usize)> = lattice
+            .edges()
+            .filter(|e| e.source.is_word())
+            .map(|e| (e.span.start(), e.span.end()))
+            .collect();
         for pos in 0..chars.len() {
             if cancel.cancelled() {
                 return Err(V2Error::Cancelled);
@@ -566,7 +573,12 @@ impl Generator for Slips<'_> {
                                 break;
                             };
                             let fresh = added.insert((start, last, key.clone()));
-                            if fresh && key.chars().count() >= 2 && input.is_boundary(last) {
+                            let typed_word = words.contains(&(start, last));
+                            if fresh
+                                && !typed_word
+                                && key.chars().count() >= 2
+                                && input.is_boundary(last)
+                            {
                                 for (rank, w) in found.words.iter().take(HOMOPHONES).enumerate() {
                                     if spent.edges >= MOST_EDGES {
                                         break;
@@ -638,6 +650,23 @@ mod tests {
         ] {
             assert_eq!(typed(keys), kana, "{keys}");
         }
+    }
+    /// The app's `RomanTableTests` checks its standard table against the same
+    /// file, so the two copies cannot drift apart.
+    #[test]
+    fn the_table_is_the_kana_of_the_apps_standard_table() {
+        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../Tests/Fixtures/standard-roman-kana.tsv");
+        let text = std::fs::read_to_string(file).unwrap();
+        let expected: HashMap<String, String> = text
+            .lines()
+            .filter(|line| !line.starts_with('#') && !line.is_empty())
+            .map(|line| {
+                let (keys, kana) = line.split_once('\t').expect(line);
+                (keys.to_string(), kana.to_string())
+            })
+            .collect();
+        assert_eq!(table(), &expected);
     }
     #[test]
     fn readings_are_spelled_with_keys_that_type_them() {
@@ -753,6 +782,16 @@ mod tests {
         assert!(path
             .iter()
             .all(|id| lattice.edge(*id).unwrap().source == Source::Dictionary));
+        // Kana that are a word as typed are not corrected to another word:
+        // ああ could be じゃあ with the j left out, but ああ is a word.
+        let mut table = Table::of(&[("じゃあ", "じゃあ", 1.0), ("ああ", "ああ", 5.0)]);
+        let lattice = build("ああ", &mut table, &Fields::default());
+        assert!(lattice.edges().all(|e| e.source != Source::Correction));
+        let mut table = Table::of(&[("じゃあ", "じゃあ", 1.0)]);
+        let lattice = build("ああ", &mut table, &Fields::default());
+        assert!(lattice
+            .edges()
+            .any(|e| e.source == Source::Correction && &*e.surface == "じゃあ"));
         // Protected input is not corrected.
         let protected: Fields = serde_json::from_str(r#"{"protected":true}"#).unwrap();
         let lattice = build("きょうはあえがふる", &mut table, &protected);
