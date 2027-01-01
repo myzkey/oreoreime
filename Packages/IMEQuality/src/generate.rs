@@ -16,7 +16,7 @@ use std::{
 
 /// Changes whenever the same options would give something else.
 pub const VERSION: i64 = 1;
-const VOCABULARY: &str = "Tools/IMEQuality/vocabulary.tsv";
+pub const VOCABULARY: &str = "Data/quality/vocabulary.tsv";
 const FIXTURES: [&str; 2] = [
     "Tests/Fixtures/suggestion-positive-v1.json",
     "Tests/Fixtures/suggestion-accepted-variants-v1.json",

@@ -18,7 +18,7 @@ pub const VERSION: i64 = 1;
 /// What the panel shows at once; as Observer.firstPage in Tools/QualityProbe.
 pub const PAGE: usize = 8;
 pub const DEEP: usize = 100;
-pub const DATASETS: &str = "Tools/IMEQuality/datasets.json";
+pub const DATASETS: &str = "Data/quality/datasets.json";
 /// What a person gets: with corrections, where there are any.
 pub const SHOWN: &str = "shown";
 pub const SEEN_BY_PEOPLE: [&str; 3] = ["suggestion", "conversion", "handover"];
