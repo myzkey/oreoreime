@@ -259,6 +259,7 @@
         ]
       ]
     },
-    "decision": "all conditions met: base_arguments of Data/engine-profile.json take build/data/engine/proper-nouns/entries-v2.tsv, and Data/engine-assets.lock.json and Data/sources.lock.json its SHA-256"
+    "decision": "all conditions met: base_arguments of Data/engine-profile.json take build/data/engine/proper-nouns/entries-v2.tsv, and Data/engine-assets.lock.json and Data/sources.lock.json its SHA-256",
+    "decision replaced": "2027-01-02: this check was measured with the table without the held-out tenth, which is now entries-v2-eval.tsv (SHA-256 3074a1247d31b6c29a6be5f34b4bde500b840930364c59b669d7f6b7917bb708) and is not shipped. The shipped table has the held-out tenth too; its checks and the decision are in Data/quality/proper-noun-places-shipped-check.json. The held-out numbers here stand: they are of the evaluation table and describe names that it does not contain"
   }
 }

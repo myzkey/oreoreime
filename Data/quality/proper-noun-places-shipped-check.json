@@ -15,5 +15,80 @@
   },
   "not measured": "the held-out set with the shipped table: it has those names, so the number would be circular. The non-circular numbers of the first check (evaluation table) stand and describe names that the table does not contain",
   "adoption": "all conditions met: base_arguments of Data/engine-profile.json take build/data/engine/proper-nouns/entries-v2.tsv, Data/engine-assets.lock.json and Data/sources.lock.json its SHA-256, Scripts/build.sh makes it from the pages. Any one not met: the default stays with the table of version 1. The decision of the first check, which named entries-v2.tsv when it was the evaluation table, is replaced by this one",
-  "not opened": "no set kept aside for the last check (holdout, release, reserve, external, the check part of the name list), and no input of a person"
+  "not opened": "no set kept aside for the last check (holdout, release, reserve, external, the check part of the name list), and no input of a person",
+  "result": {
+    "measured": "2027-01-02, once, after 00c0ad7 was pushed; the worker of this branch (CorpusIME unchanged since 0340e60), the shipped table of Data/proper-nouns.json (8,386 names, SHA-256 1d53f867e28b9c4669a92a5a95d01620ba50ca17cf502458870d0f9c15146d3a). The reference runs are those of Data/quality/proper-noun-places-check.json. Nothing was run again",
+    "as": "[reference, candidate] of top1 and recall@8 with approved variants",
+    "sentences": {
+      "v1": {
+        "top1": [
+          1236,
+          1236
+        ],
+        "recall@8": [
+          1461,
+          1461
+        ]
+      },
+      "v2": {
+        "top1": [
+          1236,
+          1236
+        ],
+        "recall@8": [
+          1461,
+          1461
+        ]
+      }
+    },
+    "ordinary": {
+      "v1": {
+        "top1": [
+          2186,
+          2187
+        ],
+        "recall@8": [
+          2780,
+          2780
+        ]
+      },
+      "v2": {
+        "top1": [
+          2186,
+          2187
+        ],
+        "recall@8": [
+          2780,
+          2780
+        ]
+      }
+    },
+    "regression": {
+      "v1": {
+        "top1": [
+          168,
+          168
+        ],
+        "recall@8": [
+          179,
+          179
+        ]
+      },
+      "v2": {
+        "top1": [
+          168,
+          168
+        ],
+        "recall@8": [
+          179,
+          179
+        ]
+      }
+    },
+    "sentences and ordinary met": "yes. The one change is that of the evaluation table: せんだいしぶんがくかんがございます became right (川内市文学館 -> 仙台市文学館); nothing else changed in any list of the misses",
+    "regression met": "yes: nothing changed",
+    "speed and memory": "three runs of the candidate: 22 of 22 scenarios within the budgets each time (cargo xtask compare-benchmarks --set reference). Peak of the worker after typing (memory-typed) 148, 146, 147 MB against 147 MB of the reference run of the first check",
+    "speed and memory met": "yes",
+    "decision": "all conditions met: base_arguments of Data/engine-profile.json take build/data/engine/proper-nouns/entries-v2.tsv (the shipped table, with the held-out tenth), and Data/engine-assets.lock.json and Data/sources.lock.json its SHA-256"
+  }
 }
