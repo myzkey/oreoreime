@@ -115,7 +115,9 @@ public enum InputBehaviorMode: String, Sendable { case hiragana, direct }
             }
         }
     }
-    public func receive(_ mode: InputModeIndicator, owner: String, client: String) -> Notification {
+    /// `protected` says that the field takes secure input. The system keeps such
+    /// a field in Roman, so a Roman report there is never an inherited display.
+    public func receive(_ mode: InputModeIndicator, owner: String, client: String, protected: Bool = false) -> Notification {
         guard isActive(owner: owner), self.client == client else { return .ignored }
         if let index = echoes.firstIndex(where: { $0.owner == owner && $0.mode == mode }) {
             let request = echoes.remove(at: index)
@@ -130,6 +132,8 @@ public enum InputBehaviorMode: String, Sendable { case hiragana, direct }
             if mode == .alphabetic, initialTemporaryModePending { initialTemporaryModePending = false }
             return .acknowledgement
         }
+        // Neither the user nor the system is overruled in a secure field.
+        if protected { initialTemporaryModePending = false }
         if initialTemporaryModePending {
             initialTemporaryModePending = false
             if mode == .alphabetic, base == .hiragana {
