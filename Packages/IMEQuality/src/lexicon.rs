@@ -155,6 +155,16 @@ impl Lexicon {
         })
     }
 
+    /// The readings under which the dictionary has a spelling.
+    pub fn readings(&self, surface: &str) -> Result<Vec<String>> {
+        let sql = "SELECT DISTINCT reading FROM lexicon WHERE surface=? ORDER BY 1";
+        let rows = self.db.all(sql, &[surface.into()])?;
+        Ok(rows
+            .iter()
+            .map(|row| row.text("reading").to_owned())
+            .collect())
+    }
+
     /// The katakana spelling, if a reading is nearly always written so. たかはし is not,
     /// and neither is めがね, which may be 目がね.
     pub fn loanword(&self, reading: &str) -> Result<Option<String>> {
