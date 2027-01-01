@@ -43,6 +43,7 @@ LIMIT {limit} OFFSET {offset}";
 
 /// One kind: the classes its items are instances of (P31, not their subclasses), and
 /// how many sitelinks an item needs at least to count as well known.
+#[derive(Clone, Copy)]
 pub struct Kind {
     pub name: &'static str,
     pub threshold: u32,
@@ -394,6 +395,11 @@ pub struct Picked {
 /// The items of the pages, each once, checked. `pages` is in the order of KINDS and of
 /// their classes.
 pub fn pick(pages: &[(&'static str, Vec<Row>)]) -> Picked {
+    pick_of(&KINDS, pages)
+}
+
+/// The same, for kinds of its own (`proper_noun_entries`), in their order.
+pub fn pick_of(kinds: &[Kind], pages: &[(&'static str, Vec<Row>)]) -> Picked {
     // Item -> (kind, label, readings, links), the first kind that has it.
     let mut seen: BTreeMap<String, (&'static str, String, BTreeSet<String>, i64)> = BTreeMap::new();
     let mut order_seen: Vec<String> = Vec::new();
@@ -410,7 +416,7 @@ pub fn pick(pages: &[(&'static str, Vec<Row>)]) -> Picked {
     }
     let mut items: BTreeMap<&'static str, usize> = BTreeMap::new();
     let mut dropped: BTreeMap<&'static str, BTreeMap<&'static str, usize>> = BTreeMap::new();
-    for kind in &KINDS {
+    for kind in kinds {
         items.insert(kind.name, 0);
         dropped.insert(kind.name, REASONS.iter().map(|r| (*r, 0)).collect());
     }
@@ -418,7 +424,7 @@ pub fn pick(pages: &[(&'static str, Vec<Row>)]) -> Picked {
     let mut pairs: BTreeSet<(String, String)> = BTreeSet::new();
     // Sorted by kind, then by item, so that which of two alike is kept does not
     // depend on the order of the pages.
-    let rank = |kind: &str| KINDS.iter().position(|k| k.name == kind).unwrap_or(0);
+    let rank = |kind: &str| kinds.iter().position(|k| k.name == kind).unwrap_or(0);
     let number = |item: &str| item.trim_start_matches('Q').parse::<u64>().unwrap_or(0);
     order_seen.sort_by_key(|item| (rank(seen[item].0), number(item)));
     for item in order_seen {
@@ -522,14 +528,19 @@ fn ask(text: &str) -> Result<Vec<u8>> {
 
 /// Fetches every page anew into `folder`/raw.
 fn fetch(root: &Path, folder: &Path) -> Result<Vec<Page>> {
-    fetch_at(root, folder, |kind| kind.threshold)
+    fetch_at(root, folder, &KINDS, |kind| kind.threshold)
 }
 
 /// Fetches every page anew into `folder`/raw, each kind at the sitelinks that
 /// `threshold` gives it.
-pub fn fetch_at(root: &Path, folder: &Path, threshold: impl Fn(&Kind) -> u32) -> Result<Vec<Page>> {
+pub fn fetch_at(
+    root: &Path,
+    folder: &Path,
+    kinds: &[Kind],
+    threshold: impl Fn(&Kind) -> u32,
+) -> Result<Vec<Page>> {
     let mut pages = Vec::new();
-    for kind in &KINDS {
+    for kind in kinds {
         for (class, _) in kind.classes {
             let mut offset = 0;
             loop {
@@ -560,7 +571,7 @@ pub fn fetch_at(root: &Path, folder: &Path, threshold: impl Fn(&Kind) -> u32) ->
 
 /// Reads the pages that were fetched, each with the SHA-256 the manifest has.
 fn stored(folder: &Path, pages: &[Page]) -> Result<Vec<(&'static str, Vec<Row>)>> {
-    stored_at(folder, pages, MANIFEST, |kind| kind.threshold)
+    stored_at(folder, pages, MANIFEST, &KINDS, |kind| kind.threshold)
 }
 
 /// The same, for pages that `manifest` names, fetched at `threshold`.
@@ -568,11 +579,12 @@ pub fn stored_at(
     folder: &Path,
     pages: &[Page],
     manifest: &str,
+    kinds: &[Kind],
     threshold: impl Fn(&Kind) -> u32,
 ) -> Result<Vec<(&'static str, Vec<Row>)>> {
     let mut found = Vec::new();
     for page in pages {
-        let Some(kind) = KINDS.iter().find(|k| k.name == page.kind) else {
+        let Some(kind) = kinds.iter().find(|k| k.name == page.kind) else {
             return refused(format!("{manifest}: no kind {}", page.kind));
         };
         let known = kind.classes.iter().any(|(c, _)| *c == page.class);

@@ -1,0 +1,265 @@
+{
+  "decided": "2027-01-01, committed and pushed before any conversion was measured with the table of version 2 or on its held-out set (issue #167)",
+  "question": "whether the table of version 2 of Data/proper-nouns.json (works with one sitelink or more, places, and one in ten items held out) replaces the table of version 1 in the engine's default profile",
+  "candidate": "--proper-nouns build/data/engine/proper-nouns/entries-v2.tsv, made by `ime-quality-rs proper-noun-entries` from the pages of Data/proper-nouns.json (version 2): SHA-256 3074a1247d31b6c29a6be5f34b4bde500b840930364c59b669d7f6b7917bb708, 7,511 names. Its rules were written in the code before anything was measured with it, and none is tuned on a result: persons 20 sitelinks or more, facilities 5, organisations 3 (as in version 1), works 1 (was 3), places 5 (new: the classes of Data/proper-nouns.json, kinds.place), a reading of 4 characters or more, not in the dictionary, cost 16 and at least 1.5 above the cheapest word of the reading (the engine's rule, unchanged). The items held out are chosen by SHA-256 of \"167-held-out:\" and their number alone, one in ten, and never enter the table",
+  "reference": "the engine's default now: the same worker, dictionary, models and profile with --proper-nouns build/data/engine/proper-nouns/entries.tsv (version 1, 7,023 names, SHA-256 caa9d5cbada1c0fa0a4ba46a296051017419acdc84455b77e5cbfe3be43a3b33)",
+  "without": "the same without --proper-nouns, for the held-out set only",
+  "measured": "once, by `ime-quality-rs sentences SET --engine RUNTIME` and `ime-quality-rs proper-nouns --set SET --engine RUNTIME` with the worker in Rust (release, --features accelerate) of this branch. sentences, ordinary and regression: v1 (the default) and v2 (\"engine\": \"v2\" in the profile, nothing else changed), each with the reference and the candidate. held-out: v1, without names, with the reference and with the candidate. A run that ends by a fault of the program or of a path before it has numbers may be run again, and that is written down. Nothing is run again because of a result",
+  "sets": {
+    "sentences": {
+      "what": "the 1,500 development sentences of Tatoeba (role development in dataset-uses.json)",
+      "file": "build/quality/sentences/development.json",
+      "sha256": "f5200ad3d462f898c2b35744e27caca33b4e347c7f21f223fc2e475031dd5bdd"
+    },
+    "ordinary": {
+      "what": "the 3,400 items of build/quality/datasets/development.json (role development, SHA-256 9e0d8346e108ae3e123c8175be723975577702a95e33525d6085496fec8ad172) whose category is not name, as in Data/quality/proper-noun-entries-check.json",
+      "file": "build/quality/proper-nouns/ordinary-development.json",
+      "sha256": "66276a0f1ef1335800288d01f20a016f59c30d2a9ade23fb262347f911d8494c"
+    },
+    "regression": {
+      "what": "the fixed cases of the repository (role regression)",
+      "file": "build/quality/datasets/regression.json",
+      "sha256": "027245bbbefbfd1a2e435aa75a47834a8ee887f200187913d965c6d5ab159f65"
+    },
+    "held-out": {
+      "what": "the names of the pull of version 2 that are held out of the candidate's table: every held-out item with the sitelinks of its kind, whether its reading is short or the dictionary has it, except those on the check part of the name list (by item, or by reading and label). None of them is in the candidate's table. Role development in dataset-uses.json. Persons among them are in the reference's table when they have 20 sitelinks, so only without and candidate compare names that neither table has",
+      "file": "build/quality/proper-nouns/held-out.json",
+      "sha256": "9557686415a426e85340c16844ccda2e5ecf843785547ae521a52a97b110334d",
+      "names": {
+        "all": 1268,
+        "person": 301,
+        "work": 52,
+        "facility": 598,
+        "organisation": 27,
+        "place": 290
+      }
+    }
+  },
+  "counted": "top1 and recall@8 with approved variants (\"approved\" of the output of sentences; the approved numbers of proper-nouns), over the items of the set",
+  "margin": 0.005,
+  "why margin": "the margin of Data/quality/proper-noun-entries-check.json and of recall@8 in Data/quality/v2-adoption.json: at most one more wrong in 200",
+  "conditions": {
+    "sentences and ordinary": "for v1 and for v2, in each of the two sets: top1 of the candidate not lower than the reference's by more than margin times the items of the set (7 of 1,500, 17 of 3,400), and recall@8 likewise",
+    "regression": "for v1 and for v2: top1 and recall@8 of the candidate not fewer than of the reference",
+    "held-out": "for v1: top1 and recall@8 of the candidate on the held-out set not lower than without names by more than margin times its names, rounded down: the names that no table has must not pay for the table",
+    "speed and memory": "swift run -c release EngineContractTests --benchmark with the candidate as the configured engine (OREOREIME_ENGINE_CONFIG): every budget of \"reference\" in Tests/Fixtures/performance-budgets.json met, the times and peakFootprintMegabytes. The machine may be busy: it is run three times, and a budget counts as met when it is met in at least two of the three"
+  },
+  "reported, not conditions": [
+    "the held-out set by kind: without, reference, candidate. This is the number that does not measure the table's own names",
+    "the development part of the name list (build/quality/name-list/development.json, 4,313 names) with the reference and the candidate, v1: most of its names are in both tables, so it shows whether a name that a table has is found, not how good the engine is at names",
+    "the 450 names of the development set (category name), reference and candidate, v1"
+  ],
+  "adoption": "all conditions met: base_arguments of Data/engine-profile.json take build/data/engine/proper-nouns/entries-v2.tsv in place of entries.tsv, and Data/engine-assets.lock.json and Data/sources.lock.json its SHA-256; Scripts/build.sh makes it from the pages. Any one not met: the default stays with the table of version 1, and version 2 is made only when asked for. The conditions are not changed to pass; another condition needs a change of its own, with reasons",
+  "not opened": "no set kept aside for the last check (holdout, release, reserve, external, the check part of the name list), and no input of a person. The check part of the name list is made again from its pages only to keep its names out of the held-out set and to count, as version 1 counted on_check",
+  "result": {
+    "measured": "2027-01-01 to 2027-01-02, once, after 27d8009 was pushed; the worker of 0340e60, the tables of Data/proper-nouns.json (version 2, 7,511 names, SHA-256 3074a1247d31b6c29a6be5f34b4bde500b840930364c59b669d7f6b7917bb708) and of version 1 (SHA-256 caa9d5cbada1c0fa0a4ba46a296051017419acdc84455b77e5cbfe3be43a3b33). Nothing was run again",
+    "as": "[reference, candidate] of top1 and recall@8 with approved variants; for held-out [without, reference, candidate]",
+    "sentences": {
+      "v1": {
+        "top1": [
+          1236,
+          1236
+        ],
+        "recall@8": [
+          1461,
+          1461
+        ]
+      },
+      "v2": {
+        "top1": [
+          1236,
+          1236
+        ],
+        "recall@8": [
+          1461,
+          1461
+        ]
+      }
+    },
+    "ordinary": {
+      "v1": {
+        "top1": [
+          2186,
+          2187
+        ],
+        "recall@8": [
+          2780,
+          2780
+        ]
+      },
+      "v2": {
+        "top1": [
+          2186,
+          2187
+        ],
+        "recall@8": [
+          2780,
+          2780
+        ]
+      }
+    },
+    "regression": {
+      "v1": {
+        "top1": [
+          168,
+          168
+        ],
+        "recall@8": [
+          179,
+          179
+        ]
+      },
+      "v2": {
+        "top1": [
+          168,
+          168
+        ],
+        "recall@8": [
+          179,
+          179
+        ]
+      }
+    },
+    "held-out": {
+      "v1": {
+        "top1": [
+          918,
+          1167,
+          918
+        ],
+        "recall@8": [
+          1060,
+          1243,
+          1060
+        ]
+      },
+      "by kind, top1": {
+        "person": [
+          112,
+          291,
+          112
+        ],
+        "work": [
+          24,
+          25,
+          24
+        ],
+        "facility": [
+          508,
+          574,
+          508
+        ],
+        "organisation": [
+          23,
+          26,
+          23
+        ],
+        "place": [
+          251,
+          251,
+          251
+        ]
+      },
+      "by kind, recall@8": {
+        "person": [
+          165,
+          298,
+          165
+        ],
+        "work": [
+          38,
+          38,
+          38
+        ],
+        "facility": [
+          547,
+          597,
+          547
+        ],
+        "organisation": [
+          27,
+          27,
+          27
+        ],
+        "place": [
+          283,
+          283,
+          283
+        ]
+      }
+    },
+    "sentences and ordinary met": "yes. The one change: in the ordinary set せんだいしぶんがくかんがございます became right (川内市文学館 -> 仙台市文学館); nothing else changed in any list of the misses",
+    "regression met": "yes: nothing changed",
+    "held-out met": "yes: the same counts without names and with the candidate. Five lists changed: 2 ranks better (陸前原ノ町駅 7th -> 1st, ミツ峠駅 6th -> 4th), 1 worse (隼人駅 1st -> 2nd, under 早戸駅 of the table), 2 wrong first candidates changed and stayed wrong",
+    "held-out, what it says": "the table helps no name that it does not have: without names and with the candidate, the same 918. The reference finds 249 more because it has most of them (it held nothing out); that is the circular number",
+    "speed and memory": "three runs of the candidate: 22 of 22 scenarios within the budgets each time (cargo xtask compare-benchmarks --set reference). One run of the reference for comparison: also within. Peak of the worker after typing (memory-typed) 146, 146, 145 MB against 147 MB of the reference",
+    "speed and memory met": "yes",
+    "reported": {
+      "name list development, v1, top1 / recall@8 [reference, candidate]": {
+        "all": [
+          [
+            4144,
+            4277
+          ],
+          [
+            3961,
+            4143
+          ]
+        ],
+        "person": [
+          [
+            2777,
+            2869
+          ],
+          [
+            2598,
+            2736
+          ]
+        ],
+        "work": [
+          [
+            127,
+            134
+          ],
+          [
+            126,
+            134
+          ]
+        ],
+        "facility": [
+          [
+            1044,
+            1072
+          ],
+          [
+            1043,
+            1071
+          ]
+        ],
+        "organisation": [
+          [
+            196,
+            202
+          ],
+          [
+            194,
+            202
+          ]
+        ]
+      },
+      "why lower": "the candidate holds one item in ten out of its table, and the reference has them: 183 fewer top1 on the list, almost all persons of the held-out tenth. That is the price of a set on which the table is not measured on its own names",
+      "450 names of the development set, v1, top1 / recall@8 [reference, candidate]": [
+        [
+          282,
+          356
+        ],
+        [
+          283,
+          356
+        ]
+      ]
+    },
+    "decision": "all conditions met: base_arguments of Data/engine-profile.json take build/data/engine/proper-nouns/entries-v2.tsv, and Data/engine-assets.lock.json and Data/sources.lock.json its SHA-256",
+    "decision replaced": "2027-01-02: this check was measured with the table without the held-out tenth, which is now entries-v2-eval.tsv (SHA-256 3074a1247d31b6c29a6be5f34b4bde500b840930364c59b669d7f6b7917bb708) and is not shipped. The shipped table has the held-out tenth too; its checks and the decision are in Data/quality/proper-noun-places-shipped-check.json. The held-out numbers here stand: they are of the evaluation table and describe names that it does not contain"
+  }
+}
