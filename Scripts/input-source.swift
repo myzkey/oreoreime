@@ -58,6 +58,14 @@ if command == "register" {
     guard catalogMatches(expected), sources().allSatisfy({ boolean($0, kTISPropertyInputSourceIsEnabled) }) else {
         fail("Input-mode enablement is not confirmed; check System Settings")
     }
+} else if command == "disable" {
+    // Text Input Sources has no call to unregister: removing the app does that.
+    let enabled = sources().filter { boolean($0, kTISPropertyInputSourceIsEnabled) }
+    for source in enabled.reversed() { print("Disable OSStatus: \(TISDisableInputSource(source))") }
+    guard sources().allSatisfy({ !boolean($0, kTISPropertyInputSourceIsEnabled) }) else {
+        fail("Input sources are still enabled; remove them in System Settings")
+    }
+    exit(0)
 } else if command == "select" || command == "select-roman" {
     let mode = command == "select-roman" ? "com.apple.inputmethod.Roman" : "com.apple.inputmethod.Japanese"
     let matching = sources().filter {
@@ -66,7 +74,7 @@ if command == "register" {
     }
     guard matching.count == 1, TISSelectInputSource(matching[0]) == noErr, currentID() == targetID else { fail("Source selection failed") }
 } else if command != "status" {
-    fail("Usage: input-source.swift [status|register|enable|select|select-roman]")
+    fail("Usage: input-source.swift [status|register|enable|disable|select|select-roman]")
 }
 print("Current: \(currentID())")
 for source in sources() {
