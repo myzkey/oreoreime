@@ -117,6 +117,10 @@ pub fn open(args: &[String]) -> Result<Engine, String> {
         engine.db.rarity = Some(Rarity::open(Path::new(&path), settings)?);
         engine.db.cache.clear();
     }
+    if let Some(path) = argument(args, "--proper-nouns") {
+        let table = crate::proper_nouns::ProperNouns::open(Path::new(&path))?;
+        engine.db.enable_proper_nouns(table)?;
+    }
     if let Some(path) = argument(args, "--local-costs") {
         let mut local = LocalCosts::open(Path::new(&path))?;
         let length = |flag| {

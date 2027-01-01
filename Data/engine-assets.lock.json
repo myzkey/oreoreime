@@ -103,6 +103,10 @@
   "bytes": 5815,
   "sha256": "dbb46a63b728e6cc2dfe38503faa3357567c00ada5656ba6941b322a9f70dfc7"
  },
+ "build/data/engine/proper-nouns/entries.tsv": {
+  "bytes": 337278,
+  "sha256": "caa9d5cbada1c0fa0a4ba46a296051017419acdc84455b77e5cbfe3be43a3b33"
+ },
  "build/data/engine/validity/lexicon.bin": {
   "bytes": 22142488,
   "sha256": "804cc60dc107740a61a77fdf106eb010606f7f4e6458ab15c56714ba721b1522"

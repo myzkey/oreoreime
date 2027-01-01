@@ -13,7 +13,7 @@ cargo build --release --locked --manifest-path Packages/IMEQuality/Cargo.toml
 Packages/IMEQuality/target/release/ime-quality-rs --help
 ```
 
-このページのほかに、[`probe`、`explain`、`diagnose`、`sentences`、`sentence-sets`、`fresh-sentences`](quality-probe.md)、[`ab`](v2-ab.md)、[`dataset`](quality-datasets.md)、[`proper-nouns`、`place-names`、`name-list`](proper-nouns.md)の命令があります。
+このページのほかに、[`probe`、`explain`、`diagnose`、`sentences`、`sentence-sets`、`fresh-sentences`](quality-probe.md)、[`ab`](v2-ab.md)、[`dataset`](quality-datasets.md)、[`proper-nouns`、`place-names`、`name-list`、`proper-noun-entries`](proper-nouns.md)の命令があります。
 
 前はPythonで書いた`ime-quality`でした（[#141](https://github.com/myzkey/oreoreime/issues/141)）。そのデータベース、測定ファイル、基準、書き出したラベル、記入中の表は、そのまま使えます。`generate`の出す中身、収集のID、規則の版と提案のIDも同じです。違うのは次の点です。
 

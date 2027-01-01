@@ -1,0 +1,109 @@
+{
+  "decided": "2027-01-01, committed and pushed before any ordinary sentence was measured with the names (issue #167)",
+  "question": "whether the well-known names of Data/proper-nouns.json (--proper-nouns build/data/engine/proper-nouns/entries.tsv) become part of the engine's default profile",
+  "candidate": "the table made by `ime-quality-rs proper-noun-entries` with the settings of Data/proper-nouns.json. The settings are chosen before this check, on the development part of the name list (build/quality/name-list/development.json) and the 450 names of the development set (category name of build/quality/datasets/development.json) alone",
+  "reference": "the same worker, dictionary, models and profile without --proper-nouns",
+  "measured": "once, by `ime-quality-rs sentences SET --engine RUNTIME` with the worker in Rust (release, --features accelerate) of this branch, for v1 (the default) and v2 (\"engine\": \"v2\" in the profile, nothing else changed), each with and without the names. A run that ends by a fault of the program or of a path before it has numbers may be run again, and that is written down. Nothing is run again because of a result",
+  "sets": {
+    "sentences": {
+      "what": "the 1,500 development sentences of Tatoeba (role development in dataset-uses.json)",
+      "file": "build/quality/sentences/development.json",
+      "sha256": "f5200ad3d462f898c2b35744e27caca33b4e347c7f21f223fc2e475031dd5bdd"
+    },
+    "ordinary": {
+      "what": "the items of build/quality/datasets/development.json (role development, SHA-256 9e0d8346e108ae3e123c8175be723975577702a95e33525d6085496fec8ad172) whose category is not name: 3,400 of 3,850, in their order, written by jq '[.[] | select(.category != \"name\")]'",
+      "file": "build/quality/proper-nouns/ordinary-development.json",
+      "sha256": "66276a0f1ef1335800288d01f20a016f59c30d2a9ade23fb262347f911d8494c"
+    },
+    "regression": {
+      "what": "the fixed cases of the repository (role regression)",
+      "file": "build/quality/datasets/regression.json",
+      "sha256": "027245bbbefbfd1a2e435aa75a47834a8ee887f200187913d965c6d5ab159f65"
+    }
+  },
+  "counted": "top1 and recall@8 with approved variants (\"approved\" of the output of sentences), in sentences of the set",
+  "margin": 0.005,
+  "why margin": "the margin of recall@8 in Data/quality/v2-adoption.json (non_inferiority): at most one more wrong in 200 conversions. Used here for top1 too: names are added so that they are found, and ordinary words may not pay more than that for it",
+  "conditions": {
+    "sentences and ordinary": "for v1 and for v2, in each of the two sets: top1 of the candidate not lower than the reference's by more than margin times the sentences of the set (7 of 1,500, 17 of 3,400), and recall@8 the same",
+    "regression": "for v1 and for v2: top1 and recall@8 of the candidate not fewer than of the reference (hard.regression of v2-adoption.json)",
+    "speed and memory": "swift run -c release EngineContractTests --benchmark with the candidate as the configured engine: every budget of \"reference\" in Tests/Fixtures/performance-budgets.json met, the times and peakFootprintMegabytes. The machine may be busy: it is run three times, and a budget counts as met when it is met in at least two of the three"
+  },
+  "adoption": "all conditions met: --proper-nouns goes into base_arguments of Data/engine-profile.json and its table into Data/engine-assets.lock.json. Any one not met: the names stay off, and the table is made only when asked for. The conditions are not changed to pass; another condition needs a change of its own, with reasons",
+  "not opened": "no set kept aside for the last check (holdout, release, reserve, external, the check part of the name list), and no input of a person",
+  "result": {
+    "measured": "2027-01-01, once, after fdd4c9d was pushed; the worker of that commit, the table of Data/proper-nouns.json (7,023 names, SHA-256 caa9d5cbada1c0fa0a4ba46a296051017419acdc84455b77e5cbfe3be43a3b33). Nothing was run again",
+    "as": "[reference, candidate] of top1 and recall@8 with approved variants",
+    "sentences": {
+      "v1": {
+        "top1": [
+          1236,
+          1236
+        ],
+        "recall@8": [
+          1461,
+          1461
+        ]
+      },
+      "v2": {
+        "top1": [
+          1236,
+          1236
+        ],
+        "recall@8": [
+          1461,
+          1461
+        ]
+      }
+    },
+    "ordinary": {
+      "v1": {
+        "top1": [
+          2186,
+          2186
+        ],
+        "recall@8": [
+          2780,
+          2780
+        ]
+      },
+      "v2": {
+        "top1": [
+          2186,
+          2186
+        ],
+        "recall@8": [
+          2780,
+          2780
+        ]
+      }
+    },
+    "regression": {
+      "v1": {
+        "top1": [
+          168,
+          168
+        ],
+        "recall@8": [
+          179,
+          179
+        ]
+      },
+      "v2": {
+        "top1": [
+          168,
+          168
+        ],
+        "recall@8": [
+          179,
+          179
+        ]
+      }
+    },
+    "sentences and ordinary met": "yes: no count changed. In the ordinary set 3 lists changed below the first place (こうえきで…: 交易 -> 府中駅 first, still wrong; ニッポン放送 3rd -> 2nd; 榴ヶ岡駅 5th -> 4th)",
+    "regression met": "yes",
+    "speed and memory": "three runs of the candidate: 22 of 22 scenarios within the budgets each time. One run of the reference for comparison: also within. Peak of the worker after typing (memory-typed) 146.6, 146.6, 147.0 MB against 144.5 MB of the reference",
+    "speed and memory met": "yes",
+    "decision": "all conditions met: --proper-nouns is in base_arguments of Data/engine-profile.json, and its table in Data/engine-assets.lock.json"
+  }
+}

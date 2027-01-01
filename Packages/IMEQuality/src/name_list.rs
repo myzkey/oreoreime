@@ -173,7 +173,7 @@ pub struct Page {
 }
 
 impl Page {
-    fn file(&self) -> String {
+    pub fn file(&self) -> String {
         format!("raw/{}-{}-{}.json", self.kind, self.class, self.offset)
     }
 }
@@ -522,17 +522,23 @@ fn ask(text: &str) -> Result<Vec<u8>> {
 
 /// Fetches every page anew into `folder`/raw.
 fn fetch(root: &Path, folder: &Path) -> Result<Vec<Page>> {
+    fetch_at(root, folder, |kind| kind.threshold)
+}
+
+/// Fetches every page anew into `folder`/raw, each kind at the sitelinks that
+/// `threshold` gives it.
+pub fn fetch_at(root: &Path, folder: &Path, threshold: impl Fn(&Kind) -> u32) -> Result<Vec<Page>> {
     let mut pages = Vec::new();
     for kind in &KINDS {
         for (class, _) in kind.classes {
             let mut offset = 0;
             loop {
-                let bytes = ask(&query(class, kind.threshold, offset))?;
+                let bytes = ask(&query(class, threshold(kind), offset))?;
                 let count = rows(&bytes)?.len();
                 let page = Page {
                     kind: kind.name.into(),
                     class: (*class).into(),
-                    threshold: kind.threshold,
+                    threshold: threshold(kind),
                     offset,
                     rows: count,
                     sha256: oreoreime_core::sha256::hex(&bytes),
@@ -554,15 +560,25 @@ fn fetch(root: &Path, folder: &Path) -> Result<Vec<Page>> {
 
 /// Reads the pages that were fetched, each with the SHA-256 the manifest has.
 fn stored(folder: &Path, pages: &[Page]) -> Result<Vec<(&'static str, Vec<Row>)>> {
+    stored_at(folder, pages, MANIFEST, |kind| kind.threshold)
+}
+
+/// The same, for pages that `manifest` names, fetched at `threshold`.
+pub fn stored_at(
+    folder: &Path,
+    pages: &[Page],
+    manifest: &str,
+    threshold: impl Fn(&Kind) -> u32,
+) -> Result<Vec<(&'static str, Vec<Row>)>> {
     let mut found = Vec::new();
     for page in pages {
         let Some(kind) = KINDS.iter().find(|k| k.name == page.kind) else {
-            return refused(format!("{MANIFEST}: no kind {}", page.kind));
+            return refused(format!("{manifest}: no kind {}", page.kind));
         };
         let known = kind.classes.iter().any(|(c, _)| *c == page.class);
-        if !known || page.threshold != kind.threshold {
+        if !known || page.threshold != threshold(kind) {
             return refused(format!(
-                "{MANIFEST}: {} {} at {} is not asked by this version; fetch again",
+                "{manifest}: {} {} at {} is not asked by this version; fetch again",
                 page.kind, page.class, page.threshold
             ));
         }
@@ -571,7 +587,7 @@ fn stored(folder: &Path, pages: &[Page]) -> Result<Vec<(&'static str, Vec<Row>)>
         let digest = oreoreime_core::sha256::hex(&bytes);
         if digest != page.sha256 {
             return refused(format!(
-                "{}: SHA-256 {digest}, not {} of {MANIFEST}",
+                "{}: SHA-256 {digest}, not {} of {manifest}",
                 path.display(),
                 page.sha256
             ));
@@ -579,6 +595,14 @@ fn stored(folder: &Path, pages: &[Page]) -> Result<Vec<(&'static str, Vec<Row>)>
         found.push((kind.name, rows(&bytes)?));
     }
     Ok(found)
+}
+
+/// Both parts of the list as the manifest made them, from its pages: for counting
+/// what is on them, not for opening the check.
+pub fn parts(root: &Path) -> Result<(Vec<Entry>, Vec<Entry>)> {
+    let known: Manifest = json::read(&root.join(MANIFEST))?;
+    let picked = pick(&stored(&root.join(FOLDER), &known.pages)?);
+    Ok(split(&picked.kept, known.seed))
 }
 
 /// Makes the list: fetched anew with `fetch`, otherwise from the pages of the

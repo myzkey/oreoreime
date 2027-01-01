@@ -76,5 +76,16 @@
     "terms_url": "https://tatoeba.org/en/downloads",
     "credit": "Japanese sentences by the contributors of Tatoeba (https://tatoeba.org)",
     "role": "Counts of words and pairs of words in everyday sentences; no sentence is distributed"
+  },
+  "proper_nouns": {
+    "id": "wikidata-p1814-names",
+    "url": "https://query.wikidata.org/sparql",
+    "revision": "fetched 2027-01-01; Wikidata changes every day, so the pages and their SHA-256 are in Data/proper-nouns.json",
+    "manifest": "Data/proper-nouns.json",
+    "license": "CC0-1.0",
+    "license_url": "https://www.wikidata.org/wiki/Wikidata:Licensing",
+    "role": "labels in Japanese and their readings in kana (P1814) of well-known people, works, facilities and organisations, as build/data/engine/proper-nouns/entries.tsv; nothing else about a person",
+    "sha256": "caa9d5cbada1c0fa0a4ba46a296051017419acdc84455b77e5cbfe3be43a3b33",
+    "hashed": "sha256 is of build/data/engine/proper-nouns/entries.tsv, the table made from the pages; each page has its own in the manifest"
   }
 }

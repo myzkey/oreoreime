@@ -23,6 +23,13 @@ if [[ $task_engine == rust && ! -e $task_table && -d build/data/engine/dictionar
         --vocabulary build/data/engine/dictionary/vocabulary.json \
         --word-model build/data/engine/everyday/word/wordlm.bin
 fi
+task_names=build/data/engine/proper-nouns/entries.tsv
+if [[ $task_engine == rust && ! -e $task_names && -d build/data/proper-nouns/raw ]]; then
+    # From the pages of Wikidata that Data/proper-nouns.json records (docs/proper-nouns.md).
+    print "Making $task_names"
+    cargo build --quiet --locked --release --manifest-path Packages/IMEQuality/Cargo.toml
+    Packages/IMEQuality/target/release/ime-quality-rs proper-noun-entries
+fi
 $task_xtask configure-engine "$@"
 $task_xtask supply-chain check
 task_sbom_flags=()
