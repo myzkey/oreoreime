@@ -20,14 +20,17 @@ use super::{
     },
     ranking::{self, Made, PathWord, TYPED_FEATURES},
     request::{ConversionRequest, Fields},
+    slips::Slips,
     stages::{
-        Analyzer, Best, Cancel, Decoded, Decoder, DecoderOrder, NoBackend, Pipeline, Unjudged,
+        Analyzer, Best, Cancel, Decoded, Decoder, DecoderOrder, Generator, NoBackend, Pipeline,
+        Unjudged,
     },
-    EngineChoice, V2Error, ADAPTER_VERSION,
+    EngineChoice, Settings, V2Error, ADAPTER_VERSION,
 };
 use crate::{explain::FEATURES, names, normalize, Alternative, Engine, GivenEdge, Word, CANCELLED};
 use serde_json::{json, Value};
 use std::{
+    cell::RefCell,
     collections::{BTreeMap, HashMap},
     sync::{atomic::Ordering, Arc},
 };
@@ -79,10 +82,11 @@ impl Lexicon for EngineLexicon<'_> {
 }
 
 /// The typed lattice of one request, made by v2's generators from v1's data.
+/// Corrected words are made only when `settings` ask for them.
 pub fn lattice(
     engine: &mut Engine,
     request: &ConversionRequest,
-    loanwords: Offer,
+    settings: Settings,
     cancel: &dyn Cancel,
 ) -> Result<(Analysis, Lattice), V2Error> {
     let analysis = Analysis::of(request);
@@ -90,25 +94,34 @@ pub fn lattice(
     // reading gives them, not what the last request left.
     engine.weigh(&normalize(request.given()));
     let homophones = engine.homophones;
-    let mut lexicon = EngineLexicon { engine };
-    let grammar = lexicon.number();
+    let lexicon = RefCell::new(EngineLexicon { engine });
+    let grammar = lexicon.borrow().number();
+    let (mut words, mut slipped) = (&lexicon, &lexicon);
     let mut lexical = Lexical {
-        lexicon: &mut lexicon,
+        lexicon: &mut words,
         homophones,
     };
-    let lattice = generators::build(
-        request,
-        &analysis,
-        &mut [
-            &mut lexical,
-            &mut UnknownRuns,
-            &mut AsTyped,
-            &mut Verbatim,
-            &mut Numbers { grammar },
-            &mut Loanword { offer: loanwords },
-        ],
-        cancel,
-    )?;
+    let (mut unknown, mut typed, mut verbatim) = (UnknownRuns, AsTyped, Verbatim);
+    let mut numbers = Numbers { grammar };
+    let mut loanwords = Loanword {
+        offer: settings.loanwords,
+    };
+    let mut slips = Slips {
+        lexicon: &mut slipped,
+        offer: Offer::Always,
+    };
+    let mut generators: Vec<&mut dyn Generator> = vec![
+        &mut lexical,
+        &mut unknown,
+        &mut typed,
+        &mut verbatim,
+        &mut numbers,
+        &mut loanwords,
+    ];
+    if settings.corrections {
+        generators.push(&mut slips);
+    }
+    let lattice = generators::build(request, &analysis, &mut generators, cancel)?;
     Ok((analysis, lattice))
 }
 
@@ -213,7 +226,7 @@ impl Decoder for V1Decoder<'_> {
         let limit = request.budget().candidates;
         let settings = self.engine.v2;
         let lattice = if settings.lattice {
-            let (_, lattice) = lattice(self.engine, request, settings.loanwords, cancel)?;
+            let (_, lattice) = lattice(self.engine, request, settings, cancel)?;
             self.engine.given_edges = Some(given_edges(&lattice));
             Some(lattice)
         } else {
@@ -396,9 +409,25 @@ pub fn oracle(engine: &mut Engine, reading: &str, wanted: &str) -> Result<Value,
     let v1_runs = v1[1].0.clone()?;
     let never = || false;
     let fail = |e: V2Error| format!("v2: {}", e.reason());
-    let (analysis, plain) = lattice(engine, &request, Offer::Analysis, &never).map_err(fail)?;
-    let (_, promoted) = lattice(engine, &request, Offer::Always, &never).map_err(fail)?;
+    let settings = |loanwords, corrections| Settings {
+        lattice: true,
+        loanwords,
+        corrections,
+    };
+    let (analysis, plain) =
+        lattice(engine, &request, settings(Offer::Analysis, false), &never).map_err(fail)?;
+    let (_, promoted) =
+        lattice(engine, &request, settings(Offer::Always, false), &never).map_err(fail)?;
+    let (_, corrected) =
+        lattice(engine, &request, settings(Offer::Analysis, true), &never).map_err(fail)?;
     let searched = |e: &crate::v2::candidate::LatticeEdge| e.offer == Offer::Always;
+    let corrected_path = corrected.spell(wanted, searched);
+    let slipped = corrected_path.as_ref().map(|p| {
+        p.iter()
+            .filter_map(|id| corrected.edge(*id))
+            .filter(|e| e.source == Source::Correction)
+            .count()
+    });
     let path = plain.spell(wanted, |_| true);
     let describe = |path: &[crate::v2::candidate::EdgeId]| {
         path.iter()
@@ -437,11 +466,14 @@ pub fn oracle(engine: &mut Engine, reading: &str, wanted: &str) -> Result<Value,
         "v2": {
             "searched": plain.spell(wanted, searched).is_some(),
             "searchedWithLoanwords": promoted.spell(wanted, searched).is_some(),
+            "searchedWithCorrections": corrected_path.is_some(),
+            "correctedEdgesOnPath": slipped,
             "all": path.is_some(),
             "path": path.as_deref().map(describe),
             "fragments": fragments,
             "edges": plain.edges().filter(|e| searched(e)).count(),
             "edgesWithLoanwords": promoted.edges().filter(|e| searched(e)).count(),
+            "edgesWithCorrections": corrected.edges().filter(|e| searched(e)).count(),
             "allEdges": stats.edges,
             "duplicates": stats.duplicates,
             "bySource": stats.by_source,
@@ -464,6 +496,7 @@ pub fn oracle_set(engine: &mut Engine, items: &[(String, String)]) -> Result<Val
             ("v1MadeWithUnknownRuns", "v1", "madeWithUnknownRuns"),
             ("v2Searched", "v2", "searched"),
             ("v2SearchedWithLoanwords", "v2", "searchedWithLoanwords"),
+            ("v2SearchedWithCorrections", "v2", "searchedWithCorrections"),
             ("v2All", "v2", "all"),
         ] {
             *counts.entry(name).or_default() += usize::from(flag(a, b));
@@ -485,6 +518,50 @@ pub fn oracle_set(engine: &mut Engine, items: &[(String, String)]) -> Result<Val
         "fragments": fragments,
         "rows": rows,
     }))
+}
+
+/// For development only: each item of a set with one typing slip (see
+/// `slips::slip_reading`), chosen by SHA-256 of the seed, the item and the
+/// purpose, so that the same set and seed give the same fixtures anywhere.
+/// Only licensed or made-up sentences; the answer is the item's spelling.
+pub fn typos(items: &[Value], seed: u64) -> Result<Vec<Value>, String> {
+    const TRIES: usize = 8;
+    let mut made = Vec::new();
+    for (index, item) in items.iter().enumerate() {
+        let (reading, surface, id) = match item {
+            Value::Array(pair) => (pair.first(), pair.get(1), None),
+            _ => (item.get("reading"), item.get("surface"), item.get("id")),
+        };
+        let (Some(reading), Some(surface)) = (
+            reading.and_then(Value::as_str),
+            surface.and_then(Value::as_str),
+        ) else {
+            return Err(format!("Item {index} has no reading or spelling"));
+        };
+        if item.get("category").and_then(Value::as_str) == Some("typo") {
+            continue;
+        }
+        let id = id
+            .and_then(Value::as_str)
+            .map_or_else(|| index.to_string(), str::to_string);
+        let mut pick = |purpose: &str, count: usize| {
+            let key = crate::sha256::hex(format!("{seed}|{id}|{purpose}").as_bytes());
+            let front = u64::from_str_radix(&key[..16], 16).unwrap_or(0);
+            (front % count as u64) as usize
+        };
+        let Some((typed, kind, at)) = super::slips::slip_reading(reading, TRIES, &mut pick) else {
+            continue;
+        };
+        made.push(json!({
+            "id": format!("{id}!{kind}"),
+            "reading": typed,
+            "accepted": [surface],
+            "intended": reading,
+            "slip": kind,
+            "at": at,
+        }));
+    }
+    Ok(made)
 }
 
 #[cfg(test)]
@@ -804,7 +881,7 @@ mod tests {
         engine.db.local = Some(local);
         let rain = |engine: &mut Engine, reading: &str| {
             let request = ConversionRequest::new(0, reading, 10, &Fields::default()).unwrap();
-            let (_, lattice) = lattice(engine, &request, Offer::Analysis, &|| false).unwrap();
+            let (_, lattice) = lattice(engine, &request, Settings::default(), &|| false).unwrap();
             let edge = lattice.edges().find(|e| &*e.surface == "雨").cloned();
             edge.unwrap().cost
         };
@@ -833,6 +910,28 @@ mod tests {
             .unwrap()
             .0;
         assert_eq!(v2[0], "漢字プロジェクター", "{v2:?}");
+    }
+    #[test]
+    fn corrected_words_are_searched_only_when_asked_for() {
+        let f = fixture(WORDS);
+        let mut engine = Engine::open(&f.path, weights(), 32, 100).unwrap();
+        // あめ typed with the m left out.
+        let reading = "かんじあえふる";
+        let v1 = engine.candidates(reading, 100).unwrap().0;
+        let mut route = Route::new(EngineChoice::V2, None).unwrap();
+        let fields = Fields::default();
+        let off = search(&mut engine, reading, &fields, 100, &mut route).unwrap();
+        assert_eq!(off.0, v1);
+        assert!(!v1.iter().any(|s| s == "漢字雨降る"), "{v1:?}");
+        engine.v2.corrections = true;
+        let on = search(&mut engine, reading, &fields, 100, &mut route).unwrap();
+        assert!(on.0.iter().any(|s| s == "漢字雨降る"), "{:?}", on.0);
+        // The reading as typed is still there.
+        assert!(on.0.iter().any(|s| s == reading), "{:?}", on.0);
+        let found = oracle(&mut engine, reading, "漢字雨降る").unwrap();
+        assert_eq!(found["v2"]["searched"], false);
+        assert_eq!(found["v2"]["searchedWithCorrections"], true);
+        assert_eq!(found["v2"]["correctedEdgesOnPath"], 1);
     }
     #[test]
     fn the_oracle_tells_what_each_lattice_can_make() {
@@ -883,5 +982,11 @@ mod tests {
         assert_eq!(chosen.loanwords, Offer::Always);
         assert!(crate::v2::Settings::from_args(&args(&["--v2-decoder", "x"])).is_err());
         assert!(crate::v2::Settings::from_args(&args(&["--v2-loanwords", "x"])).is_err());
+        assert!(!default.corrections);
+        let on = crate::v2::Settings::from_args(&args(&["--v2-corrections", "on"])).unwrap();
+        assert!(on.corrections && on.lattice);
+        let off = crate::v2::Settings::from_args(&args(&["--v2-corrections", "off"])).unwrap();
+        assert_eq!(off, default);
+        assert!(crate::v2::Settings::from_args(&args(&["--v2-corrections", "x"])).is_err());
     }
 }

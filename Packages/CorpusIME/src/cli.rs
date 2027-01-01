@@ -31,6 +31,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
     if args.first().map(String::as_str) == Some("validity-lexicon") {
         return crate::validity::cli::make(&args[1..]);
     }
+    if args.first().map(String::as_str) == Some("typos") {
+        return typos(&args[1..]);
+    }
     let mut engine = open(args)?;
     if let Some(set) = argument(args, "--oracle") {
         // For development only: is each wanted spelling in the lattice at all?
@@ -63,11 +66,12 @@ pub fn run(args: &[String]) -> Result<(), String> {
         for item in items {
             let reading = item["reading"].as_str().ok_or("Missing reading")?;
             let start = Instant::now();
+            // Which engine answered, and why v1 did if v2 was asked for.
+            let mut route = crate::v2::Route::new(chosen, None)?;
             // The reference may run out of room for one text; the rest still count.
             let searched = match chosen {
                 EngineChoice::V1 => engine.candidates(reading, 100),
                 EngineChoice::V2 => {
-                    let mut route = crate::v2::Route::new(chosen, None)?;
                     let fields = crate::v2::Fields::default();
                     crate::v2::search(&mut engine, reading, &fields, 100, &mut route)
                 }
@@ -80,6 +84,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
                 found => found?,
             };
             let elapsed = start.elapsed().as_secs_f64() * 1000.0;
+            let mut answered = serde_json::json!({});
+            route.annotate(&mut answered);
             let accepted = item["accepted"].as_array().ok_or("Missing labels")?;
             for (i, k) in [1, 10, 100].iter().enumerate() {
                 counts[i] += usize::from(
@@ -95,7 +101,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             } else {
                 Vec::new()
             };
-            rows.push(serde_json::json!({"item":item,"candidates":candidates,"milliseconds":elapsed,"pool":pool,"widened":engine.widened,"alternatives":if args.iter().any(|s|s=="--trace"){alternatives}else{Vec::new()}}));
+            rows.push(serde_json::json!({"item":item,"candidates":candidates,"milliseconds":elapsed,"pool":pool,"widened":engine.widened,"fallback":answered["fallback"],"alternatives":if args.iter().any(|s|s=="--trace"){alternatives}else{Vec::new()}}));
         }
         fs::write(output,serde_json::to_vec(&serde_json::json!({"results":rows,"counts":counts,"weights":engine.weights,"beam":engine.beam,"pool":engine.pool,"engine":"corpus-ime-v5","external_engine_assets_used":false})).unwrap()).map_err(|e|e.to_string())?;
         eprintln!("{} cases: {:?}", rows.len(), counts);
@@ -117,4 +123,26 @@ pub fn run(args: &[String]) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// For development only: inputs with one typing slip each, made from a set of
+/// [reading, spelling] pairs or objects with `reading`, `surface` and `id`,
+/// in the form `--corpus` reads. The same set and seed give the same file.
+/// Items of the category `typo` are slips already and are left out.
+fn typos(args: &[String]) -> Result<(), String> {
+    let set = argument(args, "--set").ok_or("--set required")?;
+    let output = argument(args, "--output").ok_or("--output required")?;
+    let seed: u64 = argument(args, "--seed")
+        .ok_or("--seed required")?
+        .parse()
+        .map_err(|_| "Invalid seed")?;
+    if Path::new(&output).exists() {
+        return Err("Refusing overwrite".into());
+    }
+    let items: Vec<serde_json::Value> =
+        serde_json::from_slice(&fs::read(set).map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?;
+    let made = crate::v2::typos(&items, seed)?;
+    eprintln!("{} of {} items have a slip", made.len(), items.len());
+    fs::write(output, serde_json::to_vec_pretty(&made).unwrap()).map_err(|e| e.to_string())
 }

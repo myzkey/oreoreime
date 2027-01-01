@@ -44,6 +44,24 @@ pub trait Lexicon {
     fn number(&self) -> Option<Entry>;
 }
 
+impl<L: Lexicon + ?Sized> Lexicon for &mut L {
+    fn words(&mut self, reading: &str) -> Result<Entries, V2Error> {
+        (**self).words(reading)
+    }
+    fn number(&self) -> Option<Entry> {
+        (**self).number()
+    }
+}
+/// One lexicon for more than one generator, each with a `&RefCell` of it.
+impl<L: Lexicon> Lexicon for &std::cell::RefCell<L> {
+    fn words(&mut self, reading: &str) -> Result<Entries, V2Error> {
+        self.borrow_mut().words(reading)
+    }
+    fn number(&self) -> Option<Entry> {
+        self.borrow().number()
+    }
+}
+
 /// The longest reading looked up from one position, as for v1.
 pub const LONGEST_KEY: usize = 64;
 /// The cost of a word made of kana that no dictionary has, by its length.
