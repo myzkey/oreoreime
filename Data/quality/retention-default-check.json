@@ -1,0 +1,71 @@
+{
+  "decided": "2027-01-01, committed and pushed before anything was measured (issue #132)",
+  "question": "whether \"retention\": \"reserved\" becomes the default of the engine's profile",
+  "measured": "once, by cargo xtask check-retention REFERENCE CANDIDATE --jobs 1, with the worker in Rust (release, --features accelerate) of the commit that adds this file. REFERENCE is the profile that configure-engine --engine rust makes of Data/engine-profile.json; CANDIDATE the same with \"retention\": \"reserved\". A run that ends by a fault of the program or of a path before it has numbers may be run again, and that is written down. Nothing is run again because of a result",
+  "limit": 100,
+  "seen": 30,
+  "conditions": {
+    "seen": "0 lists of all sets in which what the app sees differs: the first 30 candidates, their phrases, and which of them are doubted",
+    "listed": "in each set, right answers within the 100 of the candidate not fewer than of the reference",
+    "katakana": "0 lists of the candidate without the reading in katakana (python::katakana)",
+    "time": "the 95th percentile of the time of ranking (timings.rank of the worker) of the candidate, over all lists of all sets, at most 1.1 times the reference's"
+  },
+  "time": {
+    "quantile": 0.95,
+    "at most": 1.1
+  },
+  "adoption": "all four conditions met: reserved becomes the default. Any one not met: the default stays v1. The conditions are not changed to pass; another condition needs a change of its own, with reasons",
+  "drawn": {
+    "seed": 140,
+    "source": "the long sentences (17 to 256 kana, with a kanji) of the part of Tatoeba that the models were trained on that the fourth comparison of the workers did not use (docs/rust-worker.md). The third and fourth draws were made again as they were made, and their six sets had the recorded SHA-256. Of the 115913 long sentences of the fourth draw, the first 45877 of its order were used, and 70036 are left",
+    "pool": {
+      "what": "the 70036 sentences that are left, in the order of their readings, as [reading, sentence]",
+      "file": "build/quality/retention-check/pool.json",
+      "sha256": "29177793e3b5a25a3b657f74d4810cd812666f645ce77399ef14d47233b368a1"
+    },
+    "order": "the pool shuffled with SplitMix64 and the seed, the same as shuffled in Tools/xtask/src/engines.rs",
+    "how": "long: the first 10000 sentences. short: the clauses of the sentences that follow, cut at 、。！？ of the original text, of 4 to 16 kana read with the orthography dictionary, with a kanji, until there are 12000; the right answer is the clause as it is written. typing: the beginnings of 1 to 12 characters of the sentences that follow, one sentence cut into clauses and the next whole, in turn, until there are 45000. Left out: every reading or sentence of an earlier comparison, every reading that was asked before, and a reading that is there already. The readings of the three sets are all different",
+    "program": "a script outside of the repository, in Python, because the draws it made again were made so: Python's random.Random(138) and (139), and fugashi for the readings of clauses. The SHA-256 of the sets are what counts"
+  },
+  "sets": {
+    "short": {
+      "what": "12000 clauses of 4 to 16 kana",
+      "file": "build/quality/retention-check/short.json",
+      "sha256": "91f1fe167bd596195ecb87aece752f22386fddf1d17c004dc1619495c87d2397"
+    },
+    "long": {
+      "what": "10000 sentences of 17 to 240 kana",
+      "file": "build/quality/retention-check/long.json",
+      "sha256": "05cc5f97dd3fc4c5a31f311506f1b0574d9859b99afbb2e91af8ed38f56746c2"
+    },
+    "typing": {
+      "what": "45000 beginnings of 2 to 12 characters, without right answers",
+      "file": "build/quality/retention-check/typing.json",
+      "sha256": "742cedf26facbbdc4bd61264ec8ae41d6808d622bb86c44369ebdae0f57d2996"
+    }
+  },
+  "not opened": "no set kept aside for the last check (holdout, release, reserve, external), and no input of a person",
+  "result": {
+    "measured": "2027-01-01, once, after 4fb5a33 was pushed; about 46 minutes, not run again",
+    "app sees": "0 of 67000 differ: met",
+    "listed": {
+      "short": [
+        11977,
+        11977
+      ],
+      "long": [
+        9860,
+        9859
+      ],
+      "as": "[reference, candidate]"
+    },
+    "listed met": "no: long lost one (かのじょはかれにとってもっともたいせつなひとだ), gained none",
+    "without katakana": "0 (the reference 6): met",
+    "p95 ms": [
+      2.485,
+      2.403
+    ],
+    "time met": "yes, 0.97 times",
+    "decision": "the default stays v1"
+  }
+}
