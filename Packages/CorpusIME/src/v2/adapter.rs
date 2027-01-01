@@ -15,6 +15,7 @@ use super::{
         AnalyzedInput, Candidate, CandidateId, Lattice, LatticeEdge, LocalFeatures, Offer, PathId,
         Source,
     },
+    cost,
     generators::{
         self, AsTyped, Entries, Entry, Lexical, Lexicon, Loanword, Numbers, UnknownRuns, Verbatim,
     },
@@ -137,12 +138,7 @@ fn given_edges(lattice: &Lattice) -> Vec<Vec<GivenEdge>> {
             continue;
         }
         let (left, right) = edge.pos.as_ref().map_or((0, 0), |p| (p.left, p.right));
-        let structural = match edge.source {
-            Source::Kana | Source::Katakana => 1,
-            Source::Verbatim => 2,
-            Source::Number => 3,
-            _ => 0,
-        };
+        let structural = cost::structural(edge.source);
         let feature = |name| edge.features.get(name).unwrap_or(0.0);
         given[edge.span.start()].push(GivenEdge {
             end: edge.span.end(),
@@ -795,6 +791,90 @@ mod tests {
             }
         }
         assert!(found.iter().any(|c| c.phrases.len() == 2), "{found:?}");
+    }
+    /// The cost contract (#79) over real searched paths: its total is the
+    /// search's score, and the edge-local features of the path's edges add
+    /// up to what the search counted.
+    #[test]
+    fn the_cost_contract_adds_up_to_the_search() {
+        let f = fixture(WORDS);
+        let search = [1.0, 1.5, 4.0, 2.0, 2.0, 2.0, -1.0, 0.5, 0.0];
+        let mut engine = Engine::open(&f.path, search, 32, 100).unwrap();
+        engine.paths = true;
+        let w = cost::weights_from(&search).unwrap();
+        let mut checked = 0;
+        for reading in [
+            "かんじ",
+            "あめふる",
+            "かんじん",
+            "かんじあめふるかんじ",
+            "ぷ",
+        ] {
+            let request = ConversionRequest::new(0, reading, 20, &Fields::default()).unwrap();
+            let input = AnalyzedInput::of(&request);
+            let mut decoder = V1Decoder {
+                engine: &mut engine,
+                alternatives: Vec::new(),
+                failed: None,
+            };
+            let lattice = decoder
+                .decode(&request, &input, &|| false)
+                .unwrap()
+                .lattice
+                .unwrap();
+            for alternative in &decoder.alternatives {
+                let mut sum = cost::EdgeLocal::default();
+                let mut at = 0;
+                let mut kana_where_kanji = 0.0;
+                for (r, surface, left, made) in alternative.words.as_ref().unwrap() {
+                    let word = PathWord {
+                        length: r.chars().count(),
+                        surface,
+                        left: *left,
+                        made: Made::from_structural(*made),
+                    };
+                    // v1 notes a piece kept as typed as kana: the fallback edge.
+                    let edge = ranking::edge_of(&lattice, at, &word)
+                        .or_else(|| {
+                            lattice.starting_at(at).find(|e| {
+                                e.fallback
+                                    && e.span.end() == at + word.length
+                                    && &*e.surface == word.surface
+                            })
+                        })
+                        .unwrap_or_else(|| panic!("{reading} {surface}"));
+                    let e = cost::edge_local(edge);
+                    sum.lexical += e.lexical;
+                    sum.spelling += e.spelling;
+                    sum.tokens += e.tokens;
+                    sum.kanji += e.kanji;
+                    sum.unknown_kana += e.unknown_kana;
+                    sum.corrections += e.corrections;
+                    kana_where_kanji += edge.features.kana.abs();
+                    at += word.length;
+                }
+                let found = &alternative.features;
+                assert_eq!(at, input.len());
+                assert_eq!(sum.tokens, found[cost::TOKENS], "{}", alternative.surface);
+                assert_eq!(sum.kanji, found[cost::KANJI]);
+                assert_eq!(sum.unknown_kana, found[cost::UNKNOWN_KANA]);
+                assert!((sum.lexical - found[cost::LEXICAL]).abs() < 1e-12);
+                if kana_where_kanji == 0.0 {
+                    assert!((sum.spelling - found[2]).abs() < 1e-12);
+                }
+                let v = cost::from_search(found, sum.corrections as usize, None).unwrap();
+                let c = cost::contributions(&v, &w).unwrap();
+                assert!(
+                    (c.total() - alternative.score).abs() < 1e-9,
+                    "{} {} {}",
+                    alternative.surface,
+                    c.total(),
+                    alternative.score
+                );
+                checked += 1;
+            }
+        }
+        assert!(checked >= 10, "{checked}");
     }
     #[test]
     fn v2_searches_its_own_typed_lattice_and_finds_what_v1_finds() {
