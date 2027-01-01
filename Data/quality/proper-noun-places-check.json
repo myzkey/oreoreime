@@ -50,5 +50,215 @@
     "the 450 names of the development set (category name), reference and candidate, v1"
   ],
   "adoption": "all conditions met: base_arguments of Data/engine-profile.json take build/data/engine/proper-nouns/entries-v2.tsv in place of entries.tsv, and Data/engine-assets.lock.json and Data/sources.lock.json its SHA-256; Scripts/build.sh makes it from the pages. Any one not met: the default stays with the table of version 1, and version 2 is made only when asked for. The conditions are not changed to pass; another condition needs a change of its own, with reasons",
-  "not opened": "no set kept aside for the last check (holdout, release, reserve, external, the check part of the name list), and no input of a person. The check part of the name list is made again from its pages only to keep its names out of the held-out set and to count, as version 1 counted on_check"
+  "not opened": "no set kept aside for the last check (holdout, release, reserve, external, the check part of the name list), and no input of a person. The check part of the name list is made again from its pages only to keep its names out of the held-out set and to count, as version 1 counted on_check",
+  "result": {
+    "measured": "2027-01-01 to 2027-01-02, once, after 27d8009 was pushed; the worker of 0340e60, the tables of Data/proper-nouns.json (version 2, 7,511 names, SHA-256 3074a1247d31b6c29a6be5f34b4bde500b840930364c59b669d7f6b7917bb708) and of version 1 (SHA-256 caa9d5cbada1c0fa0a4ba46a296051017419acdc84455b77e5cbfe3be43a3b33). Nothing was run again",
+    "as": "[reference, candidate] of top1 and recall@8 with approved variants; for held-out [without, reference, candidate]",
+    "sentences": {
+      "v1": {
+        "top1": [
+          1236,
+          1236
+        ],
+        "recall@8": [
+          1461,
+          1461
+        ]
+      },
+      "v2": {
+        "top1": [
+          1236,
+          1236
+        ],
+        "recall@8": [
+          1461,
+          1461
+        ]
+      }
+    },
+    "ordinary": {
+      "v1": {
+        "top1": [
+          2186,
+          2187
+        ],
+        "recall@8": [
+          2780,
+          2780
+        ]
+      },
+      "v2": {
+        "top1": [
+          2186,
+          2187
+        ],
+        "recall@8": [
+          2780,
+          2780
+        ]
+      }
+    },
+    "regression": {
+      "v1": {
+        "top1": [
+          168,
+          168
+        ],
+        "recall@8": [
+          179,
+          179
+        ]
+      },
+      "v2": {
+        "top1": [
+          168,
+          168
+        ],
+        "recall@8": [
+          179,
+          179
+        ]
+      }
+    },
+    "held-out": {
+      "v1": {
+        "top1": [
+          918,
+          1167,
+          918
+        ],
+        "recall@8": [
+          1060,
+          1243,
+          1060
+        ]
+      },
+      "by kind, top1": {
+        "person": [
+          112,
+          291,
+          112
+        ],
+        "work": [
+          24,
+          25,
+          24
+        ],
+        "facility": [
+          508,
+          574,
+          508
+        ],
+        "organisation": [
+          23,
+          26,
+          23
+        ],
+        "place": [
+          251,
+          251,
+          251
+        ]
+      },
+      "by kind, recall@8": {
+        "person": [
+          165,
+          298,
+          165
+        ],
+        "work": [
+          38,
+          38,
+          38
+        ],
+        "facility": [
+          547,
+          597,
+          547
+        ],
+        "organisation": [
+          27,
+          27,
+          27
+        ],
+        "place": [
+          283,
+          283,
+          283
+        ]
+      }
+    },
+    "sentences and ordinary met": "yes. The one change: in the ordinary set せんだいしぶんがくかんがございます became right (川内市文学館 -> 仙台市文学館); nothing else changed in any list of the misses",
+    "regression met": "yes: nothing changed",
+    "held-out met": "yes: the same counts without names and with the candidate. Five lists changed: 2 ranks better (陸前原ノ町駅 7th -> 1st, ミツ峠駅 6th -> 4th), 1 worse (隼人駅 1st -> 2nd, under 早戸駅 of the table), 2 wrong first candidates changed and stayed wrong",
+    "held-out, what it says": "the table helps no name that it does not have: without names and with the candidate, the same 918. The reference finds 249 more because it has most of them (it held nothing out); that is the circular number",
+    "speed and memory": "three runs of the candidate: 22 of 22 scenarios within the budgets each time (cargo xtask compare-benchmarks --set reference). One run of the reference for comparison: also within. Peak of the worker after typing (memory-typed) 146, 146, 145 MB against 147 MB of the reference",
+    "speed and memory met": "yes",
+    "reported": {
+      "name list development, v1, top1 / recall@8 [reference, candidate]": {
+        "all": [
+          [
+            4144,
+            4277
+          ],
+          [
+            3961,
+            4143
+          ]
+        ],
+        "person": [
+          [
+            2777,
+            2869
+          ],
+          [
+            2598,
+            2736
+          ]
+        ],
+        "work": [
+          [
+            127,
+            134
+          ],
+          [
+            126,
+            134
+          ]
+        ],
+        "facility": [
+          [
+            1044,
+            1072
+          ],
+          [
+            1043,
+            1071
+          ]
+        ],
+        "organisation": [
+          [
+            196,
+            202
+          ],
+          [
+            194,
+            202
+          ]
+        ]
+      },
+      "why lower": "the candidate holds one item in ten out of its table, and the reference has them: 183 fewer top1 on the list, almost all persons of the held-out tenth. That is the price of a set on which the table is not measured on its own names",
+      "450 names of the development set, v1, top1 / recall@8 [reference, candidate]": [
+        [
+          282,
+          356
+        ],
+        [
+          283,
+          356
+        ]
+      ]
+    },
+    "decision": "all conditions met: base_arguments of Data/engine-profile.json take build/data/engine/proper-nouns/entries-v2.tsv, and Data/engine-assets.lock.json and Data/sources.lock.json its SHA-256"
+  }
 }

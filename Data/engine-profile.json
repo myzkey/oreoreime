@@ -54,7 +54,7 @@
     "--pool-margin",
     "40",
     "--proper-nouns",
-    "build/data/engine/proper-nouns/entries.tsv"
+    "build/data/engine/proper-nouns/entries-v2.tsv"
   ],
   "consensus": {
     "name": "lemma-4-2-same-pos",
