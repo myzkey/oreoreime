@@ -13,42 +13,46 @@
    "entries": 1487,
    "fewer_links": 0,
    "held_out": 669,
+   "held_out_entries": 183,
    "in_dictionary": 4675,
    "items": 7154,
    "kept": 6833,
    "measured": 598,
-   "on_check": 96,
-   "on_development": 137,
+   "on_check": 109,
+   "on_development": 152,
    "short": 2
   },
   "organisation": {
    "entries": 374,
    "fewer_links": 0,
    "held_out": 44,
+   "held_out_entries": 35,
    "in_dictionary": 24,
    "items": 712,
    "kept": 444,
    "measured": 27,
-   "on_check": 114,
-   "on_development": 171,
+   "on_check": 126,
+   "on_development": 188,
    "short": 2
   },
   "person": {
    "entries": 4256,
    "fewer_links": 7034,
    "held_out": 501,
+   "held_out_entries": 494,
    "in_dictionary": 51,
    "items": 12311,
    "kept": 11870,
    "measured": 301,
-   "on_check": 1703,
-   "on_development": 2553,
+   "on_check": 1900,
+   "on_development": 2850,
    "short": 28
   },
   "place": {
    "entries": 849,
    "fewer_links": 1505,
    "held_out": 290,
+   "held_out_entries": 108,
    "in_dictionary": 1559,
    "items": 4585,
    "kept": 4310,
@@ -61,12 +65,13 @@
    "entries": 545,
    "fewer_links": 0,
    "held_out": 63,
+   "held_out_entries": 55,
    "in_dictionary": 26,
    "items": 1527,
    "kept": 662,
    "measured": 52,
-   "on_check": 69,
-   "on_development": 109,
+   "on_check": 79,
+   "on_development": 115,
    "short": 28
   }
  },
@@ -75,7 +80,12 @@
   "sha256": "9f23f2b7836b8a540d423d337c3831b64e3c9f4018b75aedf9184861dcfe7691"
  },
  "endpoint": "https://query.wikidata.org/sparql",
- "entries": 7511,
+ "entries": 8386,
+ "evaluation": {
+  "entries": 7511,
+  "file": "build/data/engine/proper-nouns/entries-v2-eval.tsv",
+  "sha256": "3074a1247d31b6c29a6be5f34b4bde500b840930364c59b669d7f6b7917bb708"
+ },
  "fetched": "2027-01-01",
  "held_out": {
   "seed": "167-held-out",
@@ -203,7 +213,7 @@
  "license": "CC0 1.0: Wikidata's structured data is in the public domain, and needs no attribution",
  "output": {
   "file": "build/data/engine/proper-nouns/entries-v2.tsv",
-  "sha256": "3074a1247d31b6c29a6be5f34b4bde500b840930364c59b669d7f6b7917bb708"
+  "sha256": "1d53f867e28b9c4669a92a5a95d01620ba50ca17cf502458870d0f9c15146d3a"
  },
  "pages": [
   {
@@ -979,13 +989,14 @@
  "rules": [
   "the rules of the label and the reading are those of the name list (Data/quality/name-list.json); its kinds and classes are kept, and places come after them",
   "fewer_links: the item has fewer sitelinks than settings.links gives its kind",
-  "held_out: the first 16 hex digits of SHA-256 of \"{seed}:{item}\", as a number, are below share times 2^64; such an item never enters the table, whatever else holds",
+  "held_out: the first 16 hex digits of SHA-256 of \"{seed}:{item}\", as a number, are below share times 2^64; such an item never enters the evaluation table (evaluation), whatever else holds; the shipped table (output) has it when the other rules let it in (held_out_entries)",
   "short: the reading has fewer characters than settings.shortest",
   "in_dictionary: the lexicon of the dictionary has the label for the reading already",
   "each line is the reading, the label (NFC), the kind and settings.cost; sorted by reading and label",
-  "on_development and on_check count the entries whose reading and label are on that part of the name list, made again from its pages; the check part is not opened",
+  "on_development and on_check count the entries of the shipped table whose reading and label are on that part of the name list, made again from its pages; the check part is not opened",
   "the held-out set has every held-out item with the sitelinks of its kind, short or in the dictionary or not, except those whose item, or reading and label, are on the check part of the name list; role development in dataset-uses.json",
-  "measured counts the names of each kind in the held-out set"
+  "measured counts the names of each kind in the held-out set",
+  "the held-out set is measured with the evaluation table, which has none of its names; the shipped table has them"
  ],
  "settings": {
   "cost": 16.0,
