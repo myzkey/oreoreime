@@ -9,7 +9,8 @@ import ProcessEngine
     init() throws {
         let files = FileManager.default
         // The real path, as the policy gives it: /var is a link on macOS.
-        let temporary = realpath(files.temporaryDirectory.path, nil).map { defer { free($0) }; return String(cString: $0) } ?? files.temporaryDirectory.path
+        var temporary = files.temporaryDirectory.path
+        if let resolved = realpath(temporary, nil) { temporary = String(cString: resolved); free(resolved) }
         root = URL(fileURLWithPath: temporary).appendingPathComponent("oreoreime-launch-\(UUID())")
         resources = root.appendingPathComponent("A.app/Contents/Resources")
         engine = resources.appendingPathComponent("Engine/oreoreime-corpus")

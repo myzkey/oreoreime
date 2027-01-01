@@ -75,12 +75,14 @@ pub fn ask(names: &[Name], probe: &mut dyn Answers) -> Result<Vec<Seen>> {
     Ok(shown)
 }
 
-/// JMnedict's names and JMdict's terms stand alone; the other sources are sentences,
-/// of which no part is marked as the name.
-pub fn group(source: &str) -> &'static str {
+/// JMnedict's names, JMdict's terms and the names of the Wikidata list (grouped by
+/// their kind, as `wikidata-person`) stand alone; the other sources are sentences, of
+/// which no part is marked as the name.
+pub fn group(source: &str) -> &str {
     match source {
         "jmnedict" => "jmnedict",
         "jmdict" => "jmdict",
+        _ if source.starts_with("wikidata-") => source,
         _ => "sentences",
     }
 }
@@ -284,8 +286,12 @@ struct Tally {
     single: usize,
     exact: [usize; 2],
     approved: [usize; 2],
+    /// One entry, and right at the top; and within the first eight.
+    single_right: [usize; 2],
     /// Right at the top though not one entry: made by joining words.
     joined: usize,
+    /// Not one entry, and within the first eight.
+    joined_eight: usize,
     /// Not one entry, and the first candidate wrong.
     joined_wrong: usize,
     wrong: usize,
@@ -307,7 +313,11 @@ impl Tally {
             counts[0] += usize::from(rank == Some(1));
             counts[1] += usize::from(rank.is_some_and(|r| r <= 8));
         }
+        let eight = rank.is_some_and(|r| r <= 8);
+        self.single_right[0] += usize::from(single == Some(true) && rank == Some(1));
+        self.single_right[1] += usize::from(single == Some(true) && eight);
         self.joined += usize::from(single == Some(false) && rank == Some(1));
+        self.joined_eight += usize::from(single == Some(false) && eight);
         self.joined_wrong += usize::from(single == Some(false) && rank != Some(1));
         self.wrong += usize::from(rank != Some(1));
         for kind in why {
@@ -326,7 +336,9 @@ impl Tally {
             "single": self.single,
             "exact": object! {"top1": self.exact[0], "recall@8": self.exact[1]},
             "approved": object! {"top1": self.approved[0], "recall@8": self.approved[1]},
+            "singleRight": object! {"top1": self.single_right[0], "recall@8": self.single_right[1]},
             "joinedRight": self.joined,
+            "joinedRecall@8": self.joined_eight,
             "joinedWrong": self.joined_wrong,
             "wrong": self.wrong,
             "kinds": kinds,
@@ -360,11 +372,14 @@ pub fn describe(result: &Value, show: usize) -> String {
         ));
         if tally["alone"].as_int().unwrap_or_default() > 0 {
             lines.push(format!(
-                "{:10} {:>4} stand alone, {:>4} one entry; not one entry: right {:>4}, wrong {:>4}",
+                "{:10} {:>4} stand alone, {:>4} one entry (top1 {:>4}, recall@8 {:>4}); not one entry: top1 {:>4}, recall@8 {:>4}, wrong {:>4}",
                 "",
                 count(&tally["alone"]),
                 count(&tally["single"]),
+                count(&tally["singleRight"]["top1"]),
+                count(&tally["singleRight"]["recall@8"]),
                 count(&tally["joinedRight"]),
+                count(&tally["joinedRecall@8"]),
                 count(&tally["joinedWrong"]),
             ));
         }
@@ -594,6 +609,11 @@ mod tests {
         assert_eq!(all["exact"]["recall@8"].as_int(), Some(4));
         assert_eq!(all["joinedRight"].as_int(), Some(1));
         assert_eq!(all["joinedWrong"].as_int(), Some(1));
+        assert_eq!(all["singleRight"]["top1"].as_int(), Some(0));
+        assert_eq!(all["singleRight"]["recall@8"].as_int(), Some(1));
+        assert_eq!(all["joinedRecall@8"].as_int(), Some(2));
+        assert_eq!(group("wikidata-work"), "wikidata-work");
+        assert_eq!(group("wikipedia"), "sentences");
         assert_eq!(all["kinds"]["other-kanji"].as_int(), Some(2));
         assert_eq!(all["kinds"]["no-answer"].as_int(), Some(1));
         assert_eq!(found["groups"]["jmnedict"]["total"].as_int(), Some(3));

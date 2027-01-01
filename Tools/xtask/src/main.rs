@@ -37,6 +37,8 @@ mod test_dictionary;
 mod testing;
 mod text;
 mod ui;
+#[cfg(unix)]
+mod uninstall;
 mod update_packaging;
 mod updates;
 mod word_frequency;
@@ -96,6 +98,10 @@ Steps of Scripts/install.sh
   check-saved-input-source APP          exit code 3: the input menu still has names of an old version;
                                         4: the input source was not added yet
 
+Steps of Scripts/uninstall.sh
+  uninstall-files [--dry-run] [--delete-data]
+                                        remove the installed app; with --delete-data what it saved, too
+
 Tests
   test-update-packaging                 sign updates with throwaway keys and refuse changed ones
   test-portable-core [macos | ios-simulator | windows] [--record]
@@ -151,6 +157,8 @@ fn run(arguments: &[String]) -> Result<()> {
         #[cfg(unix)]
         "install-transaction" => install::run(rest),
         "check-saved-input-source" => input_sources::run(rest),
+        #[cfg(unix)]
+        "uninstall-files" => uninstall::run(rest),
         "test-update-packaging" => update_packaging::run(&root, rest),
         "test-portable-core" => portable::test(&root, rest),
         "build-core-library" => portable::build_library(&root, rest),

@@ -9,6 +9,7 @@
 | NWJC公開surface 1-gram | CC BY 4.0。National Institute for Japanese Language and Linguistics (2020), NWJC-n-gram (2014-4Q data)。[配布元の通知](https://raw.githubusercontent.com/masayu-a/NWJC/dec7481bf3d038b28885f7837776d767cf2aa39c/NWJC-n-gram/00README.md)、[ライセンス](https://creativecommons.org/licenses/by/4.0/)。頻度を読み・表記ごとに集計して利用。 |
 | 公式UniDic 2025.12 | 配布元が認めるBSDの選択肢を使用。[選択条件と著作権](unidic-cwj-202512/COPYING)、[BSD本文](unidic-cwj-202512/BSD)。元の通知一式を保持。辞書を独自のSQLite形式と接続コスト行列に変換。外来語の語源表記のうち英語のものを、`Data/loanwords.tsv`として同梱。 |
 | 日本語Wikipedia `20231101.ja` shard 0 | 日本語Wikipediaの執筆者に帰属。[配布データカード](https://huggingface.co/datasets/wikimedia/wikipedia)はCC BY-SA 3.0 / GFDLを記載。[Wikimediaの案内](https://dumps.wikimedia.org/legal.html)はCC BY-SA 4.0 / GFDLを記載。出典・帰属と継承条件を保持し、無条件のデータとは扱わない。[CC BY-SA 3.0本文](CC-BY-SA-3.0.txt)。文章から独自の文字・語言語モデルを学習。 |
+| Tatoebaの日本語例文 | CC BY 2.0 FR。Japanese sentences by the contributors of Tatoeba (https://tatoeba.org)。[ライセンス](https://creativecommons.org/licenses/by/2.0/fr/)、[配布元の説明](https://tatoeba.org/en/downloads)。文の中の語と語の並びの回数を数え、独自のモデルの学習に利用。文は同梱も再配布もしない。 |
 | Unicode CLDR 48 日本語アノテーション / Emoji 16.0 | Unicode License V3。[著作権と本文](Unicode-3.0.txt)。絵文字の名前・キーワードをUniDicでひらがなの読みに直し、`Data/emoji.tsv`として同梱。 |
 | 日本郵便 郵便番号データ | 日本郵便は著作権を主張せず、自由な配布を認めています（[説明](https://www.post.japanpost.jp/zipcode/dl/utf-readme.html)）。町域名の注記を除き、`Data/postal-codes.tsv`として同梱。 |
 | Anthyの評価文章 | 元ファイルはpublic domainを宣言。独立した評価のためJSON化。[出典と変換内容](Anthy-corpus-notice.md)。 |
@@ -17,4 +18,4 @@
 
 取得元・版・ハッシュは[Data/sources.lock.json](../Data/sources.lock.json)に固定しています。原本、生成辞書、モデル本体はGitに含めません。生成物を別途配布するときも、元の通知、生成物の`Licenses/`、記事URL・題名を含む帰属情報とmanifestを保持する必要があります。独自コードのMITをデータの利用条件へ適用することはできません。
 
-Pythonのニューラル順位付けはローカルにインストールしたMLX・NumPy・fugashiを利用します。このリポジトリはそれらのコードを同梱しません。バイナリ配布を作る場合は、同梱する依存物の通知も含めてください。
+変換と順位付けは独自のRustのworkerで行い、Pythonやそのライブラリは使いません（[Rustのworker](../docs/rust-worker.md)）。アプリに入る第三者のコードは、上のSparkleとRustの依存クレートです。ビルドごとの一覧は、アプリの`Contents/Resources/SBOM.cdx.json`にあります（[依存するものの管理](../docs/supply-chain.md)）。バイナリ配布を作る場合は、同梱する依存物の通知も含めてください。
