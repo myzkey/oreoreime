@@ -44,5 +44,28 @@
       "sha256": "742cedf26facbbdc4bd61264ec8ae41d6808d622bb86c44369ebdae0f57d2996"
     }
   },
-  "not opened": "no set kept aside for the last check (holdout, release, reserve, external), and no input of a person"
+  "not opened": "no set kept aside for the last check (holdout, release, reserve, external), and no input of a person",
+  "result": {
+    "measured": "2027-01-01, once, after 4fb5a33 was pushed; about 46 minutes, not run again",
+    "app sees": "0 of 67000 differ: met",
+    "listed": {
+      "short": [
+        11977,
+        11977
+      ],
+      "long": [
+        9860,
+        9859
+      ],
+      "as": "[reference, candidate]"
+    },
+    "listed met": "no: long lost one (かのじょはかれにとってもっともたいせつなひとだ), gained none",
+    "without katakana": "0 (the reference 6): met",
+    "p95 ms": [
+      2.485,
+      2.403
+    ],
+    "time met": "yes, 0.97 times",
+    "decision": "the default stays v1"
+  }
 }
