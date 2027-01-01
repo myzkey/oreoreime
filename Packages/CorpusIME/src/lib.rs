@@ -36,6 +36,7 @@ mod names;
 mod options;
 mod patchwork;
 mod phrases;
+mod proper_nouns;
 mod protocol;
 mod python;
 mod rarity;
@@ -153,6 +154,8 @@ struct Database {
     cache: WordCache,
     /// Grammar for added names; none are added without it.
     name: Option<Word>,
+    /// Well-known names of several words, with their grammar; see `proper_nouns`.
+    proper: Option<(proper_nouns::ProperNouns, proper_nouns::Templates)>,
     /// Contexts of nouns, verbs, adjectives and adverbs.
     content: HashSet<u16>,
     rarity: Option<rarity::Rarity>,
@@ -198,6 +201,7 @@ impl Database {
             stmt,
             cache: WordCache::new(24 << 20),
             name: None,
+            proper: None,
             rarity: None,
             content: HashSet::new(),
             local: None,
@@ -214,6 +218,33 @@ impl Database {
             .find(|word| word.surface.as_ref() == surface)
             .cloned();
         self.cache.clear();
+        Ok(())
+    }
+    /// Adds the names of `table`, with grammar that the dictionary lends.
+    fn enable_proper_nouns(&mut self, table: proper_nouns::ProperNouns) -> Result<(), String> {
+        self.proper = None;
+        self.cache.clear();
+        let mut cheapest = |(reading, surface): (&str, &str)| -> Result<Option<Word>, String> {
+            let found = self.plain_words(reading)?;
+            let words = found.words.iter().filter(|w| w.surface.as_ref() == surface);
+            Ok(words
+                .min_by(|a, b| (a.lexical + a.prior).total_cmp(&(b.lexical + b.prior)))
+                .cloned())
+        };
+        let family = cheapest(proper_nouns::FAMILY)?;
+        let given = cheapest(proper_nouns::GIVEN)?;
+        let other = self.name.clone();
+        let (Some(other), Some(family), Some(given)) = (other, family, given) else {
+            return Err("Proper noun grammar missing".into());
+        };
+        let person = Word {
+            left: family.left,
+            ..given
+        };
+        let templates = proper_nouns::Templates { person, other };
+        self.proper = Some((table, templates));
+        self.cache.clear();
+        self.scaled.clear();
         Ok(())
     }
     /// UniDic numbers its contexts by part of speech, so the prefixes lie
@@ -354,6 +385,10 @@ impl Database {
         if let Some(template) = &self.name {
             names::add(key, &mut values, template);
             more |= names::continues(key);
+        }
+        if let Some((table, templates)) = &self.proper {
+            table.add(key, &mut values, templates);
+            more |= table.continues(key);
         }
         kana::weigh(key, &mut values, &self.content);
         sort_words(&mut values);
@@ -2020,6 +2055,65 @@ mod tests {
         )
         .unwrap();
         assert!(options::open(&args(&["--local-costs", table.to_str().unwrap()])).is_err());
+    }
+    #[test]
+    fn proper_nouns_join_the_search_after_the_words_of_their_reading() {
+        let f = fixture(
+            "INSERT INTO lexicon VALUES ('あ','亜',0,0,0,0,1),('ぐーぐる','グーグル',1,1,4,0,2),\
+             ('さとう','佐藤',0,1,5,0,3),('たろう','太郎',1,0,5,0,4);",
+        );
+        let table = f.path.join("entries.tsv");
+        fs::write(
+            &table,
+            "# oreoreime-proper-nouns-1\nあ\t婀\twork\t0\nさとうたろう\t佐藤太朗\tperson\t2\n",
+        )
+        .unwrap();
+        let args = |more: &[&str]| -> Vec<String> {
+            let mut v = vec![
+                "--dictionary".to_string(),
+                f.path.to_string_lossy().into(),
+                "--weights".into(),
+                "[1,1,0,0,0,0,0,0,0]".into(),
+            ];
+            v.extend(more.iter().map(|s| s.to_string()));
+            v
+        };
+        let mut plain = options::open(&args(&[])).unwrap();
+        let (before, _) = plain.candidates("さとうたろう", 100).unwrap();
+        assert!(!before.iter().any(|c| c == "佐藤太朗"));
+        let mut named = options::open(&args(&["--proper-nouns", table.to_str().unwrap()])).unwrap();
+        let (after, _) = named.candidates("さとうたろう", 100).unwrap();
+        assert_eq!(after[0], "佐藤太朗");
+        let found = named.db.words("さとうたろう").unwrap();
+        // The left context of the family name, the right one of the given name.
+        assert_eq!((found.words[0].left, found.words[0].right), (0, 0));
+        assert_eq!(found.words[0].word_id, 4);
+        assert!(named.db.words("さとう").unwrap().more);
+        let (single, _) = named.candidates("あ", 100).unwrap();
+        assert_eq!(&single[..2], ["亜", "婀"]);
+        let lexical: Vec<f64> = named
+            .db
+            .words("あ")
+            .unwrap()
+            .words
+            .iter()
+            .map(|w| w.lexical)
+            .collect();
+        assert_eq!(lexical, [0.0, 1.5]);
+        // Without the grammar that the dictionary lends, nothing is added.
+        let bare = dictionary();
+        let mut without = vec![
+            "--dictionary".to_string(),
+            bare.path.to_string_lossy().into(),
+        ];
+        without.extend(["--proper-nouns".to_string(), table.to_string_lossy().into()]);
+        assert!(options::open(&without).is_err());
+        fs::write(
+            &table,
+            "# oreoreime-proper-nouns-1\nさとう\t佐藤\tplace\t2\n",
+        )
+        .unwrap();
+        assert!(options::open(&args(&["--proper-nouns", table.to_str().unwrap()])).is_err());
     }
     /// All that the look-ups have left: the two halves with what is in them, the
     /// size, the corrected words, and how much they were corrected.

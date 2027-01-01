@@ -11,7 +11,7 @@ use crate::{
     gate::Gate,
     importers, name_list, names, object, paths,
     probe::{Answers, Probe, Setting, Typed, ENGINE},
-    report,
+    proper_noun_entries, report,
     runtime::Runtime,
     sample,
     sentences::{self, Fresh, Reader},
@@ -74,7 +74,7 @@ sample MEASUREMENT --output FILE [--mode M] [--count N] [--seed N]
                                         measuring only
 estimate MEASUREMENT --labels FILE [--mode M]
                                         how many of the shown candidates are wrong, from a judged sample
-sentences FILE [--variants FILE] [--output FILE] [--show N]
+sentences FILE [--variants FILE] [--engine FILE] [--output FILE] [--show N]
                                         convert whole sentences; exact spelling, approved variants and
                                         proposed ones apart
 sentence-sets [--archive FILE] [--output FOLDER]
@@ -92,6 +92,12 @@ place-names --archive FILE [--engine FILE] [--output FILE]
 name-list [--fetch]                     make the list of well-known names from Wikidata (P1814): the
                                         development part and a check held out like a release holdout,
                                         from the pages of Data/quality/name-list.json or fetched anew
+proper-noun-entries [--fetch | --record] [--person-links N] [--cost C] [--output FILE]
+                                        make the table of well-known names that the engine adds
+                                        (build/data/engine/proper-nouns/entries.tsv) from Wikidata, as
+                                        Data/proper-nouns.json records it; --record takes a table that
+                                        differs (its settings or the dictionary changed); with --output,
+                                        a trial that writes only its table
 explain READING SURFACE                 say where the spelling wanted for one made-up reading is lost
 diagnose (READING --expect SPELLING | --set FILE [--limit N]) [--budget MS] [--no-app] [--engine FILE]
          [--variants FILE] [--output FILE]
@@ -263,7 +269,7 @@ fn known(command: &str) -> Option<Known> {
             ..Known::NONE
         },
         "sentences" => Known {
-            values: &["variants", "output", "show"],
+            values: &["variants", "output", "show", "engine"],
             places: 1,
             ..Known::NONE
         },
@@ -286,6 +292,11 @@ fn known(command: &str) -> Option<Known> {
         },
         "name-list" => Known {
             flags: &["fetch"],
+            ..Known::NONE
+        },
+        "proper-noun-entries" => Known {
+            flags: &["fetch", "record"],
+            values: &["person-links", "cost", "output"],
             ..Known::NONE
         },
         "explain" => Known {
@@ -385,6 +396,7 @@ impl Call {
             "proper-nouns" => self.proper_nouns(),
             "place-names" => self.place_names(),
             "name-list" => self.name_list(),
+            "proper-noun-entries" => self.proper_noun_entries(),
             "explain" => self.explain(),
             "diagnose" => self.diagnose(),
             "ab" => self.ab(),
@@ -763,6 +775,44 @@ impl Call {
         })
     }
 
+    fn proper_noun_entries(&self) -> Result<Done> {
+        let trial = match self.given.path("output") {
+            None if self.given.flag("person-links") || self.given.flag("cost") => {
+                return Err(Error::Usage("a trial needs --output".into()))
+            }
+            None => None,
+            Some(output) => {
+                let cost = match self.given.get("cost") {
+                    None => None,
+                    Some(text) => Some(
+                        text.parse()
+                            .map_err(|_| Error::Usage("--cost: not a number".into()))?,
+                    ),
+                };
+                let person_links = match self.given.get("person-links") {
+                    None => None,
+                    Some(_) => Some(self.given.number("person-links", 0)?),
+                };
+                Some(proper_noun_entries::Trial {
+                    person_links,
+                    cost,
+                    output: paths::writable(&self.root, &output)?,
+                })
+            }
+        };
+        let wish = proper_noun_entries::Wish {
+            fetching: self.given.flag("fetch"),
+            record: self.given.flag("record"),
+            trial,
+        };
+        let result = proper_noun_entries::make(&self.root, wish)?;
+        Ok(Done {
+            message: proper_noun_entries::describe(&result),
+            result,
+            good: true,
+        })
+    }
+
     fn place_names(&self) -> Result<Done> {
         let archive = self.readable(Path::new(self.given.need("archive")?))?;
         let lock = self.root.join("Data/sources.lock.json");
@@ -809,7 +859,15 @@ impl Call {
         let set = self.readable(self.given.place(0, "FILE")?.as_ref())?;
         let rows = self.path("variants", sentences::VARIANTS);
         let rows = sentences::variants(&self.root, &rows)?;
-        let mut probe = Probe::start(&self.root, Setting::default())?;
+        let engine = match self.given.path("engine") {
+            Some(engine) => Some(self.readable(&engine)?),
+            None => None,
+        };
+        let setting = Setting {
+            engine: engine.as_deref(),
+            ..Setting::default()
+        };
+        let mut probe = Probe::start(&self.root, setting)?;
         let result = sentences::measure(&set, &rows, &mut probe)?;
         if let Some(output) = self.given.path("output") {
             let place = paths::writable(&self.root, &output)?;

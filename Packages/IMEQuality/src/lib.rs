@@ -30,6 +30,7 @@ mod order;
 mod parquet;
 pub mod paths;
 mod probe;
+mod proper_noun_entries;
 pub mod random;
 mod report;
 mod review;

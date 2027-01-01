@@ -11,6 +11,7 @@
 | 日本語Wikipedia `20231101.ja` shard 0 | 日本語Wikipediaの執筆者に帰属。[配布データカード](https://huggingface.co/datasets/wikimedia/wikipedia)はCC BY-SA 3.0 / GFDLを記載。[Wikimediaの案内](https://dumps.wikimedia.org/legal.html)はCC BY-SA 4.0 / GFDLを記載。出典・帰属と継承条件を保持し、無条件のデータとは扱わない。[CC BY-SA 3.0本文](CC-BY-SA-3.0.txt)。文章から独自の文字・語言語モデルを学習。 |
 | Unicode CLDR 48 日本語アノテーション / Emoji 16.0 | Unicode License V3。[著作権と本文](Unicode-3.0.txt)。絵文字の名前・キーワードをUniDicでひらがなの読みに直し、`Data/emoji.tsv`として同梱。 |
 | 日本郵便 郵便番号データ | 日本郵便は著作権を主張せず、自由な配布を認めています（[説明](https://www.post.japanpost.jp/zipcode/dl/utf-readme.html)）。町域名の注記を除き、`Data/postal-codes.tsv`として同梱。 |
+| Wikidata（よく知られた名前） | CC0 1.0。帰属の条件はありません（[Wikidataのライセンス](https://www.wikidata.org/wiki/Wikidata:Licensing)）。人・作品・施設・組織の日本語のラベルと、かなの読み（P1814）だけを使います。`ime-quality-rs proper-noun-entries`で`build/data/engine/proper-nouns/entries.tsv`を作ります。取得した日と各ページのハッシュは`Data/proper-nouns.json`にあります。 |
 | Anthyの評価文章 | 元ファイルはpublic domainを宣言。独立した評価のためJSON化。[出典と変換内容](Anthy-corpus-notice.md)。 |
 
 評価だけに使う外部の文章は、同梱も再配布もせず、学習にも使いません。それぞれのライセンスと帰属は[Data/quality/dataset-sources.json](../Data/quality/dataset-sources.json)、説明は[評価用の文の組](../docs/quality-datasets.md)にあります。
