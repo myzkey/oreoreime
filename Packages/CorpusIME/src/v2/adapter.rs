@@ -110,6 +110,7 @@ pub fn lattice(
     let mut slips = Slips {
         lexicon: &mut slipped,
         offer: Offer::Always,
+        cost: settings.correction_cost,
     };
     let mut generators: Vec<&mut dyn Generator> = vec![
         &mut lexical,
@@ -405,10 +406,12 @@ pub fn oracle(engine: &mut Engine, reading: &str, wanted: &str) -> Result<Value,
     let v1_runs = v1[1].0.clone()?;
     let never = || false;
     let fail = |e: V2Error| format!("v2: {}", e.reason());
+    let correction_cost = engine.v2.correction_cost;
     let settings = |loanwords, corrections| Settings {
         lattice: true,
         loanwords,
         corrections,
+        correction_cost,
     };
     let (analysis, plain) =
         lattice(engine, &request, settings(Offer::Analysis, false), &never).map_err(fail)?;
@@ -1006,6 +1009,26 @@ mod tests {
         engine.v2.corrections = true;
         let on = search(&mut engine, reading, &fields, 100, &mut route).unwrap();
         assert!(on.0.iter().any(|s| s == "漢字雨降る"), "{:?}", on.0);
+        // A dearer correction moves only the corrected path, by the difference;
+        // the cost contract takes it out of the lexical cost again.
+        let path = |found: &(Vec<String>, Vec<Alternative>)| {
+            let a = found.1.iter().find(|a| a.surface == "漢字雨降る").unwrap();
+            (a.features, a.score)
+        };
+        let (cheap_features, cheap_score) = path(&on);
+        engine.v2.correction_cost = 20.0;
+        let (dearer_features, dearer_score) =
+            path(&search(&mut engine, reading, &fields, 100, &mut route).unwrap());
+        engine.v2.correction_cost = crate::v2::slips::SLIP_COST;
+        assert!((dearer_score - cheap_score - 8.0 * weights()[0]).abs() < 1e-9);
+        let (a, b) = (
+            cost::from_search(&cheap_features, 1, None).unwrap(),
+            cost::from_search_at(&dearer_features, 1, None, 20.0).unwrap(),
+        );
+        assert_eq!(a, b);
+        let w = cost::weights_from_at(&weights(), 20.0).unwrap();
+        let total = cost::contributions(&b, &w).unwrap().total();
+        assert!((total - dearer_score).abs() < 1e-9);
         // The reading as typed is still there.
         assert!(on.0.iter().any(|s| s == reading), "{:?}", on.0);
         let found = oracle(&mut engine, reading, "漢字雨降る").unwrap();
@@ -1068,5 +1091,11 @@ mod tests {
         let off = crate::v2::Settings::from_args(&args(&["--v2-corrections", "off"])).unwrap();
         assert_eq!(off, default);
         assert!(crate::v2::Settings::from_args(&args(&["--v2-corrections", "x"])).is_err());
+        let dear = crate::v2::Settings::from_args(&args(&["--v2-correction-cost", "20"])).unwrap();
+        assert_eq!(dear.correction_cost, 20.0);
+        assert_eq!(default.correction_cost, crate::v2::slips::SLIP_COST);
+        for bad in ["-1", "101", "nan", "x"] {
+            assert!(crate::v2::Settings::from_args(&args(&["--v2-correction-cost", bad])).is_err());
+        }
     }
 }
