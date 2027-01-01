@@ -94,8 +94,9 @@ name-list [--fetch]                     make the list of well-known names from W
                                         from the pages of Data/quality/name-list.json or fetched anew
 proper-noun-entries [--fetch | --record] [--person-links N] [--cost C] [--output FILE]
                                         make the table of well-known names that the engine adds
-                                        (build/data/engine/proper-nouns/entries.tsv) from Wikidata, as
-                                        Data/proper-nouns.json records it; --record takes a table that
+                                        (build/data/engine/proper-nouns/entries-v2.tsv) and the set of the
+                                        names held out of it from Wikidata, as Data/proper-nouns.json
+                                        records them; --record takes a table that
                                         differs (its settings or the dictionary changed); with --output,
                                         a trial that writes only its table
 explain READING SURFACE                 say where the spelling wanted for one made-up reading is lost

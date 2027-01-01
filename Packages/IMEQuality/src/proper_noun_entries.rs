@@ -1,17 +1,22 @@
 //! Well-known names of several words for the dictionary of the engine (#167,
-//! docs/proper-nouns.md): people, works, facilities and organisations from Wikidata,
-//! asked and checked as the name list is (`name_list`), in a pull of their own.
+//! docs/proper-nouns.md): people, works, facilities, organisations and places from
+//! Wikidata, asked and checked as the name list is (`name_list`), in a pull of their
+//! own.
 //!
 //! Only the label and its reading go into the table, with the kind and a cost:
 //! nothing else about a person. A name that the dictionary has already, or one whose
-//! reading is short, is left out. Where the name list is at hand, how many of the
-//! names are on its development part and on its check part is counted; the check is
-//! not opened for it, its items are made again from the pages of the list.
+//! reading is short, is left out. So is one in ten of the items, chosen by their number
+//! alone (`held_out`): they never enter the table, and the names among them are the
+//! set on which the table is measured without measuring its own names. Where the name
+//! list is at hand, how many of the names are on its development part and on its check
+//! part is counted, and the names of its check part are kept out of the held-out set;
+//! the check is not opened for it, its items are made again from the pages of the list.
 use crate::{
+    dataset::ledger::{Ledger, Set},
     error::{refused, Error, Result},
     json,
     lexicon::Lexicon,
-    name_list::{self, Entry, Page, KINDS},
+    name_list::{self, Entry, Kind, KindRecord, Page},
     paths, today,
     value::Value,
 };
@@ -23,24 +28,82 @@ use std::{
 use unicode_normalization::UnicodeNormalization;
 
 pub const MANIFEST: &str = "Data/proper-nouns.json";
+pub const VERSION: u32 = 2;
 /// The pages as Wikidata answered; under build/ and not kept in Git.
-pub const FOLDER: &str = "build/data/proper-nouns";
+pub const FOLDER: &str = "build/data/proper-nouns/v2";
 /// What the engine reads (`--proper-nouns`).
-pub const OUTPUT: &str = "build/data/engine/proper-nouns/entries.tsv";
+pub const OUTPUT: &str = "build/data/engine/proper-nouns/entries-v2.tsv";
 pub const FORMAT: &str = "# oreoreime-proper-nouns-1";
+/// The names held out of the table, as a set that `proper-nouns` reads.
+pub const HELD_OUT_SET: &str = "build/quality/proper-nouns/held-out.json";
+/// Its name in the ledger (Data/quality/dataset-uses.json).
+const HELD_OUT_NAME: &str = "proper-nouns/held-out.json";
+/// The share of the items held out, and what is hashed with each item's number.
+pub const HELD_OUT: f64 = 0.1;
+pub const HELD_OUT_SEED: &str = "167-held-out";
 
-/// Asked at these sitelinks or more: fewer than the settings need, so that they can
-/// be raised without asking again.
-pub const FETCHED: [(&str, u32); 4] = [
-    ("person", 10),
-    ("work", 3),
-    ("facility", 5),
-    ("organisation", 3),
+/// Places: municipalities of Japan, old and new, the names of parts of towns and
+/// of wider areas, and the names of mountains, rivers, lakes, islands, hot springs
+/// and waterfalls. The threshold is that of the settings.
+pub const PLACE: Kind = Kind {
+    name: "place",
+    threshold: 5,
+    classes: &[
+        ("Q50337", "prefecture of Japan"),
+        ("Q860290", "province of Japan"),
+        ("Q494721", "city of Japan"),
+        ("Q1059478", "town of Japan"),
+        ("Q4174776", "village of Japan"),
+        ("Q137773", "ward of Japan"),
+        ("Q5327704", "special ward of Tokyo"),
+        ("Q1122846", "district of Japan"),
+        ("Q18663566", "dissolved municipality of Japan"),
+        ("Q424857", "ōaza"),
+        ("Q5327369", "chōchō"),
+        ("Q65948724", "neighborhood in Japan"),
+        ("Q123705", "neighborhood"),
+        ("Q486972", "human settlement"),
+        ("Q11484330", "kōiki chimei"),
+        ("Q8502", "mountain"),
+        ("Q4022", "river"),
+        ("Q23397", "lake"),
+        ("Q23442", "island"),
+        ("Q655311", "onsen"),
+        ("Q34038", "waterfall"),
+    ],
+};
+
+/// The kinds of the name list, in its order, and then places: an item of two kinds
+/// is of the first.
+pub const KINDS: [Kind; 5] = [
+    name_list::KINDS[0],
+    name_list::KINDS[1],
+    name_list::KINDS[2],
+    name_list::KINDS[3],
+    PLACE,
 ];
 
-fn fetched(kind: &name_list::Kind) -> u32 {
+/// Asked at these sitelinks or more: no more than the settings need, so that they
+/// can be raised without asking again.
+pub const FETCHED: [(&str, u32); 5] = [
+    ("person", 10),
+    ("work", 1),
+    ("facility", 5),
+    ("organisation", 3),
+    ("place", 3),
+];
+
+fn fetched(kind: &Kind) -> u32 {
     let found = FETCHED.iter().find(|(name, _)| *name == kind.name);
     found.map_or(u32::MAX, |(_, links)| *links)
+}
+
+/// Whether an item is held out of the table: by SHA-256 of the seed and its number
+/// alone, so the same item is held out in every pull.
+pub fn held_out(item: &str) -> bool {
+    let digest = oreoreime_core::sha256::hex(format!("{HELD_OUT_SEED}:{item}").as_bytes());
+    let head = u64::from_str_radix(&digest[..16], 16).unwrap_or(u64::MAX);
+    (head as f64) < HELD_OUT * 2f64.powi(64)
 }
 
 /// Which names are taken, and at what cost.
@@ -85,6 +148,24 @@ pub struct Made {
     pub sha256: String,
 }
 
+/// The set of the held-out names.
+#[derive(Debug, Deserialize, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct MadeSet {
+    pub file: String,
+    pub sha256: String,
+    pub inputs: usize,
+}
+
+#[derive(Debug, Deserialize, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct HeldOut {
+    pub share: f64,
+    pub seed: String,
+    /// None where the name list was not at hand: its check cannot be kept out.
+    pub set: Option<MadeSet>,
+}
+
 #[derive(Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Counts {
@@ -93,6 +174,8 @@ pub struct Counts {
     /// Kept by the rules of the name list.
     pub kept: usize,
     pub fewer_links: usize,
+    /// Well known enough, but held out of the table.
+    pub held_out: usize,
     pub short: usize,
     /// The dictionary has the label for the reading already.
     pub in_dictionary: usize,
@@ -100,6 +183,8 @@ pub struct Counts {
     /// Of the entries, how many are on each part of the name list.
     pub on_development: Option<usize>,
     pub on_check: Option<usize>,
+    /// Of the held-out names, how many are in the held-out set.
+    pub measured: Option<usize>,
 }
 
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
@@ -113,9 +198,11 @@ pub struct Manifest {
     pub agent: String,
     pub fetched: String,
     pub query: String,
+    pub kinds: BTreeMap<String, KindRecord>,
     pub asked: BTreeMap<String, u32>,
     pub rules: Vec<String>,
     pub settings: Settings,
+    pub held_out: HeldOut,
     pub pages: Vec<Page>,
     pub dictionary: Made,
     pub counts: BTreeMap<String, Counts>,
@@ -123,13 +210,16 @@ pub struct Manifest {
     pub output: Made,
 }
 
-const RULES: [&str; 6] = [
-    "the classes, the order of the kinds and the rules of the label and the reading are those of the name list (Data/quality/name-list.json)",
+const RULES: [&str; 9] = [
+    "the rules of the label and the reading are those of the name list (Data/quality/name-list.json); its kinds and classes are kept, and places come after them",
     "fewer_links: the item has fewer sitelinks than settings.links gives its kind",
+    "held_out: the first 16 hex digits of SHA-256 of \"{seed}:{item}\", as a number, are below share times 2^64; such an item never enters the table, whatever else holds",
     "short: the reading has fewer characters than settings.shortest",
     "in_dictionary: the lexicon of the dictionary has the label for the reading already",
     "each line is the reading, the label (NFC), the kind and settings.cost; sorted by reading and label",
     "on_development and on_check count the entries whose reading and label are on that part of the name list, made again from its pages; the check part is not opened",
+    "the held-out set has every held-out item with the sitelinks of its kind, short or in the dictionary or not, except those whose item, or reading and label, are on the check part of the name list; role development in dataset-uses.json",
+    "measured counts the names of each kind in the held-out set",
 ];
 
 /// One line of the table.
@@ -149,6 +239,9 @@ pub fn leave_out(
     let least = settings.links.get(entry.kind).copied().unwrap_or(u32::MAX);
     if entry.links < i64::from(least) {
         return Ok(Some("fewer_links"));
+    }
+    if held_out(&entry.item) {
+        return Ok(Some("held_out"));
     }
     if entry.reading.chars().count() < settings.shortest {
         return Ok(Some("short"));
@@ -187,10 +280,13 @@ pub struct Trial {
     pub output: std::path::PathBuf,
 }
 
-/// What was chosen on the development part of the name list (docs/proper-nouns.md).
+/// Persons as chosen on the development part of the name list; works, places and
+/// the held-out share decided before anything was measured with them
+/// (Data/quality/proper-noun-places-check.json).
 pub fn default_settings() -> Settings {
     let mut links: BTreeMap<String, u32> = FETCHED.iter().map(|(k, n)| ((*k).into(), *n)).collect();
     links.insert("person".into(), 20);
+    links.insert("place".into(), 5);
     Settings {
         links,
         cost: 16.0,
@@ -198,19 +294,30 @@ pub fn default_settings() -> Settings {
     }
 }
 
+/// The manifest of this version, if there is one.
+fn known_manifest(path: &Path) -> Result<Option<Manifest>> {
+    if !path.is_file() {
+        return Ok(None);
+    }
+    let value: serde_json::Value = json::read(path)?;
+    if value["version"].as_u64() != Some(u64::from(VERSION)) {
+        return Ok(None);
+    }
+    Ok(Some(json::read(path)?))
+}
+
 pub fn make(root: &Path, wish: Wish) -> Result<Value> {
     let folder = root.join(FOLDER);
     let manifest_path = root.join(MANIFEST);
-    let known: Option<Manifest> = if manifest_path.is_file() {
-        Some(json::read(&manifest_path)?)
-    } else {
-        None
-    };
+    let known = known_manifest(&manifest_path)?;
     let (pages, fetched_on) = if wish.fetching {
-        (name_list::fetch_at(root, &folder, fetched)?, today::date())
+        let pages = name_list::fetch_at(root, &folder, &KINDS, fetched)?;
+        (pages, today::date())
     } else {
         let Some(known) = &known else {
-            return refused(format!("{MANIFEST}: none yet; run with --fetch"));
+            return refused(format!(
+                "{MANIFEST}: none of version {VERSION} yet; run with --fetch"
+            ));
         };
         (known.pages.clone(), known.fetched.clone())
     };
@@ -226,8 +333,8 @@ pub fn make(root: &Path, wish: Wish) -> Result<Value> {
         }
     }
     settings.check()?;
-    let rows = name_list::stored_at(&folder, &pages, MANIFEST, fetched)?;
-    let picked = name_list::pick(&rows);
+    let rows = name_list::stored_at(&folder, &pages, MANIFEST, &KINDS, fetched)?;
+    let picked = name_list::pick_of(&KINDS, &rows);
     let profile: serde_json::Value = json::read(&root.join("Data/engine-profile.json"))?;
     let Some(dictionary) = profile["dictionary"].as_str() else {
         return refused("Data/engine-profile.json: no dictionary");
@@ -249,11 +356,16 @@ pub fn make(root: &Path, wish: Wish) -> Result<Value> {
         );
     }
     let mut lines = Vec::new();
+    let mut withheld: Vec<&Entry> = Vec::new();
     for entry in &picked.kept {
         let count = counts.entry(entry.kind.into()).or_default();
         count.kept += 1;
         match leave_out(entry, &settings, &known_word)? {
             Some("fewer_links") => count.fewer_links += 1,
+            Some("held_out") => {
+                count.held_out += 1;
+                withheld.push(entry);
+            }
             Some("short") => count.short += 1,
             Some(_) => count.in_dictionary += 1,
             None => {
@@ -269,19 +381,22 @@ pub fn make(root: &Path, wish: Wish) -> Result<Value> {
     lines.sort_by(|a, b| (&a.reading, &a.surface).cmp(&(&b.reading, &b.surface)));
     lines.dedup_by(|a, b| a.reading == b.reading && a.surface == b.surface);
     // The name list, where it is.
+    let mut measured: Option<Vec<Entry>> = None;
     if root.join(name_list::MANIFEST).is_file() && root.join(name_list::FOLDER).is_dir() {
         let (development, check) = name_list::parts(root)?;
-        let on = |part: &[Entry]| -> BTreeSet<(String, String, &'static str)> {
-            let pair = |e: &Entry| (e.reading.clone(), e.label.nfc().collect(), e.kind);
+        let on = |part: &[Entry]| -> BTreeSet<(String, String)> {
+            let pair = |e: &Entry| (e.reading.clone(), e.label.nfc().collect());
             part.iter().map(pair).collect()
         };
+        let check_items: BTreeSet<&str> = check.iter().map(|e| e.item.as_str()).collect();
         let (development, check) = (on(&development), on(&check));
         for count in counts.values_mut() {
             count.on_development = Some(0);
             count.on_check = Some(0);
+            count.measured = Some(0);
         }
         for line in &lines {
-            let key = (line.reading.clone(), line.surface.clone(), line.kind);
+            let key = (line.reading.clone(), line.surface.clone());
             let count = counts.entry(line.kind.into()).or_default();
             if development.contains(&key) {
                 *count.on_development.get_or_insert(0) += 1;
@@ -290,6 +405,17 @@ pub fn make(root: &Path, wish: Wish) -> Result<Value> {
                 *count.on_check.get_or_insert(0) += 1;
             }
         }
+        let mut kept_out = Vec::new();
+        for entry in withheld {
+            let key = (entry.reading.clone(), entry.label.nfc().collect::<String>());
+            if check_items.contains(entry.item.as_str()) || check.contains(&key) {
+                continue;
+            }
+            let count = counts.entry(entry.kind.into()).or_default();
+            *count.measured.get_or_insert(0) += 1;
+            kept_out.push(entry.clone());
+        }
+        measured = Some(kept_out);
     }
     let text = table(&lines, settings.cost);
     let sha256 = oreoreime_core::sha256::hex(text.as_bytes());
@@ -309,18 +435,42 @@ pub fn make(root: &Path, wish: Wish) -> Result<Value> {
         None => root.join(OUTPUT),
     };
     paths::write(root, &output, text.as_bytes(), &[])?;
+    if wish.trial.is_some() {
+        let manifest = object_of_trial(&counts, lines.len(), &sha256);
+        return Ok(manifest);
+    }
+    let set = match &measured {
+        Some(entries) => Some(write_set(root, entries)?),
+        None => None,
+    };
     let manifest = Manifest {
-        version: 1,
-        about: "Well-known names of several words that the engine adds to its dictionary (#167, docs/proper-nouns.md), made by `ime-quality-rs proper-noun-entries`. The table and the pages are under build/ and not kept in Git.".into(),
+        version: VERSION,
+        about: "Well-known names of several words that the engine adds to its dictionary (#167, docs/proper-nouns.md), made by `ime-quality-rs proper-noun-entries`. The table, the held-out set and the pages are under build/ and not kept in Git.".into(),
         source: "Wikidata, the labels in Japanese and P1814 (name in kana) of items; a pull of its own, not the name list".into(),
         license: "CC0 1.0: Wikidata's structured data is in the public domain, and needs no attribution".into(),
         endpoint: name_list::ENDPOINT.into(),
         agent: name_list::AGENT.into(),
         fetched: fetched_on,
         query: name_list::QUERY.into(),
+        kinds: KINDS
+            .iter()
+            .map(|k| {
+                let classes = k.classes.iter().map(|(c, l)| ((*c).into(), (*l).into()));
+                let record = KindRecord {
+                    threshold: fetched(k),
+                    classes: classes.collect(),
+                };
+                (k.name.into(), record)
+            })
+            .collect(),
         asked: FETCHED.iter().map(|(k, n)| ((*k).into(), *n)).collect(),
         rules: RULES.iter().map(|r| (*r).into()).collect(),
         settings,
+        held_out: HeldOut {
+            share: HELD_OUT,
+            seed: HELD_OUT_SEED.into(),
+            set,
+        },
         pages,
         dictionary: Made {
             sha256: crate::hash::file(&root.join(&dictionary))
@@ -335,29 +485,65 @@ pub fn make(root: &Path, wish: Wish) -> Result<Value> {
         },
     };
     let text = json::pretty(&manifest)?;
-    if wish.trial.is_none() {
-        paths::write(root, &manifest_path, text.as_bytes(), &[MANIFEST])?;
-    }
+    paths::write(root, &manifest_path, text.as_bytes(), &[MANIFEST])?;
     Value::parse(text.as_bytes()).map_err(Error::Refused)
+}
+
+/// What a trial reports: its counts and its table, no manifest.
+fn object_of_trial(counts: &BTreeMap<String, Counts>, entries: usize, sha256: &str) -> Value {
+    let text = serde_json::json!({
+        "fetched": "trial",
+        "counts": counts,
+        "entries": entries,
+        "output": {"sha256": sha256},
+    });
+    Value::parse(text.to_string().as_bytes()).unwrap_or_else(|_| Value::map())
+}
+
+/// Writes the held-out set and puts it into the ledger as a set for development.
+fn write_set(root: &Path, entries: &[Entry]) -> Result<MadeSet> {
+    let text = name_list::set_text(entries);
+    let sha256 = oreoreime_core::sha256::hex(text.as_bytes());
+    paths::write(root, &root.join(HELD_OUT_SET), text.as_bytes(), &[])?;
+    let mut ledger = Ledger::read(root)?;
+    ledger.replace_unused(HELD_OUT_NAME);
+    ledger.add(
+        sha256.clone(),
+        Set {
+            name: HELD_OUT_NAME.into(),
+            role: "development".into(),
+            inputs: entries.len(),
+            made: today::date(),
+            moved: None,
+        },
+    )?;
+    ledger.write(root)?;
+    Ok(MadeSet {
+        file: HELD_OUT_SET.into(),
+        sha256,
+        inputs: entries.len(),
+    })
 }
 
 pub fn describe(result: &Value) -> String {
     let count = |v: &Value| v.as_int().map_or("-".into(), |n| n.to_string());
     let mut lines = vec![format!(
-        "fetched {}; kind: items, kept, fewer links, short, in the dictionary, entries (on development, on check)",
+        "fetched {}; kind: items, kept, fewer links, held out, short, in the dictionary, entries (on development, on check), measured",
         result["fetched"].as_str().unwrap_or("-")
     )];
     for (kind, c) in result["counts"].pairs() {
         lines.push(format!(
-            "  {kind:13} {:>6} {:>6} {:>6} {:>6} {:>6} {:>6} ({}, {})",
+            "  {kind:13} {:>6} {:>6} {:>6} {:>6} {:>6} {:>6} {:>6} ({}, {}) {}",
             count(&c["items"]),
             count(&c["kept"]),
             count(&c["fewer_links"]),
+            count(&c["held_out"]),
             count(&c["short"]),
             count(&c["in_dictionary"]),
             count(&c["entries"]),
             count(&c["on_development"]),
             count(&c["on_check"]),
+            count(&c["measured"]),
         ));
     }
     lines.push(format!(
@@ -365,6 +551,14 @@ pub fn describe(result: &Value) -> String {
         count(&result["entries"]),
         result["output"]["sha256"].as_str().unwrap_or("-")
     ));
+    let set = &result["held_out"]["set"];
+    if let Some(file) = set["file"].as_str() {
+        lines.push(format!(
+            "  held out: {file} ({} names, SHA-256 {})",
+            count(&set["inputs"]),
+            set["sha256"].as_str().unwrap_or("-")
+        ));
+    }
     lines.join("\n")
 }
 
@@ -372,9 +566,9 @@ pub fn describe(result: &Value) -> String {
 mod tests {
     use super::*;
 
-    fn entry(kind: &'static str, label: &str, reading: &str, links: i64) -> Entry {
+    fn entry(kind: &'static str, item: &str, label: &str, reading: &str, links: i64) -> Entry {
         Entry {
-            item: "Q1".into(),
+            item: item.into(),
             kind,
             label: label.into(),
             reading: reading.into(),
@@ -382,25 +576,65 @@ mod tests {
         }
     }
 
+    /// An item that is not held out, and one that is.
+    fn items() -> (String, String) {
+        let number = |held: bool| {
+            (1..)
+                .map(|n| format!("Q{n}"))
+                .find(|q| held_out(q) == held)
+                .unwrap()
+        };
+        (number(false), number(true))
+    }
+
     #[test]
-    fn names_are_left_out_by_links_length_and_the_dictionary() {
-        let mut settings = default_settings();
-        settings.links.insert("person".into(), 20);
+    fn names_are_left_out_by_links_holding_out_length_and_the_dictionary() {
+        let settings = default_settings();
+        let (kept, held) = items();
         let known = |reading: &str, surface: &str| Ok(reading == "こうし" && surface == "孔子");
         let why = |e: Entry| leave_out(&e, &settings, &known).unwrap();
-        assert_eq!(why(entry("person", "宮崎駿", "みやざきはやお", 80)), None);
         assert_eq!(
-            why(entry("person", "宮崎駿", "みやざきはやお", 19)),
+            why(entry("person", &kept, "宮崎駿", "みやざきはやお", 80)),
+            None
+        );
+        assert_eq!(
+            why(entry("person", &kept, "宮崎駿", "みやざきはやお", 19)),
             Some("fewer_links")
         );
-        assert_eq!(why(entry("person", "孔子", "こうし", 80)), Some("short"));
-        settings.shortest = 2;
-        let why = |e: Entry| leave_out(&e, &settings, &known).unwrap();
         assert_eq!(
-            why(entry("person", "孔子", "こうし", 80)),
+            why(entry("person", &held, "宮崎駿", "みやざきはやお", 80)),
+            Some("held_out")
+        );
+        assert_eq!(
+            why(entry("person", &kept, "孔子", "こうし", 80)),
+            Some("short")
+        );
+        let mut short = default_settings();
+        short.shortest = 2;
+        let why = |e: Entry| leave_out(&e, &short, &known).unwrap();
+        assert_eq!(
+            why(entry("person", &kept, "孔子", "こうし", 80)),
             Some("in_dictionary")
         );
-        assert_eq!(why(entry("work", "鬼滅の刃", "きめつのやいば", 3)), None);
+        assert_eq!(
+            why(entry("work", &kept, "鬼滅の刃", "きめつのやいば", 1)),
+            None
+        );
+        assert_eq!(
+            why(entry("place", &kept, "稚内市", "わっかないし", 4)),
+            Some("fewer_links")
+        );
+        assert_eq!(
+            why(entry("place", &kept, "稚内市", "わっかないし", 5)),
+            None
+        );
+    }
+
+    #[test]
+    fn about_one_in_ten_items_is_held_out_always_the_same() {
+        let held = (1..=20_000).filter(|n| held_out(&format!("Q{n}"))).count();
+        assert!((1_800..=2_200).contains(&held), "{held}");
+        assert_eq!(held_out("Q55400"), held_out("Q55400"));
     }
 
     #[test]
@@ -418,10 +652,26 @@ mod tests {
     }
 
     #[test]
+    fn places_come_after_the_kinds_of_the_name_list() {
+        let names: Vec<&str> = KINDS.iter().map(|k| k.name).collect();
+        assert_eq!(
+            names,
+            ["person", "work", "facility", "organisation", "place"]
+        );
+        assert_eq!(FETCHED.len(), KINDS.len());
+        for (kind, (name, _)) in KINDS.iter().zip(FETCHED) {
+            assert_eq!(kind.name, name);
+        }
+    }
+
+    #[test]
     fn settings_may_not_ask_for_fewer_links_than_were_fetched() {
         assert!(default_settings().check().is_ok());
         let mut settings = default_settings();
         settings.links.insert("person".into(), 5);
+        assert!(settings.check().is_err());
+        let mut settings = default_settings();
+        settings.links.insert("place".into(), 2);
         assert!(settings.check().is_err());
         let mut settings = default_settings();
         settings.links.remove("work");

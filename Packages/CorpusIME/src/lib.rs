@@ -2110,7 +2110,7 @@ mod tests {
         assert!(options::open(&without).is_err());
         fs::write(
             &table,
-            "# oreoreime-proper-nouns-1\nさとう\t佐藤\tplace\t2\n",
+            "# oreoreime-proper-nouns-1\nさとう\t佐藤\tthing\t2\n",
         )
         .unwrap();
         assert!(options::open(&args(&["--proper-nouns", table.to_str().unwrap()])).is_err());

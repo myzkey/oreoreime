@@ -43,6 +43,13 @@
    "name": "validity-next/release-holdout.json",
    "role": "release"
   },
+  "9557686415a426e85340c16844ccda2e5ecf843785547ae521a52a97b110334d": {
+   "inputs": 1268,
+   "made": "2027-01-01",
+   "moved": null,
+   "name": "proper-nouns/held-out.json",
+   "role": "development"
+  },
   "9e0d8346e108ae3e123c8175be723975577702a95e33525d6085496fec8ad172": {
    "inputs": 3850,
    "made": "2026-12-31",

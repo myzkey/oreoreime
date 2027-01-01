@@ -1,6 +1,6 @@
 //! Well-known names of several words that the dictionary lacks: people, works,
-//! facilities and organisations (#167, docs/proper-nouns.md). The table is made by
-//! `ime-quality-rs proper-noun-entries` from Wikidata and given with
+//! facilities, organisations and places (#167, docs/proper-nouns.md). The table
+//! is made by `ime-quality-rs proper-noun-entries` from Wikidata and given with
 //! `--proper-nouns`. A name joins the ordinary search as one word, so it also
 //! works inside a sentence, and it never comes before a word of its own reading
 //! that the dictionary has.
@@ -60,7 +60,7 @@ impl ProperNouns {
             };
             let person = match kind {
                 "person" => true,
-                "work" | "facility" | "organisation" => false,
+                "work" | "facility" | "organisation" | "place" => false,
                 _ => return Err(bad()),
             };
             let cost: f64 = cost.parse().map_err(|_| bad())?;
@@ -148,12 +148,13 @@ mod tests {
 みやざきはやお\t宮崎駿\tperson\t16
 こうし\t孔子\tperson\t16
 こうし\t講師\twork\t16
-きめつのやいば\t鬼滅の刃\twork\t12.5";
+きめつのやいば\t鬼滅の刃\twork\t12.5
+わっかないし\t稚内市\tplace\t16";
 
     #[test]
     fn names_take_their_grammar_and_cost() {
         let table = ProperNouns::parse(TABLE).unwrap();
-        assert_eq!(table.len(), 4);
+        assert_eq!(table.len(), 5);
         let mut words = Vec::new();
         table.add("みやざきはやお", &mut words, &templates());
         assert_eq!(words.len(), 1);
@@ -164,6 +165,9 @@ mod tests {
         let mut words = Vec::new();
         table.add("きめつのやいば", &mut words, &templates());
         assert_eq!((words[0].left, words[0].lexical), (9, 12.5));
+        let mut words = Vec::new();
+        table.add("わっかないし", &mut words, &templates());
+        assert_eq!((words[0].left, words[0].lexical), (9, 16.0));
         let mut plain = vec![word("猫", 1, 1, 3.0)];
         table.add("ねこ", &mut plain, &templates());
         assert_eq!(plain.len(), 1);
@@ -194,7 +198,7 @@ mod tests {
             "",
             "みやざきはやお\t宮崎駿\tperson\t16",
             "# oreoreime-proper-nouns-1\nみやざきはやお\t宮崎駿\tperson",
-            "# oreoreime-proper-nouns-1\nみやざきはやお\t宮崎駿\tplace\t16",
+            "# oreoreime-proper-nouns-1\nみやざきはやお\t宮崎駿\tthing\t16",
             "# oreoreime-proper-nouns-1\nミヤザキ\t宮崎駿\tperson\t16",
             "# oreoreime-proper-nouns-1\nみやざき\t\tperson\t16",
             "# oreoreime-proper-nouns-1\nみやざき\t宮崎\tperson\tNaN",
