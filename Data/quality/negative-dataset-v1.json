@@ -1,0 +1,108 @@
+{
+  "about": "Version 1 of our own negative and positive candidate data (#70): what it is made of, where it came from, its counts and its hashes. The data card is docs/negative-dataset.md. Counts were measured on 2027-01-01 from build/quality/quality.sqlite3, which is not in Git.",
+  "version": 1,
+  "status": "made and reviewed; licence for publishing apart from the repository, and the comparison on a fixed holdout, are still for the owner of the project",
+  "unit": "one reading and one spelling (key_reading, key_surface), normalized as in CandidateKey",
+  "run": {
+    "id": "run-6a11e6057f0d",
+    "created": "2026-12-30T04:49:38+00:00",
+    "commit": "35bb39a9182d643cd68d1c368cc99f7e6cbabdb3",
+    "engine": "ebc119844e1199aa047f95ee8818f32af89080c84c3be503cb86725bf1bdfe4d",
+    "model": "2206e44fd5e1e36f6aefd89da33b8b330c4b9a805cb28bc6535af079d9dbce47",
+    "dictionary": "33006ab754c22c7ed30844a7f218e16fa1db732d91c1af26d785bac8163e056a",
+    "profile": "88b602cccffb50b66af793d1cf1cf134d35399d1ee8849c282955278a27863d2",
+    "config": "e15704b942eec1164e942e0884010567cd768f1bffa5981e867237821a5a01bb",
+    "input": "ff29c240de486fa32758aba4735cf3d4cd26ac062434298c5a7b398b48c8bf81",
+    "manifest": "bb5fbab4c006b3589a2e9decd39e9687a676a69e0484d0db592b02deae9caa36"
+  },
+  "inputs": {
+    "dataset": "benchmark-v1 (Data/quality/datasets.json): generate --count 1000 --seed 42 --include-prefixes",
+    "file": "build/quality/inputs.jsonl",
+    "sha256": "abb9742bda1bec536e6439b7aa13854f27e04db466078fcf059400c073d2edf4",
+    "vocabulary_sha256": "f1e0100a35dc82d7cc55b34b55a2538ccd7e641a949cb7e0a33c6ae900280aa0",
+    "count": 1000,
+    "splits": {"train": 626, "development": 181, "holdout": 193},
+    "license": "MIT",
+    "origin": "Written for this project; no input of users, no output of other input methods, no outside corpus"
+  },
+  "sources": [
+    {"name": "Data/default-candidate-exclusions.tsv", "kind": "repository", "license": "MIT", "sha256_when_imported": "cf8258938e08e995b10e63b3210eb833881a434196a180375023a84456633f7e", "records": 191},
+    {"name": "Tests/Fixtures/suggestion-positive-v1.json", "kind": "repository", "license": "MIT", "sha256": "3954c0c684ae31011e0dd5953ce211b182a9abe99720ecd29483eb7163eaa6f1", "cases": 276},
+    {"name": "Tests/Fixtures/suggestion-accepted-variants-v1.json", "kind": "repository", "license": "MIT", "sha256": "c67c10904a595b367a6cbad46c148a4a7d9728f92d569f1c15100824c6793a03", "cases": 115},
+    {"name": "inputs/1/42/1000/prefixes", "kind": "synthetic", "license": "MIT", "sha256": "abb9742bda1bec536e6439b7aa13854f27e04db466078fcf059400c073d2edf4"}
+  ],
+  "collected": {
+    "observations": 350730,
+    "unique": 108344,
+    "unique_presented": 33656,
+    "failed_inputs": 0,
+    "by_split": {
+      "train": {"inputs": 626, "observations": 219020, "unique": 67564},
+      "development": {"inputs": 181, "observations": 63089, "unique": 19475},
+      "holdout": {"inputs": 193, "observations": 68621, "unique": 21305}
+    },
+    "by_category": {
+      "compound": {"inputs": 136, "observations": 48445, "unique": 15600, "approved_negatives": 13},
+      "conversation": {"inputs": 20, "observations": 7373, "unique": 2400, "approved_negatives": 0},
+      "fixture": {"inputs": 70, "observations": 24350, "unique": 7461, "approved_negatives": 95},
+      "general": {"inputs": 64, "observations": 22115, "unique": 6838, "approved_negatives": 0},
+      "homophone": {"inputs": 25, "observations": 8756, "unique": 2723, "approved_negatives": 0},
+      "latin": {"inputs": 12, "observations": 3969, "unique": 1071, "approved_negatives": 1},
+      "loanword": {"inputs": 24, "observations": 7979, "unique": 2364, "approved_negatives": 31},
+      "name": {"inputs": 56, "observations": 20249, "unique": 6521, "approved_negatives": 0},
+      "number": {"inputs": 61, "observations": 13219, "unique": 3427, "approved_negatives": 0},
+      "sentence": {"inputs": 428, "observations": 157781, "unique": 49326, "approved_negatives": 11},
+      "symbol": {"inputs": 7, "observations": 380, "unique": 44, "approved_negatives": 0},
+      "technical": {"inputs": 27, "observations": 9173, "unique": 2784, "approved_negatives": 3},
+      "typo": {"inputs": 70, "observations": 26941, "unique": 8084, "approved_negatives": 0}
+    }
+  },
+  "judged": {
+    "all": {"unique": 108344, "approved": 154, "in_sources": 1048, "judged": 1202, "rate": "1.11%"},
+    "presented": {"unique": 33656, "approved": 154, "in_sources": 980, "judged": 1134, "rate": "3.37%"},
+    "in_sources": {"accepted": 990, "accepted and variant": 15, "excluded": 38, "held": 5}
+  },
+  "proposals": {
+    "proposer": "rules 1-c59c8836b57082b4",
+    "by_label": {"unknown": 71248, "context_dependent": 6033, "invalid": 4282, "low_quality": 3631, "valid_variant": 924, "valid": 921, "none (holdout)": 21305}
+  },
+  "reviews": {
+    "shown": 200,
+    "approved": 154,
+    "left_blank": 46,
+    "rejected": 0,
+    "withdrawn": 0,
+    "reviewer": "myzkey",
+    "when": "2026-12-30T05:53:32+00:00 to 2026-12-30T05:54:30+00:00, one table",
+    "shown_by_reason": {"split-loanword": 200},
+    "approved_as": {"label": "invalid", "scope": "everywhere", "reason": "split-loanword", "count": 154},
+    "left_blank_reason": "number-changed: 46, undecided"
+  },
+  "negatives": {
+    "count": 154,
+    "readings": 68,
+    "words": 54,
+    "splits": {"train": 136, "development": 18, "holdout": 0},
+    "best_presented_rank": {"1": 0, "2-8": 51, "9-30": 103},
+    "inputs_seen_in": {"1": 152, "2": 2},
+    "in_the_app": "all 154 are rows of Data/default-candidate-exclusions.tsv whose source is ime-quality:<review id> (commit 683d861)"
+  },
+  "export": {
+    "command": "ime-quality-rs export --output DIR",
+    "id": "25b28f39be910096370856989fa1b4b0b057306f8f36e0ef67daaca7c4988c32",
+    "files": {
+      "labels.train.jsonl": {"records": 136, "sha256": "42672d8f652ad1567387f7f0b389af7cc4d7fd506b8bdf813cead8f339af4e05"},
+      "labels.development.jsonl": {"records": 18, "sha256": "5cb29384dfedc7d48c2e625400172a243558dc916485ce0bd4c6fb4f2d38e879"},
+      "labels.holdout.jsonl": {"records": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+      "protected.jsonl": {"records": 1650, "unique": 1562, "sha256": "85d0ede127729cf7fe7ba4f58709c5d6adc1bd687985ce5a83d322cd69020cbb"},
+      "manifest.json": {"sha256": "584f8be66cfc9a314bfbadf57c6161acb458dc1119944cfa7835cc46c71091df"}
+    },
+    "left_out": {},
+    "same_twice": true
+  },
+  "not_in_v1": [
+    "build/quality/evaluation-labels/v1-conversion.tsv: 300 labels by a language model, only for estimating Invalid@8",
+    "the labels by a language model of the validity judge (docs/candidate-validity.md, docs/validity-next.md)",
+    "the evaluation sets of docs/quality-datasets.md"
+  ]
+}
