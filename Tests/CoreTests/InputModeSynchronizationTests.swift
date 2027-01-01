@@ -334,7 +334,10 @@ import Testing
         return notification
     }
 
-    @Test func aRestoredRomanSourceAfterTheConfirmedResetOfANewFieldStaysHiragana() {
+    /// Nothing tells the system's restored source from a person's choice: both
+    /// arrive as the same mode report. After the one inherited report has been
+    /// taken back to Hiragana, every later Roman is the person's.
+    @Test func aRomanChoiceInANewFieldBeforeTypingIsRespected() {
         let sync = InputModeSynchronization()
         leaveTemporaryRoman(sync, owner: "old")
         #expect(sync.activate(owner: "new", client: "probe", reported: nil) == .hiragana)
@@ -342,60 +345,34 @@ import Testing
         #expect(sync.receive(.alphabetic, owner: "new", client: "probe") == .acknowledgement)
         #expect(reconcile(sync, owner: "new", reported: .alphabetic)?.mode == .hiragana)
         #expect(acknowledge(sync, .hiragana, owner: "new", client: "probe") == .acknowledgement)
-        // About 200 ms later the text view restores its saved Roman source.
-        #expect(sync.receive(.alphabetic, owner: "new", client: "probe") == .acknowledgement)
-        #expect(sync.base == .hiragana)
-        #expect(reconcile(sync, owner: "new", reported: .alphabetic)?.mode == .hiragana)
-        #expect(acknowledge(sync, .hiragana, owner: "new", client: "probe") == .acknowledgement)
-        // Only once: a further Roman is the user's choice.
-        #expect(sync.receive(.alphabetic, owner: "new", client: "probe") == .external(.direct))
-    }
-    @Test func returningFromAnotherApplicationRecoversHiraganaAfterTheRestoredRomanSource() {
-        let sync = InputModeSynchronization()
-        leaveTemporaryRoman(sync, owner: "probe-field")
-        // The other application restores Roman for its own new field as well.
-        _ = sync.activate(owner: "peer", client: "peer", reported: nil)
-        #expect(sync.receive(.alphabetic, owner: "peer", client: "peer") == .acknowledgement)
-        #expect(reconcile(sync, owner: "peer", reported: .alphabetic)?.mode == .hiragana)
-        #expect(acknowledge(sync, .hiragana, owner: "peer", client: "peer") == .acknowledgement)
-        #expect(sync.receive(.alphabetic, owner: "peer", client: "peer") == .acknowledgement)
-        // Back in the first field, activated before the peer is deactivated.
-        #expect(sync.activate(owner: "probe-field", client: "probe", reported: .alphabetic) == .hiragana)
-        sync.deactivate(owner: "peer")
-        #expect(sync.receive(.alphabetic, owner: "probe-field", client: "probe") == .acknowledgement)
-        #expect(reconcile(sync, owner: "probe-field", reported: .alphabetic)?.mode == .hiragana)
-        #expect(acknowledge(sync, .hiragana, owner: "probe-field", client: "probe") == .acknowledgement)
-        #expect(sync.receive(.alphabetic, owner: "probe-field", client: "probe") == .acknowledgement)
-        #expect(sync.base == .hiragana)
-        #expect(reconcile(sync, owner: "probe-field", reported: .alphabetic)?.mode == .hiragana)
-    }
-    @Test func aRomanSourceChosenAfterTypingInTheNewFieldIsTheUsersChoice() {
-        let sync = InputModeSynchronization()
-        leaveTemporaryRoman(sync, owner: "old")
-        _ = sync.activate(owner: "new", client: "probe", reported: nil)
-        _ = sync.receive(.alphabetic, owner: "new", client: "probe")
-        _ = reconcile(sync, owner: "new", reported: .alphabetic)
-        _ = acknowledge(sync, .hiragana, owner: "new", client: "probe")
-        sync.noteInput(owner: "new")
-        #expect(sync.receive(.alphabetic, owner: "new", client: "probe") == .external(.direct))
+        // The person switches to Roman before typing.
+        #expect(acknowledge(sync, .alphabetic, owner: "new", client: "probe") == .external(.direct))
+        #expect(sync.base == .direct)
+        #expect(sync.update(owner: "new", base: .direct, temporary: false) == nil)
     }
     @Test func aPasswordFieldKeepsTheSystemsRomanAndTheOldFieldStillRecoversHiragana() {
         let sync = InputModeSynchronization()
         leaveTemporaryRoman(sync, owner: "field")
-        // A password field: the system's Roman is taken as it is, so keys reach
-        // the field unconverted.
+        // A password field: its Roman is taken as it is, so keys reach the field
+        // unconverted, and no Hiragana request fights it.
         _ = sync.activate(owner: "password", client: "probe", reported: nil)
         #expect(sync.receive(.alphabetic, owner: "password", client: "probe", protected: true) == .external(.direct))
         sync.report(.alphabetic, owner: "password")
         #expect(sync.update(owner: "password", base: .direct, temporary: false) == nil)
         sync.deactivate(owner: "password")
-        // Back in the field that showed temporary Roman.
+        // Back in the field that showed temporary Roman: its inherited Roman
+        // report is still taken back to Hiragana.
         #expect(sync.activate(owner: "field", client: "probe", reported: .alphabetic) == .hiragana)
         #expect(sync.receive(.alphabetic, owner: "field", client: "probe") == .acknowledgement)
         #expect(reconcile(sync, owner: "field", reported: .alphabetic)?.mode == .hiragana)
         #expect(acknowledge(sync, .hiragana, owner: "field", client: "probe") == .acknowledgement)
-        #expect(sync.receive(.alphabetic, owner: "field", client: "probe") == .acknowledgement)
-        #expect(reconcile(sync, owner: "field", reported: .alphabetic)?.mode == .hiragana)
         #expect(sync.base == .hiragana)
+    }
+    @Test func aHiraganaReportInAPasswordFieldIsNotTakenAsTheInheritedDisplay() {
+        let sync = InputModeSynchronization()
+        leaveTemporaryRoman(sync, owner: "field")
+        _ = sync.activate(owner: "password", client: "probe", reported: nil)
+        #expect(sync.receive(.hiragana, owner: "password", client: "probe", protected: true) == .external(.hiragana))
+        #expect(sync.receive(.alphabetic, owner: "password", client: "probe", protected: true) == .external(.direct))
     }
 }

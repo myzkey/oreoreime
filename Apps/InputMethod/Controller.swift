@@ -411,7 +411,6 @@ private final class ModeObservation: @unchecked Sendable {
             if event.modifierFlags.contains(.option) { modifiers.insert(.option) }
             if event.modifierFlags.contains(.command) { modifiers.insert(.command) }
             if event.modifierFlags.contains(.shift) { modifiers.insert(.shift) }
-            modeSync.noteInput(owner: diagnosticSession)
             traceMode("handle.begin")
             let handled = session.handle(InputKey(event.keyCode, text: event.characters, modifiers: modifiers, isKeyDown: event.type == .keyDown), client: IMKClient(client))
             traceMode("handle.end")

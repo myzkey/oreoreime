@@ -42,12 +42,6 @@ public enum InputBehaviorMode: String, Sendable { case hiragana, direct }
     private struct TemporaryContext { let epoch: UInt64; var resetConfirmed = false }
     private var temporaryContexts: [String: TemporaryContext] = [:]
     private var initialTemporaryModePending = false
-    /// The system may report the inherited Roman display of a new context twice:
-    /// once as it activates, and once more when the text view restores its saved
-    /// source after the reset to Hiragana was already confirmed. The second report
-    /// is still inherited, not a choice, as long as nothing was typed in between.
-    private enum InheritedDisplay { case none, reset, confirmed }
-    private var inheritedDisplay = InheritedDisplay.none
 
     public init() {}
     public func isActive(owner: String) -> Bool { self.owner == owner }
@@ -60,7 +54,7 @@ public enum InputBehaviorMode: String, Sendable { case hiragana, direct }
         // only two replies for that same owner; unrelated or missing replies
         // must not exhaust the budget of later fields.
         echoes = Array(echoes.filter { $0.owner == owner }.suffix(2))
-        lastAcknowledgedSerial = 0; inheritedDisplay = .none
+        lastAcknowledgedSerial = 0
         self.reported = reported
         if temporaryContexts[owner] != nil { base = .hiragana; carryTemporaryDisplay = true }
         else if !carryTemporaryDisplay, let reported { base = reported == .alphabetic ? .direct : .hiragana }
@@ -79,14 +73,8 @@ public enum InputBehaviorMode: String, Sendable { case hiragana, direct }
             temporaryContexts[owner] = TemporaryContext(epoch: epoch)
         }
         carryTemporaryDisplay = carryTemporaryDisplay || temporaryContexts[owner] != nil
-        self.owner = nil; client = nil; requested = nil; epoch &+= 1; inheritedDisplay = .none
+        self.owner = nil; client = nil; requested = nil; epoch &+= 1
         desired = base == .direct ? .alphabetic : .hiragana
-    }
-    /// A key was typed in the active context. A Roman report after it is the
-    /// user's choice, never a restored display.
-    public func noteInput(owner: String) {
-        guard isActive(owner: owner) else { return }
-        inheritedDisplay = .none
     }
     public func rememberTemporaryContext(owner: String) {
         guard isActive(owner: owner), temporary, base == .hiragana else { return }
@@ -141,19 +129,11 @@ public enum InputBehaviorMode: String, Sendable { case hiragana, direct }
                 var context = temporaryContexts[owner] ?? TemporaryContext(epoch: epoch)
                 context.resetConfirmed = true; temporaryContexts[owner] = context
             }
-            if mode == .hiragana, inheritedDisplay == .reset { inheritedDisplay = .confirmed }
             if mode == .alphabetic, initialTemporaryModePending { initialTemporaryModePending = false }
             return .acknowledgement
         }
-        if protected { initialTemporaryModePending = false; inheritedDisplay = .none }
-        if mode == .alphabetic, base == .hiragana, inheritedDisplay == .confirmed {
-            // The text view restored the Roman source it had saved; take the
-            // context back to Hiragana once more.
-            inheritedDisplay = .none
-            needsReconciliation = true
-            return .acknowledgement
-        }
-        inheritedDisplay = .none
+        // Neither the user nor the system is overruled in a secure field.
+        if protected { initialTemporaryModePending = false }
         if initialTemporaryModePending {
             initialTemporaryModePending = false
             if mode == .alphabetic, base == .hiragana {
@@ -162,7 +142,6 @@ public enum InputBehaviorMode: String, Sendable { case hiragana, direct }
                     return .ignored
                 }
                 needsReconciliation = true
-                inheritedDisplay = .reset
                 return .acknowledgement
             }
         }
