@@ -27,11 +27,17 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
     /// Pairs of phrases are kept for half a year after they were last chosen, and
     /// the oldest give way to new ones.
     public static let contextDays = 180
+    /// The counts of a word are kept for a little over a year after they last
+    /// changed, so that words used once a year, such as those of a season, stay.
+    public static let statisticsDays = 400
+    /// As many words as the benchmark measures (Tests/Fixtures/performance-budgets.json).
+    public static let defaultStatisticsLimit = 100_000
     private let contextLimit: Int
+    private let statisticsLimit: Int
     private let now: @Sendable () -> Date
     private static func day(_ date: Date) -> Int { Int(date.timeIntervalSince1970 / 86_400) }
-    public init(url: URL = SQLiteStore.defaultURL, contextLimit: Int = 20_000, now: @escaping @Sendable () -> Date = { Date() }) throws {
-        self.contextLimit = contextLimit; self.now = now
+    public init(url: URL = SQLiteStore.defaultURL, contextLimit: Int = 20_000, statisticsLimit: Int = SQLiteStore.defaultStatisticsLimit, now: @escaping @Sendable () -> Date = { Date() }) throws {
+        self.contextLimit = contextLimit; self.statisticsLimit = statisticsLimit; self.now = now
         let directory = url.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
                                                attributes: [.posixPermissions: 0o700])
@@ -62,10 +68,16 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
             try Self.execute(handle, "CREATE TABLE IF NOT EXISTS candidate_passed_over(reading TEXT NOT NULL, surface TEXT NOT NULL, count INTEGER NOT NULL CHECK(count>0), PRIMARY KEY(reading,surface))")
             try Self.execute(handle, "CREATE TABLE IF NOT EXISTS candidate_context(previous TEXT NOT NULL, reading TEXT NOT NULL, surface TEXT NOT NULL, count INTEGER NOT NULL CHECK(count>0), day INTEGER NOT NULL, PRIMARY KEY(previous,reading,surface))")
             try Self.execute(handle, "DELETE FROM candidate_context WHERE day<?", [String(Self.day(now()) - Self.contextDays)])
+            // When each word was last chosen or passed over. A table of its own, as above.
+            try Self.execute(handle, "CREATE TABLE IF NOT EXISTS candidate_used(reading TEXT NOT NULL, surface TEXT NOT NULL, day INTEGER NOT NULL, PRIMARY KEY(reading,surface))")
+            try Self.execute(handle, "CREATE INDEX IF NOT EXISTS candidate_used_day ON candidate_used(day)")
+            let forgot = try Self.forget(handle, today: Self.day(now()), keeping: statisticsLimit)
             try Self.execute(handle, "CREATE TABLE IF NOT EXISTS preferences(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
             try Self.execute(handle, "CREATE TABLE IF NOT EXISTS dictionary_sources(id TEXT PRIMARY KEY, file_name TEXT NOT NULL, format TEXT NOT NULL, url TEXT NOT NULL, version TEXT NOT NULL, license TEXT NOT NULL, notice TEXT NOT NULL, sha256 TEXT NOT NULL, imported_at REAL NOT NULL, added INTEGER NOT NULL CHECK(added>=0), excluded INTEGER NOT NULL CHECK(excluded>=0))")
             try Self.execute(handle, "PRAGMA user_version=1")
             try Self.execute(handle, "COMMIT")
+            // What was forgotten does not stay in the log either.
+            if forgot { _ = try? Self.rows(handle, "PRAGMA wal_checkpoint(TRUNCATE)") }
             self.cache = try Self.load(handle, revision: 0)
             self.db = handle
             // On everywhere until the user decides; a saved choice is kept as it was.
@@ -92,6 +104,32 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
             guard let found, found.intValue & 0o077 == 0 else { throw StorageError.unprotected }
         } catch let error as StorageError { throw error } catch { throw StorageError.unprotected }
         #endif
+    }
+    /// Drops the counts of words not chosen or passed over for `statisticsDays`, and
+    /// past `limit` words the ones that went longest without. The user dictionary and
+    /// the rules are other tables and stay.
+    @discardableResult private static func forget(_ db: OpaquePointer, today: Int, keeping limit: Int) throws -> Bool {
+        func number(_ sql: String, _ values: [String] = []) throws -> Int { Int(try rows(db, sql, values).first?.first ?? "") ?? 0 }
+        // Words counted by an earlier version or brought by a backup have no date yet,
+        // and an earlier version may have forgotten words that still have one. Either
+        // changes the number of rows, and only then is the whole history read again.
+        let words = try number("SELECT (SELECT count(*) FROM candidate_statistics)+(SELECT count(*) FROM candidate_passed_over p WHERE NOT EXISTS (SELECT 1 FROM candidate_statistics s WHERE s.reading=p.reading AND s.surface=p.surface))")
+        if try number("SELECT count(*) FROM candidate_used") != words {
+            // Those count from today.
+            for table in ["candidate_statistics", "candidate_passed_over"] {
+                try execute(db, "INSERT OR IGNORE INTO candidate_used SELECT reading,surface,? FROM \(table)", [String(today)])
+            }
+            try execute(db, "DELETE FROM candidate_used WHERE NOT EXISTS (SELECT 1 FROM candidate_statistics s WHERE s.reading=candidate_used.reading AND s.surface=candidate_used.surface) AND NOT EXISTS (SELECT 1 FROM candidate_passed_over p WHERE p.reading=candidate_used.reading AND p.surface=candidate_used.surface)")
+        }
+        let used = try number("SELECT count(*) FROM candidate_used"), cutoff = String(today - statisticsDays), over = max(0, used - max(0, limit))
+        let expired = try number("SELECT EXISTS(SELECT 1 FROM candidate_used WHERE day<?)", [cutoff]) == 1
+        guard over > 0 || expired else { return false }
+        let forgotten = "(reading,surface) IN (SELECT reading,surface FROM candidate_used WHERE day<?1 UNION ALL SELECT * FROM (SELECT reading,surface FROM candidate_used ORDER BY day, rowid LIMIT ?2))"
+        // The dates go last, as they say what else goes.
+        for table in ["candidate_statistics", "candidate_passed_over", "candidate_used"] {
+            try execute(db, "DELETE FROM \(table) WHERE \(forgotten)", [cutoff, String(over)])
+        }
+        return true
     }
     /// Moves what the write-ahead log holds into the file and empties the log, so
     /// that deleted rows do not stay there. Busy readers only make it wait for the
@@ -129,7 +167,7 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
         try transaction {
             if request.replacing {
                 for table in ["user_dictionary", "candidate_rules"] { try Self.execute(db, "DELETE FROM \(table)") }
-                if request.statistics != nil { for table in ["candidate_statistics", "candidate_passed_over", "candidate_context"] { try Self.execute(db, "DELETE FROM \(table)") } }
+                if request.statistics != nil { for table in ["candidate_statistics", "candidate_passed_over", "candidate_context", "candidate_used"] { try Self.execute(db, "DELETE FROM \(table)") } }
             }
             for entry in request.entries {
                 try Self.execute(db, "INSERT INTO user_dictionary VALUES(?,?,?,?) ON CONFLICT(reading,surface) DO \(request.preferringIncoming ? "UPDATE SET annotation=excluded.annotation" : "NOTHING")",
@@ -145,6 +183,8 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
                     try Self.execute(db, "INSERT OR REPLACE INTO candidate_passed_over VALUES(?,?,?)", identity + [String(min(Self.passedOverLimit, incoming.negativeCount))])
                 }
             }
+            // What a backup brings counts from today, within the same limit.
+            if request.statistics != nil { try Self.forget(db, today: Self.day(now()), keeping: statisticsLimit) }
             if let learning = request.learning { try writeLearning(learning) }
         }
         if let learning = request.learning { adopt(learning) }
@@ -238,8 +278,8 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
         }
         var contexts: [PhrasePair: Int] = [:]
         for pair in pairs where !pair.key.isMomentary && !cache.isBlocked(pair.key) { contexts.merge(next.contexts.add(pair)) { first, _ in first } }
-        let crowded = next.contexts.count > contextLimit
-        try transaction(result: crowded ? nil : next) {
+        let crowded = next.contexts.count > contextLimit, full = next.statistics.count > statisticsLimit
+        try transaction(result: crowded || full ? nil : next) {
             try writeContexts(contexts.keys, of: next)
             // Room for a while, as this reads everything again.
             if crowded { try Self.execute(db, "DELETE FROM candidate_context WHERE rowid IN (SELECT rowid FROM candidate_context ORDER BY day, rowid LIMIT ?)", [String(next.contexts.count - contextLimit * 9 / 10)]) }
@@ -248,7 +288,13 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
             for other in skipped {
                 try Self.execute(db, "INSERT INTO candidate_passed_over VALUES(?,?,1) ON CONFLICT(reading,surface) DO UPDATE SET count=min(\(Self.passedOverLimit),count+1)", [other.reading, other.surface])
             }
+            // Replaced, not updated, so that the order of the rows is the order of use.
+            let today = String(Self.day(now()))
+            for used in [key] + skipped { try Self.execute(db, "INSERT OR REPLACE INTO candidate_used VALUES(?,?,?)", [used.reading, used.surface, today]) }
+            // Room for a while, as this reads everything again.
+            if full { try Self.forget(db, today: Self.day(now()), keeping: statisticsLimit * 9 / 10) }
         }
+        if full { checkpoint() }
         journal.append((key, before, contexts)); if journal.count > Self.journalLimit { journal.removeFirst() }
     }
     /// The state before each recent confirmation, in memory only.
@@ -277,7 +323,9 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
                 let identity = [key.reading, key.surface]
                 try Self.execute(db, "DELETE FROM candidate_statistics WHERE reading=? AND surface=?", identity)
                 try Self.execute(db, "DELETE FROM candidate_passed_over WHERE reading=? AND surface=?", identity)
-                guard let statistics = next.statistics[key] else { continue }
+                guard let statistics = next.statistics[key] else {
+                    try Self.execute(db, "DELETE FROM candidate_used WHERE reading=? AND surface=?", identity); continue
+                }
                 if statistics.positiveCount > 0 { try Self.execute(db, "INSERT INTO candidate_statistics VALUES(?,?,?)", identity + [String(statistics.positiveCount)]) }
                 if statistics.negativeCount > 0 { try Self.execute(db, "INSERT INTO candidate_passed_over VALUES(?,?,?)", identity + [String(statistics.negativeCount)]) }
             }
@@ -287,7 +335,7 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
     public func resetStatistics(key: CandidateKey? = nil) throws {
         defer { journal = [] }
         try transaction {
-            for table in ["candidate_statistics", "candidate_passed_over"] {
+            for table in ["candidate_statistics", "candidate_passed_over", "candidate_used"] {
                 if let key { try Self.execute(db, "DELETE FROM \(table) WHERE reading=? AND surface=?", [key.reading, key.surface]) }
                 else { try Self.execute(db, "DELETE FROM \(table)") }
             }
