@@ -76,7 +76,11 @@ fn add_product(sum: Lanes, x: Lanes, y: Lanes) -> Lanes {
 #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
 #[cfg_attr(target_arch = "x86_64", target_feature(enable = "avx2,fma"))]
 pub fn tile<const R: usize>(rows: [&[f32]; R], panel: &[[f32; LANES]]) -> [[f32; LANES]; R] {
-    let rows = rows.map(|row| &row[..panel.len()]);
+    // Rows the compiler cannot see to be evenly spaced: otherwise it loads
+    // each value into all lanes with one instruction (LD1R), which on Apple
+    // cores takes a slot of the vector units as a product does, about a fifth
+    // of them here. A plain load and a product by lane 0 leave them free.
+    let rows = std::hint::black_box(rows.map(|row| &row[..panel.len()]));
     let mut sums = [[splat(0.0); PARTS]; R];
     for (p, line) in panel.iter().enumerate() {
         let (parts, _) = line.as_chunks::<WIDTH>();
