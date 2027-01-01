@@ -125,6 +125,21 @@ impl Running {
         line
     }
 
+    /// The first answer given with ranking. Ranking opens beside the search,
+    /// and on a slow machine the first answers may come from the dictionary
+    /// alone (`"ranking":"opening"`), which is not kept.
+    fn ranked(&mut self) -> String {
+        let until = Instant::now() + Duration::from_secs(60);
+        loop {
+            self.send(&request(1, r#","trace":true"#));
+            let answer = self.answer();
+            if !answer.contains(r#""ranking":"opening""#) || Instant::now() > until {
+                return answer;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
     /// Whether it ended well, and what it said about it.
     fn end(mut self) -> (bool, String) {
         drop(self.input.take());
@@ -143,8 +158,7 @@ fn request(id: u32, more: &str) -> String {
 fn it_answers_until_its_input_ends_and_starts_again_after_a_crash() {
     let world = World::new();
     let mut running = world.start();
-    running.send(&request(1, r#","trace":true"#));
-    let first = running.answer();
+    let first = running.ranked();
     assert!(first.starts_with("OREOREIME:{"), "{first}");
     assert!(first.contains("山川"), "{first}");
     assert!(!first.contains("\"ranking\""), "{first}");
@@ -158,8 +172,7 @@ fn it_answers_until_its_input_ends_and_starts_again_after_a_crash() {
     running.child.kill().unwrap();
     assert!(!running.end().0);
     let mut running = world.start();
-    running.send(&request(1, r#","trace":true"#));
-    assert_eq!(running.answer(), first);
+    assert_eq!(running.ranked(), first);
     let (well, said) = running.end();
     assert!(well && said.is_empty(), "{said}");
 }
