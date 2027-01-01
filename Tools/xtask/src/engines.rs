@@ -25,20 +25,20 @@ const NUMBERS: &str = "doubts";
 /// Without scrolling, these are seen.
 const SEEN: usize = 8;
 
-struct Item {
-    reading: String,
+pub(crate) struct Item {
+    pub reading: String,
     /// Any of these is right. Empty: nobody knows.
-    right: Vec<String>,
+    pub right: Vec<String>,
 }
 
-struct Worker {
+pub(crate) struct Worker {
     child: Child,
     input: ChildStdin,
     output: BufReader<ChildStdout>,
 }
 
 impl Worker {
-    fn start(configuration: &Path) -> Result<Self> {
+    pub fn start(configuration: &Path) -> Result<Self> {
         let config = json::read(configuration)?;
         let arguments = json::list(&config, "arguments")?.iter();
         let mut child = Command::new(json::text(&config, "executable")?)
@@ -56,7 +56,11 @@ impl Worker {
     }
 
     fn ask(&mut self, reading: &str, limit: usize) -> Result<Value> {
-        let request = json!({"reading": reading, "limit": limit, "trace": true});
+        self.send(&json!({"reading": reading, "limit": limit, "trace": true}))
+    }
+
+    /// One request, and its answer.
+    pub fn send(&mut self, request: &Value) -> Result<Value> {
         writeln!(self.input, "{request}")?;
         let mut line = String::new();
         self.output.read_line(&mut line)?;
@@ -74,7 +78,7 @@ impl Drop for Worker {
     }
 }
 
-fn words(answer: &Value) -> Vec<&str> {
+pub(crate) fn words(answer: &Value) -> Vec<&str> {
     let words = answer["surfaces"].as_array();
     words
         .into_iter()
@@ -237,11 +241,11 @@ fn pairs(path: &Path) -> Result<Vec<Item>> {
 }
 
 /// A set that was drawn once, and is still the same.
-fn drawn(root: &Path, set: &Value) -> Result<Vec<Item>> {
+pub(crate) fn drawn(root: &Path, set: &Value) -> Result<Vec<Item>> {
     let path = root.join(json::text(set, "file")?);
     allowed(&path)?;
     if files::sha256(&path)? != json::text(set, "sha256")? {
-        return Err(format!("{RULE} is about another {}", path.display()).into());
+        return Err(format!("The rule is about another {}", path.display()).into());
     }
     pairs(&path)
 }

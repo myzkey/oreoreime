@@ -25,6 +25,7 @@ mod postal_codes;
 #[cfg(any(target_os = "macos", windows))]
 mod prepare_dictionary;
 mod python_files;
+mod retention;
 mod sparkle;
 #[cfg(any(target_os = "macos", windows))]
 mod sqlite;
@@ -57,6 +58,8 @@ Checks
                                         exit code 1: slower or larger; 2: measured under other conditions
   compare-engines REFERENCE CANDIDATE [--benchmark FILE] [--sets NAMES] [--most N] [--jobs N] [--output FILE]
                                         the answers of two EngineRuntime.json, by hand (docs/rust-worker.md)
+  check-retention REFERENCE CANDIDATE [--jobs N] [--output FILE]
+                                        whether \"retention\": \"reserved\" may be the default (docs/rust-arrange.md)
 
 Made from the repository
   generate-default-exclusions [--check | --render]
@@ -120,6 +123,7 @@ fn run(arguments: &[String]) -> Result<()> {
         "check-python-files" => python_files::run(&root, rest),
         "compare-benchmarks" => benchmarks::run(rest),
         "compare-engines" => engines::run(&root, rest),
+        "check-retention" => retention::run(&root, rest),
         "generate-default-exclusions" => exclusions::run(&root, rest),
         "collect-licenses" => licenses::collect(&root, rest),
         "collect-rust-licenses" => licenses::collect_rust(&root, rest),
