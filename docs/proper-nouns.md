@@ -32,7 +32,7 @@
 | プロファイル | `76135fb13933e8ea7e3e4cc499ae1ec144fe98bc86cbac4bcc99c80fc68ae690` |
 | 日本郵便 `utf_ken_all.zip`（2026-12-22版） | `814d70ebebab69d4c62fd03f5ec04e113716310fa9d04ec73c9172a639f13376`（`Data/sources.lock.json`と同じ） |
 
-辞書とモデルのハッシュは、`ime-quality-rs ab`の`manifest.json`と同じ求め方です。release、reserve、externalの組と、使用済みの組は開いていません。利用者の入力も使っていません。
+辞書とモデルのハッシュは、前にあった`ime-quality-rs ab`の`manifest.json`と同じ求め方です。release、reserve、externalの組と、使用済みの組は開いていません。利用者の入力も使っていません。
 
 ## 開発用の「固有名詞・用語」
 

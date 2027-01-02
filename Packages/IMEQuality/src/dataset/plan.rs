@@ -401,18 +401,25 @@ pub mod tests {
 
     #[test]
     fn enough_is_planned_for_the_conditions_of_adoption() {
-        let rules: serde_json::Value =
-            json::read(&root().join("Data/quality/v2-adoption.json")).unwrap();
-        let release = &rules["release"];
+        // What docs/validity-next-adoption.md asks of a release set, as the rule of v2
+        // that it was taken from did.
+        const SENTENCES: usize = 15_762;
+        const PER_CATEGORY: usize = 513;
+        const CATEGORIES: [&str; 8] = [
+            "conversation",
+            "business",
+            "word",
+            "general",
+            "long",
+            "name",
+            "typo",
+            "mixed",
+        ];
         let wanted = &plan(&root(), PLAN).unwrap().wanted["release"];
         let total: usize = wanted.values().sum();
-        assert!(total as u64 >= release["minimum"]["sentences"].as_u64().unwrap());
-        for category in release["categories"].as_array().unwrap() {
-            let planned = wanted[category.as_str().unwrap()] as u64;
-            assert!(
-                planned >= release["minimum"]["per_category"].as_u64().unwrap(),
-                "{category}"
-            );
+        assert!(total >= SENTENCES);
+        for category in CATEGORIES {
+            assert!(wanted[category] >= PER_CATEGORY, "{category}");
         }
     }
 }

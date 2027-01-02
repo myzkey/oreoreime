@@ -15,7 +15,7 @@ cargo build --release --locked --manifest-path Packages/IMEQuality/Cargo.toml
 Packages/target/release/ime-quality-rs --help
 ```
 
-このページのほかに、[`probe`、`explain`、`diagnose`、`sentences`、`sentence-sets`、`fresh-sentences`](quality-probe.md)、[`ab`](v2-ab.md)、[`dataset`](quality-datasets.md)、[`proper-nouns`、`place-names`、`name-list`、`proper-noun-entries`](proper-nouns.md)の命令があります。
+このページのほかに、[`probe`、`explain`、`diagnose`、`sentences`、`sentence-sets`、`fresh-sentences`](quality-probe.md)、[`dataset`](quality-datasets.md)、[`proper-nouns`、`place-names`、`name-list`、`proper-noun-entries`](proper-nouns.md)の命令があります。
 
 前はPythonで書いた`ime-quality`でした（[#141](https://github.com/myzkey/oreoreime/issues/141)）。そのデータベース、測定ファイル、基準、書き出したラベル、記入中の表は、そのまま使えます。`generate`の出す中身、収集のID、規則の版と提案のIDも同じです。違うのは次の点です。
 
@@ -24,7 +24,7 @@ Packages/target/release/ime-quality-rs --help
 - `--output`を`--out`のように縮めては書けません。`collect`の`--stage`、`--mode`、`--split`のほかは、同じオプションを2回書くと断ります。
 - 割合の分子が0か1のとき、JSONとページに`false`や`true`と出ることがありました。いつも数を出します。測定ファイルの中身とハッシュは変わりません。
 - `sentence-sets`と`fresh-sentences`は、`fugashi`の入ったPythonがなくても動きます。UniDicの読みは、`build/data/engine/orthography`の辞書を直接読んで付けます。結果は同じです。
-- `collect`、`diagnose`、`ab`は、Rustの変換の本体で動きます（[詳しく](v2-ab.md#変換の本体)）。
+- `collect`と`diagnose`は、Rustの変換の本体で動きます（[Rustのworker](rust-worker.md)）。
 - 新しい収集の記録（`manifests`）に、Pythonの版は入りません。
 - `collect`の`--timeout`に0以下を書くと、始める前に断ります。前は、始めてから落ちました。
 - 壊れたbzip2のファイルと、同じ監査をもう一度出そうとしたときの終了コードは、6ではなく3と4です。
@@ -34,7 +34,6 @@ Pythonの`Tools/IMEQuality`は、テストも含めて消しました。最後�
 残っていたデータの`datasets.json`と`vocabulary.tsv`は、`Data/quality/`に移しました。古い場所の`Tools/IMEQuality/...`と書いたファイルは、書き換えていません。
 
 - `dataset-plan.json`と`dataset-manifest.json`: 作った組が計画のハッシュを持っているので、変えると組を作り直すことになります。`Tools/IMEQuality/vocabulary.tsv`は、道具が`Data/quality/vocabulary.tsv`と読み替えます。
-- `v2-adoption.json`の説明文にある`ab.py`: 今は`ime-quality-rs ab`です。このファイルは、それだけのプルリクエストでしか変えません。
 
 入力の生成器はRustだけです（`generate.rs`、`keys.rs`）。Pythonのほうは、使っていた学習がなくなったので消しました。
 
@@ -293,8 +292,6 @@ Packages/target/release/ime-quality-rs estimate MEASUREMENT --labels build/quali
 | `ime-quality-rs validate --repository` | CI（`Scripts/test.sh`） | 除外リストと正例の矛盾、重複、形の誤り |
 | `cargo xtask generate-default-exclusions --check` | CI | 除外リストと、アプリに入るSwiftのファイルの食い違い |
 | `ime-quality-rs gate` | CI | アプリの変更で、誤りの候補が戻る、正しい候補が消える、候補が減る |
-| `ime-quality-rs ab --fixed` | CI | CorpusIME v2がv1より1件も悪くなっていないか、v1に戻せるか（[比較と切り替え](v2-ab.md)） |
-| `ime-quality-rs ab --behaviour`、`--ablation` | エンジンのあるMac、手動 | v1とv2（と段階を1つずつ変えたv2）の、入力途中の安定性、起動、取り消し、fallback、メモリ。開発用の文だけ（[ふるまい](v2-behaviour.md)） |
 | `Scripts/test-quality.sh` | エンジンのあるMac | エンジン、モデル、辞書を変えたときの候補の質 |
 
 速さとメモリの上限は[性能の測り方](performance.md)のとおりです。
