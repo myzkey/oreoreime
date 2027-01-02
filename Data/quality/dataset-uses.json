@@ -78,6 +78,13 @@
    "name": "datasets/reserve-holdout.json",
    "role": "reserve"
   },
+  "bee1616b89221e99373abec06c3d3d56a162179c8f994c958697c0ed2679a256": {
+   "inputs": 2377,
+   "made": "2027-01-02",
+   "moved": null,
+   "name": "new-names/development.json",
+   "role": "development"
+  },
   "e522df97dc920508b0becf0554a0045e806446fc8021a79a1d17937813b5b552": {
    "inputs": 8183,
    "made": "2026-12-31",
@@ -97,6 +104,13 @@
    "made": "2026-12-31",
    "moved": null,
    "name": "sentences/fresh-holdout.json",
+   "role": "release"
+  },
+  "ecaac6f35aeef5cc67def282b115b1a0de5a8e6f46d76d59052320f29cb2e414": {
+   "inputs": 1585,
+   "made": "2027-01-02",
+   "moved": null,
+   "name": "new-names/closed.json",
    "role": "release"
   },
   "f5200ad3d462f898c2b35744e27caca33b4e347c7f21f223fc2e475031dd5bdd": {

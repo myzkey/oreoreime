@@ -28,6 +28,7 @@ mod lexicon;
 mod name_list;
 mod names;
 mod negative_holdout;
+mod new_names;
 mod order;
 #[doc(hidden)]
 pub mod parquet;

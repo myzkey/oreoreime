@@ -715,6 +715,7 @@
    "threshold": 5
   }
  ],
+ "purpose": "decided 2027-01-02, before it was opened: the check is used once, only to see that names which the shipped table has come out (most of its names are in the table: on_check of Data/proper-nouns.json); it does not measure names that are not in the table, which the closed part of Data/quality/new-names.json measures",
  "query": "SELECT ?item ?label ?kana ?links WHERE {\n  ?item wdt:P31 wd:{class}; wdt:P1814 ?kana; wikibase:sitelinks ?links; rdfs:label ?label.\n  FILTER(LANG(?label) = \"ja\")\n  FILTER(?links >= {threshold})\n}\nORDER BY ?item ?kana\nLIMIT {limit} OFFSET {offset}",
  "rules": [
   "an item of two kinds is of the first of person, work, facility, organisation; the classes are those of P31 itself, not their subclasses",
