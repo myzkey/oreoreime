@@ -53,15 +53,15 @@ private let dataFile = URL(fileURLWithPath: #filePath).deletingLastPathComponent
             let engine = ScriptedEngine([try [reading, "候補"].enumerated().map { try testCandidate($1, reading: reading, rank: $0) }])
             return try await ConversionService(engine: engine, store: MemoryPolicyStore(policy), addresses: lookup).convert(reading).candidates.map(\.key.surface)
         }
-        #expect(try await convert("1000001") == ["1000001", "東京都千代田区千代田", "候補"])
+        #expect(try await convert("1000001") == ["1000001", "東京都千代田区千代田", "1,000,001", "100万1", "百万一", "候補"])
         #expect(try await convert("498ー0000") == ["498ー0000", "愛知県弥富市", "三重県桑名郡木曽岬町", "候補"])
-        #expect(try await convert("1000002") == ["1000002", "候補"])
+        #expect(try await convert("1000002") == ["1000002", "1,000,002", "100万2", "百万二", "候補"])
         let key = try testKey("愛知県弥富市", reading: "4980000")
-        #expect(try await convert("4980000", PolicySnapshot(rules: [key: CandidateRule(key: key, kind: .block)])) == ["4980000", "三重県桑名郡木曽岬町", "候補"])
+        #expect(try await convert("4980000", PolicySnapshot(rules: [key: CandidateRule(key: key, kind: .block)])) == ["4980000", "三重県桑名郡木曽岬町", "4,980,000", "498万", "四百九十八万", "候補"])
     }
     @Test func addressesAreNotLearned() throws {
         #expect(try testKey("東京都千代田区千代田", reading: "100ー0001").isMomentary)
-        for (reading, surface) in [("1000001", "1000001"), ("1000001", "百万一"), ("とうきょうと", "東京都")] { #expect(try !testKey(surface, reading: reading).isMomentary) }
+        for (reading, surface) in [("1000001", "1000001"), ("とうきょうと", "東京都")] { #expect(try !testKey(surface, reading: reading).isMomentary) }
     }
     @MainActor @Test func typedDigitsBecomeAnAddress() async throws {
         let engine = ScriptedEngine([[try testCandidate("100-0001", reading: "100ー0001")]]), store = SessionStore(), client = TestClient()
