@@ -13,6 +13,31 @@ use crate::{
 use std::{collections::HashSet, sync::Arc};
 use unicode_normalization::UnicodeNormalization;
 
+/// What one search is held to. The engine keeps those of its settings in
+/// `Engine::params`; a search takes a copy with the weights of its reading,
+/// and when it runs out of room it narrows only that copy.
+#[derive(Clone, Copy)]
+pub(crate) struct SearchParams {
+    /// Of a reading longer than `Engine::short_length` in the settings, of
+    /// the reading searched for in a search; see `Engine::weigh`.
+    pub(crate) weights: Features,
+    /// Paths kept at each place, and at the end.
+    pub(crate) beam: usize,
+    pub(crate) pool: usize,
+    /// Words considered for one reading, commonest first.
+    pub(crate) homophones: usize,
+    /// Whether kana that no word reads may stand as one word of their own.
+    pub(crate) unknown_runs: bool,
+    /// Above this cost for each kana, an unfamiliar reading is searched again
+    /// with `unknown_runs`.
+    pub(crate) unknown_threshold: Option<f64>,
+}
+impl SearchParams {
+    pub(crate) fn score(&self, features: &Features) -> f64 {
+        features.iter().zip(self.weights).map(|(a, b)| a * b).sum()
+    }
+}
+
 impl Engine {
     pub(crate) fn phrases(
         &self,
@@ -84,24 +109,30 @@ impl Engine {
         self.matrix
             .cost(right as usize + self.width * left as usize)
     }
-    pub(crate) fn score(&self, features: &Features) -> f64 {
-        features.iter().zip(self.weights).map(|(a, b)| a * b).sum()
-    }
     pub(crate) fn prune(
         &self,
+        params: &SearchParams,
         ids: Vec<usize>,
         arena: &[Node],
         finals: bool,
         reading: &[char],
     ) -> Vec<usize> {
         match self.exactness {
-            Exactness::Beam => self.prune_beam(ids, arena, finals),
-            Exactness::Reference(k) => self.prune_exactly(ids, arena, finals, k, reading),
+            Exactness::Beam => self.prune_beam(params, ids, arena, finals),
+            Exactness::Reference(k) => {
+                self.prune_exactly(&params.weights, ids, arena, finals, k, reading)
+            }
             #[cfg(test)]
             Exactness::Every(k) => reference::every(ids, arena, finals, k),
         }
     }
-    pub(crate) fn prune_beam(&self, ids: Vec<usize>, arena: &[Node], finals: bool) -> Vec<usize> {
+    pub(crate) fn prune_beam(
+        &self,
+        params: &SearchParams,
+        ids: Vec<usize>,
+        arena: &[Node],
+        finals: bool,
+    ) -> Vec<usize> {
         let mut ordered: Vec<(f64, usize)> = ids.iter().map(|id| (arena[*id].score, *id)).collect();
         ordered.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         // A hash only selects a collision bucket. Exact rendered surfaces decide
@@ -113,12 +144,12 @@ impl Engine {
             let key = (
                 n.hash,
                 if finals { 0 } else { n.right },
-                if finals || self.weights[4] == 0.0 {
+                if finals || params.weights[4] == 0.0 {
                     0
                 } else {
                     n.last
                 },
-                if finals || self.weights[8] == 0.0 {
+                if finals || params.weights[8] == 0.0 {
                     0
                 } else {
                     n.content_last
@@ -134,7 +165,7 @@ impl Engine {
             }
             bucket.push(id);
             output.push(id);
-            if output.len() == if finals { self.pool } else { self.beam } {
+            if output.len() == if finals { params.pool } else { params.beam } {
                 break;
             }
         }
@@ -145,38 +176,58 @@ impl Engine {
         input: &str,
         limit: usize,
     ) -> Result<(Vec<String>, Vec<Alternative>), String> {
-        let (surfaces, alternatives) = self.candidate_paths(input, limit)?;
+        self.candidates_with(input, limit, self.params)
+    }
+    /// As `candidates`, held to `params` instead of the settings.
+    pub(crate) fn candidates_with(
+        &mut self,
+        input: &str,
+        limit: usize,
+        params: SearchParams,
+    ) -> Result<(Vec<String>, Vec<Alternative>), String> {
+        let (surfaces, alternatives) = self.candidate_paths(input, limit, params)?;
         let surfaces = finish::with_added(surfaces, &normalize(input), limit);
         Ok((surfaces, alternatives))
     }
-    /// Use the weights for a reading of this length, which is returned.
-    pub(crate) fn weigh(&mut self, normalized: &str) -> usize {
+    /// The weights for a reading of this length, and the length.
+    pub(crate) fn weights_for(&self, normalized: &str) -> (Features, usize) {
         let size = normalized
             .chars()
             .filter(|c| ('ぁ'..='ヿ').contains(c))
             .count();
-        self.weights = if size <= self.short_length {
-            self.short_weights.unwrap_or(self.base_weights)
+        let weights = if size <= self.short_length {
+            self.short_weights.unwrap_or(self.params.weights)
         } else {
-            self.base_weights
+            self.params.weights
         };
+        (weights, size)
+    }
+    /// `params` with the weights for a reading of this length, which is
+    /// returned too; the learned corrections get as much weight as it gives.
+    pub(crate) fn weigh(
+        &mut self,
+        normalized: &str,
+        params: SearchParams,
+    ) -> (SearchParams, usize) {
+        let (weights, size) = self.weights_for(normalized);
         self.db.set_local_size(size);
-        size
+        (SearchParams { weights, ..params }, size)
     }
     pub(crate) fn candidate_paths(
         &mut self,
         input: &str,
         limit: usize,
+        params: SearchParams,
     ) -> Result<(Vec<String>, Vec<Alternative>), String> {
         let normalized = normalize(input);
-        let size = self.weigh(&normalized);
-        self.diagnosis.unknown_runs = self.unknown_runs;
-        if let Some(threshold) = self.unknown_threshold {
-            let previous = self.unknown_runs;
-            self.unknown_runs = false;
-            let baseline = self.search(input, limit);
-            self.unknown_runs = previous;
-            let baseline = baseline?;
+        let (params, size) = self.weigh(&normalized, params);
+        self.diagnosis.unknown_runs = params.unknown_runs;
+        if let Some(threshold) = params.unknown_threshold {
+            let without = SearchParams {
+                unknown_runs: false,
+                ..params
+            };
+            let baseline = self.search(input, limit, without)?;
             let whole_kana = normalized
                 .chars()
                 .all(|c| ('ぁ'..='ゖ').contains(&c) || c == 'ー');
@@ -189,15 +240,17 @@ impl Engine {
                     .first()
                     .is_some_and(|a| a.score / size as f64 > threshold)
             {
-                self.unknown_runs = true;
-                let result = self.search(input, limit);
-                self.unknown_runs = previous;
+                let with = SearchParams {
+                    unknown_runs: true,
+                    ..params
+                };
+                let result = self.search(input, limit, with);
                 self.diagnosis.unknown_runs = true;
                 return result;
             }
             Ok(baseline)
         } else {
-            self.search(input, limit)
+            self.search(input, limit, params)
         }
     }
     /// One long text must not leave its room behind, but taking and returning it
@@ -207,22 +260,20 @@ impl Engine {
         arena.shrink_to(KEPT_NODES);
         self.arena = arena;
     }
-    /// Text that needs too much room is searched again with fewer possibilities
-    /// at a time, which finds a slightly worse answer instead of none.
     /// Every word that may begin at `pos`: from the dictionary, at most
-    /// `homophones` for each reading, then letters, numbers and kana as they are.
+    /// `params.homophones` for each reading, then letters, numbers and kana as they are.
     pub(crate) fn edges(
         &mut self,
         chars: &[char],
         pos: usize,
-        homophones: usize,
+        params: &SearchParams,
     ) -> Result<Vec<(usize, Word)>, String> {
         let mut key = String::new();
         let mut edges = Vec::new();
         for (end, c) in chars.iter().enumerate().skip(pos).take(64) {
             key.push(*c);
             let found = self.db.words(&key)?;
-            for w in found.words.iter().take(homophones) {
+            for w in found.words.iter().take(params.homophones) {
                 if w.left as usize >= self.height || w.right as usize >= self.width {
                     return Err("Dictionary ID out of matrix bounds".into());
                 }
@@ -234,7 +285,7 @@ impl Engine {
         }
         let c = chars[pos];
         let kana = ('ぁ'..='ヿ').contains(&c);
-        if self.unknown_runs && ('ぁ'..='ゖ').contains(&c) {
+        if params.unknown_runs && ('ぁ'..='ゖ').contains(&c) {
             let mut end = pos + 1;
             while end < chars.len()
                 && end - pos < 64
@@ -324,30 +375,33 @@ impl Engine {
         }
         Ok(edges)
     }
+    /// Text that needs too much room is searched again with fewer possibilities
+    /// at a time, which finds a slightly worse answer instead of none.
     pub(crate) fn search(
         &mut self,
         input: &str,
         limit: usize,
+        params: SearchParams,
     ) -> Result<(Vec<String>, Vec<Alternative>), String> {
-        let (beam, homophones) = (self.beam, self.homophones);
-        let mut result = self.search_once(input, limit);
+        let mut narrowed = params;
+        let mut result = self.search_once(input, limit, &narrowed);
         // The reference says that it ran out of room instead of answering otherwise.
         while self.exactness == Exactness::Beam
-            && self.beam > 8
+            && narrowed.beam > 8
             && result.as_ref().is_err_and(|e| e == TOO_LARGE)
         {
-            self.beam /= 4;
-            self.homophones = self.homophones.min(100);
-            result = self.search_once(input, limit);
+            narrowed.beam /= 4;
+            narrowed.homophones = narrowed.homophones.min(100);
+            result = self.search_once(input, limit, &narrowed);
         }
-        self.diagnosis.reduced = self.beam != beam;
-        (self.beam, self.homophones) = (beam, homophones);
+        self.diagnosis.reduced = narrowed.beam != params.beam;
         result
     }
     pub(crate) fn search_once(
         &mut self,
         input: &str,
         limit: usize,
+        params: &SearchParams,
     ) -> Result<(Vec<String>, Vec<Alternative>), String> {
         let reading = normalize(input);
         let chars: Vec<char> = reading.chars().collect();
@@ -386,9 +440,8 @@ impl Engine {
                 self.keep(arena);
                 return Err(CANCELLED.into());
             }
-            let previous = self.prune(std::mem::take(&mut at[pos]), &arena, false, &chars);
-            let homophones = self.homophones;
-            let edges = self.edges(&chars, pos, homophones)?;
+            let previous = self.prune(params, std::mem::take(&mut at[pos]), &arena, false, &chars);
+            let edges = self.edges(&chars, pos, params)?;
             let c = chars[pos];
             // Costs depend on a predecessor only through these few distinct states.
             let mut histories = Vec::new();
@@ -515,7 +568,7 @@ impl Engine {
                             f[3] += end_cost;
                         }
                     }
-                    let score = self.score(&f);
+                    let score = params.score(&f);
                     if score < limit {
                         local.push((score, *id, index, f));
                     }
@@ -526,7 +579,7 @@ impl Engine {
                 local.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
                 // At most pool distinct prefixes can contribute to the requested
                 // N-best final surfaces for this fixed edge.
-                let distinct = if exact { usize::MAX } else { self.pool }.min(local.len());
+                let distinct = if exact { usize::MAX } else { params.pool }.min(local.len());
                 for (score, id, index, features) in local.iter().take(distinct) {
                     let n = &arena[*id];
                     let node = Node {
@@ -550,14 +603,20 @@ impl Engine {
                     arena.push(node);
                     at[dest].push(arena.len() - 1);
                 }
-                let capacity = if finals { self.pool } else { self.beam };
+                let capacity = if finals { params.pool } else { params.beam };
                 let threshold = if exact {
                     exact_threshold[dest]
                 } else {
                     capacity * 2
                 };
                 if at[dest].len() > threshold {
-                    at[dest] = self.prune(std::mem::take(&mut at[dest]), &arena, finals, &chars);
+                    at[dest] = self.prune(
+                        params,
+                        std::mem::take(&mut at[dest]),
+                        &arena,
+                        finals,
+                        &chars,
+                    );
                     // A full set of distinct, better paths already exists, so a
                     // later path at or beyond its worst score can never survive.
                     exact_threshold[dest] = reference::FIRST_PRUNE.max(at[dest].len() * 2);
@@ -575,7 +634,13 @@ impl Engine {
                 }
             }
         }
-        let ids = self.prune(std::mem::take(&mut at[chars.len()]), &arena, true, &chars);
+        let ids = self.prune(
+            params,
+            std::mem::take(&mut at[chars.len()]),
+            &arena,
+            true,
+            &chars,
+        );
         self.diagnosis.finals = ids.len();
         let watched = self.diagnosis.watched(&ids, &arena);
         let ids = self.whole_words(ids, &arena, &chars)?;
