@@ -211,16 +211,26 @@ public extension CandidatePresenting {
     /// Some of the text being converted was typed in a protected field. That stays
     /// so until it is gone, also when the protection ends before.
     private var typedProtected = false
-    /// Whether what is personal has to stay out of it. Without a client nothing is
-    /// known, which counts as protected.
-    private var protected: Bool { typedProtected || currentClient?.secureInput != false }
+    /// Like `typedProtected`, for private input: turning it off in the middle of a
+    /// word does not release what was typed until then.
+    private var typedPrivate = false
+    /// The one place where the session tells whether input is protected, private or
+    /// neither. Without a client nothing is known, which counts as protected.
+    private func protection(of client: (any SessionClient)?) -> InputProtection {
+        InputProtection.of(secureInput: client?.secureInput, typedWhileProtected: typedProtected, privacy: privacy(),
+                           application: client?.applicationIdentifier, typedWhilePrivate: typedPrivate)
+    }
+    /// As it is for the current client at this moment.
+    public var protection: InputProtection { protection(of: currentClient) }
+    /// Whether what is personal has to stay out of it.
+    private var protected: Bool { protection.isProtected }
     /// A field may become protected at any time, without a key and while an answer
     /// is awaited. What was found until then does not outlast that; the text does,
     /// as the kana that were typed. Returns whether it is protected.
     @discardableResult private func noticeProtection() -> Bool {
-        let now = privateNow
-        noticeShelter(private: now); noticePrivacy(now)
-        guard active, let client = currentClient, client.secureInput else { return protected }
+        let now = protection
+        noticeShelter(now); noticePrivacy(now.isPrivateNow)
+        guard active, now.isSecureNow, let client = currentClient else { return protected }
         ruleUndoRevision = nil; corrections = nil; previous = nil
         guard !typedProtected, !composer.text.isEmpty else { return true }
         typedProtected = true
@@ -234,28 +244,25 @@ public extension CandidatePresenting {
     private var forgetting: Task<Void, Never>?
     /// What was asked until the field became so had no mark, and the engine may have
     /// kept it. It is told to forget, once nothing without a mark can follow.
-    private func noticeShelter(private isPrivate: Bool) {
-        guard let client = currentClient else { return }
-        let now = isPrivate || client.secureInput
+    private func noticeShelter(_ protection: InputProtection) {
+        guard currentClient != nil else { return }
+        let now = protection.isPrivateNow || protection.isSecureNow
         guard now != sheltered else { return }
         sheltered = now
         guard now else { return }
         let earlier = [conversionTask, correctionTask].compactMap { $0 } + actions.values, engine = engine
         forgetting = Task { for task in earlier { await task.value }; await engine.forgetRequests() }
     }
-    /// Like `typedProtected`, for private input: turning it off in the middle of a
-    /// word does not release what was typed until then.
-    private var typedPrivate = false
     private var wasPrivate = false
-    private var privateNow: Bool { privacy().applies(to: currentClient?.applicationIdentifier) }
-    public var isPrivateInput: Bool { typedPrivate || privateNow }
-    private var personal: PersonalData {
-        protected ? .none : isPrivateInput ? .withoutHistory(dictionary: privacy().usesDictionary) : .all
-    }
+    private var privateNow: Bool { protection.isPrivateNow }
+    public var isPrivateInput: Bool { protection.isPrivate }
+    private var personal: PersonalData { protection.personal(usesDictionary: privacy().usesDictionary) }
     /// Goes with every request to the engine, as it is when that is made.
-    private var requestPrivacy: RequestPrivacy { RequestPrivacy(isProtected: protected, isPrivate: isPrivateInput) }
-    private var offersSnippets: Bool { !protected && (!isPrivateInput || privacy().usesSnippets) }
-    private var offersClipboard: Bool { clipboard != nil && !protected && !isPrivateInput }
+    private var requestPrivacy: RequestPrivacy { protection.request }
+    private var offersSnippets: Bool { protection.offersSnippets(usesSnippets: privacy().usesSnippets) }
+    private var offersClipboard: Bool { clipboard != nil && protection.offersClipboard }
+    /// Whether this client's field takes secure input now, as `protection` tells it.
+    private func secureNow(_ client: any SessionClient) -> Bool { protection(of: client).isSecureNow }
     /// What was found or remembered before the switch belongs to the other side.
     private func noticePrivacy(_ now: Bool) {
         if now != wasPrivate { wasPrivate = now; confirmed = nil; previous = nil; corrections = nil; ruleUndoRevision = nil }
@@ -268,7 +275,7 @@ public extension CandidatePresenting {
         if shown, let client = currentClient { updateMarked(client) }
     }
     private func rememberProtection(_ client: any SessionClient) {
-        if client.secureInput, !composer.text.isEmpty { typedProtected = true }
+        if secureNow(client), !composer.text.isEmpty { typedProtected = true }
     }
     /// For a host that sees the change before the next key.
     public func protectionChanged() { noticeProtection(); onActivityChanged?() }
@@ -309,7 +316,7 @@ public extension CandidatePresenting {
     }
     public func deactivate() {
         defer { onActivityChanged?() }
-        noticeShelter(private: privateNow); sheltered = false
+        noticeShelter(protection); sheltered = false
         if let client = currentClient, !composer.text.isEmpty { settle(client) }
         reset(); forgetApplication(); restoring = nil; activity = .inactive; currentClient = nil
     }
@@ -397,7 +404,7 @@ public extension CandidatePresenting {
         if let last = confirmed {
             confirmed = nil
             // A click moves the caret without a key.
-            if previous != nil, !client.secureInput, let range = last.range, let caret = client.selectedRange, caret != NSRange(location: NSMaxRange(range), length: 0) { previous = nil }
+            if previous != nil, !secureNow(client), let range = last.range, let caret = client.selectedRange, caret != NSRange(location: NSMaxRange(range), length: 0) { previous = nil }
             if composer.text.isEmpty, KeyIntent.matches(event, Self.undoConfirmation) {
                 restore(last, client: client)
                 // Even when nothing can be taken back, the key must not delete text.
@@ -766,7 +773,7 @@ public extension CandidatePresenting {
             await session.poll {
                 guard let last = session.confirmed, last.id == id else { return true }
                 // The caret may be in a protected field by now.
-                guard !client.secureInput else { session.confirmed = nil; return true }
+                guard !session.secureNow(client) else { session.confirmed = nil; return true }
                 let length = last.text.utf16.count
                 guard (1...ClientText.maximumUTF16).contains(length), session.currentClient?.applicationIdentifier == last.application else { return true }
                 guard let caret = client.selectedRange, caret.length == 0, caret.location >= length,
@@ -787,7 +794,7 @@ public extension CandidatePresenting {
     /// Return the confirmed text to its reading and candidates, if it is still
     /// exactly where it was put.
     private func restore(_ last: Confirmed, client: any SessionClient) {
-        guard !client.secureInput, client.applicationIdentifier == last.application, let range = last.range,
+        guard !secureNow(client), client.applicationIdentifier == last.application, let range = last.range,
               client.selectedRange == NSRange(location: NSMaxRange(range), length: 0), client.text(in: range) == last.text else { return }
         reset()
         composer = last.composer; candidates = last.candidates; selected = last.selected; phrases = last.phrases; previous = last.previous
@@ -818,7 +825,7 @@ public extension CandidatePresenting {
             }
             guard let keys = session.restoring?.keys, session.restoring?.id == id else { return }
             session.restoring = nil
-            if replaced ?? (shown == text || client.secureInput || client.text(in: range) != text) {
+            if replaced ?? (shown == text || session.secureNow(client) || client.text(in: range) != text) {
                 await then(session)
             } else {
                 // The client put the reading beside the text instead: take it out.
@@ -830,7 +837,7 @@ public extension CandidatePresenting {
     /// Convert the client's selected text again. Without a usable selection the
     /// key is left to the client.
     private func reconvertSelection(_ client: any SessionClient) -> Bool {
-        guard let store, !client.secureInput, let range = client.selectedRange, range.length > 0, range.length <= 200,
+        guard let store, !secureNow(client), let range = client.selectedRange, range.length > 0, range.length <= 200,
               let text = client.text(in: range), text.utf16.count == range.length, text.unicodeScalars.count <= 100,
               !text.unicodeScalars.contains(where: { CharacterSet.controlCharacters.union(.newlines).contains($0) }) else { return false }
         let id = UUID(), application = client.applicationIdentifier
@@ -840,7 +847,7 @@ public extension CandidatePresenting {
             let readings = (try? await service.readings(of: text)) ?? []
             guard session.restoring?.id == id else { return }
             guard let first = readings.first, let original = Self.original(text, reading: first),
-                  !client.secureInput, client.applicationIdentifier == application, client.selectedRange == range, client.text(in: range) == text else {
+                  !session.secureNow(client), client.applicationIdentifier == application, client.selectedRange == range, client.text(in: range) == text else {
                 let keys = session.restoring?.keys ?? []
                 session.restoring = nil
                 for key in keys { _ = session.handle(key, client: client) }
@@ -1254,7 +1261,7 @@ public extension CandidatePresenting {
     private func learn(_ key: CandidateKey, passedOver: [CandidateKey] = [], pairs: [PhrasePair] = [], application: String?, secure: Bool) async {
         guard !key.isMomentary else { return }
         // Asked again here: a protected field may have come up since.
-        do { try await store?.recordConfirmation(key, passedOver: passedOver, pairs: pairs, application: application, secure: secure || currentClient?.secureInput == true || privateNow) }
+        do { try await store?.recordConfirmation(key, passedOver: passedOver, pairs: pairs, application: application, secure: secure || protection.isSecureNow || protection.isPrivateNow) }
         catch { report(.learningRecord, error) }
     }
     /// Only what was offered above the choice counts as passed over: words below

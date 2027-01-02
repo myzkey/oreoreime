@@ -17,7 +17,7 @@ private final class ModeObservation: @unchecked Sendable {
     let value: any IMKTextInput
     init(_ value: any IMKTextInput) { self.value = value }
     var applicationIdentifier: String? { value.bundleIdentifier() }
-    var secureInput: Bool { IsSecureEventInputEnabled() }
+    var secureInput: Bool { SecureInput.isEnabled }
     var caret: CGRect? {
         ClientCaret.read { index, rect in
             _ = value.attributes(forCharacterIndex: index, lineHeightRectangle: &rect)
@@ -109,7 +109,7 @@ private final class ModeObservation: @unchecked Sendable {
             candidates: candidates, selected: selected, reading: reading, caret: anchor?.currentRect() ?? caret,
             message: message)
         positionTask?.cancel(); positionTask = nil
-        let follows = AccessibleCaret.isGranted, protected = IsSecureEventInputEnabled()
+        let follows = AccessibleCaret.isGranted, protected = SecureInput.isEnabled
         // No key or notification says that a field became protected.
         if follows || !protected {
             var retries = ClientCaret.retries
@@ -117,7 +117,7 @@ private final class ModeObservation: @unchecked Sendable {
                 while !Task.isCancelled {
                     do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
                     guard let self, !Task.isCancelled else { return }
-                    if !protected, IsSecureEventInputEnabled() { self.onProtectionChange?(); return }
+                    if !protected, SecureInput.isEnabled { self.onProtectionChange?(); return }
                     guard follows else { continue }
                     if self.anchor == nil {
                         guard retries > 0 else { if protected { return }; continue }
@@ -208,7 +208,7 @@ private final class ModeObservation: @unchecked Sendable {
             applyingSystemMode = true
             session.activate(client.map(IMKClient.init)); reportedEventPath = false
             if let (mode, identity) = pendingSystemMode, identity == activeClientIdentifier {
-                _ = modeSync.receive(mode, owner: diagnosticSession, client: identity, protected: IsSecureEventInputEnabled())
+                _ = modeSync.receive(mode, owner: diagnosticSession, client: identity, protected: SecureInput.isEnabled)
             }
             pendingSystemMode = nil
             if session.inputBehaviorMode != modeSync.base { session.selectInputMode(modeSync.base) }
@@ -264,7 +264,7 @@ private final class ModeObservation: @unchecked Sendable {
     /// client, often after its first mode report. Checked again before each
     /// key, so that no kana is composed there.
     private func protectIfSecure(_ client: any IMKTextInput) {
-        guard IsSecureEventInputEnabled(), modeSync.protect(owner: diagnosticSession) else { return }
+        guard SecureInput.isEnabled, modeSync.protect(owner: diagnosticSession) else { return }
         IMKDiagnostics.trace("mode.protected", session: diagnosticSession)
         if session.inputBehaviorMode != .direct || session.isTemporaryLatinInput {
             applyingSystemMode = true
@@ -315,7 +315,7 @@ private final class ModeObservation: @unchecked Sendable {
             guard let client = arguments.value.1 as? any IMKTextInput else { return }
             let identity = clientIdentifier(client)
             guard session.isActive else { pendingSystemMode = (indicator, identity); lastReportedMode = indicator; return }
-            let notification = modeSync.receive(indicator, owner: diagnosticSession, client: identity, protected: IsSecureEventInputEnabled())
+            let notification = modeSync.receive(indicator, owner: diagnosticSession, client: identity, protected: SecureInput.isEnabled)
             switch notification {
             case .acknowledgement: lastReportedMode = indicator; IMKDiagnostics.trace("mode.set.acknowledged", session: diagnosticSession)
             case .external: lastReportedMode = indicator; IMKDiagnostics.trace("mode.set.external", session: diagnosticSession)
