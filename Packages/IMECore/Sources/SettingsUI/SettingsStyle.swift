@@ -24,6 +24,14 @@ extension Color {
 }
 
 extension View {
+    /// Secondary text that explains a setting; it wraps instead of being cut off.
+    func settingsNote(_ font: Font = .callout) -> some View {
+        self.font(font).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+    /// Starts a command of the model without waiting; the model shows how it went.
+    func perform(_ action: @escaping @MainActor () async -> Void) {
+        Task { @MainActor in await action() }
+    }
     func settingsSurface() -> some View {
         background(Color.settingsSurface, in: RoundedRectangle(cornerRadius: 12))
             .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -114,7 +122,7 @@ struct SettingsToggleRow: View {
         HStack(alignment: .top, spacing: 24) {
             VStack(alignment: .leading, spacing: 5) {
                 Text(title).fontWeight(.medium)
-                Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(detail).settingsNote()
             }
             Spacer(minLength: 0)
             Toggle(title, isOn: $value).labelsHidden().toggleStyle(.switch).controlSize(.small)

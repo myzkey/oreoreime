@@ -145,7 +145,4 @@ struct LearningView: View {
             }
         }
     }
-    private func perform(_ action: @escaping @MainActor () async -> Void) {
-        Task { @MainActor in await action() }
-    }
 }
