@@ -8,8 +8,8 @@
 
 ## 今の状態（2026-12-31）
 
-- 1回だけ使う組（release）は18,343文です。[採用の条件](../Data/quality/v2-adoption.json)が求める15,762文と、8つの分類それぞれ513文を満たしています。
-- releaseとregressionは、[採用の条件](../Data/quality/v2-adoption.json)にハッシュで登録しました。releaseは一度しか使えないので、`ime-quality-rs ab`に`--release`を付けたときだけ開きます。**v2の作り直し（[#137](https://github.com/myzkey/oreoreime/issues/137)）が終わり、試すものが決まるまで付けないでください。**
+- 1回だけ使う組（release）は18,343文です。採用の条件が求める15,762文と、8つの分類それぞれ513文を満たしています（[新しい判定の決まり](validity-next-adoption.md)も同じ数です）。
+- releaseとregressionのハッシュは、v2の採用の決まり（`Data/quality/v2-adoption.json`）に登録していました。v2と一緒にそのファイルと、releaseを開く`ime-quality-rs ab`を消しました（#216）。releaseは開かれないまま残っています。
 - 仕事の文は、会議の会話の翻訳と、モデルが書いたメールだけです。人が書いた公開のビジネスメールは見つかっていません。
 - **モデルが書いたメールは、全文がこのリポジトリで公開されています。学習にも調整にも使ってはいけません。** 計画に書いた学習用のデータにこのメールが入ると、`dataset check`が失敗します。
 - releaseとexternalでは、変換エンジンを一度も動かしていません。
@@ -28,8 +28,6 @@
 学習（Train）の組は作りません。外の文章は評価だけに使うと決めたためです。今ある学習用のデータは、重なりを調べる相手として`dataset-plan.json`の`existing`に書いてあります。
 
 新しい判定の採用を決めるための組は、別の集まり（`--collection validity-next`）として作ります。出どころはウィキソース（文）とWikidataの語彙素（単語）で、この表の組とは重なりません。詳しくは[切り替える決まりの案](validity-next-adoption.md#新しい出どころ)にあります。
-
-`ime-quality-rs ab`が読むのは、development・regressionと、`--release`を付けたときのrelease、`--external`を付けたときのexternalです。externalの結果は[参考にするだけ](v2-ab.md#ほかの出どころの文external)で、合否には使いません。
 
 ### 分類ごとの件数
 
@@ -177,7 +175,7 @@ NTREXは1回目が1/43（0.4〜12.1%）で、2回目に見る新しい文が残�
 
 [`dataset-uses.json`](../Data/quality/dataset-uses.json)に、どの組を、いつ、何のために、どのコミットで使ったかを残します。
 
-- `ime-quality-rs ab`は、`--release`を付けたときだけreleaseを、`--external`を付けたときだけexternalを開きます。開く直前に記録し、報告を書いた後に「済み」にします。
+- releaseとexternalを開く命令は、今はありません。前にあった`ime-quality-rs ab`は、開く直前に記録し、報告を書いた後に「済み」にしていました。
 - 一度使ったreleaseとexternalは開きません。記録にない組も開きません。
 - `diagnose`・`sentences`・`estimate`など、`ime-quality`と`ime-quality-rs`のほかの命令は、release・reserve・externalのファイルを断ります。名前ではなく、中身のハッシュで見分けます。使用済みの組も同じです。新しい組と重ならないように比べる`fresh-sentences --used`だけは読めます。
 - 途中で止まった測定だけは、同じコミット・同じ目的・同じエンジンならやり直せます。

@@ -45,10 +45,6 @@ if $task_rust; then
   cargo fmt --manifest-path Tools/xtask/Cargo.toml --check
   cargo clippy --locked --manifest-path Tools/xtask/Cargo.toml --all-targets -- -D warnings
   cargo test --locked --manifest-path Tools/xtask/Cargo.toml
-  # CorpusIME v1 against v2 on made-up readings, judged by Data/quality/v2-adoption.json.
-  # The large comparison with the real engine is by hand: ime-quality-rs ab
-  cargo build $task_workspace -p oreoreime-corpus --bin oreoreime-corpus
-  "$task_quality" ab --fixed --program Packages/target/debug/oreoreime-corpus --output build/qa/v2-ab-fixed.json
 fi
 if $task_swift; then
   swift test -c release 2>&1 | tee build/qa/core-tests.log

@@ -170,7 +170,7 @@ Scripts/install.sh --lattice   # 辞書だけで試すとき
 
 元データ、作った辞書、学習したモデルは、リポジトリに入れていません。今のアプリは開発環境の`build/data`を読むので、アプリだけを別のMacにコピーしても使えません。
 
-次の変換エンジン（v2）は、v1と切り替えられる形で作っています。既定はv1です（[CorpusIME v2の構成](docs/corpus-ime-v2.md)、[v1とv2の比較と切り替え](docs/v2-ab.md)）。
+次の変換エンジン（v2）は、v1と切り替えられる形で作っています。既定はv1です（[CorpusIME v2の構成](docs/corpus-ime-v2.md)）。
 
 ## 開発者向け
 

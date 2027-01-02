@@ -238,7 +238,7 @@ impl Session {
         };
         runtime.check()?;
         let mut command = Command::new(&runtime.search);
-        command.args(runtime.search_arguments()?).arg("--trace");
+        command.args(runtime.base()?).arg("--trace");
         let search = start(&mut command)?;
         let worker = runtime.worker()?;
         let steps = Steps {

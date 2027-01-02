@@ -91,7 +91,6 @@ jobs:
             build/qa/benchmark-without-engine.json
             build/qa/architecture-check.json
             build/qa/quality-gate.html
-            build/qa/v2-ab-fixed.json
           retention-days: 30
   # On pull requests, the Rust half on macOS 15 too: quick, and on a machine of its
   # own. main runs all of it there.
