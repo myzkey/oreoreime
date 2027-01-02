@@ -1,3 +1,0 @@
-# The Python that is left (#130). The list may only get shorter, and it ends
-# empty: no Python at all. What is new is written in Rust. Checked by
-# cargo xtask check-python-files.
