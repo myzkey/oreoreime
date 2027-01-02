@@ -141,6 +141,15 @@ private actor PhraseEngine: ConversionEngine {
         #expect(h.client.phrases == ["今日は", "会社に", "[生きます]"])
         #expect(await h.store.rules().keys.map(\.surface) == ["行きます"])
     }
+    @Test func excludingInAPhraseKeepsTheSelectionInItsPlace() async throws {
+        let h = try await fixture()
+        await press(h, 123); await press(h, 125)
+        #expect(h.client.phrases == ["今日は", "会社に", "[生きます]"] && h.session.selected == 1)
+        let block = CandidateShortcuts.defaults.block
+        await press(h, block.code, block.modifiers)
+        #expect(h.client.phrases == ["今日は", "会社に", "[活きます]"] && h.session.selected == 1)
+        #expect(h.presenter.candidates.map(\.key.surface).prefix(2) == ["行きます", "活きます"])
+    }
     @Test func secureFieldsShowOnlyTheReading() async throws {
         let h = try await fixture(); h.client.secureInput = true
         await press(h, 123); #expect(h.client.marked.last?.text == "きょうはかいしゃにいきます" && h.presenter.phrases.isEmpty)

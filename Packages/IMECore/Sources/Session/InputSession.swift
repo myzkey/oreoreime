@@ -1370,7 +1370,17 @@ public extension CandidatePresenting {
                 let snapshot = try await store.snapshot()
                 guard session.current(revision) else { return }
                 session.ruleUndoRevision = snapshot.revision
-                session.candidates = RankingPolicy.rank(session.candidates, snapshot: snapshot); session.selected = 0
+                if kind == .block {
+                    // Excluding one after another goes down the list: the rest stay
+                    // where they are, and what takes the excluded place is selected.
+                    let position = session.candidates.firstIndex { $0.key == key } ?? session.selected
+                    session.candidates.removeAll { snapshot.isBlocked($0.key) }
+                    session.selected = min(position, max(0, session.candidates.count - 1))
+                } else {
+                    // Any other rule moves its candidate, and the selection follows it.
+                    session.candidates = RankingPolicy.rank(session.candidates, snapshot: snapshot)
+                    session.selected = session.candidates.firstIndex { $0.key == key } ?? 0
+                }
                 if kind == .block, !session.candidates.isEmpty { session.chooseForPhrase() }
                 session.message = kind == .block ? nil : "「\(key.surface)」のルールを保存しました"
                 session.render(); session.requestConversion()

@@ -41,6 +41,54 @@ import ProcessEngine
         #expect(await h.store.rules().isEmpty)
         #expect(h.session.candidates.contains(target) && !h.presenter.undoAvailable && h.client.inserted.isEmpty)
     }
+    @Test func blockingKeepsTheSelectionInItsPlace() async throws {
+        let h = try SessionFixture(engine: ScriptedEngine([sessionCandidates(5)])); await h.convert()
+        let block = h.presenter.shortcuts.block, undo = h.presenter.shortcuts.undo
+        func shown() -> [String] { h.session.candidates.map(\.key.surface) }
+        #expect(shown() == ["候補1", "候補2", "候補3", "候補4", "候補5", "soshiki"])
+        h.press(125); #expect(h.session.selected == 1)
+        h.press(block.code, modifiers: block.modifiers); await h.session.waitForIdle()
+        #expect(shown() == ["候補1", "候補3", "候補4", "候補5", "soshiki"])
+        #expect(h.session.selected == 1 && h.presenter.selected == 1 && h.presenter.pageStart == 0)
+        // Again and again, down the list.
+        h.press(block.code, modifiers: block.modifiers); await h.session.waitForIdle()
+        #expect(shown() == ["候補1", "候補4", "候補5", "soshiki"] && h.session.selected == 1)
+        h.press(block.code, modifiers: block.modifiers); await h.session.waitForIdle()
+        #expect(shown() == ["候補1", "候補5", "soshiki"] && h.session.selected == 1)
+        // Undo brings the one excluded last back; the selection stays on its candidate.
+        #expect(h.press(undo.code, modifiers: undo.modifiers)); await h.session.waitForIdle()
+        let rules = await h.store.rules(), restored = try testKey("候補4"), kept = try testKey("候補3")
+        #expect(rules[restored] == nil && rules[kept]?.kind == .block)
+        #expect(shown() == ["候補1", "候補4", "候補5", "soshiki"] && h.session.selected == 2)
+        h.press(36); await h.session.waitForIdle(); #expect(h.client.inserted == ["候補5"])
+    }
+    @Test func blockingTheLastCandidateSelectsTheNewLast() async throws {
+        let h = try SessionFixture(engine: ScriptedEngine([sessionCandidates(5)])); await h.convert()
+        let last = h.session.candidates.count - 1
+        for _ in 0..<last { h.press(125) }; #expect(h.session.selected == last)
+        let block = h.presenter.shortcuts.block
+        h.press(block.code, modifiers: block.modifiers); await h.session.waitForIdle()
+        #expect(h.session.candidates.count == last && h.session.selected == last - 1 && h.presenter.selected == last - 1)
+        let expected = h.session.candidates[last - 1].key.surface
+        h.press(36); await h.session.waitForIdle(); #expect(h.client.inserted == [expected])
+    }
+    @Test func blockingOnALaterPageStaysOnThatPage() async throws {
+        let h = try SessionFixture(); await h.convert()
+        for _ in 0..<9 { h.press(125) }
+        let next = h.session.candidates[10]; #expect(h.session.selected == 9 && h.presenter.pageStart == 8)
+        let block = h.presenter.shortcuts.block
+        h.press(block.code, modifiers: block.modifiers); await h.session.waitForIdle()
+        #expect(h.session.selected == 9 && h.presenter.pageStart == 8 && h.session.candidates[9] == next)
+    }
+    @Test func otherRulesKeepTheirCandidateSelected() async throws {
+        let h = try SessionFixture(engine: ScriptedEngine([sessionCandidates(5)])); await h.convert()
+        let target = h.session.candidates[3]; h.presenter.selected = 3
+        h.presenter.onRule?(target.id, .pin); await h.session.waitForIdle()
+        #expect(h.session.candidates.first == target && h.session.selected == 0)
+        let demoted = h.session.candidates[1]; h.presenter.selected = 1
+        h.presenter.onRule?(demoted.id, .demote); await h.session.waitForIdle()
+        #expect(h.session.candidates.firstIndex(of: demoted) == h.session.selected && h.session.selected > 1)
+    }
     @Test func obsoleteCandidateMenuAndUndoCannotAffectNewerState() async throws {
         let h = try SessionFixture(engine: ScriptedEngine([sessionCandidates(), sessionCandidates(), sessionCandidates(reading: "まーじ")])); await h.convert()
         let old = h.session.candidates[0]; h.presenter.onRule?(old.id, .pin); await h.session.waitForIdle()
