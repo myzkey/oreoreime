@@ -3,157 +3,361 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>OreoreIME</title>
-<meta name="description" content="独自の変換エンジンで動く、macOS向けの日本語入力。変換も学習もMacの中で完結します。開発中のオープンソースプロジェクトです。">
+<title>OreoreIME — Macの中で完結する日本語入力</title>
+<meta name="description" content="OreoreIMEは、独自の変換エンジンで動くmacOS向けの日本語入力です。変換も学習もMacの中で完結します。開発段階のオープンソースプロジェクトで、いまはソースからビルドして試せます。">
+<meta name="color-scheme" content="light dark">
 <meta property="og:title" content="OreoreIME">
-<meta property="og:description" content="Macの中だけで動く、日本語入力。">
+<meta property="og:description" content="変換も学習も、Macの中で。macOS向けの日本語入力。">
 <meta property="og:type" content="website">
+<meta property="og:locale" content="ja_JP">
 <meta property="og:url" content="https://myzkey.github.io/oreoreime/">
 <meta property="og:image" content="https://myzkey.github.io/oreoreime/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="OreoreIME。変換も学習も、Macの中で。">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#22345f">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
-:root{color-scheme:light;--night:#1b2c42;--lake:#21466a;--peach:#f0ab8c;--sun:#fff2d1;--ink:#16243a;--blue:#2862dc}
+:root{
+  color-scheme:light dark;
+  --bg:#f7f6f2;--surface:#fff;--surface-2:#eef1f6;--ink:#16243a;--muted:#485870;--line:#16243a1f;
+  --accent:#2156c8;--accent-ink:#fff;--warm:#fff2d1;--peach:#f0ab8c;--code:#f0f2f6;
+  --shadow:0 1px 2px #16243a14,0 12px 32px #16243a14;
+  --night:#1b2c42;--lake:#21466a;--sun:#fff2d1;--blue:#2862dc;
+  --radius:18px;
+}
+@media(prefers-color-scheme:dark){:root{
+  --bg:#0e1522;--surface:#162033;--surface-2:#1c2940;--ink:#e7edf6;--muted:#a9b6ca;--line:#e7edf624;
+  --accent:#8db1ff;--accent-ink:#0e1522;--warm:#2a2433;--code:#0b111c;
+  --shadow:0 1px 2px #0006,0 12px 32px #0008;
+}}
 *{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--night);color:var(--ink);font:17px/1.75 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI",sans-serif;overflow-x:clip}
-h1,h2,h3,p,dl,dd{margin:0}
-h1,h2{line-height:1.25;font-weight:700;text-wrap:balance;word-break:auto-phrase}
-h1{font-size:clamp(34px,4.6vw,52px)}h2{font-size:clamp(27px,3.6vw,40px)}
-h3{font-size:20px;line-height:1.45;margin-bottom:6px}
-a{color:inherit;text-underline-offset:.2em}
-:focus-visible{outline:3px solid var(--blue);outline-offset:3px;border-radius:8px}
-.in{max-width:1200px;margin:auto;padding-inline:max(5vw,18px)}
-.band{padding-block:clamp(60px,8vw,112px)}
-.band h2+p{margin-top:16px;max-width:38em}
+html{scroll-behavior:smooth;scroll-padding-top:72px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.85 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","BIZ UDPGothic","Noto Sans JP","Yu Gothic UI",Meiryo,sans-serif;letter-spacing:.02em;line-break:strict;overflow-x:clip;font-feature-settings:"palt" 0}
+h1,h2,h3,p,dl,dd,figure,ol,ul{margin:0}
+h1,h2,h3{line-height:1.35;font-weight:700;letter-spacing:.01em;text-wrap:balance;word-break:auto-phrase}
+h1{font-size:clamp(34px,5vw,58px);line-height:1.2;font-feature-settings:"palt"}
+h2{font-size:clamp(26px,3.4vw,38px);font-feature-settings:"palt"}
+h3{font-size:19px;margin-bottom:6px}
+p,li,dd{text-wrap:pretty}
+a{color:var(--accent);text-underline-offset:.22em;text-decoration-thickness:1px}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:6px}
+code,kbd,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip{position:absolute;left:12px;top:-60px;z-index:20;padding:8px 14px;border-radius:10px;background:var(--surface);color:var(--ink)}
+.skip:focus{top:12px}
+.in{max-width:1160px;margin:auto;padding-inline:max(5vw,20px)}
+.band{padding-block:clamp(64px,9vw,120px)}
+.eyebrow{display:block;font-size:14px;font-weight:700;letter-spacing:.12em;color:var(--accent);margin-bottom:12px}
+.lead{margin-top:18px;max-width:36em;color:var(--muted);font-size:clamp(16px,1.5vw,18px)}
+.btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:10px 22px;border-radius:12px;font-weight:700;text-decoration:none;background:var(--accent);color:var(--accent-ink)}
+.btn.ghost{background:transparent;color:inherit;box-shadow:inset 0 0 0 1.5px currentColor}
+.btn:hover{filter:brightness(1.06)}
 
+/* Top bar */
+.bar{position:sticky;top:0;z-index:10;background:#1b2a4ad9;color:#fff;backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid #ffffff1f}
+.bar nav{display:flex;align-items:center;gap:6px;min-height:60px}
+.bar .brand{display:flex;align-items:center;gap:10px;margin-right:auto;color:#fff;text-decoration:none;font-weight:700;font-size:18px}
+.bar .brand img{width:30px;height:30px}
+.bar nav a:not(.brand){color:#e6ecf5;text-decoration:none;font-size:15px;padding:10px 12px;border-radius:8px}
+.bar nav a:not(.brand):hover{background:#ffffff1a;color:#fff}
+.bar :focus-visible{outline-color:var(--sun)}
+
+/* Hero scene */
 .scene{position:relative;overflow:hidden;color:#fff;background:linear-gradient(#22345f,#3b4377 34%,#6b5485 58%,#a9677f 71%,#e79a80 79%,#fbcf9c 83.8%,#3f6f8f 84%,#28506f 93%,var(--lake))}
+@media(prefers-color-scheme:dark){.scene{background:linear-gradient(#111b33,#25294f 34%,#463b63 58%,#7a4a63 71%,#b8705f 79%,#d9a675 83.8%,#2c536d 84%,#1d3b53 93%,#18324a)}}
 .scene :focus-visible{outline-color:var(--sun)}
-.sun{position:absolute;left:var(--x,62%);bottom:16%;width:120px;height:90px;margin-left:-60px;background:radial-gradient(circle at 60px 60px,var(--sun) 59.5px,#0000 60.5px)}
-.glow{position:absolute;left:var(--x,62%);top:84%;width:200px;height:15%;margin-left:-100px;background:repeating-linear-gradient(#fff2d1b0 0 3px,#0000 3px 13px);clip-path:polygon(20% 0,80% 0,62% 100%,38% 100%)}
+.sun{position:absolute;left:var(--x,64%);bottom:16%;width:120px;height:90px;margin-left:-60px;background:radial-gradient(circle at 60px 60px,var(--sun) 59.5px,#0000 60.5px)}
+.glow{position:absolute;left:var(--x,64%);top:84%;width:200px;height:15%;margin-left:-100px;background:repeating-linear-gradient(#fff2d1b0 0 3px,#0000 3px 13px);clip-path:polygon(20% 0,80% 0,62% 100%,38% 100%)}
 .hills{position:absolute;inset:auto 0 16% 0;width:100%;height:9%}
-nav{position:relative;display:flex;align-items:center;gap:10px;padding-block:20px}
-nav img{width:34px}nav b{font-size:18px;margin-right:auto}
-nav a{padding:10px 0 10px 18px}
-.top{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(32px,5vw,72px);align-items:start;padding-block:clamp(28px,5vw,72px) clamp(150px,17vw,230px)}
-.top h1+p{margin:20px 0 28px;max-width:28em}
-.btn{display:inline-block;padding:12px 24px;border-radius:12px;background:#fff;color:var(--ink);font-weight:600;text-decoration:none}
-.top small{display:block;margin-top:14px;font-size:15px}
+.top{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(32px,5vw,72px);align-items:start;padding-block:clamp(44px,7vw,96px) clamp(170px,19vw,250px)}
+.top .eyebrow{color:var(--sun)}
+.top .lead{color:#e9edf6}
+.top .btn{background:#fff;color:#16243a}
+.top .btn.ghost{background:transparent;color:#fff}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin:26px 0 0;padding:0;list-style:none}
+.tags li{font-size:14px;line-height:1.4;padding:6px 12px;border-radius:999px;background:#ffffff1f;box-shadow:inset 0 0 0 1px #ffffff33}
 
-#pad{height:432px;border-radius:14px}
-#line{height:52px;font-size:clamp(21px,2.6vw,31px);line-height:52px;font-weight:600;white-space:nowrap}
+/* Demo */
+.demo{border-radius:16px;background:#0e182c8c;box-shadow:0 0 0 1px #ffffff2e,0 24px 60px #0b142659;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.demo-head{display:flex;align-items:center;gap:7px;padding:12px 16px;border-bottom:1px solid #ffffff1f;font-size:13px;color:#d7deea}
+.demo-head i{width:11px;height:11px;border-radius:50%;background:#ffffff40}
+.demo-head span{margin-left:8px}
+.demo-body{padding:18px clamp(16px,2.4vw,26px) 22px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.chips button{font:inherit;font-size:15px;min-height:44px;padding:4px 15px;border:0;border-radius:11px;background:#ffffff24;color:#fff;cursor:pointer}
+.chips button:hover{background:#ffffff38}
+.chips [aria-pressed=true]{background:#fff;color:#16243a}
+#pad{min-height:420px;border-radius:12px;padding:4px 2px}
+#line{height:52px;font-size:clamp(21px,2.5vw,30px);line-height:52px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:clip}
 #mark{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:8px}
 #mark.done{text-decoration:none}
 #line i{display:inline-block;width:2px;height:1.1em;background:var(--sun);vertical-align:-.15em;margin-left:3px}
-.panel{width:min(330px,100%);margin:10px 0 0;padding:6px;list-style:none;border-radius:13px;color:var(--ink);background:rgb(246 246 250/var(--a,.62));backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);box-shadow:0 0 0 1px #ffffff40,0 16px 40px #14203859}
+.panel{width:min(330px,100%);margin:10px 0 0;padding:6px;list-style:none;border-radius:13px;color:#16243a;background:rgb(246 246 250/var(--a,.62));backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);box-shadow:0 0 0 1px #ffffff40,0 16px 40px #14203859;letter-spacing:0}
 .panel[hidden]{display:none}
 .panel li{display:flex;justify-content:space-between;align-items:center;gap:12px;height:42px;padding:0 13px;border-radius:8px;font-size:18px;white-space:nowrap}
 #panel li{cursor:pointer}
 .panel li span:first-child{overflow:hidden;text-overflow:ellipsis}
-.panel li span+span{font-size:14px;font-variant-numeric:tabular-nums}
+.panel li span+span{font-size:14px;font-variant-numeric:tabular-nums;color:#4a5568}
 .panel [aria-selected=true]{background:var(--blue);color:#fff}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
-.chips button{font:inherit;font-size:15px;min-height:44px;padding:4px 15px;border:0;border-radius:11px;background:#ffffff2b;color:#fff;cursor:pointer}
-.chips [aria-pressed=true]{background:#fff;color:var(--ink)}
-.keys{position:relative;background:var(--lake);color:#dbe4ef;font-size:15px;line-height:1.65}
-.keys p{padding-block:0 28px}
-kbd{font:inherit;font-size:14px;padding:1px 8px;border-radius:5px;background:#ffffff24;color:#fff}
+.panel [aria-selected=true] span+span{color:#fff}
+.hint{margin-top:14px;font-size:14px;line-height:1.75;color:#dbe3ef}
+kbd{font-size:13px;padding:1px 7px;border-radius:5px;background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line),inset 0 -1px 0 var(--line);white-space:nowrap}
+.demo kbd{background:#ffffff24;color:#fff;box-shadow:inset 0 -1px 0 #ffffff33}
 
-.words{background:#fff}
-.words dl{margin-top:36px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:clamp(32px,6vw,88px)}
-.words dl div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:2px 16px;align-items:baseline;padding-block:20px;border-top:1px solid #16243a26}
-.words dt{font-size:17px;overflow-wrap:anywhere}
-.words dd{font-size:clamp(19px,2.1vw,27px);font-weight:700;line-height:1.35;color:var(--blue)}
-.words dd+dd{grid-column:1/-1;font-size:15px;font-weight:400;line-height:1.65;color:#44536a}
+/* Status */
+.status{position:relative;margin-top:calc(-1 * clamp(56px,7vw,84px));z-index:1}
+.status .card{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+.status .card div{padding:22px 24px;border-left:1px solid var(--line)}
+.status .card div:first-child{border-left:0}
+.status b{display:block;font-size:17px;line-height:1.5}
+.status span{display:block;font-size:14px;line-height:1.7;color:var(--muted);margin-top:4px}
 
-.learn{background:var(--sun)}
-.pair{margin-top:36px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,36px)}
-.pair p{font-size:clamp(23px,3.4vw,42px);font-weight:700;line-height:1.4;padding:clamp(22px,3vw,36px);border-radius:18px;background:var(--ink);color:#fff}
-.pair ruby{color:var(--peach)}.pair rt{font-size:15px;font-weight:400;color:#fff}
-.three{margin:44px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px clamp(24px,4vw,56px)}
+/* Section head */
+.head{max-width:44em}
 
-.look{--x:74%}
-.look .in{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:36px clamp(32px,6vw,88px);align-items:center;padding-bottom:clamp(60px,10vw,130px)}
-.look label{display:flex;justify-content:space-between;margin-top:32px;font-weight:600}
-.look input{width:100%;height:44px;margin:0;accent-color:var(--sun);cursor:pointer}
+/* Word examples */
+.words{margin:40px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.words div{display:flex;flex-direction:column;padding:20px 20px 18px;border-radius:16px;background:var(--surface);box-shadow:0 0 0 1px var(--line)}
+.words dt{order:1;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px;letter-spacing:0;color:var(--muted);overflow-wrap:anywhere}
+.words dt::after{content:" → 変換"}
+.words dd{order:2;font-size:clamp(20px,2vw,25px);font-weight:700;line-height:1.35;color:var(--accent);margin-top:6px;overflow-wrap:anywhere}
+.words dd+dd{order:3;font-size:14px;font-weight:400;line-height:1.7;color:var(--muted);margin-top:10px}
 
+/* Learning */
+.learn{background:var(--warm)}
+.pair{margin-top:40px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,3vw,32px)}
+.pair p{font-size:clamp(23px,3.2vw,40px);font-weight:700;line-height:1.5;padding:clamp(22px,3vw,34px);border-radius:var(--radius);background:#16243a;color:#fff}
+.pair small{display:block;font-size:14px;font-weight:400;color:#c9d3e2;margin-bottom:6px}
+.pair ruby{color:var(--peach)}.pair rt{font-size:13px;font-weight:400;color:#fff}
+.grid3{margin:44px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px clamp(24px,4vw,56px)}
+.grid3 li{color:var(--muted);font-size:16px}
+.grid3 h3{color:var(--ink)}
+
+/* Settings showcase */
+.show{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:clamp(28px,5vw,72px);align-items:center;margin-top:56px}
+.show.rev{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+.show.rev .txt{order:2}
+.show h3{font-size:clamp(20px,2vw,24px);margin-bottom:10px}
+.show p{color:var(--muted)}
+.shot{border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px var(--line),var(--shadow);background:var(--surface-2)}
+.shot img{display:block;width:100%;height:auto}
+figcaption{font-size:13px;color:var(--muted);margin-top:10px}
+.mini{position:relative;margin-top:24px;border-radius:14px;overflow:hidden;padding:18px 18px 20px;color:#fff;--x:78%}
+.mini .sun{bottom:12%;transform:scale(.6)}
+.mini .glow{display:none}
+.mini label{display:flex;justify-content:space-between;font-weight:700;font-size:15px;position:relative}
+.mini input{width:100%;height:44px;margin:0;accent-color:var(--sun);cursor:pointer;position:relative}
+.mini .panel{position:relative;width:min(260px,100%);margin-top:6px}
+.mini .panel li{height:36px;font-size:16px}
+
+/* Privacy */
 .own{background:var(--lake);color:#fff}
-.own h3{color:var(--sun)}
-.own a:focus-visible,footer a:focus-visible{outline-color:var(--sun)}
-.now{background:var(--peach)}
-.now p+p{margin-top:14px;max-width:38em}
-.now .btn{margin-top:28px;background:var(--ink);color:#fff}
-footer{color:#dbe4ef;font-size:15px;padding-block:32px}
-footer .in{display:flex;flex-wrap:wrap;gap:4px 28px}footer a,footer span{padding-block:8px}footer span{margin-right:auto}
-@media(max-width:860px){.top,.look .in,.words dl{grid-template-columns:minmax(0,1fr)}.three{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:620px){.pair{grid-template-columns:minmax(0,1fr)}nav a.sub{display:none}}
+@media(prefers-color-scheme:dark){.own{background:#132a42}}
+.own .eyebrow{color:var(--sun)}
+.own .lead,.own .grid3 li{color:#dbe4ef}
+.own .grid3 h3{color:var(--sun)}
+.own a{color:#fff}
+.own :focus-visible{outline-color:var(--sun)}
+.own .show p{color:#dbe4ef}
+.own .shot{box-shadow:0 0 0 1px #ffffff2e,0 24px 60px #0b142659}
+.own figcaption{color:#c9d3e2}
+
+/* Try */
+.steps{margin:40px 0 0;padding:0;list-style:none;counter-reset:s;display:grid;gap:16px}
+.steps li{counter-increment:s;display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 18px;padding:22px 24px;border-radius:16px;background:var(--surface);box-shadow:0 0 0 1px var(--line)}
+.steps li::before{content:counter(s);grid-row:span 3;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-weight:700}
+.steps h3{margin:0}
+.steps p{color:var(--muted);font-size:16px}
+pre{margin:10px 0 0;padding:14px 16px;border-radius:10px;background:var(--code);box-shadow:inset 0 0 0 1px var(--line);font-size:14px;line-height:1.7;overflow-x:auto;white-space:pre}
+p code,li code{font-size:.88em;padding:1px 6px;border-radius:5px;background:var(--surface-2)}
+.note{margin-top:28px;padding:20px 24px;border-radius:16px;background:var(--surface-2);font-size:15px;color:var(--muted)}
+.note b{color:var(--ink)}
+
+footer{background:#121c2e;color:#c9d3e2;font-size:15px;padding-block:40px}
+footer .in{display:flex;flex-wrap:wrap;align-items:center;gap:4px 24px}
+footer .brand{display:flex;align-items:center;gap:10px;margin-right:auto;color:#fff;font-weight:700}
+footer .brand img{width:26px;height:26px}
+footer a{color:#dbe4ef;padding-block:10px}
+footer :focus-visible{outline-color:var(--sun)}
+footer small{flex-basis:100%;font-size:13px;color:#a9b6ca;margin-top:8px}
+
+@media(max-width:1000px){.words{grid-template-columns:repeat(2,minmax(0,1fr))}.status .card{grid-template-columns:repeat(2,minmax(0,1fr))}.status .card div:nth-child(3){border-left:0}.status .card div:nth-child(n+3){border-top:1px solid var(--line)}}
+@media(max-width:860px){.top,.show,.show.rev{grid-template-columns:minmax(0,1fr)}.show.rev .txt{order:0}.grid3{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:620px){.pair{grid-template-columns:minmax(0,1fr)}.bar nav a.sub{display:none}.status .card{grid-template-columns:minmax(0,1fr)}.status .card div{border-left:0!important}.status .card div+div{border-top:1px solid var(--line)}.words{grid-template-columns:minmax(0,1fr)}#pad{min-height:410px}.steps li{grid-template-columns:minmax(0,1fr);padding:20px}.steps li::before{grid-row:auto;width:36px;height:36px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
-<header class="scene">
+<a class="skip" href="#main">本文へ移動</a>
+<header class="bar">
+  <nav class="in" aria-label="ページ内">
+    <a class="brand" href="#top"><img src="icon.svg" alt="" width="30" height="30">OreoreIME</a>
+    <a class="sub" href="#can">できること</a>
+    <a class="sub" href="#settings">設定</a>
+    <a class="sub" href="#private">データの扱い</a>
+    <a href="#try">試し方</a>
+    <a href="https://github.com/myzkey/oreoreime">GitHub</a>
+  </nav>
+</header>
+<div class="scene" id="top">
   <div class="sun"></div><div class="glow"></div>
   <svg class="hills" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true"><path fill="#a5788d" d="M0 120V62C120 30 210 20 330 58S560 96 700 70 900 36 1010 58s130 30 190 20v42z"/><path fill="#5f5a80" d="M0 120V92c90-22 190-34 300-10s200 30 330 26 330-34 570-6v18z"/></svg>
-  <div class="in">
-    <nav><img src="icon.svg" alt="" width="34" height="34"><b>OreoreIME</b><a class="sub" href="#can">できること</a><a class="sub" href="#private">データの扱い</a><a href="#now">開発状況</a><a href="https://github.com/myzkey/oreoreime">GitHub</a></nav>
-    <div class="top">
-      <div>
-        <h1>Macの中だけで動く、日本語入力。</h1>
-        <p>OreoreIMEは、独自の変換エンジンで作っているmacOS向けの日本語入力です。打った文字も、覚えた言葉も、外へは送りません。</p>
-        <a class="btn" href="https://github.com/myzkey/oreoreime">GitHubで見る</a>
-        <small>開発中のため、ダウンロード版はまだありません。</small>
+  <div class="in top">
+    <div>
+      <span class="eyebrow">macOS向けの日本語入力</span>
+      <h1>変換も学習も、<br>Macの中で。</h1>
+      <p class="lead">OreoreIMEは、独自の変換エンジンで作っている日本語入力です。辞書とモデルをMacに置いて変換し、打った文字も覚えた言葉も外へは送りません。</p>
+      <ul class="tags" aria-label="概要">
+        <li>開発段階</li><li>macOS 15以降</li><li>オープンソース（MIT）</li>
+      </ul>
+      <div class="btns">
+        <a class="btn" href="#try">試し方を見る</a>
+        <a class="btn ghost" href="https://github.com/myzkey/oreoreime">GitHubで見る</a>
       </div>
-      <div>
-        <div class="chips" id="chips"></div>
+    </div>
+    <div class="demo">
+      <div class="demo-head" aria-hidden="true"><i></i><i></i><i></i><span>変換を試す</span></div>
+      <div class="demo-body">
+        <div class="chips" id="chips" role="group" aria-label="読みを選ぶ"></div>
         <div id="pad" tabindex="0" role="group" aria-label="変換を試す" aria-describedby="hint">
           <div id="line"><span id="mark">静かな湖に夕日が沈む</span><i></i></div>
           <ul class="panel" id="panel" role="listbox" aria-label="変換候補"></ul>
         </div>
+        <p class="hint" id="hint">読みを選ぶと変換を試せます。<kbd>Space</kbd> <kbd>↑</kbd> <kbd>↓</kbd> で選び、<kbd>Enter</kbd>か数字キーかクリックで確定します。候補は実際のエンジンの出力を載せたもので、このページの中では変換していません。</p>
       </div>
     </div>
   </div>
-</header>
-<div class="keys"><p class="in" id="hint">言葉を選ぶと変換を試せます。<kbd>Space</kbd> <kbd>↑</kbd> <kbd>↓</kbd> で選び、<kbd>Enter</kbd> か数字キーかクリックで確定します。候補は実際のエンジンの出力を載せたもので、このページの中では変換していません。</p></div>
-<main>
-<section class="band words" id="can"><div class="in">
-  <h2>読みを打てば、漢字以外も候補に出ます</h2>
-  <dl id="words"></dl>
+</div>
+<main id="main">
+<section class="status" aria-labelledby="status-title"><div class="in">
+  <h2 id="status-title" class="sr">いまの状態</h2>
+  <div class="card">
+    <div><b>開発段階です</b><span>変換の精度は改善の途中で、一般的な日本語入力と同じ精度はまだ保証していません。</span></div>
+    <div><b>macOS 15以降</b><span>Macの入力メニューから使う入力ソースです。</span></div>
+    <div><b>配布はまだです</b><span>すぐ使えるアプリの形では配っていません。ソースからビルドして入れます。</span></div>
+    <div><b>App Storeでの配布はありません</b><span>コードはすべてGitHubで公開しています。</span></div>
+  </div>
 </div></section>
-<section class="band learn"><div class="in">
-  <h2>選んだ言葉を、前後のつながりごと覚えます</h2>
-  <p>「かいとう」のように同じ読みの言葉でも、直前の言葉との組み合わせを覚えて、続きに合う候補を上げます。</p>
-  <div class="pair"><p>質問に<ruby>回答<rt>かいとう</rt></ruby></p><p>冷凍食品を<ruby>解凍<rt>かいとう</rt></ruby></p></div>
-  <ul class="three">
+
+<section class="band" id="can" aria-labelledby="can-title"><div class="in">
+  <div class="head">
+    <span class="eyebrow">できること</span>
+    <h2 id="can-title">読みを打てば、漢字以外も候補に出ます</h2>
+    <p class="lead">絵文字、記号、英語の綴り、計算の答え、住所、日付。変換のための通信はせず、どれもMacの中で出します。</p>
+  </div>
+  <dl class="words" id="words"></dl>
+</div></section>
+
+<section class="band learn" aria-labelledby="learn-title"><div class="in">
+  <div class="head">
+    <span class="eyebrow">学習</span>
+    <h2 id="learn-title">選んだ言葉を、前後のつながりごと覚えます</h2>
+    <p class="lead">同じ「かいとう」でも、直前の言葉との組み合わせを覚えて、続きに合う候補を上げます。学習は設定でオフにでき、覚えた内容は1件ずつ消せます。</p>
+  </div>
+  <div class="pair"><p><small>「質問に」の後では</small>質問に<ruby>回答<rt>かいとう</rt></ruby></p><p><small>「冷凍食品を」の後では</small>冷凍食品を<ruby>解凍<rt>かいとう</rt></ruby></p></div>
+  <ul class="grid3">
     <li><h3>いらない候補を外せる</h3>候補の固定や除外が、変換中のショートカットでできます。</li>
-    <li><h3>確定した後でも直せる</h3>直後なら確定を取り消せます。すでに書いた文字を選んで、変換し直すこともできます。</li>
-    <li><h3>アプリごとに変えられる</h3>ターミナルではライブ変換を切る、といった設定ができます。</li>
+    <li><h3>確定した後でも直せる</h3>確定の直後なら<kbd>Control</kbd>＋<kbd>Delete</kbd>で取り消せます。すでに書いた文字を選んで、変換し直すこともできます。</li>
+    <li><h3>文節ごとに直せる</h3>左右キーで文節を選び、Shift＋左右キーで区切りの長さを変えられます。</li>
   </ul>
 </div></section>
-<section class="band scene look"><div class="sun"></div><div class="glow"></div><div class="in">
-  <div><h2>候補パネルの透け具合も選べます</h2><p>書いている文章を隠しすぎない濃さに、設定画面で調整できます。候補は縦にも横にも並べられます。</p>
-  <label for="clear"><span>透明度</span><output id="amount" for="clear">60%</output></label><input type="range" id="clear" min="0" max="100" value="60"></div>
-  <ul class="panel" id="sample" aria-label="候補パネルの見本"></ul>
+
+<section class="band" id="settings" aria-labelledby="settings-title"><div class="in">
+  <div class="head">
+    <span class="eyebrow">設定</span>
+    <h2 id="settings-title">設定は、用途ごとに分かれたひとつの画面に</h2>
+    <p class="lead">入力、言葉、データとプライバシー、その他の4つのまとまりに、ユーザ辞書・定型文・学習・バックアップなどの項目が並びます。スクリーンショットは、ライトとダークの表示に合わせて切り替わります。</p>
+  </div>
+  <div class="show">
+    <div class="txt">
+      <h3>候補パネルの透け具合と並べ方</h3>
+      <p>書いている文章を隠しすぎない濃さに調整できます。候補は縦にも横にも並べられ、動きはmacOSの「視差効果を減らす」に従います。</p>
+      <div class="mini scene">
+        <div class="sun"></div>
+        <label for="clear"><span>透明度（見本）</span><output id="amount" for="clear">60%</output></label>
+        <input type="range" id="clear" min="0" max="100" value="60">
+        <ul class="panel" id="sample" aria-label="候補パネルの見本"></ul>
+      </div>
+    </div>
+    <figure>
+      <div class="shot"><picture><source srcset="img/appearance-dark.jpg" media="(prefers-color-scheme: dark)"><img src="img/appearance-light.jpg" width="1200" height="786" loading="lazy" decoding="async" alt="設定画面の「見た目」。文章の上に候補パネルが重なった見本と、透明度のスライダー、候補の並べ方（縦・横）、アニメーションのスイッチがある。"></picture></div>
+      <figcaption>設定の「見た目」。透明度を100%にすると、候補の後ろの文章が透けて見えます。</figcaption>
+    </figure>
+  </div>
+  <div class="show rev">
+    <div class="txt">
+      <h3>ユーザ辞書は、いつもの辞書から取り込める</h3>
+      <p>CSV・TSV、SKK辞書、Appleのユーザ辞書から書き出した<code>.plist</code>を取り込めます。取り込む前に内容と件数を確かめられ、登録した単語はCSVに書き出せます。</p>
+      <p>ユーザ辞書・変換ルール・設定は、パスフレーズで暗号化した1つのファイルにバックアップして、別のMacで戻せます。</p>
+    </div>
+    <figure>
+      <div class="shot"><picture><source srcset="img/dictionary-dark.jpg" media="(prefers-color-scheme: dark)"><img src="img/dictionary-light.jpg" width="1200" height="946" loading="lazy" decoding="async" alt="設定画面の「ユーザ辞書」。ファイルを選んで単語をまとめて取り込むボタン、取り込んだ辞書の一覧、単語の検索欄がある。"></picture></div>
+      <figcaption>設定の「ユーザ辞書」</figcaption>
+    </figure>
+  </div>
+  <ul class="grid3">
+    <li><h3>アプリごとに変えられる</h3>ターミナルではライブ変換を切る、コードを書くアプリでは標準の候補だけにする、といった設定ができます。</li>
+    <li><h3>定型文を呼び出せる</h3>よく書く文章を登録して、<code>;</code>に続けて呼び出せます。コピーした文字を埋め込むこともできます。</li>
+    <li><h3>キーもローマ字も変えられる</h3>操作ごとにキーを足したり、句読点や記号、ローマ字の綴りを変えたりできます。</li>
+  </ul>
 </div></section>
-<section class="band own" id="private"><div class="in">
-  <h2>変換も学習も、手元で完結します</h2>
-  <ul class="three">
-    <li><h3>変換はオフライン</h3>辞書とモデルをMacに置き、変換のために通信しません。</li>
-    <li><h3>パスワードは覚えない</h3>パスワード欄など、保護された入力では学習せず、個人の候補も出しません。</li>
-    <li><h3>学習を一時的に止められる</h3>プライベート入力にすると、学習と履歴の利用が止まります。アプリごとに常にオンにもできます。</li>
-    <li><h3>履歴はMacに保存</h3>学習履歴とユーザ辞書は手元のデータベースに入ります。暗号化はしていません。</li>
-    <li><h3>履歴は1件ずつ消せる</h3>覚えた内容を検索して、個別にも、まとめても消せます。</li>
+
+<section class="band own" id="private" aria-labelledby="private-title"><div class="in">
+  <div class="head">
+    <span class="eyebrow">データの扱い</span>
+    <h2 id="private-title">変換も学習も、手元で完結します</h2>
+    <p class="lead">通信するのは、アップデートの確認と取得だけです。ソースから自分でビルドしたアプリでは、アップデートの確認も動きません。</p>
+  </div>
+  <div class="show">
+    <ul class="grid3 txt" style="grid-template-columns:minmax(0,1fr);margin-top:0;gap:22px">
+      <li><h3>変換はオフライン</h3>辞書とモデルをMacに置き、変換のために通信しません。AIなど外部につなぐ機能はありません。</li>
+      <li><h3>パスワードは覚えない</h3>パスワード欄など保護された入力では学習せず、個人の候補も出しません。</li>
+      <li><h3>学習を一時的に止められる</h3>プライベート入力にすると、学習と履歴の利用が止まります。アプリごとに常にオンにもできます。</li>
+    </ul>
+    <figure>
+      <div class="shot"><picture><source srcset="img/private-dark.jpg" media="(prefers-color-scheme: dark)"><img src="img/private-light.jpg" width="1200" height="833" loading="lazy" decoding="async" alt="設定画面の「プライベート入力」。プライベート入力のスイッチ、その間もユーザ辞書と定型文を使うかのスイッチ、いつもプライベート入力にするアプリの追加ボタン、保存とプライバシーの説明がある。"></picture></div>
+      <figcaption>設定の「プライベート入力」</figcaption>
+    </figure>
+  </div>
+  <ul class="grid3">
+    <li><h3>履歴はMacに保存</h3>学習履歴とユーザ辞書は、本人だけが読めるデータベースに入ります。データベース自体は暗号化していません。</li>
+    <li><h3>履歴は1件ずつ消せる</h3>覚えた内容を検索して、個別にもまとめても消せます。消した語はファイルに残しません。</li>
     <li><h3>読み取る範囲を公開</h3>入力先のアプリから何を読むかを、<a href="https://github.com/myzkey/oreoreime/blob/main/docs/access.md">文書にまとめています</a>。</li>
   </ul>
 </div></section>
-<section class="band now" id="now"><div class="in">
-  <h2>いまは開発中です</h2>
-  <p>macOS 15以降に対応しています。変換の精度はまだ改善の途中で、一般的な日本語入力と同等とは言えません。</p>
-  <p>辞書とモデルはリポジトリに含めていないため、アプリだけを入れて使える形にはなっていません。仕組みとコードはGitHubで公開しています。</p>
-  <a class="btn" href="https://github.com/myzkey/oreoreime">コードを見る</a>
+
+<section class="band" id="try" aria-labelledby="try-title"><div class="in">
+  <div class="head">
+    <span class="eyebrow">試し方</span>
+    <h2 id="try-title">いまは、ソースからビルドして試せます</h2>
+    <p class="lead">辞書とモデルはリポジトリに含めていないので、自分のMacで用意してからビルドします。手順は開発に合わせて変わることがあるため、くわしくは<a href="https://github.com/myzkey/oreoreime#readme">README</a>を見てください。</p>
+  </div>
+  <ol class="steps">
+    <li><h3>必要なものをそろえる</h3><p>macOS 15以降のMacと、Xcode（Swift 6.1以降）、Rustのツールチェーン（<code>cargo</code>）を用意します。</p></li>
+    <li><h3>リポジトリを取得する</h3><pre tabindex="0"><code>git clone https://github.com/myzkey/oreoreime.git
+cd oreoreime</code></pre></li>
+    <li><h3>辞書とモデルを用意する</h3><p>まず、固定した版の公開辞書と頻度表を取得して、変換の辞書を作ります。ほかのデータとモデルの作り方はREADMEと<code>docs/</code>にあります。出典とライセンスは<a href="https://github.com/myzkey/oreoreime/blob/main/Licenses/README.md">利用条件と帰属</a>にまとめています。</p><pre tabindex="0"><code>cargo xtask prepare-engine-data</code></pre></li>
+    <li><h3>ビルドして入れる</h3><p>アプリをビルドして<code>~/Library/Input Methods</code>に入れ、入力ソースに加えます。入力メニューに出ないときは、「システム設定」→「キーボード」→「入力ソース」で追加してください。</p><pre tabindex="0"><code>Scripts/install.sh</code></pre></li>
+  </ol>
+  <p class="note"><b>やめるとき</b>は<code>Scripts/uninstall.sh</code>でアプリを消せます。学習履歴・ユーザ辞書・設定は残し、<code>--delete-data</code>を付けたときだけ消します（<a href="https://github.com/myzkey/oreoreime/blob/main/docs/uninstall.md">詳細</a>）。不具合や気づいたことは<a href="https://github.com/myzkey/oreoreime/issues">Issues</a>へどうぞ。</p>
+  <div class="btns">
+    <a class="btn" href="https://github.com/myzkey/oreoreime">GitHubでコードを見る</a>
+    <a class="btn ghost" href="https://github.com/myzkey/oreoreime#readme">READMEを読む</a>
+  </div>
 </div></section>
 </main>
-<footer><div class="in"><span>OreoreIME</span><a href="https://github.com/myzkey/oreoreime/blob/main/LICENSE">MITライセンス</a><a href="https://github.com/myzkey/oreoreime/blob/main/Licenses/README.md">利用しているデータとライセンス</a><a href="https://github.com/myzkey/oreoreime/issues">不具合の報告</a></div></footer>
+<footer><div class="in">
+  <span class="brand"><img src="icon.svg" alt="" width="26" height="26">OreoreIME</span>
+  <a href="https://github.com/myzkey/oreoreime/blob/main/LICENSE">MITライセンス</a>
+  <a href="https://github.com/myzkey/oreoreime/blob/main/Licenses/README.md">利用しているデータとライセンス</a>
+  <a href="https://github.com/myzkey/oreoreime/blob/main/SECURITY.md">セキュリティ</a>
+  <a href="https://github.com/myzkey/oreoreime/issues">不具合の報告</a>
+  <small>独自のコードはMITライセンスです。辞書などの第三者のデータには、それぞれの条件が適用されます。このページは外部のフォントや解析ツールを読み込みません。</small>
+</div></footer>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -176,7 +380,7 @@ const examples=[
  ['きょう','日付・和暦・曜日','今日の日付を、いくつかの書き方で出します。']];
 const row=(s,i,at)=>`<li role="option" aria-selected="${i===at}"><span>${s}</span><span>${i+1}</span></li>`;
 $('words').innerHTML=examples.map(([a,b,c])=>`<div><dt>${a}</dt><dd>${b}</dd><dd>${c}</dd></div>`).join('');
-$('sample').innerHTML=['透明','東名','島名','東明','党名','とうめい'].map((s,i)=>row(s,i,0)).join('');
+$('sample').innerHTML=['透明','東名','島名','東明','党名'].map((s,i)=>row(s,i,0)).join('');
 const clear=()=>{$('amount').textContent=$('clear').value+'%';$('sample').style.setProperty('--a',(.96-$('clear').value*.0056).toFixed(3))};
 $('clear').oninput=clear;clear();
 
