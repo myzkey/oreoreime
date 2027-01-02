@@ -73,6 +73,11 @@ sample MEASUREMENT --output FILE [--mode M] [--count N] [--seed N]
                                         measuring only
 estimate MEASUREMENT --labels FILE [--mode M]
                                         how many of the shown candidates are wrong, from a judged sample
+negative-holdout draw [--run RUN] [--count N] [--seed N]
+                                        note the fixed holdout of the negative dataset (#70) in the ledger,
+                                        open it, and write the table to judge to 
+negative-holdout compare --labels FILE  the declared comparison of v2.1 against the app, once; writes
+                                        Data/quality/negative-dataset-holdout.json
 sentences FILE [--variants FILE] [--engine FILE] [--output FILE] [--show N]
                                         convert whole sentences; exact spelling, approved variants and
                                         proposed ones apart
@@ -249,6 +254,11 @@ fn known(command: &str) -> Option<Known> {
             places: 1,
             ..Known::NONE
         },
+        "negative-holdout" => Known {
+            values: &["run", "count", "seed", "labels"],
+            places: 1,
+            ..Known::NONE
+        },
         "sentences" => Known {
             values: &["variants", "output", "show", "engine"],
             places: 1,
@@ -347,6 +357,7 @@ impl Call {
             "compare" => self.compare(),
             "sample" => self.sample(),
             "estimate" => self.estimate(),
+            "negative-holdout" => self.negative_holdout(),
             "sentences" => self.sentences(),
             "sentence-sets" => self.sentence_sets(),
             "fresh-sentences" => self.fresh_sentences(),
@@ -671,6 +682,98 @@ impl Call {
             result,
             good: true,
         })
+    }
+
+    /// The fixed holdout comparison of the negative dataset (#70).
+    fn negative_holdout(&self) -> Result<Done> {
+        use crate::negative_holdout as holdout;
+        let folder = self.root.join(holdout::FOLDER);
+        let dataset = evaluate::dataset(&self.root, holdout::DATASET)?;
+        let families: std::collections::HashMap<String, String> = dataset
+            .0
+            .iter()
+            .map(|record| {
+                (
+                    text(&record["id"]).to_owned(),
+                    text(&record["family"]).to_owned(),
+                )
+            })
+            .collect();
+        let new = holdout::keys_of(&self.root, holdout::NEW, Some("invalid"))?;
+        let kept = holdout::keys_of(&self.root, holdout::NEW, None)?;
+        let seed: u64 = self.given.number("seed", 70)?;
+        match self.given.place(0, "draw or compare")? {
+            "draw" => {
+                let store = self.store()?;
+                let run = newest(&store, self.given.get("run"))?;
+                let spent = evaluate::dataset(&self.root, holdout::SPENT)?.0;
+                let (ids, left_out) = holdout::holdout(&dataset.0, &spent);
+                let set_text =
+                    holdout::holdout_text(&ids, left_out, &dataset.1["inputs_sha256"], &run);
+                let set_place = paths::new(&self.root, &folder.join("holdout.json"))?;
+                let measured = paths::new(&self.root, &folder.join("measurement.json.gz"))?;
+                let table = paths::new(&self.root, &folder.join("sample.tsv"))?;
+                let only: std::collections::HashSet<String> = ids.iter().cloned().collect();
+                let value = evaluate::measure(&store, &run, &dataset, Some(&only))?;
+                let sha256 = holdout::open(&self.root, &set_text, ids.len())?;
+                paths::put(&set_place, set_text.as_bytes())?;
+                evaluate::save(&self.root, &value, &measured)?;
+                let mut dropped = Vec::new();
+                for mode in evaluate::SEEN_BY_PEOPLE {
+                    dropped.extend(holdout::side(&value, mode, &new, &kept, &families).dropped);
+                }
+                let count = self.given.number("count", 300)?;
+                let rows = holdout::table(&value, &dropped, count, seed)?;
+                paths::put(&table, sample::text(&rows).as_bytes())?;
+                Ok(Done {
+                    message: format!(
+                        "holdout: {} inputs ({left_out} left out as in {}), sha256 {sha256}, opened in the ledger\n{} candidates to judge in {}",
+                        ids.len(),
+                        holdout::SPENT,
+                        rows.len(),
+                        table.display()
+                    ),
+                    result: object! {"inputs": ids.len(), "left_out": left_out, "sha256": sha256,
+                        "candidates": rows.len(), "run": run},
+                    good: true,
+                })
+            }
+            "compare" => {
+                let set = paths::compared(&folder.join("holdout.json"))?;
+                let sha256 = crate::hash::file(&set).map_err(crate::error::about(&set))?;
+                let value = evaluate::load(&self.root, &folder.join("measurement.json.gz"))?;
+                let labels = self.given.need("labels")?;
+                let bytes = paths::limited(&self.root, labels.as_ref(), paths::MAX_FILE)?;
+                let labels = sample::read(bytes, labels)?;
+                let mut found = holdout::compare(&value, &new, &kept, &families, &labels, seed)?;
+                let inputs = value["inputs"].as_list().map_or(0, <[Value]>::len);
+                let about = object! {
+                    "about": "The fixed holdout comparison of the negative dataset (#70), declared in docs/negative-dataset.md before measuring; made by `ime-quality-rs negative-holdout compare`. The labels of the sample are a model's (Claude, claude-opus-5-5), for measuring only.",
+                    "holdout": object! {"name": holdout::NAME, "sha256": &sha256, "inputs": inputs},
+                    "dataset": &value["dataset"],
+                    "run": &value["run"]["id"],
+                    "seed": seed as i64,
+                };
+                let mut whole = about;
+                whole.merge(&found);
+                found = whole;
+                paths::write(
+                    &self.root,
+                    &self.root.join(holdout::RESULT),
+                    (found.pretty(1) + "\n").as_bytes(),
+                    &[holdout::RESULT],
+                )?;
+                holdout::finish(&self.root, &sha256)?;
+                Ok(Done {
+                    message: holdout::describe(&found),
+                    result: found,
+                    good: true,
+                })
+            }
+            other => Err(Error::Usage(format!(
+                "negative-holdout {other}: draw or compare"
+            ))),
+        }
     }
 
     /// The dictionary of an engine configuration.
