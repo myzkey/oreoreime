@@ -464,11 +464,60 @@ pub fn slip_reading(
     None
 }
 
+/// Which spans of the kana typed dictionary words cover, one after another
+/// with no gap (rule C of `docs/corpus-ime-v2.md`): kana that read as words
+/// are not corrected. A one-kana word may be one of them, but not two such in
+/// a row, or nearly any kana would be covered.
+struct Covered {
+    /// Where the words that start at each position end.
+    ends: HashMap<usize, Vec<usize>>,
+    /// Where words from a start can reach, found when first asked.
+    reach: HashMap<usize, HashSet<usize>>,
+}
+impl Covered {
+    fn of(lattice: &Lattice) -> Self {
+        let mut ends: HashMap<usize, Vec<usize>> = HashMap::new();
+        for e in lattice.edges().filter(|e| e.source.is_word()) {
+            let list = ends.entry(e.span.start()).or_default();
+            if !list.contains(&e.span.end()) {
+                list.push(e.span.end());
+            }
+        }
+        Self {
+            ends,
+            reach: HashMap::new(),
+        }
+    }
+    /// Whether words cover exactly `start..end`.
+    fn covers(&mut self, start: usize, end: usize) -> bool {
+        let ends = &self.ends;
+        self.reach
+            .entry(start)
+            .or_insert_with(|| {
+                // (position, whether the word before it was one kana)
+                let mut seen: HashSet<(usize, bool)> = HashSet::new();
+                let mut todo = vec![(start, false)];
+                let limit = start + BEFORE + LONGEST_TYPED + AFTER;
+                while let Some((at, single)) = todo.pop() {
+                    for &to in ends.get(&at).into_iter().flatten() {
+                        let one = to - at == 1;
+                        if to > limit || (single && one) || !seen.insert((to, one)) {
+                            continue;
+                        }
+                        todo.push((to, one));
+                    }
+                }
+                seen.into_iter().map(|(at, _)| at).collect()
+            })
+            .contains(&end)
+    }
+}
+
 /// Words the input may have meant where a slip changed some of its kana.
 /// Each edge is the word of the reading meant, over the kana typed, at the
 /// word's cost and `SLIP_COST` more. Bounded by `MOST_LOOKUPS` and
-/// `MOST_EDGES`; protected input is not corrected, nor kana that are a word
-/// as they were typed.
+/// `MOST_EDGES`; protected input is not corrected, nor kana that dictionary
+/// words cover as they were typed (`Covered`).
 pub struct Slips<'a> {
     pub lexicon: &'a mut dyn Lexicon,
     pub offer: Offer,
@@ -516,12 +565,8 @@ impl Generator for Slips<'_> {
         // Whether longer readings start with the kana before a slip.
         let mut open: HashMap<(usize, usize), bool> = HashMap::new();
         let mut added: HashSet<(usize, usize, String)> = HashSet::new();
-        // Spans whose kana, as typed, are a word: they are not corrected.
-        let words: HashSet<(usize, usize)> = lattice
-            .edges()
-            .filter(|e| e.source.is_word())
-            .map(|e| (e.span.start(), e.span.end()))
-            .collect();
+        // Kana that dictionary words, as typed, cover are not corrected.
+        let mut words = Covered::of(lattice);
         for pos in 0..chars.len() {
             if cancel.cancelled() {
                 return Err(V2Error::Cancelled);
@@ -575,7 +620,7 @@ impl Generator for Slips<'_> {
                                 break;
                             };
                             let fresh = added.insert((start, last, key.clone()));
-                            let typed_word = words.contains(&(start, last));
+                            let typed_word = words.covers(start, last);
                             if fresh
                                 && !typed_word
                                 && key.chars().count() >= 2
@@ -795,6 +840,21 @@ mod tests {
         assert!(lattice
             .edges()
             .any(|e| e.source == Source::Correction && &*e.surface == "じゃあ"));
+        // Nor kana that words typed right cover one after another: ははし could
+        // be はなし with h for n, but は and はし are words (rule C).
+        let correction = |e: &LatticeEdge| e.source == Source::Correction && &*e.surface == "話";
+        let mut table = Table::of(&[
+            ("は", "は", 0.5),
+            ("はし", "橋", 1.0),
+            ("はなし", "話", 1.0),
+        ]);
+        let lattice = build("ははし", &mut table, &Fields::default());
+        assert!(!lattice.edges().any(correction));
+        // Two one-kana words in a row do not cover kana: は, は and し are
+        // words, but ははし is still corrected.
+        let mut table = Table::of(&[("は", "は", 0.5), ("し", "死", 1.0), ("はなし", "話", 1.0)]);
+        let lattice = build("ははし", &mut table, &Fields::default());
+        assert!(lattice.edges().any(correction));
         // Protected input is not corrected.
         let protected: Fields = serde_json::from_str(r#"{"protected":true}"#).unwrap();
         let lattice = build("きょうはあえがふる", &mut table, &protected);
