@@ -1,0 +1,15 @@
+form	keys
+host	{}.example.org
+host	{}.example.com
+url	https://{}.example.org/docs
+url	http://localhost:8080/{}
+path	./src/{}.ts
+path	src/{}/main.rs
+path	../{}/readme.md
+path	~/work/{}
+mail	{}@example.com
+mail	{}.team@example.org
+identifier	{}_config
+identifier	get_{}_name
+identifier	{}.json
+identifier	{}-cli

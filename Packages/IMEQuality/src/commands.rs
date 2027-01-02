@@ -303,6 +303,7 @@ fn known(command: &str) -> Option<Known> {
             flags: &["fetch"],
             ..Known::NONE
         },
+        "mixed-latin" => Known::NONE,
         "proper-noun-entries" => Known {
             flags: &["fetch", "record"],
             values: &[
@@ -395,6 +396,7 @@ impl Call {
             "name-list" => self.name_list(),
             "proper-noun-entries" => self.proper_noun_entries(),
             "new-names" => self.new_names(),
+            "mixed-latin" => self.mixed_latin(),
             "compare-names" => self.compare_names(),
             "explain" => self.explain(),
             "diagnose" => self.diagnose(),
@@ -889,6 +891,15 @@ impl Call {
         let result = new_names::make(&self.root, self.given.flag("fetch"))?;
         Ok(Done {
             message: new_names::describe(&result),
+            result,
+            good: true,
+        })
+    }
+
+    fn mixed_latin(&self) -> Result<Done> {
+        let result = crate::mixed_latin::make(&self.root)?;
+        Ok(Done {
+            message: crate::mixed_latin::describe(&result),
             result,
             good: true,
         })

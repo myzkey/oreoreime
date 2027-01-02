@@ -25,6 +25,7 @@ mod importers;
 mod json;
 mod keys;
 mod lexicon;
+mod mixed_latin;
 mod name_list;
 mod names;
 mod negative_holdout;
