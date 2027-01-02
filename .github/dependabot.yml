@@ -4,16 +4,9 @@ updates:
     directory: /
     schedule: { interval: monthly }
     groups: { actions: { patterns: ['*'] } }
+  # The engine and the tools beside it: one workspace, one Cargo.lock.
   - package-ecosystem: cargo
-    directory: /Packages/CorpusIME
-    schedule: { interval: monthly }
-    groups: { rust: { patterns: ['*'] } }
-  - package-ecosystem: cargo
-    directory: /Packages/IMEQuality
-    schedule: { interval: monthly }
-    groups: { rust: { patterns: ['*'] } }
-  - package-ecosystem: cargo
-    directory: /Packages/Trainer
+    directory: /Packages
     schedule: { interval: monthly }
     groups: { rust: { patterns: ['*'] } }
   - package-ecosystem: cargo

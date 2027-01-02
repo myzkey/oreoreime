@@ -6,10 +6,8 @@ OreoreIMEが外から取り入れているものと、その確かめ方です�
 
 | もの | 固定している場所 | 内容 |
 | --- | --- | --- |
-| Rustのライブラリ | `Packages/CorpusIME/Cargo.lock` | バージョンとSHA-256 |
+| Rustのライブラリ | `Packages/Cargo.lock`。エンジン（`oreoreime-corpus`）と、品質を測る道具（`oreoreime-quality`）、学習の道具（`oreoreime-trainer`）の1つのワークスペース | バージョンとSHA-256。SBOMとアプリのライセンスの一覧には、エンジンが使うものだけを載せます。品質を測る道具は、SQLite、zlib、bzip2を、macOSに入っているものを使います |
 | 開発用のコマンドのRustのライブラリ | `Tools/xtask/Cargo.lock` | 同じ。アプリに入らないので、SBOMには載せません |
-| 品質を測る道具のRustのライブラリ | `Packages/IMEQuality/Cargo.lock` | 同じ。アプリに入らないので、SBOMには載せません。SQLite、zlib、bzip2は、macOSに入っているものを使います |
-| 学習の道具のRustのライブラリ | `Packages/Trainer/Cargo.lock` | 同じ。アプリに入らないので、SBOMには載せません |
 | Sparkle | `Package.resolved` | コミット。配布ファイルのハッシュは、そのコミットの`Package.swift`にあります |
 | 元データ | `Data/sources.lock.json` | URL、版、SHA-256、ライセンス、用途 |
 | アプリが使う辞書とモデル | `Data/engine-assets.lock.json` | 大きさとSHA-256。1つのファイルのモデルは、エンジンが隣で読む`manifest.json`も |
@@ -46,7 +44,7 @@ OreoreIMEが外から取り入れているものと、その確かめ方です�
 
 Dependabotが毎月、更新のPull Requestを作ります。取り込む前に次を確かめます。
 
-1. 変更点とライセンス。Rustは、`Licenses/rust`を消してから`cargo xtask collect-rust-licenses`でライセンスの一覧も作り直します。開発用のコマンドの分は、`Tools/xtask/Licenses`を消してから`--development`を付けて実行します。作り直すまで`check`は失敗します。開発用のRustの道具を増やすときは、`Tools/xtask/src/supply_chain/pins.rs`の`DEVELOPMENT_LOCKS`に1行足します。
+1. 変更点とライセンス。Rustは、`Licenses/rust`を消してから`cargo xtask collect-rust-licenses`でライセンスの一覧も作り直します。開発用のコマンドの分は、`Tools/xtask/Licenses`を消してから`--development`を付けて実行します。作り直すまで`check`は失敗します。開発用のRustの道具を増やすときは、`Packages/Cargo.toml`の`members`に足すか、別のCargo.lockを持つなら`Tools/xtask/src/supply_chain/pins.rs`の`DEVELOPMENT_LOCKS`に1行足します。
 2. `Scripts/test.sh`。
 
 ## 配布版を作るとき

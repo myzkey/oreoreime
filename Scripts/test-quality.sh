@@ -9,7 +9,7 @@ case "${1:-}" in
   --baseline) task_baseline="${2:?Usage: Scripts/test-quality.sh [--baseline NAME]}" ;;
   *) print -u2 'Usage: Scripts/test-quality.sh [--baseline NAME]'; exit 2 ;;
 esac
-task_quality=Packages/IMEQuality/target/release/ime-quality-rs
+task_quality=Packages/target/release/ime-quality-rs
 if [[ ! -f build/engine/EngineRuntime.json ]]; then
   print -u2 'Nothing was measured: no engine is configured. See cargo xtask configure-engine.'
   exit 6

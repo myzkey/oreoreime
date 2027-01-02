@@ -1,6 +1,6 @@
 {
   "scope": "Own Rust worker and its pinned dependencies",
-  "cargo_lock_sha256": "090bf0028bc2f6046d445517dbf317c79c6c176209a491643567ac02ee4b08e6",
+  "cargo_lock_sha256": "2f3776e3ef7e590987a63f297ad294f9bfa9eb5aac6d581b8593e75da94169e0",
   "packages": [
     {
       "name": "itoa",

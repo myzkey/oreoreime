@@ -34,13 +34,13 @@
 
 ```sh
 cargo build --release --manifest-path Packages/CorpusIME/Cargo.toml
-Packages/CorpusIME/target/release/oreoreime-corpus validity-lexicon \
+Packages/target/release/oreoreime-corpus validity-lexicon \
   --vocabulary build/data/engine/dictionary/vocabulary.json \
   --word-model build/data/engine/everyday/word/wordlm.bin \
   --output build/validity/lexicon.bin
 
 cargo build --release --manifest-path Packages/Trainer/Cargo.toml
-Packages/Trainer/target/release/oreoreime-trainer validity-v1 \
+Packages/target/release/oreoreime-trainer validity-v1 \
   --labels build/quality/validity/train-v1.tsv \
   --dictionary build/data/engine/orthography --lexicon build/validity/lexicon.bin \
   --against Data/candidate-validity.json
@@ -124,7 +124,7 @@ Pythonと違うところ: すでにあるファイルを上書きしません。
 cargo xtask prepare-engine-data          # 取得して辞書を作り、語の頻度まで
 cargo xtask prepare-dictionary --output 新しいフォルダー [--seed-vocabulary vocabulary.json]
 cargo build --release --manifest-path Packages/Trainer/Cargo.toml
-Packages/Trainer/target/release/oreoreime-trainer everyday-models   # build/data/engine/everyday
+Packages/target/release/oreoreime-trainer everyday-models   # build/data/engine/everyday
 ```
 
 | コマンド | 置き換えたもの | 使うもの |

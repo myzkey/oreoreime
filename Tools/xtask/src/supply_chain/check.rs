@@ -14,6 +14,7 @@ pub fn check(root: &Path, today: Date) -> Result<Vec<String>> {
     let mut problems = pins::exceptions(root, today)?.0;
     let engine = pins::collected(root, ENGINE_LICENSES)?;
     let development = pins::collected(root, DEVELOPMENT_LICENSES)?;
+    let in_app = pins::engine_crates(root)?;
     for lock in pins::cargo_locks() {
         for package in pins::crates(root, lock)? {
             let (name, version) = (&package.name, &package.version);
@@ -26,11 +27,11 @@ pub fn check(root: &Path, today: Date) -> Result<Vec<String>> {
             }
             // The app ships only the notices of the engine, so its crates need them
             // there. A tool may also use what the engine uses.
-            let others: &[_] = if lock == ENGINE_LOCK {
-                &[]
-            } else {
-                &development
-            };
+            let in_engine = lock == ENGINE_LOCK
+                && in_app
+                    .iter()
+                    .any(|c| c.name == *name && c.version == *version);
+            let others: &[_] = if in_engine { &[] } else { &development };
             if !engine
                 .iter()
                 .chain(others)

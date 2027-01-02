@@ -117,7 +117,7 @@ Apple M4 Pro、macOS。開発用の候補から選んだ20,000件（139,077語�
 
 ```sh
 cargo build --release --manifest-path Packages/CorpusIME/Cargo.toml
-echo '"東京都に住む"' | Packages/CorpusIME/target/release/oreoreime-corpus morphemes \
+echo '"東京都に住む"' | Packages/target/release/oreoreime-corpus morphemes \
   --dictionary build/data/engine/orthography [--matrix-from build/data/engine/dictionary]
 ```
 

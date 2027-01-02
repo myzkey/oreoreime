@@ -19,6 +19,3 @@ serde = { version = "1.0", features = ["derive"] }
 # Numbers are read to the last bit: a model is trained from what was written.
 unicode-normalization = "0.1"
 serde_json = { version = "1.0", features = ["float_roundtrip"] }
-
-[profile.release]
-lto = "thin"

@@ -9,8 +9,8 @@
 
 ```sh
 # v1の構成（"engine"を書かない）を用意したうえで
-Packages/IMEQuality/target/release/ime-quality-rs ab --behaviour            # v1とv2だけ
-Packages/IMEQuality/target/release/ime-quality-rs ab --ablation \
+Packages/target/release/ime-quality-rs ab --behaviour            # v1とv2だけ
+Packages/target/release/ime-quality-rs ab --ablation \
   --cpu-program 別にビルドしたoreoreime-corpus                               # 段階を1つずつ変えたv2
 # 大きな比較（ab、--behaviourなし）にも同じものが入ります。外すときは --no-behaviour
 ```

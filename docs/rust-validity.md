@@ -73,7 +73,7 @@ Python 3.14.6、NumPy 2.5.5、fugashi 1.5.2、乱数の種133です。
 
 ```sh
 cargo build --release --manifest-path Packages/CorpusIME/Cargo.toml
-Packages/CorpusIME/target/release/oreoreime-corpus validity-lexicon \
+Packages/target/release/oreoreime-corpus validity-lexicon \
   --vocabulary build/data/engine/dictionary/vocabulary.json \
   --word-model build/data/engine/everyday/word/wordlm.bin \
   --output build/validity/lexicon.bin
@@ -113,7 +113,7 @@ Apple M4 Pro、macOS。開発用の1,500列を3回ずつ判定し、並べ替え
 
 ```sh
 echo '{"reading": "びじゅつかん", "surfaces": ["美術館", "美術観", "美術刊"]}' |
-  Packages/CorpusIME/target/release/oreoreime-corpus validity \
+  Packages/target/release/oreoreime-corpus validity \
   --profile Data/engine-profile.json --lexicon build/validity/lexicon.bin \
   [--matrix-from build/data/engine/dictionary]
 ```

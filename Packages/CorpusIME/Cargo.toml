@@ -22,7 +22,3 @@ unicode-normalization = "0.1"
 # Apple's BLAS for the Rust character model (`src/inference`). Off by default:
 # it links the Accelerate framework, which other builds do not need.
 accelerate = []
-
-[profile.release]
-lto = "thin"
-codegen-units = 1

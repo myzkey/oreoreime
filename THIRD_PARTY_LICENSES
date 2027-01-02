@@ -5,7 +5,7 @@ Original code: Copyright (c) 2026 myzkey. MIT license: LICENSE.
 Sparkle 2.11.1: MIT and bundled notices, Licenses/Sparkle.txt.
 Pinned Swift dependency: Package.resolved.
 
-Rust dependencies: Packages/CorpusIME/Cargo.lock.
+Rust dependencies: Packages/Cargo.lock, the crates that oreoreime-corpus uses.
 Complete crate notices and declarations: Licenses/rust/manifest.json.
 
 Dictionary and model sources: NWJC public surface frequencies (CC BY 4.0),

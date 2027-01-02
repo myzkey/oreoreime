@@ -19,6 +19,8 @@ const TARGETS: [(&str, &[&str]); 4] = [
     ("windows", &["x86_64-pc-windows-msvc"]),
 ];
 const CRATE: &str = "Packages/CorpusIME";
+/// Where the workspace of the engine builds: Packages/Cargo.toml.
+const BUILT: &str = "Packages/target";
 const OUTPUT: &str = "build/portable";
 const EXPECTED: &str = "Tests/Fixtures/portable-candidates.json";
 const READINGS: [&str; 24] = [
@@ -98,13 +100,7 @@ fn build(root: &Path, system: &str) -> Result<PathBuf> {
                 .env("MACOSX_DEPLOYMENT_TARGET", "15.0")
                 .env("IPHONEOS_DEPLOYMENT_TARGET", "18.0"),
         )?;
-        found.push(
-            package
-                .join("target")
-                .join(target)
-                .join("release")
-                .join(name),
-        );
+        found.push(root.join(BUILT).join(target).join("release").join(name));
     }
     // A directory of its own: beside a dynamic library the linker would take that.
     let directory = root.join(OUTPUT).join(system);
@@ -155,7 +151,7 @@ pub fn test(root: &Path, arguments: &[String]) -> Result<()> {
             .arg(&manifest),
     )?;
     let program = program(
-        &root.join(CRATE).join("target/release"),
+        &root.join(BUILT).join("release"),
         "oreoreime-corpus",
         system,
     );
