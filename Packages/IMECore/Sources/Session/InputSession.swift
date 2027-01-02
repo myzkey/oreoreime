@@ -169,6 +169,7 @@ public extension CandidatePresenting {
     private var proofreading: (candidates: [Candidate], selected: Int, phrases: PhraseSelection?)?
     private let proofreadsEverywhere: @MainActor () -> Bool
     private let fieldWordsEverywhere: @MainActor () -> Bool
+    private let closingBracketsEverywhere: @MainActor () -> Bool
     /// Set while words of the field are listed: the keys they complete and where
     /// the composition was. The words are `candidates`, and gone with the list.
     private var fieldWordList: (keys: String, text: String, location: Int?)?
@@ -191,6 +192,10 @@ public extension CandidatePresenting {
     /// The phrase confirmed last, while the caret is known to stand behind it. It
     /// comes from here and is never read from the document.
     private var previous: String?
+    /// What this session wrote last, in one run and within a limit, only to tell which
+    /// bracket is open (#277). It is compared with the document before it is used,
+    /// never read from it, and is not kept in protected or private input.
+    private var written: String?
     /// Text of the client that is being converted again. It comes back unless
     /// something else is confirmed.
     private struct Reconversion { let text: String, readings: [String]; var index = 0 }
@@ -240,7 +245,7 @@ public extension CandidatePresenting {
         let now = protection
         noticeShelter(now); noticePrivacy(now.isPrivateNow)
         guard active, now.isSecureNow, let client = currentClient else { return protected }
-        ruleUndoRevision = nil; corrections = nil; previous = nil
+        ruleUndoRevision = nil; corrections = nil; previous = nil; written = nil
         if fieldWordList != nil { leaveSelection(); updateMarked(client) }
         guard !typedProtected, !composer.text.isEmpty else { return true }
         typedProtected = true
@@ -275,7 +280,7 @@ public extension CandidatePresenting {
     private func secureNow(_ client: any SessionClient) -> Bool { protection(of: client).isSecureNow }
     /// What was found or remembered before the switch belongs to the other side.
     private func noticePrivacy(_ now: Bool) {
-        if now != wasPrivate { wasPrivate = now; confirmed = nil; previous = nil; corrections = nil; ruleUndoRevision = nil }
+        if now != wasPrivate { wasPrivate = now; confirmed = nil; previous = nil; written = nil; corrections = nil; ruleUndoRevision = nil }
         if composer.text.isEmpty { typedPrivate = now; return }
         guard now, !typedPrivate else { return }
         typedPrivate = true
@@ -295,9 +300,9 @@ public extension CandidatePresenting {
     public var cursorUTF16: Int { composer.cursorUTF16 }
     var confirmationPending: Bool { confirmationToken != nil }
 
-    public init(composer: any CompositionEditing, engine: any ConversionEngine, store: (any SessionPolicyStore)?, presenter: any CandidatePresenting, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { true }, liveConversion: @escaping @MainActor () -> LiveConversionMode = { .off }, liveDelay: Duration = .milliseconds(100), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil, correctsMistakes: @escaping @MainActor () -> Bool = { false }, snippets: @escaping @MainActor () -> SnippetLibrary = { SnippetLibrary() }, privacy: @escaping @MainActor () -> PrivateInput = { PrivateInput() }, clipboard: (any ClipboardReading)? = nil, profiles: @escaping @MainActor () -> ApplicationProfiles = { ApplicationProfiles() }, snippetUses: SnippetUsePreference? = nil, proofreads: @escaping @MainActor () -> Bool = { false }, fieldWords: @escaping @MainActor () -> Bool = { false }, report: @escaping FailureReporter = FailureReport.ignore) {
+    public init(composer: any CompositionEditing, engine: any ConversionEngine, store: (any SessionPolicyStore)?, presenter: any CandidatePresenting, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { true }, liveConversion: @escaping @MainActor () -> LiveConversionMode = { .off }, liveDelay: Duration = .milliseconds(100), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil, correctsMistakes: @escaping @MainActor () -> Bool = { false }, snippets: @escaping @MainActor () -> SnippetLibrary = { SnippetLibrary() }, privacy: @escaping @MainActor () -> PrivateInput = { PrivateInput() }, clipboard: (any ClipboardReading)? = nil, profiles: @escaping @MainActor () -> ApplicationProfiles = { ApplicationProfiles() }, snippetUses: SnippetUsePreference? = nil, proofreads: @escaping @MainActor () -> Bool = { false }, fieldWords: @escaping @MainActor () -> Bool = { false }, closingBrackets: @escaping @MainActor () -> Bool = { false }, report: @escaping FailureReporter = FailureReport.ignore) {
         self.report = report
-        self.profiles = profiles; self.snippetUses = snippetUses; proofreadsEverywhere = proofreads; fieldWordsEverywhere = fieldWords
+        self.profiles = profiles; self.snippetUses = snippetUses; proofreadsEverywhere = proofreads; fieldWordsEverywhere = fieldWords; closingBracketsEverywhere = closingBrackets
         self.clipboard = clipboard
         self.privacy = privacy
         self.snippets = snippets
@@ -334,14 +339,14 @@ public extension CandidatePresenting {
         defer { onActivityChanged?() }
         if let client = currentClient, !composer.text.isEmpty { settle(client) }
         // The system asks for this when the user goes elsewhere.
-        previous = nil
+        previous = nil; written = nil
     }
     public func selectInputMode(_ value: InputBehaviorMode, client: (any SessionClient)? = nil) {
         defer { onActivityChanged?() }
         if let client { currentClient = client }
         if let client = currentClient, !composer.text.isEmpty { settle(client) }
         else { reset() }
-        confirmed = nil; previous = nil
+        confirmed = nil; previous = nil; written = nil
         mode = value == .direct ? .direct : .hiragana
     }
     public func hidePalettes() {
@@ -364,7 +369,7 @@ public extension CandidatePresenting {
     }
     /// What was found for one application, with its settings, and what tells
     /// what was written there.
-    private func forgetApplication() { confirmed = nil; previous = nil; corrections = nil; asked = nil }
+    private func forgetApplication() { confirmed = nil; previous = nil; written = nil; corrections = nil; asked = nil }
     /// The same as the key that stands for it, whatever keys the user has chosen.
     @discardableResult public func perform(_ command: SessionCommand, client: any SessionClient) -> Bool {
         defer { rememberProtection(client); onActivityChanged?() }
@@ -383,7 +388,7 @@ public extension CandidatePresenting {
     }
     /// A key that goes to the application may move the caret or change the text.
     private func remaining(_ handled: Bool) -> Bool {
-        if !handled, composer.text.isEmpty { previous = nil }
+        if !handled, composer.text.isEmpty { previous = nil; written = nil }
         return handled
     }
     public func handle(_ event: InputKey?, client: (any SessionClient)?) -> Bool {
@@ -646,7 +651,7 @@ public extension CandidatePresenting {
         }
         let used = template ?? snippet, counts = !used.isCopy && !isPrivateInput
         let expansion = used.expanded(with: template == nil ? nil : snippet.text)
-        panel.finish(); reset(); previous = nil
+        panel.finish(); reset(); previous = nil; written = nil
         let start = expansion.caretUTF16 == nil ? nil : Self.insertionStart(client)
         client.insertText(expansion.text)
         if let start, let caret = expansion.caretUTF16 { placeCaret(client, at: caret, of: expansion.text, from: start) }
@@ -717,7 +722,7 @@ public extension CandidatePresenting {
             leaveSelection(); updateMarked(client); return
         }
         let word = candidates[selected].key.surface
-        panel.finish(); reset(); previous = nil; confirmed = nil
+        panel.finish(); reset(); previous = nil; confirmed = nil; written = nil
         client.insertText(word)
     }
     private var resized: Bool { [.halfKatakana, .fullLatin, .halfLatin].contains(mode) }
@@ -842,6 +847,7 @@ public extension CandidatePresenting {
     }
     private func insert(_ text: String, confirming state: Confirmed?, learning keys: [CandidateKey] = [], client: any SessionClient) {
         client.insertText(text)
+        noteWritten(text, client: client)
         guard var state else { return }
         state.text = text; state.learned = keys.filter { !$0.isMomentary }; confirmed = state
         // Clients apply the insertion in their own time. Without knowing where
@@ -861,6 +867,25 @@ public extension CandidatePresenting {
             }
         }
     }
+    /// Keeps what went in for telling which bracket is open, while that may be used.
+    private func noteWritten(_ text: String, client: any SessionClient) {
+        guard closingBracketsEverywhere(), !protected, !isPrivateInput, !secureNow(client) else { written = nil; return }
+        written = ClosingBrackets.recent((written ?? "") + text)
+    }
+    /// The closing bracket for the one opened last comes first (#277), when the
+    /// setting is on and the reading is one closing bracket. What is open is told
+    /// from what this session wrote, when the document still has just that before
+    /// the composition, and from the phrases before it. Otherwise nothing moves.
+    private func bracketed(_ list: [Candidate], reading: String, before phrases: String = "") -> [Candidate] {
+        guard closingBracketsEverywhere(), ClosingBrackets.isClosing(reading), reconversion == nil, mode == .hiragana, !composer.isLatin,
+              !protected, !isPrivateInput, let client = currentClient, !secureNow(client) else { return list }
+        var before = ""
+        if let written, let start = client.markedRange?.location {
+            let range = NSRange(location: start - written.utf16.count, length: written.utf16.count)
+            if ClientText.allows(range), client.text(in: range) == written { before = written } else { self.written = nil }
+        } else { written = nil }
+        return ClosingBrackets.preferring(list, reading: reading, after: before + phrases)
+    }
     /// Look at once, then at growing intervals for about half a second.
     @discardableResult private func poll(_ done: () -> Bool) async -> Bool {
         for pause in [0, 1, 2, 6, 14, 28] {
@@ -875,7 +900,7 @@ public extension CandidatePresenting {
         guard !secureNow(client), client.applicationIdentifier == last.application, let range = last.range,
               client.selectedRange == NSRange(location: NSMaxRange(range), length: 0), client.text(in: range) == last.text else { return }
         reset()
-        composer = last.composer; candidates = last.candidates; selected = last.selected; phrases = last.phrases; previous = last.previous
+        composer = last.composer; candidates = last.candidates; selected = last.selected; phrases = last.phrases; previous = last.previous; written = nil
         activity = .selecting
         let earlier = Array(actions.values)
         restoring = (UUID(), [])
@@ -919,7 +944,7 @@ public extension CandidatePresenting {
               let text = client.text(in: range), text.utf16.count == range.length, text.unicodeScalars.count <= 100,
               !text.unicodeScalars.contains(where: { CharacterSet.controlCharacters.union(.newlines).contains($0) }) else { return false }
         let id = UUID(), application = client.applicationIdentifier
-        restoring = (id, []); previous = nil
+        restoring = (id, []); previous = nil; written = nil
         perform { session in
             let service = ConversionService(engine: session.engine, store: store, privacy: session.requestPrivacy, personal: session.personal, options: session.conversionOptions)
             let readings = (try? await service.readings(of: text)) ?? []
@@ -1039,7 +1064,7 @@ public extension CandidatePresenting {
     /// moved boundary.
     private func present(_ result: ConversionResult, policy: PolicySnapshot, service: ConversionService, revision: UInt64) async throws {
         guard let phrase = phrases?.focused else { return }
-        candidates = result.candidates
+        candidates = bracketed(result.candidates, reading: phrase.key.reading, before: phrases.map { $0.phrases[..<$0.focus].map(\.key.surface).joined() } ?? "")
         if phrase.state == .settled, !policy.isBlocked(phrase.key) {
             if let index = candidates.firstIndex(where: { $0.key == phrase.key }) { selected = index }
             else {
@@ -1165,7 +1190,7 @@ public extension CandidatePresenting {
                 }
                 let chosen = candidates.indices.contains(selected) ? candidates[selected].id : nil
                 asked = nil
-                candidates = corrected(result.candidates, reading: request.reading, policy: policy)
+                candidates = bracketed(corrected(result.candidates, reading: request.reading, policy: policy), reading: request.reading)
                 // The text as it was stays first, whatever its usual place is.
                 if let original = reconversion.flatMap({ Self.original($0.text, reading: request.reading) }), !policy.isBlocked(original.key) {
                     let known = candidates.first { $0.key == original.key }
@@ -1305,6 +1330,7 @@ public extension CandidatePresenting {
                     session.confirmationToken = nil; session.continuationInput = nil; session.reconversion = nil
                     session.composer.removeFirst(confirmed.map(\.key.reading.count).reduce(0, +))
                     client.insertText(confirmed.map(\.key.surface).joined())
+                    session.noteWritten(confirmed.map(\.key.surface).joined(), client: client)
                     session.previous = secure ? nil : confirmed.last.flatMap { PhrasePair.context($0.key.surface) }
                     session.showPhrase()
                     for event in queued { _ = session.handle(event, client: client) }

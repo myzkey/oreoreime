@@ -13,13 +13,14 @@ import Carbon
 
 /// Switches shared by the input menu, the input session and the settings window.
 enum InputPreference {
-    case automaticSuggestions, correctionCandidates, proofreading, fieldWords
+    case automaticSuggestions, correctionCandidates, proofreading, fieldWords, closingBrackets
     private var preference: Preference<Bool> {
         switch self {
         case .automaticSuggestions: Preferences.automaticSuggestions
         case .correctionCandidates: Preferences.correctionCandidates
         case .proofreading: Preferences.proofreading
         case .fieldWords: Preferences.fieldWords
+        case .closingBrackets: Preferences.closingBrackets
         }
     }
     var isOn: Bool { preference.value(in: .standard) }
@@ -86,7 +87,7 @@ enum InputPreference {
     private let addresses = Bundle.main.url(forResource: "postal-codes", withExtension: "tsv").flatMap(PostalCodeTable.init(url:))
     private let loanwords = Bundle.main.url(forResource: "loanwords", withExtension: "tsv").flatMap(LoanwordTable.init(url:))
     func makeInputSession(presenter: any CandidatePresenting) -> InputSession {
-        let session = InputSession(composer: RomanComposer(table: romanTable.current), engine: engine, store: store, presenter: presenter, automaticSuggestionsEnabled: { InputPreference.automaticSuggestions.isOn }, liveConversion: { LiveConversionMode(preferences: .standard) }, shortcutSettings: { [weak self] in self?.configuredShortcuts() ?? .defaults }, addresses: addresses, loanwords: loanwords, correctsMistakes: { InputPreference.correctionCandidates.isOn }, snippets: { [snippets] in snippets.current() }, privacy: { PrivateInput(preferences: .standard) }, clipboard: clipboard, profiles: { [profiles] in profiles.current() }, snippetUses: SnippetUsePreference(), proofreads: { InputPreference.proofreading.isOn }, fieldWords: { InputPreference.fieldWords.isOn }, report: IMKDiagnostics.failure)
+        let session = InputSession(composer: RomanComposer(table: romanTable.current), engine: engine, store: store, presenter: presenter, automaticSuggestionsEnabled: { InputPreference.automaticSuggestions.isOn }, liveConversion: { LiveConversionMode(preferences: .standard) }, shortcutSettings: { [weak self] in self?.configuredShortcuts() ?? .defaults }, addresses: addresses, loanwords: loanwords, correctsMistakes: { InputPreference.correctionCandidates.isOn }, snippets: { [snippets] in snippets.current() }, privacy: { PrivateInput(preferences: .standard) }, clipboard: clipboard, profiles: { [profiles] in profiles.current() }, snippetUses: SnippetUsePreference(), proofreads: { InputPreference.proofreading.isOn }, fieldWords: { InputPreference.fieldWords.isOn }, closingBrackets: { InputPreference.closingBrackets.isOn }, report: IMKDiagnostics.failure)
         session.onTogglePrivateInput = { [weak self] in self?.togglePrivateInput() }
         sessions.append(WeakSession(session))
         session.onActivityChanged = { [weak self] in self?.updates.activityChanged() }

@@ -490,6 +490,11 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         let fieldWordsOn = (UserDefaults.standard.object(forKey: Preferences.fieldWords.key) as? Bool) == true
         check("SETUI76", !Preferences.fieldWords.defaultValue && fieldWordsToggled && fieldWordsOn, "Completing words of the field is off until it is turned on")
         if let oldFieldWords { UserDefaults.standard.set(oldFieldWords, forKey: Preferences.fieldWords.key) } else { UserDefaults.standard.removeObject(forKey: Preferences.fieldWords.key) }
+        let oldBrackets = UserDefaults.standard.object(forKey: Preferences.closingBrackets.key); UserDefaults.standard.removeObject(forKey: Preferences.closingBrackets.key)
+        let bracketsToggled = press("settings.closing-brackets"); await settle()
+        let bracketsOn = (UserDefaults.standard.object(forKey: Preferences.closingBrackets.key) as? Bool) == true
+        check("SETUI77", !Preferences.closingBrackets.defaultValue && bracketsToggled && bracketsOn, "Preferring the matching closing bracket is off until it is turned on")
+        if let oldBrackets { UserDefaults.standard.set(oldBrackets, forKey: Preferences.closingBrackets.key) } else { UserDefaults.standard.removeObject(forKey: Preferences.closingBrackets.key) }
         let liveKeys = [LiveConversionMode.key]
         let oldLive = liveKeys.map { UserDefaults.standard.object(forKey: $0) }
         liveKeys.forEach { UserDefaults.standard.removeObject(forKey: $0) }
