@@ -190,6 +190,7 @@ Rustのcrate（`CorpusIME`、`IMEQuality`、`Trainer`）は、`Packages/Cargo.to
 ### 品質の道具
 
 - `Scripts/test-quality.sh`: 決まったデータで、本物のエンジンの候補を測ります。
+- 日常の入力を打鍵ごとに確かめるシナリオがあります（[日常入力のシナリオ](docs/input-scenarios.md)）。
 - `ime-quality-rs`: 候補の品質を測り、不自然な候補を集めるための道具です（[変換候補の品質ツール](docs/quality-tool.md)、[評価用の文の組](docs/quality-datasets.md)）。
 - 速さとメモリの測り方は[性能の測り方](docs/performance.md)にあります。
 

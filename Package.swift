@@ -25,9 +25,11 @@ let package = Package(
         // Measuring only; the app does not use it (docs/apple-llm.md).
         .target(name: "AppleLLMRerank", path: "Tools/AppleLLMProbe/Rerank"),
         .executableTarget(name: "AppleLLMProbe", dependencies: ["AppleLLMRerank"], path: "Tools/AppleLLMProbe/Probe"),
-        .executableTarget(name: "EngineContractTests", dependencies: ["Domain", "Application", "Infrastructure", "ProcessEngine", "Session", "CSQLite"], path: "Tests/EngineContractTests"),
+        // Everyday input as keys and what should be seen (docs/input-scenarios.md).
+        .target(name: "InputScenarios", dependencies: ["Domain", "Application", "Infrastructure", "Session"], path: "Tests/InputScenarios"),
+        .executableTarget(name: "EngineContractTests", dependencies: ["Domain", "Application", "Infrastructure", "ProcessEngine", "Session", "CSQLite", "InputScenarios"], path: "Tests/EngineContractTests"),
         .executableTarget(name: "SettingsUIContractTests", dependencies: ["Domain", "Application", "Infrastructure", "SettingsFeature", "SettingsUI"], path: "Tests/SettingsUIContractTests"),
-        .testTarget(name: "CoreTests", dependencies: ["Domain", "Application", "Infrastructure", "ProcessEngine", "Session", "SettingsFeature", "Updating", "CSQLite", "QualityObservation"], path: "Tests/CoreTests"),
+        .testTarget(name: "CoreTests", dependencies: ["Domain", "Application", "Infrastructure", "ProcessEngine", "Session", "SettingsFeature", "Updating", "CSQLite", "QualityObservation", "InputScenarios"], path: "Tests/CoreTests"),
         .testTarget(name: "AppleLLMProbeTests", dependencies: ["AppleLLMRerank"], path: "Tests/AppleLLMProbeTests")
     ]
 )
