@@ -12,6 +12,7 @@
 - 候補どうしで共通する先頭を一度だけ計算し、CPUのベクトル命令を使うようにして、大きく速くなりました。実際の探索が出した候補では、採点のp95が、純粋なRustの4スレッドで64→16ms、8スレッドで39→10ms、Accelerateの1スレッドで24→7msです（[速くしたこと](#速くしたこと)）。
 - 先に決めた[速さの目標](#速さの目標測る前に決めたもの)のうち、純粋なRustの1スレッド（p95 50ms以下）は、初めは56msで届いていませんでした。積の中で値を読む命令を変えて（[f](#f-値の読み込み方)）、同じ形の候補で57→43msになり、届きました。費用はビット単位で変わりません。
 - これを測ったあと、既定の変換workerがこれを使うようになりました（[Rustのworker](rust-worker.md)）。
+- 2027-01-02に、macOS（Apple M4 Pro）で端から端までを測り直しました。Accelerateの1スレッドも純粋なRustの4スレッドも、すべての予算に収まります。GPUの経路は作りません。Intel Mac・iOS実機・Windowsは未検証です（[端から端までの判定](#端から端までの判定2027-01-02macosだけ)）。
 
 ## モデルの調べ
 
@@ -284,13 +285,14 @@ MLXと比べた結果です。許容誤差は変えていません。ランダ�
 
 | 環境 | 状態 |
 | --- | --- |
-| macOS（Apple silicon） | ビルド、テスト、一致、計測を確認。Accelerateも |
-| macOS（Intel） | 実機では未確認。Rosettaで、AVX2あり・なしの両方のテストが通ることを確認。速さは未確認 |
-| iOS・iOSシミュレーター | `cargo check`が通ることだけ確認（`accelerate`ありも）。実機での速さとメモリは未確認 |
-| Windows x64 | `cargo check`が通ることだけ確認。`accelerate`は無視され、純粋なRustだけ。動作は未確認 |
+| macOS（Apple silicon） | ビルド、テスト、一致、計測を確認。Accelerateも。端から端までの予算も確認（2027-01-02） |
+| macOS（Intel） | **未検証。** 実機では測っていません。Rosettaで、AVX2あり・なしの両方のテストが通ることだけ確認 |
+| iOS・iOSシミュレーター | **未検証。** `cargo check`が通ることだけ確認（`accelerate`ありも）。実機での速さとメモリは測っていません |
+| Windows x64 | **未検証。** `cargo check`が通ることだけ確認。`accelerate`は無視され、純粋なRustだけ。動作と速さは測っていません |
 | Linux・そのほか | 確認していません |
 
-- 確認していない環境には、既定で配りません。
+- Intel Mac・iOS実機・Windowsは、2027-01-02の持ち主の決定で、#84では測りません。確認していない環境には、既定で配りません。
+- 採点の方法は`src/worker/ranking.rs`の`kernel()`で決まります。`accelerate`を付けてビルドしたaarch64のApple（Apple siliconのMac。iOS実機も同じ条件です）だけがAccelerateの1スレッドで、それ以外（Intel Mac、Windows、`accelerate`なしのビルド）は、そのCPUでいちばん速い純粋なRust（AArch64はNEON、x86-64はAVX2とFMA、なければどのCPUでも動くコード）を4スレッドで使い、入力中の使い回しもします。このMacでの、その道の端から端までは[下の結果](#結果-1)にあります。
 - モデルが読めない・壊れている・予算を超えるときは、`RustBackend`を作れません。変換workerは辞書だけで答えます（[Rustのworker](rust-worker.md)）。
 - 変換workerはRustだけです。Pythonのworkerと、MLX（GPU）で採点する道（`--engine python`）は消しました。
 
@@ -309,7 +311,54 @@ MLXと比べた結果です。許容誤差は変えていません。ランダ�
 - **純粋なRust（`accelerate`なしのビルド、4スレッドと入力中の使い回し）**: Apple silicon以外での代わりの道を、このMacで測って記録します。予算を超えても、既定は変えません。確認していない環境には既定で配らないためです。
 - 採点の目標（[速さの目標](#速さの目標測る前に決めたもの)）は、前に決めたものから変えません。
 
+### 結果
+
+`4e7053d`のプログラム、2027-01-02、Apple M4 Pro・メモリ24GB、macOS 27.3.1。
+
+初めの3回ずつ（1分間の負荷の平均が11〜18。ほかの作業のビルドが動いていました）は、両方の方法とも毎回、予算を超えました。モデルを使わない`history-rank-100000`（3ms）まで超えた回があり、機械の混み具合で判定できないので、判定には使いません。例: Accelerateで`miss-long`のp95が146〜428ms、純粋なRustで159〜179ms。
+
+そのあと、負荷の平均が5未満になるのを待って始めた3回ずつ（走っている間の負荷は4〜6）です。値は3回のp95の中央値、括弧の中は最小と最大です。
+
+| 場面 | Accelerate 1スレッド | 純粋なRust 4スレッド・使い回し | 予算 |
+| --- | --- | --- | --- |
+| 起動から最初の変換（p95） | 144（142〜350）ms | 146（129〜321）ms | 最大2500 |
+| 短い読み | 11.8（11.2〜15.2）ms | 12.1（11.6〜14.9）ms | 50 |
+| 曖昧な読み | 17.2（13.9〜18.1）ms | 15.1（14.5〜17.9）ms | 40 |
+| 文 | 45.4（42.3〜46.3）ms | 49.4（46.1〜53.0）ms | 90 |
+| 英数字混じり | 35.6（33.6〜35.7）ms | 38.6（37.6〜39.4）ms | 60 |
+| 入力の途中 | 30.8（28.5〜31.5）ms | 29.9（28.1〜30.8）ms | 45 |
+| 60文字 | 114（112〜120）ms | 126（123〜128）ms | 140 |
+| 256文字（最大） | 336（328〜343）ms | 354（346〜364）ms | 500 |
+| 取り消し | 5.9（4.8〜7.9）ms | 24.7（24.4〜27.2）ms | 40 |
+| 打った直後の変換 | 15.8（14.1〜18.3）ms | 11.6（10.6〜14.4）ms | 50 |
+| 直したあとの変換 | 31.4（24.6〜54.3）ms | 26.7（25.2〜27.6）ms | 60 |
+| workerの使用量の最大（`footprint`） | 142〜143MB | 190〜197MB | 探索と並べ替えの合計 |
+| 測定を通したworkerのCPUの時間 | 28.0〜28.7秒 | 43.3〜44.8秒 | — |
+
+- **Accelerate**: 3回とも、`compare-benchmarks --budgets`がすべての予算に収まりました（終了コード0）。決めたとおり、Apple siliconの既定のまま使います。
+- **純粋なRust**: 3回とも、すべての予算に収まりました。前の記録（[スレッドの数](rust-worker.md#スレッドの数)）で超えていた60文字も、今は126msです。ただし、使用量は約50MB、CPUの時間は約1.5倍多く、取り消しも遅くなります。Apple silicon以外の代わりの道として記録するだけで、既定は変えません。
+- 60文字の内訳のp95は、Accelerateでモデルが45ms、探索が71msでした。残りの時間のほとんどは、採点ではなく探索です。
+
+### AccelerateとGPU
+
+- MLXのGPUの採点は、Pythonと一緒に消しました。前に測った端から端まで（[Rustのworker](rust-worker.md)の「速さとメモリ」）では、採点だけならGPU（p95 9.6ms）がAccelerate（速くする前は15ms。今は1スレッドで7.2ms）より速くても、変換の場面では、Rustのworkerはどの場面でもPythonの1.35倍かつ4msを超えて遅くならず、起動は383→126ms、使用量は513→144MBでした。
+- 今日の測定でも、Accelerateの1スレッドですべての予算に収まり、使用量は142〜143MBです。#84の決め方（GPUより遅くても、予算に収まり、起動とメモリがよくなるなら採る）を満たすので、**Accelerateを採り、MetalなどGPUの経路は作りません。** 予算を超えたときに考え直します。
+
+### 完了条件
+
+| #84の条件 | 状態 | 根拠 |
+| --- | --- | --- |
+| 採用モデルのRust推論と参照の比較テスト | 済み | `src/inference/tests.rs`の`scores_match_mlx_within_the_stated_tolerance`（作り物のモデル`Tests/Fixtures/inference`で、MLXが出した費用と事前に決めた許容誤差で比べる）、`vector_instructions_agree_with_plain_rust`、`shared_beginnings_cost_what_they_cost_alone`、`threads_and_passes_do_not_change_a_score`、`typing_reuses_rows_without_changing_a_cost`。学習済みモデルでの結果は[一致の結果](#一致の結果)と[速くしたあとの一致](#速くしたあとの一致) |
+| モデルの破損・不一致・資源予算のテスト | 済み | 同じファイルの`corrupted_or_mismatched_files_are_refused`、`budgets_are_checked_before_the_work`、`cancellation_and_timeout_stop_between_passes`、`files_are_closed_and_memory_released`、`errors_never_carry_input_or_paths`、`input_that_may_not_be_kept_is_not` |
+| macOSの実測・ビルド結果 | 済み | 上の結果。`cargo test --release --workspace --features oreoreime-corpus/accelerate`、`EngineContractTests`（40/40）、`cargo xtask test-portable-core macos`が通ることも、このプログラムで確かめました |
+| 未対応の環境とfallbackの記録 | 済み（macOSに限る） | [対応環境と、使えないとき](#対応環境と使えないとき)。Intel Mac・iOS実機・Windowsは未確認 |
+| 今の経路とのp95・メモリ・起動・連続編集の比較と採用条件 | 済み | Pythonの経路との比較と採用条件は[Rustのworker](rust-worker.md)。今日の測定でも、連続編集（打った直後・直したあと・取り消し）を含むすべての予算に収まりました |
+| CPUの純粋なRustを速くする（目標は測る前に決める） | macOSで済み | [速さの目標](#速さの目標測る前に決めたもの)の採点の目標はすべて達成。端から端までも、今日の測定で予算に収まりました。Windows・iOSで実用になるかは、実機で測るまで分かりません |
+| Accelerateを端から端までの予算で判定 | 済み | 上の「AccelerateとGPU」 |
+| Intel Mac・iOS実機・Windowsの実測か、未検証の明記 | 未検証と明記 | 2027-01-02の持ち主の決定 |
+
 ## まだしていないこと
 
-- Accelerate以外の加速（Metal、WindowsのDirectML）。加速が要るかどうかは採用するモデルで決めます。
-- 速くする余地: F16や量子化（品質を測ってから）、初めての読みの1スレッド。Windows・iPhone・Intelの実機での速さも測っていません。
+- Accelerate以外の加速（Metal、WindowsのDirectML）。macOSでは要らないと判定しました（[AccelerateとGPU](#accelerateとgpu)）。ほかのOSで要るかは、実機で測ってから決めます。
+- Windows・iPhone・Intel Macの実機での速さとメモリ。純粋なRustがそこで実用になるか（1スレッドの目標を含む）は、実機で測るまで分かりません。
+- 速くする余地: F16や量子化は許容誤差を超えるので採りません。「文を1回で」の1スレッド（p95 58.5ms）は、目標の対象ではありませんが、まだ50msを超えます。
