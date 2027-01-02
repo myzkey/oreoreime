@@ -12,6 +12,7 @@ OreoreIMEが外から取り入れているものと、その確かめ方です�
 | 元データ | `Data/sources.lock.json` | URL、版、SHA-256、ライセンス、用途 |
 | アプリが使う辞書とモデル | `Data/engine-assets.lock.json` | 大きさとSHA-256。1つのファイルのモデルは、エンジンが隣で読む`manifest.json`も |
 | GitHub Actions | `.github/workflows` | コミット |
+| cargo-shear | `Scripts/test.sh`と`.github/workflows/ci.yml` | 版（1.9.1）。`--locked`で、その版の`Cargo.lock`のとおりに入れます |
 
 アプリの変換にも学習にも、Pythonのライブラリは要りません（[Rustのworker](rust-worker.md)）。Pythonのworkerと、その`requirements.txt`は消しました。新しい`requirements*.txt`を置くと、`check`が「確かめていない固定のファイル」として失敗します。
 
@@ -24,6 +25,7 @@ OreoreIMEが外から取り入れているものと、その確かめ方です�
 | `cargo xtask supply-chain assets` | 手元の辞書とモデルが、記録と同じこと | アプリのビルド |
 | `cargo xtask embed-engine APP --bundle-data` | 配布版のアプリに写した辞書とモデルが、記録と同じこと | `RELEASE_BUILD=1`のビルド |
 | `cargo xtask test-update-packaging` | 使い捨ての鍵で、更新の署名と改ざんの検出が働くこと | CI |
+| `cargo shear` | どのコードも使っていない依存が、`Packages`のworkspaceと`Tools/xtask`にないこと | `Scripts/test.sh`、CI |
 
 `audit`は[OSV](https://osv.dev)に、公開されているパッケージの名前とバージョンだけを送ります。辞書とモデルが記録と違うとき、手元用のビルドは知らせて続け、`RELEASE_BUILD=1`のビルドは止まります。辞書やモデルを作り直したときは、変換の品質を確かめてから`cargo xtask supply-chain assets --record`で記録します。
 
