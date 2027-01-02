@@ -91,7 +91,7 @@ private final class ModeObservation: @unchecked Sendable {
         get { panel.onUndo }
         set { panel.onUndo = newValue }
     }
-    init() { panel.onHelp = { Runtime.shared.showSettings(section: .privacy) } }
+    init() { panel.onHelp = { Runtime.shared.showSettings(section: .input) } }
     func setSuggestionMode(_ suggesting: Bool) { panel.setSuggestionMode(suggesting) }
     func setPhrases(_ phrases: [String], focus: Int?) { panel.setPhrases(phrases, focus: focus) }
     func setUndoAvailable(_ available: Bool) { panel.setUndoAvailable(available) }

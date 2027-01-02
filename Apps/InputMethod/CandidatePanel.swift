@@ -962,7 +962,7 @@ private struct CandidatePageSnapshot {
         apply(shortcuts.undo, to: undo)
         undo.representedObject = generation
         menu.addItem(undo); menu.addItem(.separator())
-        let help = NSMenuItem(title: "入力とショートカット…", action: #selector(helpAction), keyEquivalent: "")
+        let help = NSMenuItem(title: "入力の設定…", action: #selector(helpAction), keyEquivalent: "")
         help.target = self; menu.addItem(help)
         return menu
     }
