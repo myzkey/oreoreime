@@ -1,0 +1,72 @@
+{
+  "files": {
+    "labels.development.jsonl": {
+      "records": 103,
+      "sha256": "abf34fab102a08855bbc9f8b3bc757ea9639601531ed49dae9f312739281c27b"
+    },
+    "labels.holdout.jsonl": {
+      "records": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "labels.train.jsonl": {
+      "records": 807,
+      "sha256": "70bd3e254589cccd3399ccbeb3de4502918e019436b1927e69832e72ee1fe395"
+    },
+    "protected.jsonl": {
+      "records": 13724,
+      "sha256": "551b7dda1aa7bbfde09b1b2a3627c2d1bdd57531617a9d2ef2cdf916ed304811"
+    }
+  },
+  "format": 1,
+  "id": "407ecde23e3ad4792308b86917c36659e09a05d0b3166881c7a14f45c7c2b080",
+  "labels": {
+    "context_dependent": 66,
+    "invalid": 753,
+    "unknown": 91
+  },
+  "left_out": {},
+  "proposers": [
+    [
+      "rules",
+      "1-1db0f1dfabefe070"
+    ]
+  ],
+  "schema": 1,
+  "scopes": {
+    "undecided": 753
+  },
+  "sources": [
+    {
+      "kind": "repository",
+      "license": "MIT",
+      "name": "Data/default-candidate-exclusions.tsv",
+      "origin": "Data/default-candidate-exclusions.tsv",
+      "sha256": "d158063e4100546842e7efbe23e21199c3e63b6514fc72d8edf654e67004c012"
+    },
+    {
+      "kind": "repository",
+      "license": "MIT",
+      "name": "Tests/Fixtures/suggestion-accepted-variants-v1.json",
+      "origin": "Tests/Fixtures/suggestion-accepted-variants-v1.json",
+      "sha256": "c67c10904a595b367a6cbad46c148a4a7d9728f92d569f1c15100824c6793a03"
+    },
+    {
+      "kind": "repository",
+      "license": "MIT",
+      "name": "Tests/Fixtures/suggestion-positive-v1.json",
+      "origin": "Tests/Fixtures/suggestion-positive-v1.json",
+      "sha256": "3954c0c684ae31011e0dd5953ce211b182a9abe99720ecd29483eb7163eaa6f1"
+    },
+    {
+      "kind": "synthetic",
+      "license": "MIT",
+      "name": "inputs/1/2027/10000/prefixes",
+      "origin": "Written for this project; no input of users, no output of other input methods, no outside corpus",
+      "sha256": "6b7b80dd726e96d553b4da333d72b0fd32b868ab4cb37bb58a201beeb4997a34"
+    }
+  ],
+  "splits": {
+    "development": 103,
+    "train": 807
+  }
+}
