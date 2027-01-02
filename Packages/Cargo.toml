@@ -10,7 +10,10 @@ resolver = "2"
 lto = "thin"
 codegen-units = 1
 
-# The checks of every change run these builds of the quality tools; without it
-# they take minutes.
-[profile.dev]
+# The checks of every change run these builds of the quality tools, and their
+# tests; without it they take minutes. The rest stays quick to build.
+[profile.dev.package.oreoreime-quality]
+opt-level = 1
+
+[profile.dev.package."*"]
 opt-level = 1
