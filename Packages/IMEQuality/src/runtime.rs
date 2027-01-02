@@ -133,11 +133,25 @@ impl Runtime {
 
     /// The same configuration in a new folder, with this engine.
     pub fn choosing(&self, engine: &str, folder: &Path) -> Result<PathBuf> {
-        std::fs::create_dir(folder).map_err(about(folder))?;
         let mut profile = self.profile.clone();
         profile.set("engine", engine);
+        self.changed(folder, profile, None)
+    }
+
+    /// This configuration in a new folder with another PROFILE, and another program if
+    /// one is named: for measuring what a part does, never for the app.
+    pub fn changed(
+        &self,
+        folder: &Path,
+        profile: Value,
+        program: Option<&Path>,
+    ) -> Result<PathBuf> {
+        std::fs::create_dir(folder).map_err(about(folder))?;
         let configuration = folder.join("profile.json");
         let mut given = self.given.clone();
+        if let Some(program) = program {
+            given.set("executable", program.display().to_string());
+        }
         let mut arguments = given["arguments"].as_list().unwrap_or_default().to_vec();
         arguments[self.place] = configuration.display().to_string().into();
         given.set("arguments", arguments);

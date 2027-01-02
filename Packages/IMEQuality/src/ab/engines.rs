@@ -1,7 +1,12 @@
 //! The engines themselves, asked through the app's own code (the probe), and the
 //! programs that test them. The comparison knows them only by the trait, so that it can
 //! be tested with made-up ones.
-use super::{conditions::CONTRACTS, count::Lists, Say};
+use super::{
+    behaviour::{self, Plan, Side},
+    conditions::{Rules, CONTRACTS},
+    count::Lists,
+    Say,
+};
 use crate::{
     collect::{self, Options},
     diagnose::{self, Stages},
@@ -9,7 +14,7 @@ use crate::{
     evaluate, fingerprints, importers, object,
     probe::{Answers, Probe, Setting, Typed},
     runtime::Runtime,
-    sentences::{surfaces, Seen},
+    sentences::{surfaces, Item, Seen, Variant},
     store::{fault, Source, Store},
     value::{Map, Value},
 };
@@ -34,6 +39,30 @@ pub trait Engines {
     fn times(&self, runtime: &Path, output: &Path, budgets: &str, set: &str) -> Result<Value>;
     /// Whether the contract test of this name passed.
     fn contract(&self, runtime: &Path, name: &str, output: &Path) -> bool;
+    /// How the worker of each side behaves while used (`behaviour`).
+    fn behaviour(
+        &self,
+        sides: &[Side],
+        items: &[Item],
+        rows: &[Variant],
+        plan: &Plan,
+        rules: &Rules,
+    ) -> Result<Value>;
+}
+
+/// The engine's own memory in each state of EngineContractTests' benchmark: the most that
+/// its processes had held by then (peak footprint), the client's left out.
+fn worker_memory(report: &Value) -> Value {
+    let states = report["memory"].items().map(|state| {
+        let id = state["id"].as_str().unwrap_or_default().to_owned();
+        let engine = state["processes"]
+            .items()
+            .filter(|p| p["name"].as_str().is_some_and(|n| n != "client"))
+            .filter_map(|p| p["peakFootprintBytes"].as_int())
+            .sum::<i64>();
+        (id, Value::from(engine))
+    });
+    states.collect::<Map>().into()
 }
 
 pub struct Real<'a> {
@@ -243,16 +272,33 @@ impl Engines for Real<'_> {
         };
         let scenarios = report["scenarios"].items().map(|one| {
             let id = one["id"].as_str().unwrap_or_default().to_owned();
-            let times = some(&one["milliseconds"], &["p50", "p95", "max", "samples"]);
+            let names = ["p50", "p95", "max", "samples", "failures", "timeouts"];
+            let mut times = some(&one["milliseconds"], &names);
+            if one["counts"].pairs().len() > 0 {
+                times.set("counts", &one["counts"]);
+            }
             (id, times)
         });
+        let memory = worker_memory(&report);
         Ok(object! {
             "measured": true,
             "withinBudgets": within,
             "problems": problems.collect::<Value>(),
             "conditions": some(&report["conditions"], &["machine", "memoryBytes", "build"]),
             "scenarios": scenarios.collect::<Map>(),
+            "peakFootprintBytes": memory,
         })
+    }
+
+    fn behaviour(
+        &self,
+        sides: &[Side],
+        items: &[Item],
+        rows: &[Variant],
+        plan: &Plan,
+        rules: &Rules,
+    ) -> Result<Value> {
+        behaviour::measure(sides, items, rows, plan, rules, self.say)
     }
 
     fn contract(&self, runtime: &Path, name: &str, output: &Path) -> bool {
@@ -278,5 +324,22 @@ impl Engines for Real<'_> {
             command.env("OREOREIME_ENGINE_CONFIG", runtime);
         }
         command.status().is_ok_and(|status| status.success())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_memory_of_the_engine_leaves_the_client_out() {
+        let report = Value::parse(
+            br#"{"memory": [{"id": "memory-started", "processes": [
+                {"name": "client", "peakFootprintBytes": 5},
+                {"name": "ranker", "peakFootprintBytes": 7},
+                {"name": "search", "peakFootprintBytes": 2}]}]}"#,
+        )
+        .unwrap();
+        assert_eq!(worker_memory(&report).line(), r#"{"memory-started": 9}"#);
     }
 }

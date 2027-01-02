@@ -253,6 +253,106 @@ fn labels(result: &Value, lines: &mut Vec<String>) {
     }
 }
 
+fn ms(value: &Value) -> String {
+    value.as_f64().map_or("?".into(), |v| format!("{v:.1}"))
+}
+
+/// How the engines behave while used, side by side: development sentences only.
+pub fn behaviour(found: &Value, lines: &mut Vec<String>) {
+    if let Some(error) = found["error"].as_str() {
+        lines.push(format!("  behaviour: not measured: {error}"));
+        return;
+    }
+    if found.as_map().is_none() {
+        return;
+    }
+    let plan = &found["plan"];
+    lines.push(format!(
+        "  behaviour through the worker, development only, for information: {} sentences, {} typed, {} rounds interleaved",
+        number(&found["sentences"]),
+        number(&found["typed"]),
+        number(&plan["rounds"])
+    ));
+    for name in found["sides"].items().map(text) {
+        let side = &found["measured"][name];
+        let (whole, typing, answers) = (&side["whole"], &side["typing"], &side["answers"]);
+        let (start, give_up) = (&side["start"], &side["giveUp"]);
+        lines.push(format!(
+            "    {name:22} top1 {} recall@8 {} listed {} of {}  p50 {} p95 {} ms",
+            number(&whole["top1"]),
+            number(&whole["recall@8"]),
+            number(&whole["listed"]),
+            number(&whole["inputs"]),
+            ms(&whole["p50"]),
+            ms(&whole["p95"])
+        ));
+        let share = typing["share"].as_f64().map_or("?".into(), percent);
+        lines.push(format!(
+            "    {:22} typing: first candidate changed at {} of {} key presses ({share}); unchanged by the last key in {} of {}, the last change at {} of a text on average; p50 {} p95 {} ms",
+            "",
+            number(&typing["changed"]),
+            number(&typing["presses"]),
+            number(&typing["steadyAtEnd"]),
+            number(&typing["texts"]),
+            typing["lastChange"].as_f64().map_or("?".into(), percent),
+            ms(&typing["p50"]),
+            ms(&typing["p95"])
+        ));
+        lines.push(format!(
+            "    {:22} start {} ms to the first answer, {} ms to a ranked one; peak footprint {} MB",
+            "",
+            ms(&start["firstMedian"]),
+            ms(&start["rankedMedian"]),
+            ms(&side["peakFootprintMedianMB"])
+        ));
+        lines.push(format!(
+            "    {:22} fallbacks {} (answers that say who answered: {}), late for the app {}, unanswered {}, restarts {}, lists unlike in another round {}",
+            "",
+            number(&answers["fallbacks"]),
+            number(&answers["searchedSaid"]),
+            number(&answers["lateForTheApp"]),
+            number(&answers["unanswered"]),
+            number(&answers["restarts"]),
+            number(&answers["listsDifferingInAnotherRound"])
+        ));
+        lines.push(format!(
+            "    {:22} given up {}: free after p50 {} p95 {} ms, answered anyway {}, wrong after {}",
+            "",
+            number(&give_up["asked"]),
+            ms(&give_up["p50"]),
+            ms(&give_up["p95"]),
+            number(&give_up["finishedAnyway"]),
+            number(&give_up["wrongAfter"])
+        ));
+    }
+    let baseline = text(&found["baseline"]);
+    for (name, pairs_of) in found["against"].pairs() {
+        lines.push(format!(
+            "  behaviour {name} against {baseline}: lists that differ {}",
+            number(&pairs_of["listsDiffering"])
+        ));
+        for (metric, one) in pairs_of.pairs().filter(|(_, v)| v.as_map().is_some()) {
+            lines.push(pairs(metric, one));
+        }
+    }
+}
+
+/// `ab --behaviour` alone.
+pub fn describe_behaviour(result: &Value) -> String {
+    let manifest = &result["manifest"];
+    let commit: String = text(&manifest["commit"]).chars().take(12).collect();
+    let mut lines = vec![format!(
+        "how the workers behave at {commit}; nothing personal; load {} before, {} after",
+        manifest["loadBefore"].line(),
+        manifest["loadAfter"].line()
+    )];
+    for (name, side) in manifest["sides"].pairs() {
+        lines.push(format!("  {name:22} {}", text(&side["about"])));
+    }
+    behaviour(&result["behaviour"], &mut lines);
+    lines.join("\n")
+}
+
 pub fn describe(result: &Value) -> String {
     let manifest = &result["manifest"];
     let commit: String = text(&manifest["commit"]).chars().take(12).collect();
@@ -284,6 +384,7 @@ pub fn describe(result: &Value) -> String {
             number(&diagnosis["count"])
         ));
     }
+    behaviour(&result["behaviour"], &mut lines);
     for (engine, value) in result["latency"].pairs() {
         let is = |name: &str| value[name].as_bool() == Some(true);
         let problems: Vec<&str> = value["problems"].items().map(text).collect();
@@ -295,6 +396,30 @@ pub fn describe(result: &Value) -> String {
             format!("over budgets: {}", problems.join("; "))
         };
         lines.push(format!("  engine benchmark {engine}: {found}"));
+        let scenario = |id: &str| &value["scenarios"][id];
+        let (cold, given_up) = (scenario("first-conversion"), scenario("give-up"));
+        let failed: i64 = value["scenarios"]
+            .pairs()
+            .filter_map(|(_, one)| one["failures"].as_int())
+            .sum();
+        let timeouts: i64 = value["scenarios"]
+            .pairs()
+            .filter_map(|(_, one)| one["timeouts"].as_int())
+            .sum();
+        let peak = value["peakFootprintBytes"]
+            .pairs()
+            .filter_map(|(_, bytes)| bytes.as_int())
+            .max();
+        if cold.as_map().is_some() {
+            lines.push(format!(
+                "    start to first conversion p50 {} ms; given up: free after p50 {} p95 {} ms, finished anyway {}; failures {failed}, time-outs {timeouts}; peak footprint {} MB",
+                ms(&cold["p50"]),
+                ms(&given_up["p50"]),
+                ms(&given_up["p95"]),
+                number(&given_up["counts"]["finished"]),
+                peak.map_or("?".into(), |b| (b >> 20).to_string())
+            ));
+        }
     }
     lines.extend(status(&result["conditions"]));
     let external = &result["external"];

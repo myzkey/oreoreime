@@ -15,6 +15,7 @@
 //! that a count of many sentences has an error of measurement. What is held out is
 //! counted, never listed, and nothing here is for tuning. A set that decides is only
 //! opened if the file names it by its hash.
+mod behaviour;
 mod conditions;
 mod count;
 mod engines;
@@ -23,11 +24,12 @@ mod judged;
 mod purpose;
 mod words;
 
+pub use behaviour::{Plan, Side};
 pub use conditions::{adoption, ADOPTION};
 pub use engines::Real;
 pub use fixed::fixed;
 pub use judged::judged;
-pub use words::{describe, describe_fixed};
+pub use words::{describe, describe_behaviour, describe_fixed};
 
 use crate::{
     dataset::ledger::Ledger,
@@ -100,6 +102,8 @@ pub struct Settings<'a> {
     pub release: bool,
     /// The external holdout is only for information, and is opened only when asked for.
     pub external: bool,
+    /// How the workers behave while used, on the development sentences; None to leave out.
+    pub behaviour: Option<Plan>,
 }
 
 // Before -----------------------------------------------------------------------
@@ -880,12 +884,57 @@ pub fn run(engines: &dyn Engines, settings: &Settings, say: Say) -> Result<Value
     }
     result.set("contracts", contracts);
 
-    // Said here so that they are not forgotten: nothing measures them, so nothing is
-    // adopted yet.
-    for name in ["prefix_stability", "fallbacks"] {
+    // How the workers behave while used: development sentences only, for information.
+    if let Some(plan) = settings
+        .behaviour
+        .as_ref()
+        .filter(|_| !looked_at.is_empty())
+    {
+        let sides = ENGINES.map(|name| Side {
+            name: name.into(),
+            runtime: runtimes[if name == "v1" { 0 } else { 1 }].clone(),
+            ranked: true,
+        });
+        let found = engines.behaviour(&sides, &looked_at, &rows, plan, &rules);
+        result.set(
+            "behaviour",
+            found.unwrap_or_else(|error| object! {"error": error.to_string()}),
+        );
+    }
+    // Measured on the development sentences at most, which were tuned with. Which set
+    // decides them the conditions do not say yet (#135), so they never pass here.
+    let seen = &result["behaviour"]["measured"];
+    let said = |of: &dyn Fn(&Value) -> String| -> String {
+        match seen.as_map() {
+            Some(_) => {
+                let each = ENGINES.map(|engine| format!("{engine} {}", of(&seen[engine])));
+                format!(
+                    "development only, for information: {}; no set that decides is named for it (#135, #136)",
+                    each.join(", ")
+                )
+            }
+            None => "not measured on a set that decides; `ab --behaviour` measures it on development (#85)".into(),
+        }
+    };
+    let changed = |side: &Value| {
+        let typing = &side["typing"];
+        format!(
+            "{}/{} key presses",
+            typing["changed"].line(),
+            typing["presses"].line()
+        )
+    };
+    let fallbacks = |side: &Value| {
+        let answers = &side["answers"];
+        let said = answers["searchedSaid"].line();
+        format!("{} of {said} said", answers["fallbacks"].line())
+    };
+    for (name, of) in [
+        ("prefix_stability", &changed as &dyn Fn(&Value) -> String),
+        ("fallbacks", &fallbacks),
+    ] {
         let name = format!("safety: {name}");
-        let why = "there is no way to measure it yet (#85)";
-        conditions.push(condition(&name, None, why, "safety"));
+        conditions.push(condition(&name, None, said(of), "safety"));
     }
     result.merge(&decide(conditions, &rules));
 
@@ -913,6 +962,209 @@ pub fn run(engines: &dyn Engines, settings: &Settings, say: Say) -> Result<Value
     if pages.is_some() {
         deciding.finish()?;
     }
+    Ok(result)
+}
+
+// How the workers behave, alone ---------------------------------------------------------
+
+/// `ab --behaviour`: only how the workers behave while used, on the development sentences.
+pub struct Behaving<'a> {
+    pub root: &'a Path,
+    /// A new one, for all that is written.
+    pub folder: PathBuf,
+    /// A configuration of v1.
+    pub runtime: PathBuf,
+    pub rules: PathBuf,
+    pub sentences: PathBuf,
+    pub plan: Plan,
+    /// v2 with one stage changed at a time, beside v1 and v2.
+    pub ablation: bool,
+    /// The program built without Accelerate, for the backend.
+    pub cpu: Option<PathBuf>,
+}
+
+/// One stage of v2 changed at a time (`--ablation`): what each changes, and how.
+fn ablations(runtime: &Path, folder: &Path, cpu: Option<&Path>) -> Result<Vec<(Side, String)>> {
+    let given = Runtime::read(runtime)?;
+    if given.engine() != Some("v1") {
+        return refused(format!(
+            "{}: its profile chooses v2 already; configure v1",
+            runtime.display()
+        ));
+    }
+    let base = given.profile.clone();
+    let v2 = |more: &[&str]| {
+        let mut profile = base.clone();
+        profile.set("engine", "v2");
+        let mut words = profile["base_arguments"]
+            .items()
+            .cloned()
+            .collect::<Vec<_>>();
+        words.extend(more.iter().map(|word| Value::from(*word)));
+        profile.set("base_arguments", words);
+        profile
+    };
+    let mut unranked = v2(&[]);
+    unranked.set("model", folder.join("no-model").display().to_string());
+    type Wanted<'a> = (&'a str, &'a str, Value, Option<&'a Path>, bool);
+    let mut wanted: Vec<Wanted> = vec![
+        ("v1", "as configured: v1", base.clone(), None, true),
+        (
+            "v2",
+            "as configured: v2 (its lattice; loanwords for the analysis only; no corrections)",
+            v2(&[]),
+            None,
+            true,
+        ),
+        (
+            "v2-decoder-v1",
+            "decoder: v1's search over v1's own edges, not over v2's lattice",
+            v2(&["--v2-decoder", "v1"]),
+            None,
+            true,
+        ),
+        (
+            "v2-loanwords",
+            "generator: the loanwords the analysis suspects are offered to the search",
+            v2(&["--v2-loanwords", "always"]),
+            None,
+            true,
+        ),
+        (
+            "v2-corrections",
+            "generator: words one typing slip away (off by default, #199)",
+            v2(&["--v2-corrections", "on"]),
+            None,
+            true,
+        ),
+        (
+            "v2-no-validity",
+            "validator: no validity judge (nor preference, which needs it)",
+            v2(&[]).without(&["validity", "preference"]),
+            None,
+            true,
+        ),
+        (
+            "v2-no-consensus",
+            "ranker: no consensus of spellings",
+            v2(&[]).without(&["consensus"]),
+            None,
+            true,
+        ),
+        (
+            "v2-no-ranking",
+            "ranker: none; the dictionary answers alone, in the search's order",
+            unranked,
+            None,
+            false,
+        ),
+    ];
+    if let Some(cpu) = cpu {
+        let about =
+            "backend: the character model on the CPU kernel in Rust (a build without Accelerate)";
+        wanted.push(("v2-cpu", about, v2(&[]), Some(cpu), true));
+    }
+    let mut sides = Vec::new();
+    for (name, about, profile, program, ranked) in wanted {
+        let runtime = given.changed(&folder.join(format!("engine-{name}")), profile, program)?;
+        let side = Side {
+            name: name.into(),
+            runtime,
+            ranked,
+        };
+        sides.push((side, about.to_owned()));
+    }
+    Ok(sides)
+}
+
+pub fn behave(engines: &dyn Engines, settings: &Behaving, say: Say) -> Result<Value> {
+    let (root, folder) = (settings.root, &settings.folder);
+    let rules = adoption(root, &settings.rules)?;
+    if folder.exists() {
+        return refused(format!("{}: exists already", folder.display()));
+    }
+    let development = settings.sentences.join(&rules.development.file);
+    if !development.is_file() {
+        return refused(format!("{}: not there", development.display()));
+    }
+    // Only development: a holdout that got this name is refused.
+    paths::readable(root, &development)?;
+    let items = sentences::read_items(&development)?;
+    let rows = sentences::variants(root, &root.join(VARIANTS))?;
+    std::fs::create_dir_all(folder).map_err(about(folder))?;
+    let sides = if settings.ablation {
+        ablations(&settings.runtime, folder, settings.cpu.as_deref())?
+    } else {
+        let runtimes = prepare(&settings.runtime, folder)?;
+        let details = runtimes
+            .each_ref()
+            .map(|r| engines.fingerprints(r).map(|f| f.1));
+        let [one, other] = details;
+        let unlike = differing(&[one?, other?]);
+        if !unlike.is_empty() {
+            let unlike = unlike.join(", ");
+            return refused(format!("v1 and v2 would differ in {unlike}"));
+        }
+        let [v1, v2] = runtimes;
+        let side = |name: &str, runtime| Side {
+            name: name.into(),
+            runtime,
+            ranked: true,
+        };
+        vec![
+            (side("v1", v1), "as configured: v1".to_owned()),
+            (side("v2", v2), "as configured: v2".to_owned()),
+        ]
+    };
+    for (side, _) in sides
+        .iter()
+        .filter(|(side, _)| side.name == "v1" || side.name == "v2")
+    {
+        let named = |e: Error| Error::Unusable(format!("{}: {e}", side.name));
+        engines.check(&side.runtime).map_err(named)?;
+    }
+    let mut prints = Map::default();
+    for (side, about) in &sides {
+        let print = engines.fingerprints(&side.runtime);
+        let print = print.map_or_else(|e| Value::from(e.to_string()), |p| p.0);
+        prints.set(
+            &side.name,
+            object! {"about": about.as_str(), "fingerprints": print},
+        );
+    }
+    let mut data = Value::map();
+    for path in [
+        development.clone(),
+        root.join(VARIANTS),
+        settings.rules.clone(),
+    ] {
+        data.set(&name_of(root, &path), file(&path)?);
+    }
+    let plan = &settings.plan;
+    let manifest = object! {
+        "commit": engines.commit()?,
+        "sides": prints,
+        "data": data,
+        "environment": evaluate::environment(),
+        "plan": object! {"rounds": plan.rounds, "every": plan.every, "cancels": plan.cancels},
+        "personalised": false,
+        "loadBefore": behaviour::load(),
+    };
+    let write =
+        |name: &str, value: &Value| new(root, &folder.join(name), &(value.pretty(1) + "\n"));
+    write("manifest.json", &manifest)?;
+    let only: Vec<Side> = sides.into_iter().map(|(side, _)| side).collect();
+    let _ = say;
+    let found = engines.behaviour(&only, &items, &rows, plan, &rules)?;
+    let mut manifest = manifest;
+    manifest.set("loadAfter", behaviour::load());
+    let result = object! {"manifest": manifest, "behaviour": found};
+    write("report.json", &result)?;
+    new(
+        root,
+        &folder.join("report.txt"),
+        &(describe_behaviour(&result) + "\n"),
+    )?;
     Ok(result)
 }
 

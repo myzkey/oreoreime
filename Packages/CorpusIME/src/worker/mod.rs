@@ -254,10 +254,13 @@ impl Worker {
             let judge = ranking.as_ref().and_then(|r| r.arranger.judge());
             arrange::shown(arranged, judge, request.limit)
         };
+        // Which engine answered, for whoever measures (`timed` or `trace`).
+        let mut route = json!({});
         let (shown, mut stages, traced) = match known {
             Some(arranged) => (judge(&self.ranking, arranged), json!({}), None),
             None => {
-                let (surfaces, alternatives) = self.search(&request.reading, request.hidden)?;
+                let (surfaces, alternatives) =
+                    self.search(&request.reading, request.hidden, &mut route)?;
                 let searched = started.elapsed();
                 self.wait()?;
                 let extras = Extras::of(&reading);
@@ -290,6 +293,9 @@ impl Worker {
                 if !request.hidden && note.is_none() {
                     self.cache.keep(&reading, arranged);
                 }
+                if let Some(note) = note.filter(|_| request.timed) {
+                    route["ranking"] = note.into();
+                }
                 let rest = begun.elapsed().saturating_sub(scored);
                 let stages = json!({
                     "search": milliseconds(searched), "searchTransport": 0.0,
@@ -316,19 +322,29 @@ impl Worker {
             stages["worker"] = milliseconds(started.elapsed()).into();
             found["timings"] = stages;
         }
+        if request.timed || request.trace {
+            for (field, value) in route.as_object().into_iter().flatten() {
+                found[field] = value.clone();
+            }
+        }
         Ok(found)
     }
 
+    /// What the search found. NOTED is told which engine answered, and why v1
+    /// did if v2 was asked for; nothing for v1.
     fn search(
         &mut self,
         reading: &str,
         hidden: bool,
+        noted: &mut Value,
     ) -> Result<(Vec<String>, Vec<Alternative>), Stop> {
         let mut route = v2::Route::new(self.choice, None)?;
         let nothing = v2::Fields::default();
-        Ok(self.engine.apart(hidden, |engine| {
+        let found = self.engine.apart(hidden, |engine| {
             v2::search(engine, reading, &nothing, FOUND, &mut route)
-        })?)
+        });
+        route.annotate(noted);
+        Ok(found?)
     }
 
     /// The list, or in a word why the dictionary has to answer alone.

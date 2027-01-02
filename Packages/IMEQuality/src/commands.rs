@@ -319,9 +319,16 @@ fn known(command: &str) -> Option<Known> {
                 "external",
                 "no-engine-benchmark",
                 "no-contracts",
+                "no-behaviour",
+                "behaviour",
+                "ablation",
             ],
             values: &[
                 "program",
+                "rounds",
+                "every",
+                "cancels",
+                "cpu-program",
                 "rules",
                 "engine",
                 "sentences",
@@ -1054,11 +1061,51 @@ impl Call {
                 result,
             });
         }
+        let plan = ab::Plan {
+            rounds: given.number("rounds", 3)?,
+            every: given.number("every", 10)?,
+            cancels: given.number("cancels", 20)?,
+        };
         let digits: String = today::now()
             .chars()
             .filter(char::is_ascii_digit)
             .take(14)
             .collect();
+        let alone = given.flag("behaviour") || given.flag("ablation");
+        if alone {
+            if given.flag("release") || given.flag("external") {
+                let why = "--behaviour and --ablation measure the development sentences only";
+                return Err(Error::Usage(why.into()));
+            }
+            let kind = if given.flag("ablation") {
+                "ablation"
+            } else {
+                "behaviour"
+            };
+            let own = format!("build/quality/ab/{}-{}-{kind}", &digits[..8], &digits[8..]);
+            let folder = self.path("output", &own);
+            let place = paths::new(root, &folder.join("report.json"))?;
+            let folder = place.parent().map_or(folder, Path::to_path_buf);
+            let cpu = given.path("cpu-program");
+            let settings = ab::Behaving {
+                root,
+                folder,
+                runtime: self.readable(&self.path("engine", ENGINE))?,
+                rules: rules_file,
+                sentences: self.path("sentences", SENTENCES),
+                plan,
+                ablation: given.flag("ablation"),
+                cpu: cpu.map(|path| self.readable(&path)).transpose()?,
+            };
+            let engines = ab::Real { root, say: &say };
+            let result = ab::behave(&engines, &settings, &say)?;
+            let folder = settings.folder.display();
+            return Ok(Done {
+                message: format!("{}\nWrote {folder}", ab::describe_behaviour(&result)),
+                good: true,
+                result,
+            });
+        }
         let own = format!("build/quality/ab/{}-{}", &digits[..8], &digits[8..]);
         let folder = self.path("output", &own);
         // Only a folder that is not there yet, inside build/. Other programs, which start
@@ -1079,6 +1126,7 @@ impl Call {
             change: change.map(str::to_owned),
             release: given.flag("release"),
             external: given.flag("external"),
+            behaviour: (!given.flag("no-behaviour")).then_some(plan),
         };
         let engines = ab::Real { root, say: &say };
         let result = ab::run(&engines, &settings, &say)?;
