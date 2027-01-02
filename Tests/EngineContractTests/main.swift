@@ -18,6 +18,12 @@ if CommandLine.arguments.contains("--engine-worker") {
 } else if CommandLine.arguments.contains("--quality") {
     do { exit(try await runQualityChecks() ? 0 : 1) }
     catch { print("Quality check failed: \(error)"); exit(1) }
+} else if let index = CommandLine.arguments.firstIndex(of: "--scenarios") {
+    // `--scenarios Tests/Fixtures/input-scenarios.json --output FILE`: the scenarios of the real engine.
+    let args = CommandLine.arguments
+    guard args.indices.contains(index + 1), let outputIndex = args.firstIndex(of: "--output"), args.indices.contains(outputIndex + 1) else { exit(2) }
+    do { exit(try await runScenarios(fixture: URL(fileURLWithPath: args[index + 1]), output: URL(fileURLWithPath: args[outputIndex + 1])) ? 0 : 1) }
+    catch { print("Scenarios failed: \(error)"); exit(1) }
 } else if CommandLine.arguments.contains("--benchmark") {
     // `--without-engine` measures only what needs no model.
     guard let index = CommandLine.arguments.firstIndex(of: "--output"), CommandLine.arguments.indices.contains(index + 1) else { exit(2) }

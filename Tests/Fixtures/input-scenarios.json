@@ -1,0 +1,466 @@
+{
+  "format": 1,
+  "scenarios": [
+    {
+      "id": "conversion-word",
+      "covers": ["short", "candidate-selection"],
+      "summary": "A word is converted, the second candidate chosen with the arrow and confirmed",
+      "words": {"そしき": ["組織", "素敷", "祖式"]},
+      "steps": [
+        {"type": "soshiki", "expect": {"marked": "そしき", "panel": false, "calls": []}},
+        {"keys": "space", "expect": {"marked": "組織", "panel": true, "candidates": ["組織", "素敷", "祖式"], "selected": 0}},
+        {"keys": "down", "expect": {"marked": "素敷", "selected": 1}},
+        {"keys": "return", "expect": {"committed": ["素敷"], "marked": "", "panel": false, "learned": 1, "handled": true}},
+        {"keys": "return", "expect": {"committed": ["素敷"], "handled": false}}
+      ]
+    },
+    {
+      "id": "conversion-number-key",
+      "covers": ["candidate-selection"],
+      "summary": "A number key confirms the candidate on its line",
+      "documented": {"file": "docs/input.md", "quote": "表示中の候補は、数字キーの1〜8で直接確定できます。"},
+      "words": {"きかい": ["機会", "機械", "器械"]},
+      "steps": [
+        {"type": "kikai"},
+        {"keys": "space space", "expect": {"marked": "機械", "selected": 1}},
+        {"type": "3", "expect": {"committed": ["器械"], "panel": false}}
+      ]
+    },
+    {
+      "id": "sentence-phrases",
+      "covers": ["long", "segment-resize"],
+      "summary": "A sentence is converted; one phrase is corrected and another made shorter and longer",
+      "documented": {"file": "docs/input.md", "quote": "左右キーで文節を選び、Shift＋左右キーで長さを変えます。"},
+      "words": {
+        "きょうは/かいしゃに/いきます": ["今日は/会社に/行きます", "教派/会社に/行きます"],
+        "きょうは": ["今日は", "教派"], "かいしゃに": ["会社に", "会社似"], "いきます": ["行きます", "生きます"],
+        "かいしゃ": ["会社", "膾炙"], "に/いきます": ["に/行きます"], "に": ["に", "二"],
+        "かいしゃにい": ["会社に言い"], "きます": ["来ます", "着ます"]
+      },
+      "steps": [
+        {"type": "kyouhakaishaniikimasu", "expect": {"marked": "きょうはかいしゃにいきます"}},
+        {"keys": "space", "expect": {"marked": "今日は会社に行きます", "phrases": ["今日は", "会社に", "行きます"]}},
+        {"keys": "right right", "expect": {"phrases": ["今日は", "[会社に]", "行きます"], "candidates": ["会社に", "会社似"]}},
+        {"keys": "shift+left", "expect": {"phrases": ["今日は", "[会社]", "に", "行きます"]}},
+        {"keys": "shift+right shift+right", "expect": {"phrases": ["今日は", "[会社に言い]", "来ます"]}},
+        {"keys": "return", "expect": {"committed": ["今日は会社に言い来ます"], "marked": ""}}
+      ]
+    },
+    {
+      "id": "sentence-partial-commit",
+      "covers": ["long", "partial-commit"],
+      "summary": "Control-Return confirms the phrases up to the chosen one; the rest stays to be converted",
+      "documented": {"file": "docs/input.md", "quote": "Enterで全体を、Control＋Enterで選んだ文節までを確定します。"},
+      "words": {
+        "きょうは/かいしゃに/いきます": ["今日は/会社に/行きます"],
+        "きょうは": ["今日は", "教派"], "かいしゃに": ["会社に", "会社似"], "いきます": ["行きます", "生きます"]
+      },
+      "steps": [
+        {"type": "kyouhakaishaniikimasu"},
+        {"keys": "space right right down", "expect": {"phrases": ["今日は", "[会社似]", "行きます"]}},
+        {"keys": "control+return", "expect": {"committed": ["今日は会社似"], "marked": "行きます"}},
+        {"keys": "return", "expect": {"committed": ["今日は会社似", "行きます"], "marked": ""}}
+      ]
+    },
+    {
+      "id": "delete-while-editing",
+      "covers": ["delete-while-editing", "short"],
+      "summary": "Letters are deleted at the end and in the middle, and typing goes on where the caret is",
+      "words": {"そしき": ["組織"], "そしきが": ["組織が"], "そき": ["測域"]},
+      "steps": [
+        {"type": "soshikig", "expect": {"marked": "そしきg"}},
+        {"keys": "delete", "expect": {"marked": "そしき"}},
+        {"keys": "left delete", "expect": {"marked": "そき"}},
+        {"type": "shi", "expect": {"marked": "そしき"}},
+        {"keys": "right", "expect": {"marked": "そしき"}},
+        {"type": "ga", "expect": {"marked": "そしきが"}},
+        {"keys": "space", "expect": {"marked": "組織が"}},
+        {"keys": "escape", "expect": {"marked": "そしきが", "panel": false}},
+        {"keys": "delete delete delete delete", "expect": {"marked": "", "committed": []}},
+        {"keys": "return", "expect": {"handled": false, "committed": []}}
+      ]
+    },
+    {
+      "id": "live-conversion",
+      "covers": ["live-conversion", "short"],
+      "summary": "Live conversion shows the best spelling while typing; Return confirms it and it is learned",
+      "words": {"そしき": ["組織", "素敷"]},
+      "settings": {"live": "always"},
+      "steps": [
+        {"type": "soshiki", "expect": {"marked": "組織", "panel": false, "learned": 0}},
+        {"keys": "return", "expect": {"committed": ["組織"], "learned": 1}}
+      ]
+    },
+    {
+      "id": "live-conversion-fast-typing",
+      "covers": ["fast-typing", "live-conversion", "long"],
+      "summary": "Keys typed faster than the engine answers ask it only for what was typed last",
+      "words": {"きょうはあめです": ["今日は雨です"]},
+      "settings": {"live": "always"},
+      "steps": [
+        {"type": "kyouhaamedesu", "expect": {"marked": "今日は雨です", "calls": ["きょうはあめです"]}},
+        {"keys": "return", "expect": {"committed": ["今日は雨です"]}}
+      ]
+    },
+    {
+      "id": "async-late-answer",
+      "covers": ["async-order", "live-conversion"],
+      "summary": "An answer for what was typed before arrives after more was typed: it is not shown",
+      "words": {"そしき": ["組織"], "そしきが": ["組織が"]},
+      "settings": {"live": "always"},
+      "steps": [
+        {"hold": true},
+        {"type": "soshiki"},
+        {"asked": "そしき"},
+        {"type": "ga", "expect": {"marked": "そしきが"}},
+        {"release": "そしき", "expect": {"marked": "そしきが"}},
+        {"asked": "そしきが"},
+        {"release": "そしきが", "expect": {"marked": "組織が", "calls": ["そしき", "そしきが"]}},
+        {"hold": false},
+        {"keys": "return", "expect": {"committed": ["組織が"]}}
+      ]
+    },
+    {
+      "id": "async-commit-before-answer",
+      "covers": ["async-order", "fast-typing"],
+      "summary": "Return before the engine answers confirms the kana; the late answer changes nothing",
+      "words": {"そしき": ["組織"]},
+      "settings": {"live": "always"},
+      "steps": [
+        {"hold": true},
+        {"type": "soshiki"},
+        {"asked": "そしき"},
+        {"keys": "return", "expect": {"committed": ["そしき"]}},
+        {"release": "そしき", "expect": {"committed": ["そしき"], "marked": "", "panel": false}},
+        {"hold": false}
+      ]
+    },
+    {
+      "id": "english-temporary",
+      "covers": ["mixed-english", "mode-switch"],
+      "summary": "Shift with a letter types English until Return, and kana come back after it",
+      "documented": {"file": "docs/input.md", "quote": "Shift＋英字で、一時的な英字入力になります。"},
+      "words": {"をつかう": ["を使う"]},
+      "steps": [
+        {"type": "Swift", "expect": {"marked": "Swift", "latin": true, "mode": "alphabetic"}},
+        {"keys": "return", "expect": {"committed": ["Swift"], "latin": false, "mode": "hiragana"}},
+        {"type": "wotsukau"},
+        {"keys": "space return", "expect": {"committed": ["Swift", "を使う"]}}
+      ]
+    },
+    {
+      "id": "english-words-between",
+      "covers": ["mixed-english"],
+      "summary": "English with spaces and symbols stays as typed",
+      "steps": [
+        {"type": "Open API-1.2?", "expect": {"marked": "Open API-1.2?"}},
+        {"keys": "return", "expect": {"committed": ["Open API-1.2?"]}}
+      ]
+    },
+    {
+      "id": "english-word-candidate",
+      "covers": ["mixed-english", "candidate-selection"],
+      "summary": "An English word typed in kana mode is offered as typed, second",
+      "documented": {"file": "docs/input.md", "quote": "`git`のように英字が残る入力では2番目"},
+      "steps": [
+        {"type": "git"},
+        {"keys": "space", "expect": {"candidates": ["ぎt", "git"]}},
+        {"keys": "down return", "expect": {"committed": ["git"]}}
+      ]
+    },
+    {
+      "id": "numbers-grouped",
+      "covers": ["numbers"],
+      "summary": "A long number is offered with separators, in units and in kanji",
+      "documented": {"file": "docs/input.md", "quote": "桁区切り（`1234567`→`1,234,567`）、万・億・兆の単位（123万4567）、漢数字（百二十三万四千五百六十七）"},
+      "steps": [
+        {"type": "1234567"},
+        {"keys": "space", "expect": {"includes": ["1,234,567", "123万4567", "百二十三万四千五百六十七"]}},
+        {"choose": "1,234,567"},
+        {"keys": "return", "expect": {"committed": ["1,234,567"], "learned": 0}}
+      ]
+    },
+    {
+      "id": "numbers-leading-zero",
+      "covers": ["numbers"],
+      "summary": "A number that begins with 0 is not grouped",
+      "documented": {"file": "docs/input.md", "quote": "`0123`や電話番号のように0で始まる数字には出しません。"},
+      "steps": [
+        {"type": "0123456"},
+        {"keys": "space", "expect": {"excludes": ["123,456", "0,123,456"]}}
+      ]
+    },
+    {
+      "id": "calculation",
+      "covers": ["calculation", "numbers"],
+      "summary": "An expression ending in = is offered with its result",
+      "documented": {"file": "docs/input.md", "quote": "「1280*1.1=」のように式の最後に「=」を付けて変換すると、計算結果（1408）が式の次に出ます。"},
+      "steps": [
+        {"type": "1280*1.1="},
+        {"keys": "space", "expect": {"includes": ["1408"]}},
+        {"choose": "1408"},
+        {"keys": "return", "expect": {"committed": ["1408"]}}
+      ]
+    },
+    {
+      "id": "symbols-direct",
+      "covers": ["symbols"],
+      "summary": "z and a key type an arrow or a mark directly, and ? becomes full width",
+      "documented": {"file": "docs/input.md", "quote": "`zh` `zj` `zk` `zl`で ← ↓ ↑ →"},
+      "steps": [
+        {"type": "zhzl", "expect": {"marked": "←→"}},
+        {"keys": "return", "expect": {"committed": ["←→"]}},
+        {"type": "?", "expect": {"marked": "？"}},
+        {"keys": "return", "expect": {"committed": ["←→", "？"]}}
+      ]
+    },
+    {
+      "id": "snippet-command",
+      "covers": ["snippets"],
+      "summary": "A snippet is found by its command and put in whole",
+      "documented": {"file": "docs/snippets.md", "quote": "SpaceまたはTabで選び始め、Return・数字キーで入れます。"},
+      "settings": {"suggestions": true, "snippets": [{"name": "署名", "command": "sig", "text": "以上、よろしくお願いします。"}, {"name": "修正のお願い", "command": "fix", "text": "直してください。"}]},
+      "steps": [
+        {"type": ";sig", "expect": {"marked": ";sig", "candidates": ["署名"]}},
+        {"keys": "space", "expect": {"panel": true}},
+        {"keys": "return", "expect": {"committed": ["以上、よろしくお願いします。"], "marked": ""}}
+      ]
+    },
+    {
+      "id": "snippet-caret",
+      "covers": ["snippets"],
+      "summary": "A snippet that marks a place leaves the caret there",
+      "documented": {"file": "docs/snippets.md", "quote": "内容に`{{cursor}}`と書くと、入れた後、その位置から続けて書けます。"},
+      "settings": {"snippets": [{"name": "見出し", "command": "head", "text": "## 概要\n{{cursor}}\n## 確認項目"}]},
+      "steps": [
+        {"type": ";head"},
+        {"keys": "space return", "expect": {"text": "## 概要\n\n## 確認項目"}},
+        {"type": "ka"},
+        {"keys": "return", "expect": {"text": "## 概要\nか\n## 確認項目"}}
+      ]
+    },
+    {
+      "id": "undo-excluded-candidate",
+      "covers": ["undo", "candidate-selection"],
+      "summary": "A candidate is excluded with Control-Delete and brought back with Control-Z; the selection stays where it was",
+      "words": {"そしき": ["組織", "素敷", "祖式"]},
+      "steps": [
+        {"type": "soshiki"},
+        {"keys": "space", "expect": {"candidates": ["組織", "素敷"]}},
+        {"keys": "control+delete", "expect": {"excludes": ["組織"], "candidates": ["素敷"]}},
+        {"keys": "control+z", "expect": {"candidates": ["組織", "素敷"], "selected": 1}},
+        {"keys": "return", "expect": {"committed": ["素敷"]}}
+      ]
+    },
+    {
+      "id": "undo-confirmation",
+      "covers": ["undo"],
+      "summary": "Control-Delete right after confirming goes back to the candidates, and another is chosen",
+      "documented": {"file": "docs/input.md", "quote": "確定した直後にControl＋Deleteを押すと、確定を取り消して候補の選択に戻ります。"},
+      "words": {"そしき": ["組織", "素敷"]},
+      "settings": {"text": "前文。"},
+      "steps": [
+        {"type": "soshiki"},
+        {"keys": "space return", "expect": {"text": "前文。組織", "learned": 1}},
+        {"keys": "control+delete", "expect": {"marked": "組織", "panel": true, "learned": 0}},
+        {"keys": "down return", "expect": {"text": "前文。素敷", "learned": 1}}
+      ]
+    },
+    {
+      "id": "mode-direct-and-back",
+      "covers": ["mode-switch"],
+      "summary": "The eisu key leaves letters to the application and the kana key brings kana back",
+      "steps": [
+        {"keys": "eisu", "expect": {"direct": true, "mode": "alphabetic"}},
+        {"type": "abc", "expect": {"handled": false, "marked": "", "committed": []}},
+        {"keys": "kana", "expect": {"direct": false, "mode": "hiragana"}},
+        {"type": "ka"},
+        {"keys": "return", "expect": {"committed": ["か"]}}
+      ]
+    },
+    {
+      "id": "mode-function-keys",
+      "covers": ["mode-switch"],
+      "summary": "F7, F9 and F10 change what is being typed to katakana and to Latin letters",
+      "documented": {"file": "docs/input.md", "quote": "F6でひらがな、F7でカタカナ、F8で半角カタカナ、F9で全角英字、F10で半角英字"},
+      "steps": [
+        {"type": "soshiki"},
+        {"keys": "f7", "expect": {"marked": "ソシキ"}},
+        {"keys": "f10", "expect": {"marked": "soshiki"}},
+        {"keys": "f9", "expect": {"marked": "ｓｏｓｈｉｋｉ"}},
+        {"keys": "f6 return", "expect": {"committed": ["そしき"]}}
+      ]
+    },
+    {
+      "id": "app-switch-while-composing",
+      "covers": ["app-switch"],
+      "summary": "Leaving for another application puts the kana in; the new field starts empty",
+      "words": {"そしき": ["組織"]},
+      "steps": [
+        {"type": "soshiki"},
+        {"app": "test.other", "expect": {"committed": ["そしき"], "marked": "", "learned": 0}},
+        {"type": "ka"},
+        {"keys": "return", "expect": {"committed": ["そしき", "か"], "text": "か"}}
+      ]
+    },
+    {
+      "id": "app-switch-live-preview",
+      "covers": ["app-switch", "live-conversion"],
+      "summary": "Leaving while live conversion shows a spelling puts that spelling in without learning it",
+      "words": {"そしき": ["組織"]},
+      "settings": {"live": "always"},
+      "steps": [
+        {"type": "soshiki", "expect": {"marked": "組織"}},
+        {"app": "test.other", "expect": {"committed": ["組織"], "learned": 0}}
+      ]
+    },
+    {
+      "id": "app-switch-while-selecting",
+      "covers": ["app-switch", "candidate-selection"],
+      "summary": "Leaving while a candidate is selected puts it in and closes the window",
+      "words": {"そしき": ["組織", "素敷"]},
+      "steps": [
+        {"type": "soshiki"},
+        {"keys": "space down"},
+        {"app": "test.other", "expect": {"committed": ["素敷"], "panel": false}}
+      ]
+    },
+    {
+      "id": "protected-field",
+      "covers": ["protected-input"],
+      "summary": "In a protected field nothing is asked while typing, and nothing is learned",
+      "words": {"そしき": ["組織", "素敷"]},
+      "settings": {"secure": true, "live": "always", "suggestions": true},
+      "steps": [
+        {"type": "soshiki", "expect": {"marked": "そしき", "panel": false, "calls": []}},
+        {"keys": "return", "expect": {"committed": ["そしき"], "learned": 0}},
+        {"type": "soshiki"},
+        {"keys": "space", "expect": {"candidates": ["組織", "素敷"]}},
+        {"keys": "return", "expect": {"committed": ["そしき", "組織"], "learned": 0}}
+      ]
+    },
+    {
+      "id": "protected-field-begins-midway",
+      "covers": ["protected-input", "async-order"],
+      "summary": "A field that becomes protected while an answer is awaited does not show that answer",
+      "words": {"そしき": ["組織"]},
+      "settings": {"live": "always"},
+      "steps": [
+        {"hold": true},
+        {"type": "soshiki"},
+        {"asked": "そしき"},
+        {"secure": true},
+        {"release": "そしき", "expect": {"marked": "そしき"}},
+        {"hold": false},
+        {"keys": "return", "expect": {"committed": ["そしき"], "learned": 0}}
+      ]
+    },
+    {
+      "id": "private-input",
+      "covers": ["private-input"],
+      "summary": "Private input converts as usual but learns nothing, until it is turned off",
+      "documented": {"file": "docs/private-input.md", "quote": "プライベート入力"},
+      "words": {"そしき": ["組織", "素敷"]},
+      "settings": {"private": true},
+      "steps": [
+        {"type": "soshiki", "expect": {"private": true}},
+        {"keys": "space down return", "expect": {"committed": ["素敷"], "learned": 0}},
+        {"private": false, "expect": {"private": false}},
+        {"type": "soshiki"},
+        {"keys": "space return", "expect": {"committed": ["素敷", "組織"], "learned": 1}}
+      ]
+    },
+    {
+      "id": "reconversion",
+      "covers": ["reconversion"],
+      "summary": "Selected text is converted again and replaced by the candidate chosen",
+      "documented": {"file": "docs/input.md", "quote": "すでにある文字を選んでControl＋Shift＋Rを押すと、もう一度変換できます。"},
+      "words": {"きかい": ["機会", "機械"]},
+      "readings": {"機会": ["きかい"]},
+      "settings": {"text": "この機会を使う", "selection": [2, 2]},
+      "steps": [
+        {"keys": "control+shift+r", "expect": {"panel": true, "candidates": ["機会", "機械"]}},
+        {"keys": "down return", "expect": {"text": "この機械を使う"}}
+      ]
+    },
+    {
+      "id": "reconversion-escape",
+      "covers": ["reconversion", "undo"],
+      "summary": "Escape after reconverting leaves the text as it was",
+      "documented": {"file": "docs/input.md", "quote": "Escで元の文字に戻ります。"},
+      "words": {"きかい": ["機会", "機械"]},
+      "readings": {"機会": ["きかい"]},
+      "settings": {"text": "この機会を使う", "selection": [2, 2]},
+      "steps": [
+        {"keys": "control+shift+r down"},
+        {"keys": "escape", "expect": {"text": "この機会を使う", "panel": false}}
+      ]
+    },
+    {
+      "id": "known-path-in-kana-mode",
+      "covers": ["mixed-english"],
+      "summary": "A file path typed in kana mode should stay as typed; today its letters become kana",
+      "known": {"issue": 266, "failure": "commit", "reason": "Paths and code identifiers are not told from Japanese yet"},
+      "steps": [
+        {"type": "./src/api.ts"},
+        {"keys": "return", "expect": {"committed": ["./src/api.ts"]}}
+      ]
+    },
+    {
+      "id": "real-short-sentence",
+      "covers": ["short"],
+      "engine": "real",
+      "summary": "A short everyday sentence with the real engine",
+      "steps": [
+        {"type": "kyouhaiitenkidesune"},
+        {"keys": "space", "expect": {"includes": ["今日はいい天気ですね"]}},
+        {"choose": "今日はいい天気ですね"},
+        {"keys": "return", "expect": {"committed": ["今日はいい天気ですね"]}}
+      ]
+    },
+    {
+      "id": "real-long-sentence",
+      "covers": ["long"],
+      "engine": "real",
+      "summary": "A longer sentence with the real engine",
+      "steps": [
+        {"type": "ashitanokaigihagogosanjikaranihenkoushimasu"},
+        {"keys": "space", "expect": {"includes": ["明日の会議は午後3時からに変更します"]}},
+        {"choose": "明日の会議は午後3時からに変更します"},
+        {"keys": "return", "expect": {"committed": ["明日の会議は午後3時からに変更します"]}}
+      ]
+    },
+    {
+      "id": "real-live-conversion",
+      "covers": ["live-conversion", "fast-typing"],
+      "engine": "real",
+      "settings": {"live": "always"},
+      "summary": "Live conversion with the real engine, typed in one go",
+      "steps": [
+        {"type": "nimotsugatodokimashita", "expect": {"marked": "荷物が届きました"}},
+        {"keys": "return", "expect": {"committed": ["荷物が届きました"]}}
+      ]
+    },
+    {
+      "id": "real-numbers",
+      "covers": ["numbers"],
+      "engine": "real",
+      "summary": "A number and a counter with the real engine",
+      "steps": [
+        {"type": "3jini"},
+        {"keys": "space", "expect": {"includes": ["3時に"]}}
+      ]
+    },
+    {
+      "id": "real-known-mixed-english",
+      "covers": ["mixed-english"],
+      "engine": "real",
+      "summary": "An English product name inside Japanese, as #266 asks for",
+      "known": {"issue": 266, "failure": "candidates", "reason": "Japanese and English parts of one key sequence are not told apart yet"},
+      "steps": [
+        {"type": "raisyuuhakubernetesnosetteiwokaeru"},
+        {"keys": "space", "expect": {"includes": ["来週はKubernetesの設定を変える"]}}
+      ]
+    }
+  ]
+}
