@@ -61,6 +61,2079 @@
      "unpack": "tar -xzOf download > jmdict.json"
     }
    ]
+  },
+  {
+   "id": "kokkai",
+   "name": "Minutes of the National Diet of Japan, meetings from 2026-06-01 to 2026-12-15 (221st and 222nd sessions) with at least twenty speeches: what members and the government said in the committees, commissions and research committees (not the plenary sittings, nor the committees on rules and administration, discipline and intelligence oversight); the chair, people who were asked to come (witnesses, unsworn and public witnesses), the staff of the National Diet Library and every name of a speaker left out",
+   "license": "Use permitted by the Copyright Act of Japan, Article 40(1): political speeches and statements made in public (not a licence)",
+   "license_url": "https://laws.e-gov.go.jp/law/345AC0000000048",
+   "attribution": "国会会議録検索システム (National Diet Library, https://kokkai.ndl.go.jp/); the meeting is named by the issueID in each id (https://kokkai.ndl.go.jp/txt/ISSUEID), whose last eight digits are its date",
+   "home": "https://kokkai.ndl.go.jp/api.html",
+   "checked": "2027-01-02",
+   "terms": [
+    "Article 40(1) allows any use except a compilation of the speeches of one author; no speaker's name is read, and the sets mix the speeches of many.",
+    "The copyright in what the staff of the National Diet Library said, and in the database itself, is the Library's (https://kokkai.ndl.go.jp/api.html, section 4): such speeches are left out, and only the text of the other speeches is used.",
+    "The API asks for one request at a time and a few seconds between requests; each meeting was fetched once, five seconds apart.",
+    "For evaluation only: nothing is trained, shipped or redistributed."
+   ],
+   "kind": "conversation",
+   "format": "kokkai",
+   "zone": "internal",
+   "shares": [
+    30,
+    70
+   ],
+   "per_family": 20,
+   "files": [
+    {
+     "file": "kokkai/122103815X00820260714.json",
+     "sha256": "de74dfd0539b8f456c2b9b3f6763c644267620e39f24b9749c2497699fe292ae",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122103815X00820260714&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122103895X00220260619.json",
+     "sha256": "4463e7bb64a1a375abe2bfbd4ed668af52f528129b9e56558e9a90683837e031",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122103895X00220260619&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122103895X00320260629.json",
+     "sha256": "dba55c82522133415de55a11252ff3c39be11aaa5c5c577f728ec5a48e596c77",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122103895X00320260629&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122103895X00520260730.json",
+     "sha256": "7c3bfc42b7b259f57b8dc0474981d9f6d721848e03d3acefbe67a7cf5cedde1d",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122103895X00520260730&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122103968X01420260715.json",
+     "sha256": "0022e07436954fe1afe1bc5ebda24e0ef3506be8c856925cefec5a0c9cec6c8d",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122103968X01420260715&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104006X01320260612.json",
+     "sha256": "0c96b19d06fe0b49022833c908699d30689f407657206f9790ad7210f7d71004",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104006X01320260612&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104006X01420260714.json",
+     "sha256": "a949ab69b4cfd22ede71291f444a77cb1457d26e82c141da4c59aa8aafc8f092",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104006X01420260714&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104080X01120260603.json",
+     "sha256": "615b5870b48de05ef07794d8ca6ef83f88bcab67542010cb8868926b7a332a87",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104080X01120260603&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104080X01220260610.json",
+     "sha256": "7d681190da7812b3d6a45ffbd5da051c3fcea9c1eaa48fade023024587a17218",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104080X01220260610&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104080X01320260612.json",
+     "sha256": "5d08aac9beb696ae691b66fc095120f6f26f9b6f8eba3b276b9ed8f57ab6134d",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104080X01320260612&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104080X01420260617.json",
+     "sha256": "d353b2cc5e01b0b6ed069bb986a0190590cea10d065fd1f799e319dd96ee3e50",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104080X01420260617&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104080X01520260619.json",
+     "sha256": "2150cf5fe66406c1a934e4a69d69e7cd54ad81b5a38868461c116b6cce13fde9",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104080X01520260619&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104080X01620260715.json",
+     "sha256": "6105c76a7323e68412a26d6ac4d7ff993a9eb8d625a5a95a6bee4f0862fa6675",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104080X01620260715&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104127X00220260603.json",
+     "sha256": "32bf3feace888c9d4560d527fa34e12cd3d74b289249382664efe7f3439fa06c",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104127X00220260603&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104183X00820260604.json",
+     "sha256": "76cbea227128a7b2bd07918fd86069835b3f04f2b76f1e48e26b1fd897eaa15d",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104183X00820260604&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104183X00920260611.json",
+     "sha256": "be92cfbb83149003c2490758beeb80dc4ad796c87ece4344f561b5532ba3c844",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104183X00920260611&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104183X01020260618.json",
+     "sha256": "1f74e215ff24508e64073c94df4b887ef7b8168610597e42b084cf7e414c9c7f",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104183X01020260618&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104183X01120260625.json",
+     "sha256": "64fb00aae42863f6af34aac5010b9c5b596e53b733f849334b5e8f8346f5e3b4",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104183X01120260625&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104183X01220260709.json",
+     "sha256": "7f6f7f500ab03e3ee51147959a9d0df7cfed906def068a9e18cf20f47b13665a",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104183X01220260709&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104260X01420260610.json",
+     "sha256": "b069114a5d99e103e2422939942b9170462b8e34ac94f06ada66b0820b702d72",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104260X01420260610&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104260X01520260612.json",
+     "sha256": "cfc5ef096f3db2180323704360d4ee3defa4a514665f58f63ed5cdc331f38450",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104260X01520260612&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104260X01620260619.json",
+     "sha256": "270d9df1c6389c1a2ae29e1fa983ee6d293f9a7b613818eb88394801b2a716a0",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104260X01620260619&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104260X01820260626.json",
+     "sha256": "09d4bfb9a71b49736f77e1bb4cf6a00ef495c0aa0ca362867b47cbd9e35562fd",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104260X01820260626&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104260X01920260715.json",
+     "sha256": "42623a0c2c5807ccd85021dec06238322159eed3d7c7b11e6692a6ab2b687b91",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104260X01920260715&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104319X01220260603.json",
+     "sha256": "685b300ef17f83fd8e5b038782d48d3f65f086fc14748e3f31a73f46a3ac8c81",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104319X01220260603&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104319X01320260722.json",
+     "sha256": "3252578a412468e7d83ccd48a785565b352ca4b4e1ed6f024637f86969883934",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104319X01320260722&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104376X01120260610.json",
+     "sha256": "c017d17749aa8b75d8fbf3b7b7439d13d327eca72ac2d098eb3f44d9ea61fd46",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104376X01120260610&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104376X01220260619.json",
+     "sha256": "d343b82cb1439328b01cd7ce33cedb7274306497d4307d6fc6fd8be5bb0c7dcc",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104376X01220260619&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104536X00320260616.json",
+     "sha256": "63988d9095acda8be48c861898308758890c5784b669849c83d4f1738b07658b",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104536X00320260616&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104575X00320260615.json",
+     "sha256": "046c875f1b03b88f115428921070eceabe62e970da0899d480d027c3c79337c3",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104575X00320260615&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104575X00520260618.json",
+     "sha256": "7ca7b9841267396a3e57f481c506566005439113055ab99cc4b0559c2b03d54d",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104575X00520260618&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104575X00620260622.json",
+     "sha256": "0edc225afe2998db288099a69cbf7bc7c2e0bc16e02ede9c8fb00efc4c2523f2",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104575X00620260622&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104575X00720260623.json",
+     "sha256": "e6e58a6e543353d6679146099738290248097c9c7384eb1f43ccd56f6adc10a9",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104575X00720260623&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104575X00820260625.json",
+     "sha256": "b073114a05a5c785f7109cba96b45662fbe684a7282f6d15f319388dc87aa4e8",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104575X00820260625&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104575X01020260630.json",
+     "sha256": "8fb969563ef5dcf59f7cdc9968fe3fbe3e0166b33f3925bc556b0cff82195991",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104575X01020260630&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104575X01120260701.json",
+     "sha256": "815ed4348962f2f6b424da8fa443f5e96531c70b0ee529c3e9cc1adf9aabf849",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104575X01120260701&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104601X01320260611.json",
+     "sha256": "18206c49f3fa3dd35734d4222481d3c5a64be9573d41a95d045824a2a8e86bb7",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104601X01320260611&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104601X01420260625.json",
+     "sha256": "30361c6b761031531cdef060b44823542275d0547547c8ea72cd9b7509c326eb",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104601X01420260625&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104889X01720260603.json",
+     "sha256": "2390a3a01d7a871b9e03bf84b5d8e21354cfc0592ed94b986edac75d951769c7",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104889X01720260603&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104889X01820260610.json",
+     "sha256": "57b9dcaf10ce03264c6bdf6f55c4dedc10c71cb2bc0b024586579204e555e07d",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104889X01820260610&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104889X01920260612.json",
+     "sha256": "be483a1c95a2cf83d448080471367358f9491505b6312dd70ef7ed21030bb892",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104889X01920260612&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104889X02020260617.json",
+     "sha256": "3c0e7f28279c7a957425cb292743934fe8b2205769430b75ab8acdff54185f31",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104889X02020260617&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104889X02120260619.json",
+     "sha256": "c682001ada4c37b87d8972e5cc09ecf070a801117609ffe3ebc2b8c246e36ca0",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104889X02120260619&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104889X02220260624.json",
+     "sha256": "f68f894ac155c7a5ca25c5b37666b49a219418cabd8365d562777e0e432fa4d2",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104889X02220260624&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104889X02320260625.json",
+     "sha256": "3a18d20abbb013229eae81c7af7515f46931b967ff28bed7f8e5a1b307779dab",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104889X02320260625&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104889X02420260626.json",
+     "sha256": "0048f67c436537b09a133b7210260f693c8177dae19a29aa3d8b0c0e0f447603",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104889X02420260626&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104889X02520260710.json",
+     "sha256": "cf04318ff1a96df88202b00b6c8bada4829d8d26a0ba8310cca414f54110f9b0",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104889X02520260710&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122104889X02620260715.json",
+     "sha256": "691edca3125346ea42bcc619625bc4c416bfa84af6aab3da3e00de3e4cef8af8",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122104889X02620260715&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122105007X01220260602.json",
+     "sha256": "43c49f9d2338a07a65ee4321523ec3c4fa0b36a7110a45a28ea41c7c585bc0f5",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122105007X01220260602&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122105007X01320260609.json",
+     "sha256": "3f8169dd488165a28013e2a42912d014414a44de0c010856d2c855bacb6eae97",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122105007X01320260609&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122105007X01420260611.json",
+     "sha256": "4d00b8601333372c39c6e3918c6dfdb9cf510a94637270b7ef79b6cd04552f0a",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122105007X01420260611&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122105007X01520260616.json",
+     "sha256": "7cb09ab3e9685c111c39da09414543bd11699ebc81d2346133e269d12e2a114a",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122105007X01520260616&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122105124X01220260603.json",
+     "sha256": "a7108a1591fededc7e71165d90bcff8c0737d40f26f1de469881c06ed9b1f997",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122105124X01220260603&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122105124X01320260624.json",
+     "sha256": "c55baf7bb0879bf7764c68b77e5cee3828a6976ec057f74816209033c666bccc",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122105124X01320260624&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122105206X01620260602.json",
+     "sha256": "2b40563b660af0d5bdc4433085dd0a47d1229d0bc5af0bd17e67c4b96f14dc2f",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122105206X01620260602&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122105206X01720260603.json",
+     "sha256": "48afc4f9c4a7b02c3a6eb08c8fd2cfdbba689c5a6651f6d4e27e923bb98af57d",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122105206X01720260603&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122105206X01820260609.json",
+     "sha256": "9df09afa82ad17c30e2208296dc08dc8a4db6300708539b0f2664b458cc30f0a",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122105206X01820260609&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122105206X01920260610.json",
+     "sha256": "a9e95abe291c4700bc50fcff0f2d3cdd1f30c99e49a3d948ae2f6c786503743e",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122105206X01920260610&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122105206X02020260612.json",
+     "sha256": "dedb18f98b30341181df342c46212bd3502e65c12a150313e5d8c13224a84e1a",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122105206X02020260612&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122105206X02120260617.json",
+     "sha256": "f2e757fc53a18f73d59286e8be14c004c87f0f11b9cf8ac7c52eaff1dacde530",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122105206X02120260617&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122105206X02220260624.json",
+     "sha256": "d1411453324d2e4824d87ed5f66febc596c850565dd6eb745110f0dc905d9dc8",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122105206X02220260624&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122105253X00220260602.json",
+     "sha256": "71f6c6e6d762f00082bac2a7be63260f99374ab0ea1f4bf62ca016549b78b79c",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122105253X00220260602&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122105261X01420260604.json",
+     "sha256": "dafbe4cf98a5eb94971975c34ecb78626ec5cf31b0ca8d2fdb0b65cbbbe2058e",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122105261X01420260604&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122105261X01520260622.json",
+     "sha256": "18232563d1aa110d49c4f58e08dfa1384427a8a3e0d8d79f4a35c216431ab59f",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122105261X01520260622&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122105261X01720260727.json",
+     "sha256": "785bc4af1165317a9fe775bcaac7893fcda6a9f93feaca1555340255da54b1cf",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122105261X01720260727&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122105367X00920260630.json",
+     "sha256": "0180e1f0e3ce40383ede05cae9e0918a2c327acb910aef79012220714aeedd94",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122105367X00920260630&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122105367X01020260701.json",
+     "sha256": "6442cdf080e316930d4587130b1271a5fdffbd6aa23dcf1689d79e83a14831aa",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122105367X01020260701&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122105367X01220260713.json",
+     "sha256": "b079980f6a16938ff03866a6c78f7b643650b98a3a4dfb610082b9ad0aaa28c0",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122105367X01220260713&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122105367X01320260714.json",
+     "sha256": "1d17b149faec0f7064fa1da53c6f96731987c9c491244d6e3cc98dd8b19ccf1a",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122105367X01320260714&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122105367X01420260715.json",
+     "sha256": "881479c625f0e5d722facaa91094f7adba0b106d4d90194e4bb560102c55da13",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122105367X01420260715&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122113950X01120260602.json",
+     "sha256": "d061fa882b0b907929adcc17da1fdcdc9e9d564f40d8a186458b072320706ee8",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122113950X01120260602&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122113950X01220260609.json",
+     "sha256": "e17a56bc419bccd927758e87aa265f17c4ea7c2a5903b1c55046ee40caf96ac4",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122113950X01220260609&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122113950X01320260616.json",
+     "sha256": "b9a1ed206abf1005ade147b52a92beed53fa167c10163ae2191a9e31bad74a1b",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122113950X01320260616&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122113950X01420260618.json",
+     "sha256": "a7761e25849f1145f568eded5dc037a04a56c1560116ee8566015bf46bb05246",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122113950X01420260618&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122113950X01520260625.json",
+     "sha256": "5e1862d7a5b96f4ab360016002abc49062f8805353a879e36f175be0f7c51d99",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122113950X01520260625&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122113950X01620260716.json",
+     "sha256": "9b1c630ea844e32a39ff9e7a77d32ab44d228cefe521c39787eb9fc50923fc0a",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122113950X01620260716&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114006X01220260611.json",
+     "sha256": "5eeba0b8e2f42d047d548148ed16d292fb23027c13cdc4e9241809e504c0f321",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114006X01220260611&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114006X01320260716.json",
+     "sha256": "ad51b698ab01f911a7b2e49acf5018c089957b116513a418365c1c047bd6d2da",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114006X01320260716&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114080X01020260611.json",
+     "sha256": "5c829366866d1045abc33c26ef6f6ff03b42f7521e42984d789e0fa4290a3bc1",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114080X01020260611&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114080X01220260709.json",
+     "sha256": "2f82d40bfe7d7776bc2076270bce51352f551f517db4ced0b8c6cf57f8759eb5",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114080X01220260709&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114080X01320260714.json",
+     "sha256": "771d15c779569ac3bfa3b9c238bb5587a0e45cc27ff1379268154066e64d2d07",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114080X01320260714&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114080X01420260716.json",
+     "sha256": "7deeefb721813e338f558c3af204931daf2d3e427ddeb4778258461aa4ca2776",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114080X01420260716&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114103X00620260601.json",
+     "sha256": "c25cff4d1f1e417b21be64fbcfdf8b2c2d4ba809effe30c2e0a79b5eb790fef5",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114103X00620260601&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114103X00720260608.json",
+     "sha256": "28432e34b44a51b767900f1d0f6aaba34c113d6ae5659d263830599a6b7f4ffa",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114103X00720260608&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114103X00820260615.json",
+     "sha256": "6a01f5635e00e9be80059025801320b498c312ab4585de26f3abb8e5769a2102",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114103X00820260615&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114103X00920260706.json",
+     "sha256": "78845b3852c763052edc93db524a65defbe6e6cc26abb27298f95afac36684f8",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114103X00920260706&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114183X00520260610.json",
+     "sha256": "c9f31212470b3f80af06498b695d55eae29c2eb2a282f6cff3d968c9db0b0fc5",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114183X00520260610&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114183X00620260624.json",
+     "sha256": "dbb4d78ddf283e9d753532cae6169c59f4ec1c060e903537e07ee98f52395f9c",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114183X00620260624&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114183X00820260722.json",
+     "sha256": "990ed12549f1448a2c4f15b63540225afa15a672ed1cc11f63645cd3514e2666",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114183X00820260722&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114260X01020260602.json",
+     "sha256": "a5d170c2879e97ccb5284999899161ac79aef9c4cb84a1986d2ebbc0c946ef6d",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114260X01020260602&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114260X01120260609.json",
+     "sha256": "cd63adab85d59829ebec65b12257df4777c20fafee46772a9168e835adcf909a",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114260X01120260609&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114260X01220260611.json",
+     "sha256": "53542be8cf981a0d7e86dc8083742254b4a4d948699fc7b72db441640281bfab",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114260X01220260611&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114260X01320260616.json",
+     "sha256": "6c197fac9974f9483b2e041af8e2ea5049e221aef3e68e3636f83fb0a6e17f8d",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114260X01320260616&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114260X01420260618.json",
+     "sha256": "894c1475b0163938b345fbef9e12f440c3313ce59eb199aceeefe508c607a9e7",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114260X01420260618&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114260X01520260625.json",
+     "sha256": "6807028cffdd3d872006b38efce6b79661ac7c1a8cce7af00155c8ce4fdc2870",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114260X01520260625&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114260X01720260709.json",
+     "sha256": "7c165bd372f2d76415a9260837df28e567f48c6703da932147f6d6dd57ceb46c",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114260X01720260709&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114260X01820260714.json",
+     "sha256": "cc88837689ac15994c573398778cfd0069fed35d682867348b292e13b74d4357",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114260X01820260714&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114260X01920260716.json",
+     "sha256": "91e6b68943fd2e4d9f7cd88201bddbe26f2f9d5e579fd6295db979ecdd343def",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114260X01920260716&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114260X02020260723.json",
+     "sha256": "5270af95fe8931f7f19f7367e31c348fa0ae98800597539c628ace21370d1955",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114260X02020260723&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114281X00420260608.json",
+     "sha256": "d59cdee8719228ae5015786e355af889d256d27f3462192af899e9e877971d4f",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114281X00420260608&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114308X00520260610.json",
+     "sha256": "2eb8cdba0b09a9dd3fb247dfa49bfd44858d2f1cf550835fc7470390ce4942dd",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114308X00520260610&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114319X01120260602.json",
+     "sha256": "aa4bea7806d2786040b8cb2caf788058ac2ac3a2f293dc4e821dd8182deee1f8",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114319X01120260602&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114319X01320260714.json",
+     "sha256": "7ab5f3c082d61b8a74fc39674a296112e4b6b03d3b720e1b089e16253b73b2e6",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114319X01320260714&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114319X01520260723.json",
+     "sha256": "c670c08f343ad5ff647cf3a3fb7f20d1e52b56d191acecbcc43bffc91910fa9e",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114319X01520260723&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114324X00520260610.json",
+     "sha256": "bf304e932850f9feed0778dd5cc93db53f83297fabf3a5e2f391a1da12631bf3",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114324X00520260610&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114370X01120260616.json",
+     "sha256": "680eaded6024da272205995b4c55ed63c4e81585f65f192d78a8a040df697e55",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114370X01120260616&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114370X01220260714.json",
+     "sha256": "15965dbe69fdc82e31aebc3a9b14a70f4cc80777332b46d8a9f909c7fe60b53e",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114370X01220260714&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114370X01320260716.json",
+     "sha256": "e98bc68066079086420eebc44d3745ec8a35ab029679c212b48dcf5f04329c43",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114370X01320260716&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114575X00220260710.json",
+     "sha256": "63e65c8df8ca40b58c0a3763d7067445e07e121b80d182ab36b4db5dd7759cd3",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114575X00220260710&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114601X01020260609.json",
+     "sha256": "6c61dc9011ce52976fe542698f235dba8b5f55351726e52ce9f293dd092dd512",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114601X01020260609&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114601X01120260611.json",
+     "sha256": "2c7030b5ed696ecfcb76b070bd2207a59ae14978099e9e72cd94388b71cea551",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114601X01120260611&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114601X01320260714.json",
+     "sha256": "fb5d2fe335645307910f48a3dd9e04c569d21a22baa5796fe222578f66a7ae4c",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114601X01320260714&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114889X01220260602.json",
+     "sha256": "eb892c28fca0e810db5d98c8055a791561cba149310979c21884fb16d9b93879",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114889X01220260602&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114889X01320260604.json",
+     "sha256": "49ca71f1590b0e098287be3c727e037782e6c4d0987e917648483d03acb66c9e",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114889X01320260604&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114889X01420260609.json",
+     "sha256": "f874d4e91f592c4ab58640ef08e9bc771178721ed24dfad53ea30f4bee3d8938",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114889X01420260609&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114889X01520260611.json",
+     "sha256": "0b0949b5e325a34262d08a74b2f7d0eb24b7b95c8855eb0858e83a2f29115e21",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114889X01520260611&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114889X01620260616.json",
+     "sha256": "34d6a127a2ba58b46da21e9f86c725441e0d9a07c8d902cc390f498d17dd498a",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114889X01620260616&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114889X01720260707.json",
+     "sha256": "51a8e1fb6b366d69e024350f8d0cf28868edaeac4c157cb9d507ea669a1ebb45",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114889X01720260707&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114889X01820260709.json",
+     "sha256": "7439232c67fbc316633ad845c29e82e7b3d5c4d746c4f928af8b0410e6ec349e",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114889X01820260709&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114889X01920260714.json",
+     "sha256": "62000648cdfff1741eaffd95a6f8389828d7530ad82a0b247e34e279996dbcd2",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114889X01920260714&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122114889X02020260716.json",
+     "sha256": "2667acd9bf15869d2054a013dd7707e6df59940afbb60180568caff44bd6dbeb",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122114889X02020260716&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115007X01120260618.json",
+     "sha256": "fa1d94a757bb9b05f8d278b5ec23a50a7252efe65df1499c9c368151cb86568e",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115007X01120260618&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115007X01220260623.json",
+     "sha256": "2f93d302532caaff651c564a4443db6ab5e87bffc2d3f644307b2525480d9155",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115007X01220260623&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115007X01320260707.json",
+     "sha256": "73f70d479cbd24b7d8defa9973f7dab1a91973f72e0b336e27601dea56919199",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115007X01320260707&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115007X01420260709.json",
+     "sha256": "e37be837e5539b6d30542d8bad08fe1ff31c88e1d165f5e13bbbff7fbd2ffe4f",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115007X01420260709&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115007X01520260714.json",
+     "sha256": "b9dd6e94aaf1739cec1471d6ce54d292af7b67bb2be5d9f71f2a6060f6235a2d",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115007X01520260714&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115007X01620260716.json",
+     "sha256": "f66729f67593c86407cb8f65867b0b6cb954c17f592c7beef2ba5009f021f46a",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115007X01620260716&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115104X00820260602.json",
+     "sha256": "0f77e31a86feb641e1f27452a33e31d11533b2a705f1e35bb2d750cdb997435e",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115104X00820260602&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115104X00920260609.json",
+     "sha256": "9495df38585ea222e7377dd09c327793799b355637f4dbc79481db825dcbbc1a",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115104X00920260609&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115104X01020260611.json",
+     "sha256": "699ea4512d38e956c9b2ab6224f54156a79d3f02f109e6058ca361d0ab545154",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115104X01020260611&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115104X01120260616.json",
+     "sha256": "4baf4e08aecb334aa10d06fb13701e37e558c4cba4c794aff0c137c48577549b",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115104X01120260616&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115104X01220260714.json",
+     "sha256": "ef9371b46bc92c5edaef151112c389aa19dbe052562410374f85204f2a2b8d8b",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115104X01220260714&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115206X01220260602.json",
+     "sha256": "a6de5dabf3ccc2ae81e75bc35e90746713350f040f8f6e6702a2df3f7c469e69",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115206X01220260602&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115206X01320260609.json",
+     "sha256": "642e8806eb04aafec4e50d89c14dfbf63da830a8fd83eeb55bc6b228b221d251",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115206X01320260609&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115206X01420260611.json",
+     "sha256": "5b6c301eae0f58e5aa2c263edb21e138ee13616a5d60a3c42ed8d92900581a78",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115206X01420260611&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115206X01520260616.json",
+     "sha256": "bba5af980c87947f20190bb1c97b3831409ae60fbdf02975ad29b07666719440",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115206X01520260616&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115206X01620260618.json",
+     "sha256": "bb636c410f4f29f8373716a3552069cc16ed8c5a260b69943c6db5a9efc311b6",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115206X01620260618&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115206X01720260623.json",
+     "sha256": "e926cb95b65f860f8231d13215552d4cc6010e59fe0df567025d720944649f35",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115206X01720260623&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115206X01820260625.json",
+     "sha256": "6d6e5a779fa4138dff46b95e927d4cfa33c79a206e0b079195ccb936671f730a",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115206X01820260625&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115206X01920260709.json",
+     "sha256": "a08d19a348dfaa97575f349a8789ae6ad815215ac164cbed5844d016dabfbfd5",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115206X01920260709&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115206X02020260714.json",
+     "sha256": "688ff99ed5480655993ba999851e492188616fcf1d8c4d1dbad78c12f4e2406b",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115206X02020260714&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115206X02120260716.json",
+     "sha256": "2393f3692e0f05a60f76debf3e03d0f306be74e34b0158d2e3a90a57cd17335a",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115206X02120260716&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115364X00620260617.json",
+     "sha256": "2ea5ce5c647cdad509dc054a394b4355564d3db8fb69b141ea43fbd820753384",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115364X00620260617&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115382X00620260703.json",
+     "sha256": "2676d580f3e9d73278f62c4fa791af5761f528228be0d88694352028ed475d23",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115382X00620260703&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115382X00720260722.json",
+     "sha256": "87719f3ad339b7e759aa094bfd14897254bdbbef37f3e5167880a1df9bd7b58f",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115382X00720260722&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115382X00820260723.json",
+     "sha256": "e620924b1ab013e34b6fd6e468f5de6361a2704ad162cf99d9dbfaed212af9ad",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115382X00820260723&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115382X00920260724.json",
+     "sha256": "148d637828d12377411dceb0f14fa98b5d00a71124d45f454e14613399f8cbb3",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115382X00920260724&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115383X00520260715.json",
+     "sha256": "e2ac513325d187385cc34d77ebee70aa049e109256d8ad051953608a948ed61b",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115383X00520260715&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115384X00620260612.json",
+     "sha256": "2ea92cd643b8bde99cc950d38af9a95171080008d65df244f52ee98a03fcf844",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115384X00620260612&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115384X00720260619.json",
+     "sha256": "c6b1353a40cafd4ecd8ed958a6214b406f40f72231c791ab62876396b6714454",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115384X00720260619&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115384X00820260626.json",
+     "sha256": "6eaf3dc062e435b7c23f8bc07132e17d0b08c3e063a8d3dd5e8c242715a85cd9",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115384X00820260626&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115385X00520260617.json",
+     "sha256": "813809195b7d355c9112b22690ef7d7edd2d7eaa3c117933dc74618b1141880f",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115385X00520260617&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115385X00620260619.json",
+     "sha256": "ab0f6b9ebde225c60cb9b3579e19ada79c2bef3d2a9a258712dcd6d23db8477d",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115385X00620260619&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115385X00720260624.json",
+     "sha256": "cfdcef322a8e8794f9dd23f9ff735dc45a58df181ba723d95ba8cb5762ebf477",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115385X00720260624&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115385X00820260708.json",
+     "sha256": "5378566922c42d7964fdf0b32d5f44885ccedd6ac03601f0eea54c434f296f87",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115385X00820260708&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115385X00920260710.json",
+     "sha256": "20888d0a510e54194dc00e9e6b88ffc55a77201a2f7e1b304d52365c3e484221",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115385X00920260710&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115386X00420260710.json",
+     "sha256": "189cac1dcd8f335590c23e1f90367b722c22e439572b6bb6e3f9b844ca2ef9c1",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115386X00420260710&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115386X00520260722.json",
+     "sha256": "bcba107bfff16b6ddf0d86b924c40236bd51033bd4f8a640c50d87f32b00bd56",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115386X00520260722&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115389X00220260715.json",
+     "sha256": "3fdcb00cfd5a6f20913d1836492d09ad622a0863e0f1631d252b6354818ed235",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115389X00220260715&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115389X00320260716.json",
+     "sha256": "19e0560eaba3a2cef3528fa981fe936d834e7484f1bf526d23237f6e0a6b0de5",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115389X00320260716&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122115391X00120260723.json",
+     "sha256": "1c2daab6ce4174c890ad0b4ee089c7e556d32e0cc11d0f1623da692990069719",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122115391X00120260723&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122124293X00220260715.json",
+     "sha256": "e4611c5f43abe594f413f7370648874bb4ffb9a11e2dd674bd74206d43cf9ad4",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122124293X00220260715&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122203815X00120261022.json",
+     "sha256": "5df666da729ff51672223f802487a563054d86d853d404c0e1c9dda15a048080",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122203815X00120261022&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122203815X00220261023.json",
+     "sha256": "23575043b5cff1520ffbea730678044b995f5c3275dce18256424085d5d6ae15",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122203815X00220261023&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122203815X00320261027.json",
+     "sha256": "273f0be6d4449467c79d6e400b7f798f86a558bb7814c3f10a358ea2c11b667f",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122203815X00320261027&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122203815X00420261204.json",
+     "sha256": "929f7e08e9a40464c873f1bf58d61716f4e39f0d29d5208404054fa61eac9835",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122203815X00420261204&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122203895X00220261130.json",
+     "sha256": "bd68155a9126bccd35327bbac5e6826e1965a535f44b306bf17e9851921e5d61",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122203895X00220261130&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122203895X00320261209.json",
+     "sha256": "fc6a8ed7fe7135a79f6a521d8a30b70170fb399f18a9ecdcaaf4506f6d35d0f8",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122203895X00320261209&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122203968X00120261021.json",
+     "sha256": "94482d279175d51097cbc571bf48cd0490b102b1d8f7b287546dbfb07c632622",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122203968X00120261021&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122203968X00220261028.json",
+     "sha256": "00a4f649a4e0db1311e0fd8ffe19c06e02a24f2986d6531db4029c4e091777a7",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122203968X00220261028&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122203968X00320261104.json",
+     "sha256": "8795326ad477448a98f7d3af057568e2f49da9b58aa83b9bde85c50443acfd56",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122203968X00320261104&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122203968X00420261202.json",
+     "sha256": "1b5db74978dcb1959b1b77aebb180d387d21bbea1f5f14a1597b54fd1b8702ea",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122203968X00420261202&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204006X00220261027.json",
+     "sha256": "4bf359ab1d7e228bcbc69a6e44332f58a8deca266985298dc0534f0d30a4b2ff",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204006X00220261027&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204006X00320261030.json",
+     "sha256": "de406b6be2ed15039b50315d6e03ee82ecfa12921732cfd3855439b8e620a40a",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204006X00320261030&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204080X00120261021.json",
+     "sha256": "183f84c5cda1f51ee5a85006d2c65fdf6af960ed92fda3570f7377f331179263",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204080X00120261021&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204080X00220261023.json",
+     "sha256": "ea1c8c8b03fe8b9ad65ad1e23d3ef9c4e4cda740891d95ad352aa02cb49d5b9d",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204080X00220261023&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204080X00320261028.json",
+     "sha256": "1995865573b1931a7872febb2f56b3720d11c15e988abf2b42a97473d59f4469",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204080X00320261028&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204080X00420261030.json",
+     "sha256": "cc28d9a32d2e5832d863d959f42c3fc641806dd2086c696095029bf89df28166",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204080X00420261030&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204080X00520261106.json",
+     "sha256": "7ef25f31124d1c09b17e791e3891994887fe4a220d3426ee01b6704a200d89c0",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204080X00520261106&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204080X00620261113.json",
+     "sha256": "fe5addbf4004150f3904154dae25e13b151e6cdc6e605e4bda1b1897f3ccab88",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204080X00620261113&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204080X00720261120.json",
+     "sha256": "7572b961b7d82aca5d8d5de81d05bddb5d6905c98e60ac9e4b75a047786b09a4",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204080X00720261120&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204080X00820261125.json",
+     "sha256": "9b8f8bb62dc896b2c76c223b837047c158c42b7da6078de98785510ca950f6a1",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204080X00820261125&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204183X00120261022.json",
+     "sha256": "f67830059c40a8cd4b5260f9989ad7e079f6b531868fed2ebcf008f1def7b13f",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204183X00120261022&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204183X00320261105.json",
+     "sha256": "a38f9f061781fb7458f632bf0aa12d992d70afa34799f45594a76d22748b2227",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204183X00320261105&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204183X00420261112.json",
+     "sha256": "8e8ffc04f5bb322584dd75eb04d68868d8f23b112cd96ac2d96bf50882614932",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204183X00420261112&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204183X00520261119.json",
+     "sha256": "f34bafdd06d93f1ae367e750c4ed409c8b0812b2bbf6c74a5779a9eb87fa75f9",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204183X00520261119&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204183X00620261126.json",
+     "sha256": "28225c71e2cf660280854085fd5b6f36dde756e741cdb953f8137e7be4cc04fb",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204183X00620261126&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204260X00220261023.json",
+     "sha256": "2f950a9bb28d7caf3947e18c16358266c6308e36ae5e709a00a2d7db64ade02b",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204260X00220261023&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204260X00420261030.json",
+     "sha256": "c6dc53d195079bebad0ac6f41e59689e9152b8ea867fc3d326323c2392859fee",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204260X00420261030&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204260X00520261111.json",
+     "sha256": "0fe0f6f1809b761e4bfc2609484473ccf0751eafa38e354e1b9953cb95facbe2",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204260X00520261111&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204319X00120261021.json",
+     "sha256": "80e1ed1ca238a690c5a31a98dfd8064a6638b1cf43f379bd305adfe54d0e117a",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204319X00120261021&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204319X00220261023.json",
+     "sha256": "7861189758c89e590353e6682f9f552791003b792b2dd26770bc76ad5d438cdf",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204319X00220261023&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204319X00320261028.json",
+     "sha256": "845f010361c90c8bae500cf8624e6b6b94cfc58bad9152ae9518adaba0abd1bb",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204319X00320261028&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204319X00420261125.json",
+     "sha256": "8281785527a6360116e75b3cfb261820a222afc8a8cf29bcb25755586f21afb8",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204319X00420261125&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204339X00320261119.json",
+     "sha256": "3e396a086271da19b6439b2509fdd98d88ccc49c0c5d57fad4670fb3417b759e",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204339X00320261119&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204376X00120261020.json",
+     "sha256": "6e5282361f55a14c29c47bcef1032c704e65e7501a339afae51d6c3907c4039e",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204376X00120261020&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204376X00220261021.json",
+     "sha256": "fa58d3e62813a7f8c506a0808d9549d61fe3d6b3710d131c9ab9df6028708041",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204376X00220261021&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204376X00320261023.json",
+     "sha256": "b86bee31de602c5399fd96c0fd8c1ca21385506e3395ddd7ea84a71c63c8d4a0",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204376X00320261023&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204376X00420261027.json",
+     "sha256": "5845814aec0c26dfd0d772543e00846ef41ef70a9e9b4e49567ff50a0d992d1c",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204376X00420261027&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204376X00520261028.json",
+     "sha256": "bf9740528ad4ac6f95c0cadae9d342dc1fb36a707490e9b878de2e0b16147364",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204376X00520261028&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204376X00620261030.json",
+     "sha256": "d83109c8db5f159ed039e81456404ec697a415f4eb30001de09c04cd0f704018",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204376X00620261030&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204575X00220261026.json",
+     "sha256": "68baada0e6f594eeef64fb17c1d91e6853784707a66a153d36bdc88806dace9f",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204575X00220261026&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204575X00320261028.json",
+     "sha256": "b0145f7746103cbcef36fcf32d51fb4b02766ed186ed9513a82eabcf175b0f6b",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204575X00320261028&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204575X00420261113.json",
+     "sha256": "5218af7877ea2d5829b1b9012de7f4c8c767b1b3e82a5d2016224624760e28b9",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204575X00420261113&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204601X00120261022.json",
+     "sha256": "582f210648ca20e6a37a4ac84e13c8a46af39a5b2113995a0be7feddfa2ba360",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204601X00120261022&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204601X00220261027.json",
+     "sha256": "e72bfa1856a2dbf0ab7312ff40ef86d78e1eca66ae2582f2c12c7c97d32f6140",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204601X00220261027&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204601X00320261029.json",
+     "sha256": "01ea8847ac646b035624c4e0bd022877cb9bf348e32729f76f0223f394752991",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204601X00320261029&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204601X00420261119.json",
+     "sha256": "80f9b5907e0000968852ad930fa9e98d182f8e7064ea10f989e5a55fd256a523",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204601X00420261119&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204889X00120261021.json",
+     "sha256": "567c029dcbcb1939f4291856401618de31953f73dd420fc8dd3035fd0be82ca3",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204889X00120261021&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204889X00220261023.json",
+     "sha256": "6ddad8706304ee76d9d79eea17db36a7210b8ef7e98fdcb29f0f8aaf15a577e5",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204889X00220261023&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204889X00320261028.json",
+     "sha256": "d2de49d3e9586112f8c3cc11b82a998ac5e2e3eae86fb3341cfb39de2ccc06cf",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204889X00320261028&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122204889X00420261030.json",
+     "sha256": "c8a89077875619708a7ac8228a8e132db9982d488b43943475f7f9704685e1ce",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122204889X00420261030&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122205007X00220261027.json",
+     "sha256": "4c04295382825f58d8de14a7ca876d62762fa1bf74c7378a8c15091f825e8de5",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122205007X00220261027&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122205007X00320261215.json",
+     "sha256": "b290e2a37ba1a6de8643ac70f79320c9a31f34e5172ba9a5b597620a302a969f",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122205007X00320261215&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122205124X00220261028.json",
+     "sha256": "6053a3c00ba551a74f3d09ea536336b44d8a158b321105ec7efb83a05d7720ab",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122205124X00220261028&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122205124X00320261030.json",
+     "sha256": "29a02291f73396450c94ed08fd5e1ef925ed5b601be5ed878cda450ae352efdc",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122205124X00320261030&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122205124X00420261111.json",
+     "sha256": "7f76e1fab52b29bea9d319f1c045b2c250ecff488bdfb17e74e0fc54d613cb2f",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122205124X00420261111&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122205124X00620261204.json",
+     "sha256": "1be0a5a3be5f5506951a073e0f5f07cd031ea2124e17fac2817b707409fa27f5",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122205124X00620261204&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122205206X00220261023.json",
+     "sha256": "b3168bdb4df7c5b4d926cec59b76cba511af72222968fb108b19c0a5ea7e38f2",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122205206X00220261023&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122205206X00320261028.json",
+     "sha256": "4594a2cc549ebc4425ccbd95e7ab27c2edbc9f6b2ea53a833c2ed4c464270519",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122205206X00320261028&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122205206X00420261030.json",
+     "sha256": "c1f85b425689ab3c030b0e107786f8ba313002de4a783521a5bc7932c2531ab4",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122205206X00420261030&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122205206X00520261106.json",
+     "sha256": "60f01f6ae4efeffd9713d827b34e19ba4d09cd1d0bb874b26fa5e2d65fdf21b6",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122205206X00520261106&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122205206X00620261204.json",
+     "sha256": "ceed3b56a3994f7bb2049148fa97fc9a7e1614aa889a1d4c8c025293e3ab6774",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122205206X00620261204&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122205253X00320261125.json",
+     "sha256": "2afe69721f73eca1b1684c27c8ed79a47719401e317cef2bb720319dbe5044e4",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122205253X00320261125&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122205261X00220261013.json",
+     "sha256": "8a270b2afcf5efae49b631179d40b6a414b13ab2484610a9800ec7ad6647d179",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122205261X00220261013&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122205261X00320261014.json",
+     "sha256": "950d2e5ac4897681365faf625ca69be2717f85d24a0951220d8a7105e63772e5",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122205261X00320261014&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122205367X00220261030.json",
+     "sha256": "d2f428f2c24898d8d953588d1359c497b751df25038f0d79e1b330bc87eaf58b",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122205367X00220261030&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122205367X00320261106.json",
+     "sha256": "f661f6ea88f350d0f7f46571315ee4ac3066cfeac7b7e0c8d56403b4669037d4",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122205367X00320261106&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122205387X00320261124.json",
+     "sha256": "67b634ad18dc025b36ff66e9e4da25be7773a38949af94e87eceb991435e266d",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122205387X00320261124&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122205387X00420261203.json",
+     "sha256": "acaa20169230870ccc99368ef36e6d7c46f99639644a17127fd2484a6d87dcb2",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122205387X00420261203&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122205393X00120261028.json",
+     "sha256": "01959b8cee1031bad8118e83b643bc40439b1d08f8d2285f4e95457044afe50b",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122205393X00120261028&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122213950X00120261022.json",
+     "sha256": "69c4c98d8f08f5acbbd6dd873ebd4a91d420ddcf5905de61f94a71f7a4a0ca5c",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122213950X00120261022&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122213950X00220261027.json",
+     "sha256": "0ba0b4cd2b177537f147f2b5c3b8e56326aba1fb48502053890cd6d4f3515fa4",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122213950X00220261027&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122213950X00320261105.json",
+     "sha256": "2538ee1804c854f3486e2656781afb61cf233a5f6e564496bdfc6d3d147e0f80",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122213950X00320261105&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122213950X00420261112.json",
+     "sha256": "832a45a44dd1b1a33bf81346aeff330807a4707f5079130941c5888a4e422993",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122213950X00420261112&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122213950X00520261119.json",
+     "sha256": "7058159a2e40b408c0fb0d91942ac3aaf71aa70497722bc19412e56b951cb5df",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122213950X00520261119&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122213950X00620261126.json",
+     "sha256": "94f9c5ac1a9d0983ed2bdb858c6ae2ceba9093ecdd73a01c68f26dc736f11709",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122213950X00620261126&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122213950X00720261201.json",
+     "sha256": "fda296514d4d06723c376900842e733f2c5718f737300c56191360e143b67479",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122213950X00720261201&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214006X00120261022.json",
+     "sha256": "2d16971a082287e5f31953c4839cf7f2164158bfb3439806971fe77f01001ebd",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214006X00120261022&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214006X00220261105.json",
+     "sha256": "2d100e817cff32c2404d4427ca3a7b1a64c8be48c14428a793ebda08a5744864",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214006X00220261105&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214006X00420261112.json",
+     "sha256": "ff151fca60aa01096235ecadf5f5b2cce090a7660dd8c1f89ed92683654c6367",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214006X00420261112&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214006X00520261208.json",
+     "sha256": "ea359da20c4bd6181728e1616ff7454d075f55daa9072178c66b680aa6aeaa75",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214006X00520261208&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214080X00120261022.json",
+     "sha256": "d7fffaa69eb9eb0ce755ca807635e8b2c4789d1458620e0c0605536c886213b8",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214080X00120261022&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214080X00220261027.json",
+     "sha256": "43b14ca6c9c12be63e6ba343ea0efcdc843791139e80d4e2c0de1391373f9623",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214080X00220261027&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214080X00420261117.json",
+     "sha256": "8491559cce3d851e5221e4f5b054383338c45d2358ac18239824fcd235682597",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214080X00420261117&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214080X00520261119.json",
+     "sha256": "3d53058950f7bc7c112b7d542de7cdbac5c69c7b7784caea7095ccf2f5654960",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214080X00520261119&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214080X00620261126.json",
+     "sha256": "d3f64cdbf9d9f48e4cc6ef373f6a24939a6a19c2ce19ed624b218add31f9edb9",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214080X00620261126&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214080X00820261203.json",
+     "sha256": "c4abf94f5bc06cc556cc132329f0227af8c41d19682fd58062e85bc381f4ab78",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214080X00820261203&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214080X00920261208.json",
+     "sha256": "0db10bc7d2b6ea0cff34419d018f97bdb08b142392a6fe2f6d3a6c4f8e62131b",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214080X00920261208&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214260X00220261027.json",
+     "sha256": "355337b56b55118f3aedfafa49e3c72d3589b32bc7fea8e08187459a5660a5dd",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214260X00220261027&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214260X00320261105.json",
+     "sha256": "13968d68a297c409078c7ff72aba9d7a743b8744808234ea3943d06f2722c197",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214260X00320261105&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214260X00520261112.json",
+     "sha256": "beafc7a331673bcac8e4fe4f8ccbf3cff65652d01124b8915b0be5a406143cef",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214260X00520261112&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214281X00120261116.json",
+     "sha256": "3621233aa9e682891116ccc8a75b3c241818940179f9a5414bf32adbde1ab823",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214281X00120261116&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214319X00120261022.json",
+     "sha256": "6727065ebacb1989e02e18d50a83c854bd9e143746b3609c1bbbfdb351a5baff",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214319X00120261022&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214319X00220261105.json",
+     "sha256": "f8cfc980bccd37943e0a5dd12a298d9c17c1677438bc98e64205111d5a3daa1e",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214319X00220261105&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214319X00320261201.json",
+     "sha256": "e0e8489b4d7ec10d33f5b8f6ab858b078cb576127dc66fe4281f81575baa1139",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214319X00320261201&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214370X00120261022.json",
+     "sha256": "89d92a6f260b4612cfc50e81c25e08e7b07f0b2c728870aea1b35a90fdd359a8",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214370X00120261022&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214370X00220261027.json",
+     "sha256": "688a9f4abc1ee7585a82eb32b5191d08ada84e0fe8ba50513f42d043e06cf814",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214370X00220261027&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214370X00320261119.json",
+     "sha256": "ba1882ad1bff35c300c7d9cfcee8d99dc6712294c94f3a50376c3b36712e0de5",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214370X00320261119&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214536X00320261111.json",
+     "sha256": "4e66660ea7f4b82d6cdc3e16eae39f266c1d117c252ce59bcb127da9f6ea2b59",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214536X00320261111&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214575X00320261106.json",
+     "sha256": "44ba139344e4c8863f0319bda4075691d6418e7144e9e0994c4cd944c44c87f8",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214575X00320261106&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214601X00120261022.json",
+     "sha256": "8628413b3d0a63a82eb933ab4a3cc2be8aa2b6e23c5530d234d33315b3c030d8",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214601X00120261022&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214601X00220261105.json",
+     "sha256": "d8ac9538c4da226573ad7d5832195f143d46505cc0b81ef3ce0f18ee6fc76619",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214601X00220261105&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214601X00320261110.json",
+     "sha256": "4c9dda247b75613e484bc5eacdda21eec6695beb1a925fbfec2aeaf83f71a627",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214601X00320261110&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214601X00420261112.json",
+     "sha256": "64837ac24efa7b6ecdaeebb3898effc4e77ed45727a035f1eae3857f78865b1b",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214601X00420261112&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214601X00520261208.json",
+     "sha256": "d5887ca273884a4878c3857bf06ce173583f27be6467a3a9022340110d4dbfdb",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214601X00520261208&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214889X00120261022.json",
+     "sha256": "c7c736e00b39e23f79f3d55300edeade8eaaed0ed47b47ea3d732adbc95e502e",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214889X00120261022&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214889X00220261027.json",
+     "sha256": "de14d2b11581ed7307c6f25d4597ea4dc75cfd608814fd8528476bfa0ace0f44",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214889X00220261027&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214889X00320261105.json",
+     "sha256": "d8bea7d4d3f72782ce064bc77a28eb712bd9524ae986767838f7c1404521f544",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214889X00320261105&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122214889X00420261110.json",
+     "sha256": "78b59a0392d8d7d1a7e3a2224ad4d179fd14c5fc64e45ecf87889fea137b3e5f",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122214889X00420261110&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122215007X00220261105.json",
+     "sha256": "61dd0029cbfd4966cf75ac4a1328daced62de277f30b388ea383fff0294dde0c",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122215007X00220261105&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122215104X00220261027.json",
+     "sha256": "b7ffcd032205f540b9d4dc4006afd5a9e00f47d1eb858f6d0ce546e00de19feb",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122215104X00220261027&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122215206X00220261027.json",
+     "sha256": "10de2671a8c8a1f07ae2e6292ad3ae62908d93dcab4c24416584fb03700ea309",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122215206X00220261027&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122215206X00320261105.json",
+     "sha256": "9a48cfd9c0df8ea16df7253b97064e32fa6db728a4b6420b25b578a6d271a779",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122215206X00320261105&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122215206X00420261110.json",
+     "sha256": "48d7055911692cc880afdc7a963406df7fa81ede0b86fff03a261c3d30e3ce26",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122215206X00420261110&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122215206X00520261117.json",
+     "sha256": "36d35a0ca140ba9253362af06cf7a95a7faf082a67843f8809a339929ceb7cb6",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122215206X00520261117&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122215206X00620261119.json",
+     "sha256": "0166f69f7b071824480a737b39ea7a688dce6624fbb73c79409aac42568c450e",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122215206X00620261119&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122215206X00720261124.json",
+     "sha256": "d3fee6893163277b6cc6b729a507efa10bcda17443e82dce356b3dc21c8417bf",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122215206X00720261124&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122215253X00320261106.json",
+     "sha256": "edbd68bff8725a7779d71e1b61aa270621e17c28f44ec5c67015ca78be1d2c9e",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122215253X00320261106&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122215261X00120261016.json",
+     "sha256": "f2e41f8baa8511439b0b783be1ff38729caf6d4358c156bae7797ccc61529ecc",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122215261X00120261016&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122215261X00220261019.json",
+     "sha256": "dcac1e2edfab305543e3bed21afbb0ac15025984aafc98102709a1f36636892c",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122215261X00220261019&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122215382X00220261028.json",
+     "sha256": "660be206abd7fe375668877230ee1d40c40be98de1c946c6d6398c880dadb635",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122215382X00220261028&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122215382X00320261120.json",
+     "sha256": "f8494aeff22d2b88764951c61a2435c225e1da8bc6c3cb8c88a6d44d75d18949",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122215382X00320261120&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122215383X00320261118.json",
+     "sha256": "7993f17be3e128cc16f8950bf7aa6a904fa2a74ae89ed09a1db6acfe7cd886e3",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122215383X00320261118&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122215384X00320261113.json",
+     "sha256": "480cb3c6294faa12660af06d880da37a08ea395d94bd46a64aef4b6ccc5b72a7",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122215384X00320261113&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122215385X00320261028.json",
+     "sha256": "fd3ee804b990c9bd749fc8e4ece22ecca1d7306d74ff23418bc128609029913b",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122215385X00320261028&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122215386X00320261120.json",
+     "sha256": "7be67ba1bad584171af42cd3df3259992caac2db925ef9cb3f97dfea207e4683",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122215386X00320261120&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122215392X00220261113.json",
+     "sha256": "268190c40af3f5cbcceadca1668199e2c9d0de27988dd86ba65027a1eb7aece5",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122215392X00220261113&recordPacking=json"
+    },
+    {
+     "file": "kokkai/122215392X00320261116.json",
+     "sha256": "0a0234864150e9d69583fbd8fc62898154d24c6909ba3c6df541d7aa53512390",
+     "url": "https://kokkai.ndl.go.jp/api/meeting?issueID=122215392X00320261116&recordPacking=json"
+    }
+   ]
+  },
+  {
+   "id": "mhlw",
+   "name": "Pages of the web site of the Ministry of Health, Labour and Welfare: notices, guides and Q&A on employment, labour and procedures; only the paragraphs",
+   "license": "PDL 1.0 (Public Data License, version 1.0; 公共データ利用規約 第1.0版)",
+   "license_url": "https://www.digital.go.jp/resources/open_data/public_data_license_v1.0",
+   "attribution": "出典：厚生労働省ホームページ（the page is the URL of its file in files）。文に分け、読みを付けるなど加工して作成",
+   "home": "https://www.mhlw.go.jp/chosakuken/index.html",
+   "checked": "2027-01-02",
+   "terms": [
+    "The site's terms (https://www.mhlw.go.jp/chosakuken/index.html) apply PDL 1.0 to its content unless a page says otherwise; the content that they list under other rules (https://www.mhlw.go.jp/chosakuken/exhibit.html: symbol marks and a database of the Central Labour Relations Commission) is not used.",
+    "PDL 1.0 asks for the source and for saying that the content was edited, and that the result is not presented as made by the government.",
+    "For evaluation only: nothing is trained, shipped or redistributed."
+   ],
+   "kind": "business",
+   "format": "html",
+   "zone": "internal",
+   "shares": [
+    30,
+    70
+   ],
+   "per_family": 20,
+   "files": [
+    {
+     "file": "mhlw/0000158500.html",
+     "sha256": "91117cde9667bb1ea4b898406df25308081bd81eb3857055bc8dc327b9a70dd1",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000158500.html"
+    },
+    {
+     "file": "mhlw/0000118814.html",
+     "sha256": "726e0ae04c2ad259551c77b299dbf407abfcd03002a8b90999e6d813c1c6b65f",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000118814.html"
+    },
+    {
+     "file": "mhlw/0000091025.html",
+     "sha256": "07ca30ef37d0b8bec7652ba17fc13e155553a14f9acb66fca4528c36f0bed781",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000091025.html"
+    },
+    {
+     "file": "mhlw/0000121431_00442.html",
+     "sha256": "701ca3d48739e35ca4ebf29f43cf2b23c7cb9f2c21af92c0513f80db4fc67727",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000121431_00442.html"
+    },
+    {
+     "file": "mhlw/0000111089.html",
+     "sha256": "a47601a532159c39cfe4a9c3ed463cd53d469c7e4e75716df6b6fe245f228133",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000111089.html"
+    },
+    {
+     "file": "mhlw/0000125633.html",
+     "sha256": "fd3d7116fdad0f63565b2795e998f66829d5756ad449dfec313c14617f43004f",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000125633.html"
+    },
+    {
+     "file": "mhlw/0000121431_00177.html",
+     "sha256": "1bfbfe8b3b14c68f3003d541c9d07ab16d8204b9fe777b82bf9a50b892c86716",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000121431_00177.html"
+    },
+    {
+     "file": "mhlw/0000053276.html",
+     "sha256": "bc59cffdfde32be899318cef71bc7777615ac7d06c5065e764c86230a18d69f7",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000053276.html"
+    },
+    {
+     "file": "mhlw/0000134526_00005.html",
+     "sha256": "99a974012af55ffb98d00d84a334535a84d1d54df7e96984fedc0eef2a8a4f48",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000134526_00005.html"
+    },
+    {
+     "file": "mhlw/0000111089_00001.html",
+     "sha256": "8ebe7f73d1941ed342a25ef4a01d47d2afa1819d3d5394d956fc5f56dcde6b81",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000111089_00001.html"
+    },
+    {
+     "file": "mhlw/0000056430.html",
+     "sha256": "fa76e1377fbdfd0d1b1b28be60b83e6716f91db983d4203b997c4076de569d53",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000056430.html"
+    },
+    {
+     "file": "mhlw/0000106564.html",
+     "sha256": "a7b03af2f4dfd9a9607ccd54e258f73547d0dfad4c599c9887401218a7a6a4b3",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000106564.html"
+    },
+    {
+     "file": "mhlw/0000188045.html",
+     "sha256": "9e988a40d0320537581a91607f95a291aa8607719caeaf8103635d7889512582",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000188045.html"
+    },
+    {
+     "file": "mhlw/0000123214.html",
+     "sha256": "2f0e0075c2917bd2758c62afbfabcc304e62b6f5862dc91e3f68812b9f89dee3",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000123214.html"
+    },
+    {
+     "file": "mhlw/0000132220.html",
+     "sha256": "7e911d929346f092aa15e8ec0659308142a14bf28738aa138a93cabbead63973",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000132220.html"
+    },
+    {
+     "file": "mhlw/0000115267.html",
+     "sha256": "34b7b0740d8a9da849e263862f905de359a61f55094a2f8f6f51e5cdfc11afed",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000115267.html"
+    },
+    {
+     "file": "mhlw/0000121431_00494.html",
+     "sha256": "806a1509d2986583026e8e17e53b8cf52a9d2495751c230144854dc9bdd0d5a9",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000121431_00494.html"
+    },
+    {
+     "file": "mhlw/0000130583.html",
+     "sha256": "1e230991af1bb81bd6dee49e5bef9a76ec6fbae80929f6b9a0601c456ad47485",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000130583.html"
+    },
+    {
+     "file": "mhlw/0000192188.html",
+     "sha256": "76a5213dd1e891f05a8921f76c47344989b6ee9185ff7ab0ecc7e9f414f0d1e4",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000192188.html"
+    },
+    {
+     "file": "mhlw/0000053725.html",
+     "sha256": "103bba00aa0b06fdcf8af3dc8b1f1eeba86f74e1d19cb19228100d3dc74bd875",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000053725.html"
+    },
+    {
+     "file": "mhlw/0000065173.html",
+     "sha256": "28a4f2c712a3eb0f2f4c66bdfbd0533b8739af811959e519175297a06bf3868d",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000065173.html"
+    },
+    {
+     "file": "mhlw/0000144972.html",
+     "sha256": "22b413f5ec7f1d43614ce36b087758e460ade3b16eb20a8296fad8d6293e5ea6",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000144972.html"
+    },
+    {
+     "file": "mhlw/0000198331.html",
+     "sha256": "02e5ecb402d89ff717b0cbe1a7f8d9d2b779d4dd3095b582f43ad50a5b637549",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000198331.html"
+    },
+    {
+     "file": "mhlw/0000099121_00005.html",
+     "sha256": "5e6872ff685f72a39755a533a23dbdb93eec4677cb32ccf291f329872cb048d8",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000099121_00005.html"
+    },
+    {
+     "file": "mhlw/0000077386.html",
+     "sha256": "2e8cc72948566d832d06be6efa8bf29d27d981e7b5169e88c9cc512b9016299b",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000077386.html"
+    },
+    {
+     "file": "mhlw/0000105724.html",
+     "sha256": "21dfb6b100c44631c7c2b42565a77e46d9de66934a226de0c1f845710e5a1269",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000105724.html"
+    },
+    {
+     "file": "mhlw/0000121431_00454.html",
+     "sha256": "d7bd670d68b9f5aa93cafbbcbb4613c4551be6ddade302e37d95bebe35e7a602",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000121431_00454.html"
+    },
+    {
+     "file": "mhlw/0000045159.html",
+     "sha256": "d89e55668205813e82d55ebfeb53edadf08112b868deac1ed6cc16527f477720",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000045159.html"
+    },
+    {
+     "file": "mhlw/0000140565.html",
+     "sha256": "d50085287d3a8d792df8b8c6ea3b18f4d58c0cb3ce601ed4e83ebb47095858a6",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000140565.html"
+    },
+    {
+     "file": "mhlw/dengue_fever_qa_00007.html",
+     "sha256": "71e267adad36df47f0ddf11e02eda53dfd48d8cf2fd69d27c0a49580b27697e5",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/kenkou_iryou/dengue_fever_qa_00007.html"
+    },
+    {
+     "file": "mhlw/0000148322.html",
+     "sha256": "2818a2e3e265ff596f70a862fd6494698cf62e5ea32f990e1828e8054bb6a6e1",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000148322.html"
+    },
+    {
+     "file": "mhlw/0000160564_00040.html",
+     "sha256": "45dad4a4b0beee3f119128c58f5f5ed0a3960ee889457c0c4da9438c7948ac9f",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000160564_00040.html"
+    },
+    {
+     "file": "mhlw/0000046152.html",
+     "sha256": "789346122a94f8b4b735b51504556137b1c150e0b7dea480b9fcff964bec6dfa",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000046152.html"
+    },
+    {
+     "file": "mhlw/0000091025_00016.html",
+     "sha256": "38f0d3537626fb8473f1690e1ae29e3af20ae7cf0486b08ffcb33428ff3a9bc3",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000091025_00016.html"
+    },
+    {
+     "file": "mhlw/0000190591.html",
+     "sha256": "ffe884626fd1bf4f4125d730392b6f6ef78c6624306ddbee00df5657a2d89570",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000190591.html"
+    },
+    {
+     "file": "mhlw/0000188045_00017.html",
+     "sha256": "9397595f710fc0b9b6cba8351c874d4216ba6128b4ca4dc458580a58075cf709",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000188045_00017.html"
+    },
+    {
+     "file": "mhlw/0000197308.html",
+     "sha256": "3486718552df3c816fada9b33851b09ca1603a14176e1738447a52202dffa23d",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000197308.html"
+    },
+    {
+     "file": "mhlw/0000160564_00056.html",
+     "sha256": "6f8e5176d47424b859afca2b5fd3a4e4343445ced5d3b810cede2aabfbbfa7d8",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000160564_00056.html"
+    },
+    {
+     "file": "mhlw/0000054084.html",
+     "sha256": "cfc93f1689006508e9f66174e2c5156e37889d95775be2211883e97c99980a2d",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000054084.html"
+    },
+    {
+     "file": "mhlw/0000088143.html",
+     "sha256": "d93fc9a9ed1a9b3430abe9370843a847e704af200e777d2c3a1df3c7460df0aa",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000088143.html"
+    },
+    {
+     "file": "mhlw/0000135090_00001.html",
+     "sha256": "be82444aa25a2111ddd869f62fa3ae2a0d24aaeadbb0080750259689007f02d0",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000135090_00001.html"
+    },
+    {
+     "file": "mhlw/0000160737.html",
+     "sha256": "cfb3068cb95c662fa4ea1d63ec9a979cefbdc252873104d7ab9bc737e8a9c71a",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000160737.html"
+    },
+    {
+     "file": "mhlw/0000106737.html",
+     "sha256": "b4d3eb389422a8c5e32b2b149d65ee4abae2be82cb417088773336f811f98a1e",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000106737.html"
+    },
+    {
+     "file": "mhlw/16849.html",
+     "sha256": "e6987ae925fd925312d2d28746db3a1e4614e29d3f90934a447de01a380bb26a",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/16849.html"
+    },
+    {
+     "file": "mhlw/16849_00002.html",
+     "sha256": "88035d70e440b67307b413df60f58e1c19cbd22581c3d31bd0c4f31c1367dc0f",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/16849_00002.html"
+    },
+    {
+     "file": "mhlw/0000094015.html",
+     "sha256": "c99711a4663363fac701de4155e77f6f2fce540e47f41789849eea3b5ec27c84",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000094015.html"
+    },
+    {
+     "file": "mhlw/0000108744.html",
+     "sha256": "3a5f20beac9eb7073a02348599a4c388e5af4586d81ae52ad5e4117908dd4dfb",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000108744.html"
+    },
+    {
+     "file": "mhlw/0000062603.html",
+     "sha256": "58905f7046559eb1f4dbacb8b4faead695cc674185e3f0d750b67f1061f46401",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000062603.html"
+    },
+    {
+     "file": "mhlw/0000046255.html",
+     "sha256": "8ec1fff8ade0157018ba645fec72505e9bb5b756ee9ae27db091cceddaf6fda0",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000046255.html"
+    },
+    {
+     "file": "mhlw/0000041788.html",
+     "sha256": "42edcd151eea323b0832982db600d1f95b67a720f56a57cfae0ba7eba624a56b",
+     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000041788.html"
+    }
+   ]
+  },
+  {
+   "id": "digital",
+   "name": "Pages of the web site of the Digital Agency: Q&A and guides on the My Number system for people and businesses; only the paragraphs",
+   "license": "PDL 1.0 (Public Data License, version 1.0; 公共データ利用規約 第1.0版)",
+   "license_url": "https://www.digital.go.jp/resources/open_data/public_data_license_v1.0",
+   "attribution": "出典：デジタル庁ウェブサイト（the page is the URL of its file in files）。文に分け、読みを付けるなど加工して作成",
+   "home": "https://www.digital.go.jp/copyright-policy",
+   "checked": "2027-01-02",
+   "terms": [
+    "The site's copyright policy (https://www.digital.go.jp/copyright-policy) applies PDL 1.0 to its content unless a right is noted otherwise; logos and content that names other rules are not under it and are not used.",
+    "PDL 1.0 asks for the source and for saying that the content was edited, and that the result is not presented as made by the government.",
+    "For evaluation only: nothing is trained, shipped or redistributed."
+   ],
+   "kind": "business",
+   "format": "html",
+   "zone": "internal",
+   "shares": [
+    30,
+    70
+   ],
+   "per_family": 20,
+   "files": [
+    {
+     "file": "digital/mynumber_private-business_jpki-introduction.html",
+     "sha256": "13c05550799423b20d05c0533029d50a42131905ee646ceef738a91792ba3c6a",
+     "url": "https://www.digital.go.jp/policies/mynumber/private-business/jpki-introduction"
+    },
+    {
+     "file": "digital/mynumber_faq-insurance-card.html",
+     "sha256": "bf1b32505721ebb1bbed620d35e66292e66cc0b6cb7cbe56bf7307ec258d46e0",
+     "url": "https://www.digital.go.jp/policies/mynumber/faq-insurance-card"
+    },
+    {
+     "file": "digital/mynumber_faq_03.html",
+     "sha256": "317aa364dfd26c137991001b7f0a9125b93212d552eec5dba2d9b3500d14a7ac",
+     "url": "https://www.digital.go.jp/policies/mynumber_faq_03"
+    },
+    {
+     "file": "digital/mynumber_faq_04.html",
+     "sha256": "93ad545b52b33df676633625c0e18ae5e880a644d431058425bc7d3bc3e5722c",
+     "url": "https://www.digital.go.jp/policies/mynumber_faq_04"
+    },
+    {
+     "file": "digital/mynumber_faq_05.html",
+     "sha256": "5ba250082e2d303e58f7bdad9703bf977c27991a28b3fa5c7680fe8de64fa5be",
+     "url": "https://www.digital.go.jp/policies/mynumber_faq_05"
+    },
+    {
+     "file": "digital/local_governments.html",
+     "sha256": "e3febf8678e45ea19132f83ddec8cf3078fd1ce315dbddd9a803bfa56222ad4e",
+     "url": "https://www.digital.go.jp/policies/local_governments"
+    },
+    {
+     "file": "digital/mynumber_related-services-issue.html",
+     "sha256": "0af3de9ec5f5f876478943f7321df9b9acac8f973b3e80199ce6f55eaf746c21",
+     "url": "https://www.digital.go.jp/policies/mynumber/related-services-issue"
+    },
+    {
+     "file": "digital/account_registration_faq-registration_pension-confirm.html",
+     "sha256": "05c4e4fed70a7e755291303c88b96889ec196349583450cb04dcd055ea5f1a61",
+     "url": "https://www.digital.go.jp/policies/account_registration/faq-registration/pension-confirm"
+    },
+    {
+     "file": "digital/account_registration_faq-registration_procedure.html",
+     "sha256": "92b0c1db1c32fb259fa58e6d42f865fe9a1923bd2529951673243bb7a6741d73",
+     "url": "https://www.digital.go.jp/policies/account_registration/faq-registration/procedure"
+    },
+    {
+     "file": "digital/mynumber_expiration-date.html",
+     "sha256": "b9144eedbd50f83d1488184d706ac5e71b73a0490392f04cc37ab7b00a0847fd",
+     "url": "https://www.digital.go.jp/policies/mynumber/expiration-date"
+    },
+    {
+     "file": "digital/gov_cloud.html",
+     "sha256": "bf8ce0e6f8142c5104121f1fc9710188f136753233e38f978be17ecd04bfc583",
+     "url": "https://www.digital.go.jp/policies/gov_cloud"
+    },
+    {
+     "file": "digital/account_registration_faq-registration_tax-refund.html",
+     "sha256": "fda2b3aa7ae06ba63f78f72ecf4934c78802b6701e9029b9f9ed7ed1a929b338",
+     "url": "https://www.digital.go.jp/policies/account_registration/faq-registration/tax-refund"
+    },
+    {
+     "file": "digital/mynumber_pros-and-safety.html",
+     "sha256": "66c9b89a8f7dedca6aae138db17d2981a167e12ecfeef8f5e88c79bf9964beaf",
+     "url": "https://www.digital.go.jp/policies/mynumber/pros-and-safety"
+    },
+    {
+     "file": "digital/mynumber_faq_01.html",
+     "sha256": "35f231c6ddc53b627c57cab57f726ba206cbc6f4c4ee6190891568dafae0e5dc",
+     "url": "https://www.digital.go.jp/policies/mynumber_faq_01"
+    },
+    {
+     "file": "digital/government-certification.html",
+     "sha256": "44c3b159a3b46ad84e9cfe301954c113d98babd2e09925dcf3d82f89e1ac666b",
+     "url": "https://www.digital.go.jp/policies/government-certification"
+    },
+    {
+     "file": "digital/account_registration.html",
+     "sha256": "6750154a8caf99be4530f70be6afc85eddbb790a2a8c9b386201a3cbfc0e5390",
+     "url": "https://www.digital.go.jp/policies/account_registration"
+    },
+    {
+     "file": "digital/sharing_economy.html",
+     "sha256": "758ff6a6cd1922f56bef7ad92c00e2dbf7084cc6ba512f1a1b757c9c29721967",
+     "url": "https://www.digital.go.jp/policies/sharing_economy"
+    },
+    {
+     "file": "digital/report-2026.html",
+     "sha256": "b759d0c0f5b803ed430817c85f6c9065e67543f7663f00c5a21d20fc28569160",
+     "url": "https://www.digital.go.jp/policies/report-2026"
+    },
+    {
+     "file": "digital/dmp.html",
+     "sha256": "1c9e7e5825d287be8afb61d3c7999a3c1b6c6f28fcc1583aa8482ae459a0f332",
+     "url": "https://www.digital.go.jp/policies/dmp"
+    },
+    {
+     "file": "digital/trust.html",
+     "sha256": "8b37c30c546f4c38ce59ae5740fc98e283e5d0762e45ee42ffe7edc3440de68a",
+     "url": "https://www.digital.go.jp/policies/trust"
+    },
+    {
+     "file": "digital/digital_garden_city_nation.html",
+     "sha256": "864b2f6f927f3a261d97cbfd0724a9bb8e508bb2300d3645fba23aaf4b66e514",
+     "url": "https://www.digital.go.jp/policies/digital_garden_city_nation"
+    },
+    {
+     "file": "digital/cs-dx.html",
+     "sha256": "d02cdec3411b87a23e3cb576b3a96613f92a90cf074225d770557c406bdd4a91",
+     "url": "https://www.digital.go.jp/policies/cs-dx"
+    },
+    {
+     "file": "digital/base_registry_address.html",
+     "sha256": "a60f72bcc7f870f7cc116d6f4cdabd38d7026e6dc373b6e184c5f07ffb3f7df8",
+     "url": "https://www.digital.go.jp/policies/base_registry_address"
+    },
+    {
+     "file": "digital/account_registration_faq-program.html",
+     "sha256": "2101f1d8eec4073bbe81d20cdf11e17016e2b50e32c81d9bb0930ed26b297275",
+     "url": "https://www.digital.go.jp/policies/account_registration/faq-program"
+    },
+    {
+     "file": "digital/report-2025.html",
+     "sha256": "a5d94f9dbba945e8f7e999cab80be5fbc7e6a5615b2aa9fd5a8d7f32995ae9dc",
+     "url": "https://www.digital.go.jp/policies/report-2025"
+    },
+    {
+     "file": "digital/mynumber_smartphone-certification.html",
+     "sha256": "6436e753dc567bff4450468bc6fd2edd461c017a2537401eea7d68dc993898b8",
+     "url": "https://www.digital.go.jp/policies/mynumber/smartphone-certification"
+    },
+    {
+     "file": "digital/mynumber_explanation.html",
+     "sha256": "862d48e10b64f4ea808bf6b863b5d3137fa4e2d6e5f5a4d23a80604ce1ca6bc7",
+     "url": "https://www.digital.go.jp/policies/mynumber/explanation"
+    },
+    {
+     "file": "digital/administrative_procedures_online.html",
+     "sha256": "bae709e504dd91eb2267e75d1cd60d36d4dbc0f52d4079695c2959be4bdef798",
+     "url": "https://www.digital.go.jp/policies/administrative_procedures_online"
+    },
+    {
+     "file": "digital/mobility.html",
+     "sha256": "ba135109015692fffb6af5a510de826f7f3dfed45ef2f6f877fdac69db9920d2",
+     "url": "https://www.digital.go.jp/policies/mobility"
+    },
+    {
+     "file": "digital/account_registration_faq-registration_correction.html",
+     "sha256": "d28daa484e7c8221e1245783cb20d2228903e3898786ba12d80303ea3dd43439",
+     "url": "https://www.digital.go.jp/policies/account_registration/faq-registration/correction"
+    },
+    {
+     "file": "digital/report-202109-202208.html",
+     "sha256": "8ad4ada5fa453726dba694e454eadb723a3a496d54a0d136ce6fb4e1fe99570b",
+     "url": "https://www.digital.go.jp/policies/report-202109-202208"
+    },
+    {
+     "file": "digital/education.html",
+     "sha256": "4cbc76681af1718d3d3dbda601931a43aaf83acc27d257c4ff03a59adaabf922",
+     "url": "https://www.digital.go.jp/policies/education"
+    },
+    {
+     "file": "digital/cs-dx_localgovernment-adviser.html",
+     "sha256": "e2eabaacda02184ab4912bc7e2772dda9e110a3f679c0036628a211aa618e332",
+     "url": "https://www.digital.go.jp/policies/cs-dx/localgovernment-adviser"
+    },
+    {
+     "file": "digital/moving_onestop_service.html",
+     "sha256": "dad85e6a54d35a3af927ccefd7a975a05a73e89cf3e869f596d56c9d129b367a",
+     "url": "https://www.digital.go.jp/policies/moving_onestop_service"
+    },
+    {
+     "file": "digital/security.html",
+     "sha256": "116e5b9e0622123f1978c7d851014252ff1a260314de4d8751132f23ccc34679",
+     "url": "https://www.digital.go.jp/policies/security"
+    },
+    {
+     "file": "digital/base_registry_corporate.html",
+     "sha256": "d8e8d1d1ea664059174b97d8bf212b5fe757f63c9a6cfb3a4907673d8801bbd7",
+     "url": "https://www.digital.go.jp/policies/base_registry/corporate"
+    },
+    {
+     "file": "digital/servicedesign.html",
+     "sha256": "a1fcd23cca656e2f55c3d8087aa430d542a83ca074d1602462f8a018c797611d",
+     "url": "https://www.digital.go.jp/policies/servicedesign"
+    },
+    {
+     "file": "digital/report-202209-202308.html",
+     "sha256": "07dc24a0ee4ed33dadbfb1f0cc36f24ebe98a47f93825321c083662898781567",
+     "url": "https://www.digital.go.jp/policies/report-202209-202308"
+    },
+    {
+     "file": "digital/account_registration_pension.html",
+     "sha256": "a9cceee97c4d16e08122693b9479276f30cf13e07193a3b4608f8eb572713016",
+     "url": "https://www.digital.go.jp/policies/account_registration/pension"
+    },
+    {
+     "file": "digital/report-202309-202408.html",
+     "sha256": "4c364b77249035d724c97ec987a66b10e7a0f2d09c8e335d232158612ad3c7e1",
+     "url": "https://www.digital.go.jp/policies/report-202309-202408"
+    },
+    {
+     "file": "digital/procurement.html",
+     "sha256": "bf2924f5be915486564296cd14b62bf699f27ae6a3202031a33033176fe01a60",
+     "url": "https://www.digital.go.jp/policies/procurement"
+    },
+    {
+     "file": "digital/mynumber_private-business.html",
+     "sha256": "8661c126300d3b6918d89a68d48ead84026f9ca8597cb7dd23278367c2a1b6be",
+     "url": "https://www.digital.go.jp/policies/mynumber/private-business"
+    },
+    {
+     "file": "digital/cs-dx_dxsaas.html",
+     "sha256": "479209e1b5bba8d09f74e7d272ac98724a625c847c462cf75c7e201dd81932e1",
+     "url": "https://www.digital.go.jp/policies/cs-dx/dxsaas"
+    },
+    {
+     "file": "digital/base_registry.html",
+     "sha256": "17aa21b835d87f73f346391caf315de05a0dea3a32223d315c336772b4d7099b",
+     "url": "https://www.digital.go.jp/policies/base_registry"
+    },
+    {
+     "file": "digital/account_registration_faq-registration_pension-claim.html",
+     "sha256": "49a6563ff3f6f3079afeb89d3cbc98598e97c8861c354f6a679b6e4b8634536f",
+     "url": "https://www.digital.go.jp/policies/account_registration/faq-registration/pension-claim"
+    },
+    {
+     "file": "digital/vaccinecert.html",
+     "sha256": "771488df837f3bf3543773863ecc78e68e86a42a9dc7e23c7988c88c0e810508",
+     "url": "https://www.digital.go.jp/policies/vaccinecert"
+    },
+    {
+     "file": "digital/social-insurance-and-tax-online.html",
+     "sha256": "3fb39b017c9dc4f58679e9b0125694c833a501eb0ad5ee8923c7916a616f7faf",
+     "url": "https://www.digital.go.jp/policies/social-insurance-and-tax-online"
+    },
+    {
+     "file": "digital/public_service_mesh.html",
+     "sha256": "419f5a2486237dfb1fa3275f6984edceb0cf6226ecb8987b89b65dbae0a62014",
+     "url": "https://www.digital.go.jp/policies/public_service_mesh"
+    },
+    {
+     "file": "digital/industrial-data-integration.html",
+     "sha256": "7c741dfbec643164ab88b0eddedbc80a85ed70d7306af637f44bd3934e12a5fc",
+     "url": "https://www.digital.go.jp/policies/industrial-data-integration"
+    },
+    {
+     "file": "digital/development_management.html",
+     "sha256": "95b5fd7a8e228567a6d7905fe5ed5404d72d8a88c75387b0010a31f4da1fc7aa",
+     "url": "https://www.digital.go.jp/policies/development_management"
+    },
+    {
+     "file": "digital/childrearing-support-registry.html",
+     "sha256": "14bffb9a9ff42f3a1fc502c3d3c15ee5b5813c4224974184463df9ff5c75d7dc",
+     "url": "https://www.digital.go.jp/policies/childrearing-support-registry"
+    },
+    {
+     "file": "digital/account_registration_procedure-pension-claim.html",
+     "sha256": "7fb48eb9cd61aa6a8cfde49367956095284921d7d00fa6e8e169d961d8a8abae",
+     "url": "https://www.digital.go.jp/policies/account_registration/procedure-pension-claim"
+    },
+    {
+     "file": "digital/account_registration_faq-utilization.html",
+     "sha256": "91e7b42416f8202e5a428946bb201c74d90531ae8938880101d24c6078b410fd",
+     "url": "https://www.digital.go.jp/policies/account_registration/faq-utilization"
+    },
+    {
+     "file": "digital/mynumber_local-government_pin-less-client-software.html",
+     "sha256": "9ab4efad2b03ef334a96707c429b667241a34234dd2802515f5f6c825861d67a",
+     "url": "https://www.digital.go.jp/policies/mynumber/local-government/pin-less-client-software"
+    },
+    {
+     "file": "digital/digital_days.html",
+     "sha256": "6dc77144bfee409e47ffee0dc95634676ab73882377794166f1df33ec4ea29fc",
+     "url": "https://www.digital.go.jp/policies/digital_days"
+    },
+    {
+     "file": "digital/account_registration_faq-registration_registrable-account.html",
+     "sha256": "c979a56ae49491a916916ddba46db4f9cbd1e5bd4ae3dd3418e351f36bf453f8",
+     "url": "https://www.digital.go.jp/policies/account_registration/faq-registration/registrable-account"
+    },
+    {
+     "file": "digital/account_registration_benefits.html",
+     "sha256": "2f3fea43b1f94aa22f778d46045685a377a5177f4ef898bbcb1060b99f98fa58",
+     "url": "https://www.digital.go.jp/policies/account_registration/benefits"
+    },
+    {
+     "file": "digital/health.html",
+     "sha256": "3ac8f93a35a73f22c44ccf128478e697308c6dea5dfd2ae24891602e29ab885e",
+     "url": "https://www.digital.go.jp/policies/health"
+    },
+    {
+     "file": "digital/genai.html",
+     "sha256": "8e056bb2b6598c064e433d37883b97a39649f0d67c91e21e828c125262959d40",
+     "url": "https://www.digital.go.jp/policies/genai"
+    },
+    {
+     "file": "digital/children.html",
+     "sha256": "73ca870d402de5eaf54aba16689a4690054eaec545113383d55deedd545fc151",
+     "url": "https://www.digital.go.jp/policies/children"
+    },
+    {
+     "file": "digital/account_registration_procedure-tax-refund.html",
+     "sha256": "63c77f04f63a9a0c7b6e21c6d57efd5045ab35bb254516d424c7302b85a40cec",
+     "url": "https://www.digital.go.jp/policies/account_registration/procedure-tax-refund"
+    }
+   ]
   }
  ]
 }
