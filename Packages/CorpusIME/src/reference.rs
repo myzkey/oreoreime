@@ -8,7 +8,7 @@
 //!
 //! The pool at the end keeps, of the paths the fixed pool would keep, only those
 //! within a margin of the best one, but always at least a floor of them.
-use crate::{after_digit, fast_hash::FastMap, kana, same_text, Engine, Node};
+use crate::{after_digit, fast_hash::FastMap, kana, same_text, Engine, Features, Node};
 
 /// How exactly the search is done.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -38,16 +38,12 @@ pub const FIRST_PRUNE: usize = 8192;
 type State = (u16, [u32; 2], u32, u32, u8, bool);
 
 impl Engine {
-    pub(crate) fn state(&self, n: &Node, reading: &[char]) -> State {
+    pub(crate) fn state(&self, weights: &Features, n: &Node, reading: &[char]) -> State {
         (
             n.right,
             n.history,
-            if self.weights[4] == 0.0 { 0 } else { n.last },
-            if self.weights[8] == 0.0 {
-                0
-            } else {
-                n.content_last
-            },
+            if weights[4] == 0.0 { 0 } else { n.last },
+            if weights[8] == 0.0 { 0 } else { n.content_last },
             // The word before decides a few kana costs and a digit beside a number.
             kana::after(&n.word),
             after_digit(n, reading),
@@ -56,6 +52,7 @@ impl Engine {
     /// The best `k` distinct spellings of each state; at the end, of all paths.
     pub(crate) fn prune_exactly(
         &self,
+        weights: &Features,
         ids: Vec<usize>,
         arena: &[Node],
         finals: bool,
@@ -68,7 +65,7 @@ impl Engine {
         let mut output = Vec::new();
         for id in ordered {
             let n = &arena[id];
-            let state = (!finals).then(|| self.state(n, reading));
+            let state = (!finals).then(|| self.state(weights, n, reading));
             let count = kept.entry(state).or_default();
             if *count == k {
                 continue;
@@ -179,7 +176,7 @@ pub(crate) mod tests {
     }
     fn best(e: &mut Engine, reading: &str, exactness: Exactness) -> Vec<(String, f64)> {
         e.exactness = exactness;
-        let found = e.candidate_paths(reading, 100).unwrap().1;
+        let found = e.candidate_paths(reading, 100, e.params).unwrap().1;
         e.exactness = Exactness::Beam;
         found.into_iter().map(|a| (a.surface, a.score)).collect()
     }

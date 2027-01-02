@@ -187,8 +187,8 @@ pub fn measure(
             #[cfg(test)]
             Exactness::Every(k) => format!("every {k}"),
         },
-        "beam": engine.beam,
-        "pool": engine.pool,
+        "beam": engine.params.beam,
+        "pool": engine.params.pool,
         "adaptive": {
             "pool_margin": engine.adaptive.pool_margin, "pool_floor": engine.adaptive.pool_floor,
         },
@@ -552,7 +552,7 @@ mod tests {
         assert_eq!(itself["against_reference"]["prefixes"]["spellings_lost"], 0);
         assert_eq!(itself["against_reference"]["texts"]["compared"], 1);
         e.exactness = Exactness::Beam;
-        e.beam = 2;
+        e.params.beam = 2;
         let narrow = measure(&mut e, Scenario::Typing, &texts, true).unwrap();
         let against = summarize(&narrow, Some(&reference), 100);
         let lost = &against["against_reference"];

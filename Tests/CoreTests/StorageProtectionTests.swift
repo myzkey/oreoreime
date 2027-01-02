@@ -243,6 +243,41 @@ private func count(_ url: URL, _ table: String) throws -> Int {
             #expect(try files.allSatisfy { try Data(contentsOf: $0).range(of: Data("降るい".utf8)) == nil })
         }
     }
+    @Test func whatReachesItsAgeWhileRunningGoesOnTheNextDayAndDoesNotComeBack() async throws {
+        try await withFolder { directory in
+            final class Clock: @unchecked Sendable { var day = 0 }
+            let clock = Clock(), url = directory.appendingPathComponent("test.sqlite3")
+            let running = try SQLiteStore(url: url, now: { firstDay.addingTimeInterval(Double(clock.day) * 86_400) })
+            let old = try testKey(mark, reading: "めじるし"), other = try testKey("目汁し", reading: "めじるし"), recent = try testKey("新しい語", reading: "あたらしい")
+            let entry = DictionaryEntry(key: try testKey("辞書の語", reading: "じしょ")), pair = PhrasePair(previous: "前の語", key: old)
+            try await running.saveEntry(entry)
+            let ruled = try testKey("規則の語", reading: "きそく"); try await running.setRule(CandidateRule(key: ruled, kind: .pin))
+            for _ in 0..<3 { try await running.recordConfirmation(old, passedOver: [other], pairs: [pair], application: "a", secure: false) }
+            // Kept on the last day, gone on the next; the words are not old enough yet.
+            clock.day = SQLiteStore.contextDays
+            #expect(await running.snapshot().contexts[pair] == 3)
+            clock.day = SQLiteStore.contextDays + 1
+            let halfway = await running.snapshot()
+            #expect(halfway.contexts.count == 0 && halfway.statistics.count == 2)
+            clock.day = 300
+            try await running.recordConfirmation(recent, application: "a", secure: false)
+            clock.day = SQLiteStore.statisticsDays
+            #expect(await running.snapshot().statistics.count == 3)
+            clock.day = SQLiteStore.statisticsDays + 1
+            let policy = await running.snapshot()
+            #expect(Set(policy.statistics.keys) == [recent] && policy.dictionary == [entry] && policy.rules[ruled]?.kind == .pin)
+            #expect(await running.settingsSnapshot().policy.statistics.keys.map(\.surface) == ["新しい語"])
+            // Neither undoing nor ranking brings it back, and the files hold none of it.
+            try await running.withdrawConfirmations([old, old, old])
+            let after = await running.snapshot()
+            #expect(after.statistics[old] == nil && after.statistics[other] == nil && after.contexts.count == 0)
+            let candidates = [try testCandidate("目汁し", reading: "めじるし", rank: 0), try testCandidate(mark, reading: "めじるし", rank: 1)]
+            #expect(RankingPolicy.rank(candidates, snapshot: after, after: "前の語").first?.key == other)
+            #expect(try traces(in: directory).isEmpty)
+            await running.close()
+            #expect(try count(url, "candidate_used") == 1 && count(url, "candidate_context") == 0)
+        }
+    }
     @Test func theNumberOfWordsIsLimitedAndTheLongestUnusedGoFirst() async throws {
         try await withFolder { directory in
             let url = directory.appendingPathComponent("test.sqlite3"), limited = try store(url, day: 0, limit: 10)

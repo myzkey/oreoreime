@@ -101,7 +101,7 @@ func runQualityChecks() async throws -> Bool {
     }
     func sha256(_ url: URL) throws -> String { SHA256.hash(data: try Data(contentsOf: url)).map { String(format: "%02x", $0) }.joined() }
     let timings = results.compactMap(\.milliseconds).sorted()
-    let engineSources = ["Packages/IMECore/Sources/ProcessEngine/EngineAdapter.swift", "Packages/IMECore/Sources/Infrastructure/EngineMessages.swift", "Packages/CorpusIME/src/lib.rs", "Packages/CorpusIME/src/protocol.rs", "Packages/CorpusIME/src/worker/mod.rs", "Data/engine-profile.json"]
+    let engineSources = ["Packages/IMECore/Sources/ProcessEngine/EngineAdapter.swift", "Packages/IMECore/Sources/Infrastructure/EngineMessages.swift", "Packages/CorpusIME/src/lib.rs", "Packages/CorpusIME/src/engine.rs", "Packages/CorpusIME/src/dictionary.rs", "Packages/CorpusIME/src/lattice.rs", "Packages/CorpusIME/src/models.rs", "Packages/CorpusIME/src/search.rs", "Packages/CorpusIME/src/protocol.rs", "Packages/CorpusIME/src/worker/mod.rs", "Data/engine-profile.json"]
     var sourceHash = SHA256()
     for file in engineSources {
         sourceHash.update(data: Data(file.utf8))

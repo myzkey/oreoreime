@@ -1,5 +1,6 @@
 //! What the program does: answer requests line by line, or measure a corpus.
 use crate::{
+    normalize,
     options::{argument, open},
     protocol::{requests, respond, Asked},
     reference::Exactness,
@@ -50,8 +51,11 @@ pub fn run(args: &[String]) -> Result<(), String> {
         }
         let mut rows = Vec::new();
         let mut counts = [0; 3];
+        // Of the last text, as its search weighed it.
+        let mut weights = engine.params.weights;
         for item in items {
             let reading = item["reading"].as_str().ok_or("Missing reading")?;
+            weights = engine.weights_for(&normalize(reading)).0;
             let start = Instant::now();
             // The reference may run out of room for one text; the rest still count.
             let searched = engine.candidates(reading, 100);
@@ -80,7 +84,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             };
             rows.push(serde_json::json!({"item":item,"candidates":candidates,"milliseconds":elapsed,"pool":pool,"alternatives":if args.iter().any(|s|s=="--trace"){alternatives}else{Vec::new()}}));
         }
-        fs::write(output,serde_json::to_vec(&serde_json::json!({"results":rows,"counts":counts,"weights":engine.weights,"beam":engine.beam,"pool":engine.pool,"engine":"corpus-ime-v5","external_engine_assets_used":false})).unwrap()).map_err(|e|e.to_string())?;
+        fs::write(output,serde_json::to_vec(&serde_json::json!({"results":rows,"counts":counts,"weights":weights,"beam":engine.params.beam,"pool":engine.params.pool,"engine":"corpus-ime-v5","external_engine_assets_used":false})).unwrap()).map_err(|e|e.to_string())?;
         eprintln!("{} cases: {:?}", rows.len(), counts);
     } else {
         let trace = args.iter().any(|v| v == "--trace");

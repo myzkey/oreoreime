@@ -35,9 +35,12 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
     private let contextLimit: Int
     private let statisticsLimit: Int
     private let now: @Sendable () -> Date
+    /// The day whose ages were last looked at. The input method may run for months.
+    private var checkedDay: Int
     private static func day(_ date: Date) -> Int { Int(date.timeIntervalSince1970 / 86_400) }
     public init(url: URL = SQLiteStore.defaultURL, contextLimit: Int = 20_000, statisticsLimit: Int = SQLiteStore.defaultStatisticsLimit, now: @escaping @Sendable () -> Date = { Date() }) throws {
         self.contextLimit = contextLimit; self.statisticsLimit = statisticsLimit; self.now = now
+        checkedDay = Self.day(now())
         let directory = url.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
                                                attributes: [.posixPermissions: 0o700])
@@ -142,9 +145,37 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
         guard !closed else { return }
         sqlite3_close_v2(db); closed = true
     }
-    public func snapshot() -> PolicySnapshot { cache }
+    public func snapshot() -> PolicySnapshot { expireIfNewDay(); return cache }
+    /// What reaches its age while the input method keeps running goes on the first
+    /// use of a new day, as it would when the file is opened next, and from memory too.
+    private func expireIfNewDay() {
+        let today = Self.day(now())
+        guard today != checkedDay, !closed else { return }
+        // Once a day even if it fails; the next start tries again.
+        checkedDay = today
+        let words = String(today - Self.statisticsDays), pairs = String(today - Self.contextDays)
+        guard let expired = try? Self.rows(db, "SELECT reading,surface FROM candidate_used WHERE day<?", [words]),
+              let stale = try? Self.rows(db, "SELECT previous,reading,surface FROM candidate_context WHERE day<?", [pairs]),
+              !expired.isEmpty || !stale.isEmpty else { return }
+        var next = cache; next.revision &+= 1
+        for row in expired { if let key = try? CandidateKey(reading: row[0], surface: row[1]) { next.statistics[key] = nil } }
+        for row in stale { if let key = try? CandidateKey(reading: row[1], surface: row[2]) { next.contexts[PhrasePair(previous: row[0], key: key)] = 0 } }
+        do {
+            try transaction(result: next) {
+                // The dates go last, as they say what else goes.
+                for table in ["candidate_statistics", "candidate_passed_over", "candidate_used"] {
+                    try Self.execute(db, "DELETE FROM \(table) WHERE (reading,surface) IN (SELECT reading,surface FROM candidate_used WHERE day<?)", [words])
+                }
+                try Self.execute(db, "DELETE FROM candidate_context WHERE day<?", [pairs])
+            }
+        } catch { return }
+        // Undoing a confirmation must not bring any of it back.
+        journal = []
+        checkpoint()
+    }
     public func settingsSnapshot() -> SettingsSnapshot {
-        SettingsSnapshot(policy: cache, learningEnabled: learningEnabled, allowedApplications: allowedApplications,
+        expireIfNewDay()
+        return SettingsSnapshot(policy: cache, learningEnabled: learningEnabled, allowedApplications: allowedApplications,
                          learnsEverywhere: learnsEverywhere, canUndoRule: undo != nil)
     }
     public func learningPreferences() -> (enabled: Bool, applications: Set<String>) { (learningEnabled, allowedApplications) }
@@ -264,6 +295,7 @@ public actor SQLiteStore: SessionPolicyStore, SettingsStore {
     }
     public func recordConfirmation(_ key: CandidateKey, passedOver: [CandidateKey], pairs: [PhrasePair], application: String?, secure: Bool) throws {
         guard !secure, learns(from: application), !cache.isBlocked(key) else { return }
+        expireIfNewDay()
         // This runs for every confirmed word, so it must not reread the history.
         var next = cache; next.revision &+= 1
         var confirmed = next.statistics[key] ?? CandidateStatistics(key: key)
