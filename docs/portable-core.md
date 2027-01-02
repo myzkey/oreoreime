@@ -6,7 +6,7 @@
 
 | 部品 | 場所 | 役割 |
 | --- | --- | --- |
-| 変換エンジン | `Packages/CorpusIME/src/lib.rs` | 辞書探索と候補の生成 |
+| 変換エンジン | `Packages/CorpusIME/src/lib.rs`・`src/engine.rs`・`src/dictionary.rs`・`src/lattice.rs`・`src/search.rs` | 辞書探索と候補の生成 |
 | コマンドライン | `src/main.rs`・`src/cli.rs` | 標準入出力のJSON。macOS版が別プロセスとして使います |
 | C ABI | `src/ffi.rs`・`include/oreoreime_core.h` | 同じJSONを関数で受け渡します |
 | OSとの境目 | `src/mapped.rs`・`src/sqlite.rs` | ファイルのメモリマップと、OS付属のSQLite（Windowsは`winsqlite3`） |
