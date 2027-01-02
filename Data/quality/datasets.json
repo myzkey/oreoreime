@@ -4,5 +4,11 @@
     "seed": 42,
     "include_prefixes": true,
     "inputs_sha256": "abb9742bda1bec536e6439b7aa13854f27e04db466078fcf059400c073d2edf4"
+  },
+  "negative-v2": {
+    "count": 10000,
+    "seed": 2027,
+    "include_prefixes": true,
+    "inputs_sha256": "6b7b80dd726e96d553b4da333d72b0fd32b868ab4cb37bb58a201beeb4997a34"
   }
 }
