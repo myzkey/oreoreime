@@ -138,6 +138,8 @@ public extension CandidatePresenting {
     private var converting: String?
     private let correctsEverywhere: @MainActor () -> Bool
     private let snippetUses: SnippetUsePreference?
+    /// Failures that would otherwise only show as something not happening.
+    private let report: FailureReporter
     private let snippets: @MainActor () -> SnippetLibrary
     private let privacy: @MainActor () -> PrivateInput
     private let clipboard: (any ClipboardReading)?
@@ -277,7 +279,8 @@ public extension CandidatePresenting {
     public var cursorUTF16: Int { composer.cursorUTF16 }
     var confirmationPending: Bool { confirmationToken != nil }
 
-    public init(composer: any CompositionEditing, engine: any ConversionEngine, store: (any SessionPolicyStore)?, presenter: any CandidatePresenting, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { true }, liveConversion: @escaping @MainActor () -> LiveConversionMode = { .off }, liveDelay: Duration = .milliseconds(100), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil, correctsMistakes: @escaping @MainActor () -> Bool = { false }, snippets: @escaping @MainActor () -> SnippetLibrary = { SnippetLibrary() }, privacy: @escaping @MainActor () -> PrivateInput = { PrivateInput() }, clipboard: (any ClipboardReading)? = nil, profiles: @escaping @MainActor () -> ApplicationProfiles = { ApplicationProfiles() }, snippetUses: SnippetUsePreference? = nil, proofreads: @escaping @MainActor () -> Bool = { false }) {
+    public init(composer: any CompositionEditing, engine: any ConversionEngine, store: (any SessionPolicyStore)?, presenter: any CandidatePresenting, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { true }, liveConversion: @escaping @MainActor () -> LiveConversionMode = { .off }, liveDelay: Duration = .milliseconds(100), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil, correctsMistakes: @escaping @MainActor () -> Bool = { false }, snippets: @escaping @MainActor () -> SnippetLibrary = { SnippetLibrary() }, privacy: @escaping @MainActor () -> PrivateInput = { PrivateInput() }, clipboard: (any ClipboardReading)? = nil, profiles: @escaping @MainActor () -> ApplicationProfiles = { ApplicationProfiles() }, snippetUses: SnippetUsePreference? = nil, proofreads: @escaping @MainActor () -> Bool = { false }, report: @escaping FailureReporter = FailureReport.ignore) {
+        self.report = report
         self.profiles = profiles; self.snippetUses = snippetUses; proofreadsEverywhere = proofreads
         self.clipboard = clipboard
         self.privacy = privacy
@@ -685,8 +688,9 @@ public extension CandidatePresenting {
         client.insertText(text)
         guard counts, let snippetUses, let store else { return }
         let application = client.applicationIdentifier, library = snippets()
-        perform { _ in
-            if (try? await store.learns(from: application)) == true { snippetUses.record(used.id, in: library) }
+        perform { session in
+            do { if try await store.learns(from: application) { snippetUses.record(used.id, in: library) } }
+            catch { session.report(.learningPermission, error) }
         }
     }
     private static let shapes: [UInt16: Mode] = [97: .hiragana, 98: .katakana, 100: .halfKatakana, 101: .fullLatin, 109: .halfLatin]
@@ -853,7 +857,7 @@ public extension CandidatePresenting {
             session.render()
             if session.candidates.isEmpty { session.requestConversion() }
             for action in earlier { await action.value }
-            try? await session.store?.withdrawConfirmations(last.learned)
+            do { try await session.store?.withdrawConfirmations(last.learned) } catch { session.report(.learningWithdraw, error) }
         }
     }
     /// Turn part of the client's text into the composition set up here. Keys wait
@@ -1141,6 +1145,7 @@ public extension CandidatePresenting {
                 selected = chosen.flatMap { id in candidates.firstIndex { $0.id == id } } ?? 0
                 render(); seekCorrections(for: request.reading)
             } catch {
+                if !(error is CancellationError) { report(.conversion, error) }
                 guard current(request.revision, live: request.live) else { return }
                 if request.live { liveCandidate = nil; if let client = currentClient { updateMarked(client) }; return }
                 if phrases == nil { candidates = []; message = "変換できません。Enterで読みを確定" }
@@ -1308,7 +1313,8 @@ public extension CandidatePresenting {
     private func learn(_ key: CandidateKey, passedOver: [CandidateKey] = [], pairs: [PhrasePair] = [], application: String?, secure: Bool) async {
         guard !key.isMomentary else { return }
         // Asked again here: a protected field may have come up since.
-        try? await store?.recordConfirmation(key, passedOver: passedOver, pairs: pairs, application: application, secure: secure || currentClient?.secureInput == true || privateNow)
+        do { try await store?.recordConfirmation(key, passedOver: passedOver, pairs: pairs, application: application, secure: secure || currentClient?.secureInput == true || privateNow) }
+        catch { report(.learningRecord, error) }
     }
     /// Only what was offered above the choice counts as passed over: words below
     /// it may never have been seen. A picture, the typed letters or the English

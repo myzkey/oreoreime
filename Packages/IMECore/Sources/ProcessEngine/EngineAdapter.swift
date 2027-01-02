@@ -36,17 +36,19 @@ public actor EngineAdapter: ConversionEngine {
     private let arguments: [String]
     private let responseTimeout: TimeInterval
     private var preparationFailed = false
-    public init(executable: URL = Bundle.main.executableURL!, arguments: [String] = ["--engine-worker"], responseTimeout: TimeInterval = 5) {
+    private let report: FailureReporter
+    public init(executable: URL = Bundle.main.executableURL!, arguments: [String] = ["--engine-worker"], responseTimeout: TimeInterval = 5, report: @escaping FailureReporter = FailureReport.ignore) {
         precondition(responseTimeout.isFinite && responseTimeout > 0)
-        self.executable = executable; self.arguments = arguments; self.responseTimeout = responseTimeout
+        self.executable = executable; self.arguments = arguments; self.responseTimeout = responseTimeout; self.report = report
     }
     /// Launch and warm the worker before the first conversion needs it. A failure
-    /// is left for a real conversion to report, and is not retried on every focus.
+    /// is reported by its type only, left for a real conversion to show, and not
+    /// retried on every focus.
     public func prepare() async {
         guard worker?.isRunning != true, !preparationFailed else { return }
         do { _ = try await candidates(reading: "あ", limit: 1, privacy: .ordinary) }
         catch is CancellationError {}
-        catch { preparationFailed = true }
+        catch { preparationFailed = true; report(.enginePreparation, error) }
     }
     public func candidates(reading: String, limit: Int, privacy: RequestPrivacy) async throws -> [Domain.Candidate] {
         try await exchange(.candidates(reading: reading, limit: limit).marked(privacy)) { try $0.candidates(reading: reading) }

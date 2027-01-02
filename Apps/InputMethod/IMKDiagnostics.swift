@@ -2,6 +2,7 @@ import Foundation
 import OSLog
 import Carbon
 import Session
+import Application
 
 /// Opt-in connection diagnostics. Never accepts text, key codes, candidates,
 /// document names, or arbitrary client values. Disabled in normal use.
@@ -52,5 +53,10 @@ enum IMKDiagnostics {
     /// Always: why the engine worker did not start. A fixed sentence, never a path or input.
     static func engineLaunch(_ message: StaticString) {
         Logger(subsystem: "io.github.myzkey.inputmethod.oreoreime", category: "EngineLaunch").error("\(String(describing: message), privacy: .public)")
+    }
+    /// Always: a failure that the input method carries on without. Only the stage
+    /// and the type of the error are written, never text, readings or candidates.
+    static let failure: FailureReporter = { stage, error in
+        Logger(subsystem: "io.github.myzkey.inputmethod.oreoreime", category: "Failure").error("\(FailureReport.line(stage, error), privacy: .public)")
     }
 }
