@@ -3,7 +3,7 @@ import Foundation
 /// Readings that may have been meant instead of the one that was typed. This only
 /// says which mistakes are likely; whether one makes better sense is for the engine.
 public enum Misreading {
-    public static let preferenceKey = "CorrectionCandidatesEnabled"
+    public static let preferenceKey = Preferences.correctionCandidates.key
     /// Longer text would take noticeable time to compare.
     public static let longest = 16
     /// At most this many readings are compared for one conversion.

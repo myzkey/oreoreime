@@ -6,9 +6,9 @@ mod item;
 pub mod ledger;
 mod overlap;
 mod plan;
-mod reading;
+pub mod reading;
 mod sources;
-mod text;
+pub mod text;
 mod trained;
 mod wiki;
 

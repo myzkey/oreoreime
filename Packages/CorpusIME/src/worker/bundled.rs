@@ -19,14 +19,13 @@ pub const FIELDS: [&str; 8] = [
     "/preference/model",
 ];
 /// What `options::open` reads as a path in `base_arguments`.
-pub const FLAGS: [&str; 7] = [
+pub const FLAGS: [&str; 6] = [
     "--dictionary",
     "--context-model",
     "--word-model",
     "--content-word-model",
     "--word-frequency",
     "--local-costs",
-    "--semantic-model",
 ];
 
 /// Puts in PROFILE the resolved path of each file that it names in FOLDER.

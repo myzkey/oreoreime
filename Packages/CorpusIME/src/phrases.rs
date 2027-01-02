@@ -87,21 +87,6 @@ pub fn split(pieces: &[Piece], grammar: &Grammar) -> Vec<(usize, String)> {
     result
 }
 
-/// Phrases of a respelling that differs from `phrases` inside one phrase only.
-pub fn respelled(phrases: &[(usize, String)], surface: &str) -> Option<Vec<(usize, String)>> {
-    (0..phrases.len()).find_map(|i| {
-        let join = |part: &[(usize, String)]| part.iter().map(|p| p.1.as_str()).collect::<String>();
-        let middle = surface
-            .strip_prefix(join(&phrases[..i]).as_str())?
-            .strip_suffix(join(&phrases[i + 1..]).as_str())?;
-        (!middle.is_empty()).then(|| {
-            let mut result = phrases.to_vec();
-            result[i].1 = middle.to_owned();
-            result
-        })
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -161,14 +146,5 @@ mod tests {
             phrases(&[("見", CONTENT), ("て", PARTICLE), ("寝る", CONTENT)]),
             ["見て", "寝る"]
         );
-    }
-    #[test]
-    fn respelling_replaces_one_phrase() {
-        let original = vec![(3, "十二時に".to_owned()), (4, "集合".to_owned())];
-        assert_eq!(
-            respelled(&original, "12時に集合").unwrap(),
-            [(3, "12時に".to_owned()), (4, "集合".to_owned())]
-        );
-        assert!(respelled(&original, "別の文").is_none());
     }
 }

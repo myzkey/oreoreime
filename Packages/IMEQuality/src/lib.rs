@@ -1,14 +1,16 @@
 //! `ime-quality-rs`: the quality tools; docs/quality-tool.md. A library too, so that
 //! `Packages/Trainer` reads sentences, files and numbers by chance as they do.
 mod ab;
-mod arguments;
+#[doc(hidden)]
+pub mod arguments;
 pub mod bzip2;
 mod candidate;
 mod child;
 mod classify;
 mod collect;
 mod commands;
-mod dataset;
+#[doc(hidden)]
+pub mod dataset;
 mod diagnose;
 pub mod error;
 mod evaluate;
@@ -27,7 +29,8 @@ mod lexicon;
 mod name_list;
 mod names;
 mod order;
-mod parquet;
+#[doc(hidden)]
+pub mod parquet;
 pub mod paths;
 mod probe;
 mod proper_noun_entries;
@@ -38,7 +41,8 @@ mod runtime;
 mod sample;
 pub mod sentences;
 mod sqlite;
-mod stats;
+#[doc(hidden)]
+pub mod stats;
 mod store;
 mod table;
 mod today;

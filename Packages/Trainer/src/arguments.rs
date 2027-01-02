@@ -1,26 +1,18 @@
-//! `--name value` pairs. A name that a command does not know is an error.
+//! `--name value` pairs. A name that a command does not know is an error. They are read
+//! as the quality tools read them; what is wrong is told as a message.
 use crate::Result;
+use oreoreime_quality::arguments;
 use std::path::PathBuf;
 
-pub struct Arguments(Vec<(String, String)>);
+pub struct Arguments(arguments::Arguments);
 
 impl Arguments {
     pub fn parse(words: &[String], known: &[&str]) -> Result<Self> {
-        let mut given: Vec<(String, String)> = Vec::new();
-        for pair in words.chunks(2) {
-            let name = pair[0].strip_prefix("--").filter(|n| known.contains(n));
-            let name = name.ok_or(format!("{}: not known here", pair[0]))?;
-            let value = pair.get(1).ok_or(format!("--{name} needs a value"))?;
-            if given.iter().any(|(other, _)| other == name) {
-                return Err(format!("--{name} is given twice"));
-            }
-            given.push((name.to_owned(), value.clone()));
-        }
+        let given = arguments::Arguments::parse(words, known).map_err(|e| e.to_string())?;
         Ok(Self(given))
     }
     pub fn get(&self, name: &str) -> Option<&str> {
-        let found = self.0.iter().find(|(other, _)| other == name);
-        found.map(|(_, value)| value.as_str())
+        self.0.get(name)
     }
     pub fn need(&self, name: &str) -> Result<&str> {
         self.get(name).ok_or(format!("--{name} is needed"))

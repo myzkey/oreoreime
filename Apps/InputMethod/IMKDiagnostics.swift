@@ -3,11 +3,18 @@ import OSLog
 import Carbon
 import Session
 import Application
+import Domain
+
+/// The input modes declared in Info.plist, as IMK names them.
+enum IMKModeID {
+    static let hiragana = "com.apple.inputmethod.Japanese"
+    static let roman = "com.apple.inputmethod.Roman"
+}
 
 /// Opt-in connection diagnostics. Never accepts text, key codes, candidates,
 /// document names, or arbitrary client values. Disabled in normal use.
 enum IMKDiagnostics {
-    private static let enabled = UserDefaults.standard.bool(forKey: "IMKDiagnosticsEnabled")
+    private static let enabled = Preferences.imkDiagnostics.value(in: .standard)
     private static let logger = Logger(subsystem: "io.github.myzkey.inputmethod.oreoreime", category: "IMKBoundary")
     private final class Sequence: @unchecked Sendable {
         let lock = NSLock()
@@ -23,8 +30,8 @@ enum IMKDiagnostics {
 
     private static func modeName(_ value: String?) -> String {
         switch value {
-        case "com.apple.inputmethod.Japanese": return "hiragana"
-        case "com.apple.inputmethod.Roman": return "roman"
+        case IMKModeID.hiragana: return "hiragana"
+        case IMKModeID.roman: return "roman"
         case nil: return "none"
         default: return "other"
         }

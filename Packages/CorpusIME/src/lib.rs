@@ -432,11 +432,8 @@ struct Node {
     right: u16,
     last: u32,
     content_last: u32,
-    meaning: u64,
     history: [u32; 2],
     hash: u64,
-    numeral: bool,
-    counter: bool,
 }
 #[derive(Serialize)]
 struct Alternative {
@@ -558,101 +555,6 @@ fn is_one_digit(surface: &str) -> bool {
     let digit = |c| is_digit(c) || numeral_digit(c).is_some();
     chars.next().is_some_and(digit) && chars.next().is_none()
 }
-fn arabic_number(text: &str) -> Option<String> {
-    if text.is_empty() {
-        return None;
-    }
-    if text.chars().all(|c| numeral_digit(c).is_some()) {
-        return Some(
-            text.chars()
-                .map(|c| char::from_u32(48 + numeral_digit(c).unwrap() as u32).unwrap())
-                .collect(),
-        );
-    }
-    let (mut total, mut section, mut number) = (0u128, 0u128, 0u128);
-    let (mut have_digits, mut have_section) = (false, false);
-    let (mut small, mut large) = (10000u128, u128::MAX);
-    for c in text.chars() {
-        if let Some(d) = numeral_digit(c) {
-            number = number.checked_mul(10)?.checked_add(d)?;
-            have_digits = true;
-            continue;
-        }
-        let unit = match c {
-            '十' | '拾' => 10,
-            '百' => 100,
-            '千' => 1000,
-            '万' => 10000,
-            '億' => 100000000,
-            '兆' => 1000000000000,
-            _ => return None,
-        };
-        if unit < 10000 {
-            if unit >= small {
-                return None;
-            }
-            section =
-                section.checked_add((if have_digits { number } else { 1 }).checked_mul(unit)?)?;
-            number = 0;
-            have_digits = false;
-            have_section = true;
-            small = unit;
-        } else {
-            if unit >= large {
-                return None;
-            }
-            let amount = if have_digits || have_section {
-                section.checked_add(number)?
-            } else {
-                1
-            };
-            total = total.checked_add(amount.checked_mul(unit)?)?;
-            section = 0;
-            number = 0;
-            have_digits = false;
-            have_section = false;
-            large = unit;
-            small = 10000;
-        }
-    }
-    Some(total.checked_add(section)?.checked_add(number)?.to_string())
-}
-fn number_variant(arena: &[Node], mut id: usize) -> Option<String> {
-    let mut pieces = Vec::new();
-    while id != 0 {
-        pieces.push((&arena[id].word, arena[id].numeral, arena[id].counter));
-        id = arena[id].prev;
-    }
-    pieces.reverse();
-    let mut output = String::new();
-    let mut changed = false;
-    let mut i = 0;
-    while i < pieces.len() {
-        if pieces[i].1 {
-            let mut text = String::new();
-            let mut end = i;
-            while end < pieces.len() && pieces[end].1 {
-                text.push_str(pieces[end].0);
-                end += 1;
-            }
-            if end < pieces.len() && pieces[end].2 {
-                if let Some(digits) = arabic_number(&text) {
-                    output.push_str(&digits);
-                    changed = true;
-                } else {
-                    output.push_str(&text);
-                }
-            } else {
-                output.push_str(&text);
-            }
-            i = end;
-        } else {
-            output.push_str(pieces[i].0);
-            i += 1;
-        }
-    }
-    changed.then_some(output)
-}
 #[derive(Default, Deserialize)]
 struct NumberGrammar {
     numbers: HashSet<u16>,
@@ -707,94 +609,6 @@ struct WordModel {
     words: usize,
     pairs: RowIndex,
     total: f64,
-}
-// Retain the best three quarters globally, then representatives of alternative
-// content-class histories. Return in original score order, with a hard bound.
-fn diverse_prefixes(
-    ids: Vec<usize>,
-    capacity: usize,
-    signature: impl Fn(usize) -> u64,
-) -> Vec<usize> {
-    if ids.len() <= capacity {
-        return ids;
-    }
-    let primary = capacity * 3 / 4;
-    let mut selected = vec![false; ids.len()];
-    selected[..primary].fill(true);
-    let mut seen: HashSet<u64> = ids[..primary].iter().map(|i| signature(*i)).collect();
-    let mut size = primary;
-    for (position, id) in ids.iter().enumerate().skip(primary) {
-        if seen.insert(signature(*id)) {
-            selected[position] = true;
-            size += 1;
-            if size == capacity {
-                break;
-            }
-        }
-    }
-    for value in &mut selected {
-        if size == capacity {
-            break;
-        }
-        if !*value {
-            *value = true;
-            size += 1;
-        }
-    }
-    ids.into_iter()
-        .zip(selected)
-        .filter_map(|(id, keep)| keep.then_some(id))
-        .collect()
-}
-
-struct SemanticModel {
-    labels: Vec<u16>,
-    costs: Vec<f32>,
-    width: usize,
-}
-impl SemanticModel {
-    fn open(path: &Path) -> Result<Self, String> {
-        let bytes = fs::read(path).map_err(|e| e.to_string())?;
-        if bytes.len() < 20 || &bytes[..8] != b"ORESEM7\0" {
-            return Err("Invalid semantic model header".into());
-        }
-        let n = u32::from_le_bytes(bytes[8..12].try_into().unwrap()) as usize;
-        let classes = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
-        if n > 2_000_000
-            || !(2..=4096).contains(&classes)
-            || bytes.len() != 20 + 2 * n + 4 * (classes + 1) * (classes + 1)
-        {
-            return Err("Invalid semantic model shape".into());
-        }
-        let labels: Vec<u16> = bytes[20..20 + 2 * n]
-            .chunks_exact(2)
-            .map(|b| u16::from_le_bytes(b.try_into().unwrap()))
-            .collect();
-        let costs: Vec<f32> = bytes[20 + 2 * n..]
-            .chunks_exact(4)
-            .map(|b| f32::from_le_bytes(b.try_into().unwrap()))
-            .collect();
-        if labels.iter().any(|v| *v as usize > classes) || costs.iter().any(|v| !v.is_finite()) {
-            return Err("Invalid semantic values".into());
-        }
-        Ok(Self {
-            labels,
-            costs,
-            width: classes + 1,
-        })
-    }
-    fn label(&self, word: u32) -> u16 {
-        self.labels.get(word as usize).copied().unwrap_or(0)
-    }
-    fn cost(&self, a: u32, b: u32) -> f64 {
-        let a = self.label(a) as usize;
-        let b = self.label(b) as usize;
-        if a == 0 || b == 0 {
-            0.0
-        } else {
-            self.costs[a * self.width + b] as f64
-        }
-    }
 }
 impl WordModel {
     fn open(path: &Path) -> Result<Self, String> {
@@ -858,7 +672,6 @@ struct Engine {
     language: Option<LanguageModel>,
     words: Option<WordModel>,
     content: Option<WordModel>,
-    semantic: Option<SemanticModel>,
     content_lefts: HashSet<u16>,
     weights: Features,
     beam: usize,
@@ -872,8 +685,6 @@ struct Engine {
     short_length: usize,
     number_grammar: NumberGrammar,
     phrase_grammar: phrases::Grammar,
-    numeric_aliases: bool,
-    diverse_beam: bool,
     /// Words considered for one reading, commonest first.
     homophones: usize,
     /// Most steps of a search that are kept at once.
@@ -887,13 +698,9 @@ struct Engine {
     diagnosis: explain::Diagnosis,
     /// Whether the candidates carry the words of their paths.
     paths: bool,
-    /// How exactly the search is done, and how its beam narrows; see `reference`.
+    /// How exactly the search is done, and how its pool narrows; see `reference`.
     exactness: Exactness,
     adaptive: Adaptive,
-    /// How often the last search narrowed its beam, and whether it was done
-    /// again with the fixed beam for want of candidates.
-    narrowings: std::cell::Cell<usize>,
-    widened: bool,
     /// The most steps a search held at once since this was last set to 0,
     /// to measure the room searches take.
     peak_nodes: usize,
@@ -1002,7 +809,6 @@ impl Engine {
             language: None,
             words: None,
             content: None,
-            semantic: None,
             content_lefts,
             weights,
             beam,
@@ -1016,8 +822,6 @@ impl Engine {
             short_length: 8,
             number_grammar,
             phrase_grammar,
-            numeric_aliases: false,
-            diverse_beam: false,
             homophones: usize::MAX,
             nodes: 1_000_000,
             request: 0,
@@ -1026,8 +830,6 @@ impl Engine {
             paths: false,
             exactness: Exactness::Beam,
             adaptive: Adaptive::default(),
-            narrowings: std::cell::Cell::new(0),
-            widened: false,
             peak_nodes: 0,
             given_edges: None,
             v2: v2::Settings::default(),
@@ -1130,10 +932,7 @@ impl Engine {
     }
     fn prune(&self, ids: Vec<usize>, arena: &[Node], finals: bool, reading: &[char]) -> Vec<usize> {
         match self.exactness {
-            // The end is narrowed only once it is complete, so that the search can
-            // still skip paths that a full pool already beats.
-            Exactness::Beam if finals => self.prune_beam(ids, arena, finals),
-            Exactness::Beam => self.narrowed(self.prune_beam(ids, arena, finals), arena, finals),
+            Exactness::Beam => self.prune_beam(ids, arena, finals),
             Exactness::Reference(k) => self.prune_exactly(ids, arena, finals, k, reading),
             #[cfg(test)]
             Exactness::Every(k) => reference::every(ids, arena, finals, k),
@@ -1144,7 +943,7 @@ impl Engine {
         ordered.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         // A hash only selects a collision bucket. Exact rendered surfaces decide
         // identity; right/word/history retain all future-score dependencies.
-        let mut groups: FastMap<(u64, u16, u32, u32, u64), Vec<usize>> = FastMap::default();
+        let mut groups: FastMap<(u64, u16, u32, u32), Vec<usize>> = FastMap::default();
         let mut output = Vec::new();
         for (_, id) in ordered {
             let n = &arena[id];
@@ -1158,15 +957,8 @@ impl Engine {
                 },
                 if finals || self.weights[8] == 0.0 {
                     0
-                } else if let Some(model) = &self.semantic {
-                    model.label(n.content_last) as u32
                 } else {
                     n.content_last
-                },
-                if self.diverse_beam && !finals {
-                    n.meaning
-                } else {
-                    0
                 },
             );
             let bucket = groups.entry(key).or_default();
@@ -1179,17 +971,11 @@ impl Engine {
             }
             bucket.push(id);
             output.push(id);
-            if !self.diverse_beam && output.len() == if finals { self.pool } else { self.beam } {
+            if output.len() == if finals { self.pool } else { self.beam } {
                 break;
             }
         }
-        if self.diverse_beam {
-            diverse_prefixes(output, if finals { self.pool } else { self.beam }, |i| {
-                arena[i].meaning
-            })
-        } else {
-            output
-        }
+        output
     }
     fn candidates(
         &mut self,
@@ -1389,20 +1175,7 @@ impl Engine {
         limit: usize,
     ) -> Result<(Vec<String>, Vec<Alternative>), String> {
         let (beam, homophones) = (self.beam, self.homophones);
-        self.narrowings.set(0);
-        self.widened = false;
         let mut result = self.search_once(input, limit);
-        // A narrowed beam that leaves too few candidates searches again, once,
-        // with the fixed beam.
-        if self.narrowings.get() > 0
-            && result.is_ok()
-            && self.diagnosis.finals < self.adaptive.pool_floor
-        {
-            let adaptive = std::mem::take(&mut self.adaptive);
-            self.widened = true;
-            result = self.search_once(input, limit);
-            self.adaptive = adaptive;
-        }
         // The reference says that it ran out of room instead of answering otherwise.
         while self.exactness == Exactness::Beam
             && self.beam > 8
@@ -1443,19 +1216,12 @@ impl Engine {
             right: 0,
             last: 0,
             content_last: 0,
-            meaning: 14695981039346656037,
             history: [0, 0],
             hash: 14695981039346656037,
-            numeral: false,
-            counter: false,
         });
         let mut at = vec![Vec::new(); chars.len() + 1];
         at[0].push(0);
         let mut limits = vec![f64::INFINITY; chars.len() + 1];
-        // For the cutoff: the best score made at each place, and how many paths reached it.
-        let cutoff = self.cutoff();
-        let mut bests = vec![f64::INFINITY; chars.len() + 1];
-        let mut reached = vec![0usize; chars.len() + 1];
         let exact = self.exactness != Exactness::Beam;
         let mut exact_threshold = vec![reference::FIRST_PRUNE; chars.len() + 1];
         let mut next_collection = 200000;
@@ -1541,26 +1307,16 @@ impl Engine {
                     .chars()
                     .filter(|c| ('\u{3400}'..='\u{9fff}').contains(c))
                     .count() as f64;
-                let is_content = w.word_id != 0 && self.content_lefts.contains(&w.left);
-                let label = match &self.semantic {
-                    Some(m) => m.label(w.word_id) as u32,
-                    None => w.word_id,
-                };
-                let scores_content = is_content && (self.semantic.is_none() || label != 0);
+                let scores_content = w.word_id != 0 && self.content_lefts.contains(&w.left);
                 content_costs.clear();
                 if scores_content {
                     content_costs.extend(content_lasts.iter().map(|last| {
-                        match (&self.semantic, &self.content) {
-                            (Some(m), _) => m.cost(*last, w.word_id),
-                            (None, Some(m)) => m.cost(*last, w.word_id),
-                            (None, None) => 0.0,
-                        }
+                        self.content
+                            .as_ref()
+                            .map(|m| m.cost(*last, w.word_id))
+                            .unwrap_or(0.0)
                     }));
                 }
-                let numeral = self.number_grammar.numbers.contains(&w.left)
-                    && w.surface
-                        .chars()
-                        .all(|c| numeral_digit(c).is_some() || "十拾百千万億兆".contains(c));
                 let counter = self.number_grammar.counters.contains(&w.left);
                 let beside_digit = if !is_digit(c) && is_one_digit(&w.surface) {
                     SPELLED_DIGITS
@@ -1570,16 +1326,7 @@ impl Engine {
                     DIGIT_WITHOUT_COUNTER
                 };
                 let limit = limits[dest];
-                // Inside the reading, once the floor has reached this place, a path
-                // beyond the best one made here so far plus the margin is not made.
-                let cut = match cutoff {
-                    Some((margin, floor)) if !finals && reached[dest] >= floor => {
-                        bests[dest] + margin
-                    }
-                    _ => f64::INFINITY,
-                };
                 local.clear();
-                let mut cut_off = false;
                 for (index, (id, state)) in previous.iter().zip(&states).enumerate() {
                     let n = &arena[*id];
                     let (_, char_cost, end_cost) = character_costs[state[0]];
@@ -1615,11 +1362,7 @@ impl Engine {
                     }
                     let score = self.score(&f);
                     if score < limit {
-                        if score <= cut {
-                            local.push((score, *id, index, f));
-                        } else {
-                            cut_off = true;
-                        }
+                        local.push((score, *id, index, f));
                     }
                 }
                 if let Some(allowed) = &allowed {
@@ -1628,26 +1371,7 @@ impl Engine {
                 local.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
                 // At most pool distinct prefixes can contribute to the requested
                 // N-best final surfaces for this fixed edge.
-                let mut distinct = if exact { usize::MAX } else { self.pool }.min(local.len());
-                if let (Some((margin, floor)), false, Some(first)) = (cutoff, finals, local.first())
-                {
-                    // This edge's own best can lower the cutoff for the rest of it.
-                    bests[dest] = bests[dest].min(first.0);
-                    let free = floor.saturating_sub(reached[dest]).min(distinct);
-                    let beyond = local[free..distinct]
-                        .iter()
-                        .position(|p| p.0 > bests[dest] + margin);
-                    if let Some(beyond) = beyond {
-                        distinct = free + beyond;
-                        cut_off = true;
-                    }
-                    reached[dest] += distinct;
-                }
-                // Too few at the end then searches again with the fixed beam, as
-                // after narrowing.
-                if cut_off {
-                    self.narrowings.set(self.narrowings.get() + 1);
-                }
+                let distinct = if exact { usize::MAX } else { self.pool }.min(local.len());
                 for (score, id, index, features) in local.iter().take(distinct) {
                     let n = &arena[*id];
                     let node = Node {
@@ -1665,15 +1389,8 @@ impl Engine {
                         } else {
                             n.content_last
                         },
-                        meaning: if is_content && label != 0 {
-                            n.meaning.wrapping_mul(1099511628211) ^ label as u64
-                        } else {
-                            n.meaning
-                        },
                         history: character_costs[states[*index][0]].0,
                         hash: text_hash(n.hash, &w.surface),
-                        numeral,
-                        counter,
                     };
                     arena.push(node);
                     at[dest].push(arena.len() - 1);
@@ -1681,8 +1398,6 @@ impl Engine {
                 let capacity = if finals { self.pool } else { self.beam };
                 let threshold = if exact {
                     exact_threshold[dest]
-                } else if self.diverse_beam {
-                    self.beam.max(self.pool) * 6
                 } else {
                     capacity * 2
                 };
@@ -1691,7 +1406,7 @@ impl Engine {
                     // A full set of distinct, better paths already exists, so a
                     // later path at or beyond its worst score can never survive.
                     exact_threshold[dest] = reference::FIRST_PRUNE.max(at[dest].len() * 2);
-                    if !exact && !self.diverse_beam && at[dest].len() == capacity {
+                    if !exact && at[dest].len() == capacity {
                         limits[dest] = arena[at[dest][capacity - 1]].score;
                     }
                 }
@@ -1720,8 +1435,8 @@ impl Engine {
             });
         }
         // After the rules, so that the ranker gets the floor of what they leave.
-        let ids = self.narrowed(ids, &arena, true);
-        let mut alternatives: Vec<Alternative> = ids
+        let ids = self.narrowed(ids, &arena);
+        let alternatives: Vec<Alternative> = ids
             .iter()
             .map(|id| Alternative {
                 surface: rendered(&arena, *id),
@@ -1732,38 +1447,6 @@ impl Engine {
                 typed: None,
             })
             .collect();
-        if self.numeric_aliases {
-            let mut aliases = Vec::new();
-            for (id, original) in ids.iter().zip(&alternatives) {
-                if let Some(surface) = number_variant(&arena, *id) {
-                    let mut f = original.features;
-                    f[2] += 0.5;
-                    if let Some(m) = &self.language {
-                        let (h, c) = m.advance([0, 0], &surface);
-                        f[3] = c + m.next(h, 0);
-                    }
-                    f[6] = surface
-                        .chars()
-                        .filter(|c| ('\u{3400}'..='\u{9fff}').contains(c))
-                        .count() as f64;
-                    aliases.push(Alternative {
-                        phrases: phrases::respelled(&original.phrases, &surface)
-                            .unwrap_or_default(),
-                        surface,
-                        features: f,
-                        score: self.score(&f),
-                        words: None,
-                        typed: None,
-                    });
-                }
-            }
-            alternatives.extend(aliases);
-            alternatives
-                .sort_by(|a, b| a.score.total_cmp(&b.score).then(a.surface.cmp(&b.surface)));
-            let mut seen = HashSet::new();
-            alternatives.retain(|a| seen.insert(a.surface.clone()));
-            alternatives.truncate(self.pool);
-        }
         let mut result: Vec<String> = alternatives
             .iter()
             .map(|a| a.surface.nfc().collect())
@@ -1892,11 +1575,8 @@ mod tests {
                 right: 0,
                 last: 0,
                 content_last: 0,
-                meaning: 0,
                 history: [0, 0],
                 hash: 0,
-                numeral: false,
-                counter: false,
             });
         }
         for a in 0..arena.len() {
@@ -1913,73 +1593,6 @@ mod tests {
     #[test]
     fn nfc_and_katakana_keep_ascii_and_symbols() {
         assert_eq!(normalize("カ\u{3099}A？😀"), "がA？😀");
-    }
-    #[test]
-    fn diversity_keeps_global_head_and_alternative_histories_in_score_order() {
-        assert_eq!(
-            diverse_prefixes((0..40).collect(), 8, |i| (i / 10) as u64),
-            vec![0, 1, 2, 3, 4, 5, 10, 20]
-        );
-        assert_eq!(
-            diverse_prefixes((0..40).collect(), 8, |_| 1),
-            (0..8).collect::<Vec<_>>()
-        );
-        assert_eq!(
-            diverse_prefixes(vec![4, 2, 9], 8, |i| i as u64),
-            vec![4, 2, 9]
-        );
-    }
-    #[test]
-    fn semantic_model_rejects_corruption_and_ignores_unknown_words() {
-        let f = fixture("");
-        let path = f.path.join("semantic.bin");
-        let mut bytes = b"ORESEM7\0".to_vec();
-        bytes.extend(3u32.to_le_bytes());
-        bytes.extend(2u32.to_le_bytes());
-        bytes.extend(2u32.to_le_bytes());
-        for label in [0u16, 1, 2] {
-            bytes.extend(label.to_le_bytes());
-        }
-        for value in [0f32, 0., 0., 0., -1., 2., 0., 3., -2.] {
-            bytes.extend(value.to_le_bytes());
-        }
-        fs::write(&path, &bytes).unwrap();
-        let model = SemanticModel::open(&path).unwrap();
-        assert_eq!(model.cost(1, 2), 2.0);
-        assert_eq!(model.cost(2, 1), 3.0);
-        assert_eq!(model.cost(1, 999), 0.0);
-        let mut broken = bytes.clone();
-        broken[22..24].copy_from_slice(&3u16.to_le_bytes());
-        fs::write(&path, broken).unwrap();
-        assert!(SemanticModel::open(&path).is_err());
-        let mut broken = bytes.clone();
-        broken[26..30].copy_from_slice(&f32::NAN.to_le_bytes());
-        fs::write(&path, broken).unwrap();
-        assert!(SemanticModel::open(&path).is_err());
-        fs::write(&path, &bytes[..bytes.len() - 1]).unwrap();
-        assert!(SemanticModel::open(&path).is_err());
-    }
-    #[test]
-    fn semantic_context_crosses_noncontent_words() {
-        let f = fixture("INSERT INTO lexicon VALUES ('あ','亜',1,0,0,0,1),('あ','阿',1,0,0,0,2),('の','の',0,0,0,0,3),('い','伊',1,0,0,0,4);");
-        let mut e = Engine::open(&f.path, weights(), 32, 100).unwrap();
-        e.content_lefts.insert(1);
-        e.semantic = Some(SemanticModel {
-            labels: vec![0, 1, 2, 0, 1],
-            costs: vec![0., 0., 0., 0., -2., 2., 0., 2., -2.],
-            width: 3,
-        });
-        e.base_weights[8] = 1.0;
-        let (_, alternatives) = e.candidates("あのい", 100).unwrap();
-        let cost = |s: &str| {
-            alternatives
-                .iter()
-                .find(|a| a.surface == s)
-                .unwrap()
-                .features[8]
-        };
-        assert_eq!(cost("亜の伊"), -2.0);
-        assert_eq!(cost("阿の伊"), 2.0);
     }
     #[test]
     fn uni_matrix_orientation_and_scale() {
@@ -2497,26 +2110,6 @@ mod tests {
         assert_eq!(db.words("い").unwrap().words[0].surface.as_ref(), "伊");
     }
     #[test]
-    fn numeral_parser_combines_units_instead_of_concatenating_digits() {
-        for (source, target) in [
-            ("二十", "20"),
-            ("三千五百六", "3506"),
-            ("二〇二六", "2026"),
-            ("壱万弐千", "12000"),
-            ("〇万", "0"),
-            ("零百", "0"),
-            (
-                "一兆二千三百四十五億六千七百八十九万一千二百三十四",
-                "1234567891234",
-            ),
-        ] {
-            assert_eq!(arabic_number(source).as_deref(), Some(target));
-        }
-        for source in ["", "一万億", "二百百", "一郎"] {
-            assert!(arabic_number(source).is_none());
-        }
-    }
-    #[test]
     fn typed_numbers_do_not_grow() {
         let f = fixture(
             "INSERT INTO lexicon VALUES ('に','2',0,0,0,0,1),('に','②',0,0,0,0,2),('に','二',0,0,0,0,3),('に','に',0,0,8,0,4),('にわ','2話',0,0,0,0,5),('にわ','二羽',0,0,1,0,6),('まん','万',0,0,1,0,7),('し','四',0,0,1,0,8),('はんき','半期',0,0,1,0,9);",
@@ -2547,22 +2140,5 @@ mod tests {
                 "{reading}: {found:?}"
             );
         }
-    }
-    #[test]
-    fn numeral_aliases_require_counter_state_and_keep_original_surface() {
-        let f=fixture("INSERT INTO lexicon VALUES ('に','二',0,0,1,0,1),('じゅう','十',0,0,1,0,2),('こ','個',1,1,1,0,3),('ろう','郎',0,0,1,0,4);");
-        fs::write(
-            f.path.join("number-grammar.json"),
-            b"{\"numbers\":[0],\"counters\":[1]}",
-        )
-        .unwrap();
-        let mut e = Engine::open(&f.path, weights(), 64, 100).unwrap();
-        e.numeric_aliases = true;
-        let values = e.candidates("にじゅうこ", 100).unwrap().0;
-        assert!(values.contains(&"二十個".into()) && values.contains(&"20個".into()));
-        assert!(!values.contains(&"210個".into()));
-        let values = e.candidates("にろう", 100).unwrap().0;
-        assert!(values.contains(&"二郎".into()));
-        assert!(!values.contains(&"2郎".into()));
     }
 }

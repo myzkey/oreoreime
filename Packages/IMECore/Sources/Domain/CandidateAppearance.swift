@@ -2,10 +2,10 @@ import Foundation
 
 /// Looks of the candidate panel chosen in Settings and read on each display.
 public struct CandidateAppearance: Equatable, Sendable {
-    public static let transparencyKey = "CandidatePanelTransparency"
-    public static let animationKey = "CandidatePanelAnimationEnabled"
-    public static let horizontalKey = "CandidatePanelHorizontal"
-    public static let defaultTransparency = 1.0
+    public static let transparencyKey = Preferences.panelTransparency.key
+    public static let animationKey = Preferences.panelAnimation.key
+    public static let horizontalKey = Preferences.panelHorizontal.key
+    public static let defaultTransparency = Preferences.panelTransparency.defaultValue
     /// 0 is a solid background; 1 shows the bare system glass.
     public let transparency: Double
     public let animates: Bool
@@ -17,7 +17,7 @@ public struct CandidateAppearance: Equatable, Sendable {
     }
     public init(preferences: UserDefaults) {
         self.init(transparency: preferences.object(forKey: Self.transparencyKey) as? Double ?? Self.defaultTransparency,
-                  animates: preferences.object(forKey: Self.animationKey) as? Bool ?? true,
-                  horizontal: preferences.object(forKey: Self.horizontalKey) as? Bool ?? false)
+                  animates: Preferences.panelAnimation.value(in: preferences),
+                  horizontal: Preferences.panelHorizontal.value(in: preferences))
     }
 }

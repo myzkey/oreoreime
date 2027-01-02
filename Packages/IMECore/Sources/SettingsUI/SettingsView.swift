@@ -101,18 +101,18 @@ public struct SettingsView: View {
     @StateObject private var navigation: SettingsNavigation
     @StateObject private var model: SettingsModel
     @StateObject private var updates: UpdateModel
-    @AppStorage(Misreading.preferenceKey) private var correctionCandidatesEnabled = true
-    @AppStorage(Proofreader.preferenceKey) private var proofreadingEnabled = false
-    @AppStorage("AutomaticSuggestionsEnabled") private var automaticSuggestionsEnabled = true
-    @AppStorage(LiveConversionMode.key) private var liveConversion = LiveConversionMode(preferences: .standard)
-    @AppStorage(CandidateAppearance.transparencyKey) private var panelTransparency = CandidateAppearance.defaultTransparency
-    @AppStorage(CandidateAppearance.animationKey) private var panelAnimation = true
-    @AppStorage(CandidateAppearance.horizontalKey) private var panelHorizontal = false
-    @AppStorage(CandidateShortcuts.preferenceKey) private var shortcutPreferences = ""
-    @AppStorage(PrivateInput.enabledKey) private var privateEnabled = false
-    @AppStorage(PrivateInput.applicationsKey) private var privateApplications = ""
-    @AppStorage(PrivateInput.dictionaryKey) private var privateUsesDictionary = true
-    @AppStorage(PrivateInput.snippetsKey) private var privateUsesSnippets = true
+    @AppStorage(Preferences.correctionCandidates.key) private var correctionCandidatesEnabled = Preferences.correctionCandidates.defaultValue
+    @AppStorage(Preferences.proofreading.key) private var proofreadingEnabled = Preferences.proofreading.defaultValue
+    @AppStorage(Preferences.automaticSuggestions.key) private var automaticSuggestionsEnabled = Preferences.automaticSuggestions.defaultValue
+    @AppStorage(Preferences.liveConversion.key) private var liveConversion = LiveConversionMode(preferences: .standard)
+    @AppStorage(Preferences.panelTransparency.key) private var panelTransparency = Preferences.panelTransparency.defaultValue
+    @AppStorage(Preferences.panelAnimation.key) private var panelAnimation = Preferences.panelAnimation.defaultValue
+    @AppStorage(Preferences.panelHorizontal.key) private var panelHorizontal = Preferences.panelHorizontal.defaultValue
+    @AppStorage(Preferences.candidateShortcuts.key) private var shortcutPreferences = Preferences.candidateShortcuts.defaultValue
+    @AppStorage(Preferences.privateInput.key) private var privateEnabled = Preferences.privateInput.defaultValue
+    @AppStorage(Preferences.privateApplications.key) private var privateApplications = Preferences.privateApplications.defaultValue
+    @AppStorage(Preferences.privateUsesDictionary.key) private var privateUsesDictionary = Preferences.privateUsesDictionary.defaultValue
+    @AppStorage(Preferences.privateUsesSnippets.key) private var privateUsesSnippets = Preferences.privateUsesSnippets.defaultValue
     @State private var shortcutError = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var shortcuts: CandidateShortcuts { CandidateShortcuts.decode(shortcutPreferences) }
