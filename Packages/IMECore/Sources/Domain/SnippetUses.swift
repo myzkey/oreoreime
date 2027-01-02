@@ -2,7 +2,7 @@ import Foundation
 
 /// How often each snippet was put in, for listing the usual ones first.
 public struct SnippetUses: Codable, Equatable, Sendable {
-    public static let preferenceKey = "SnippetUses", ordersKey = "SnippetsByUse"
+    public static let preferenceKey = Preferences.snippetUses.key, ordersKey = Preferences.snippetsByUse.key
     static let maximum = 100
     private struct Use: Codable, Equatable, Sendable { var count: Int, turn: Int }
     private var uses: [String: Use] = [:]
@@ -30,7 +30,7 @@ public struct SnippetUses: Codable, Equatable, Sendable {
 public final class SnippetUsePreference {
     private let preferences: UserDefaults
     public init(preferences: UserDefaults = .standard) { self.preferences = preferences }
-    public static func isOn(_ preferences: UserDefaults) -> Bool { preferences.object(forKey: SnippetUses.ordersKey) as? Bool ?? true }
+    public static func isOn(_ preferences: UserDefaults) -> Bool { Preferences.snippetsByUse.value(in: preferences) }
     public func current() -> SnippetUses {
         guard Self.isOn(preferences), let stored = preferences.data(forKey: SnippetUses.preferenceKey) else { return SnippetUses() }
         return (try? JSONDecoder().decode(SnippetUses.self, from: stored)) ?? SnippetUses()

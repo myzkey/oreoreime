@@ -154,8 +154,6 @@ private final class ModeObservation: @unchecked Sendable {
     private var modeSync: InputModeSynchronization { Runtime.shared.inputModes }
     private var activationEpoch: UInt64 = 0
     private var enginePrepared = false
-    private static let hiraganaMode = "com.apple.inputmethod.Japanese"
-    private static let romanMode = "com.apple.inputmethod.Roman"
     deinit {
         let owner = diagnosticSession
         IMKDiagnostics.trace("controller.released", session: owner)
@@ -247,7 +245,7 @@ private final class ModeObservation: @unchecked Sendable {
         guard clientReportedMode() != nil else { return }
         guard let request = modeSync.update(owner: diagnosticSession, base: session.inputBehaviorMode,
                                              temporary: session.isTemporaryLatinInput) else { return }
-        let identifier = request.mode == .alphabetic ? Self.romanMode : Self.hiraganaMode
+        let identifier = request.mode == .alphabetic ? IMKModeID.roman : IMKModeID.hiragana
         traceMode("mode.request.begin", argument: identifier)
         client.selectMode(identifier)
         traceMode("mode.request.end", argument: identifier)
@@ -312,8 +310,8 @@ private final class ModeObservation: @unchecked Sendable {
         MainActor.assumeIsolated {
             traceMode("mode.set.after-super", argument: modeValue.value)
             guard tag == Int(kTextServiceInputModePropertyTag), let identifier = arguments.value.0 as? String,
-                  identifier == Self.hiraganaMode || identifier == Self.romanMode else { return }
-            let indicator: InputModeIndicator = identifier == Self.romanMode ? .alphabetic : .hiragana
+                  identifier == IMKModeID.hiragana || identifier == IMKModeID.roman else { return }
+            let indicator: InputModeIndicator = identifier == IMKModeID.roman ? .alphabetic : .hiragana
             guard let client = arguments.value.1 as? any IMKTextInput else { return }
             let identity = clientIdentifier(client)
             guard session.isActive else { pendingSystemMode = (indicator, identity); lastReportedMode = indicator; return }
@@ -366,8 +364,8 @@ private final class ModeObservation: @unchecked Sendable {
     }
     private func traceMode(_ phase: StaticString, argument: String? = nil) {
         IMKDiagnostics.state(phase, controller: diagnosticSession, epoch: activationEpoch,
-                             input: session, tracked: modeSync.requested.map { $0.mode == .alphabetic ? Self.romanMode : Self.hiraganaMode },
-                             reported: lastReportedMode.map { $0 == .alphabetic ? Self.romanMode : Self.hiraganaMode }, argument: argument)
+                             input: session, tracked: modeSync.requested.map { $0.mode == .alphabetic ? IMKModeID.roman : IMKModeID.hiragana },
+                             reported: lastReportedMode.map { $0 == .alphabetic ? IMKModeID.roman : IMKModeID.hiragana }, argument: argument)
     }
     nonisolated override func hidePalettes() { MainActor.assumeIsolated { session.hidePalettes() } }
     nonisolated override func menu() -> NSMenu! {

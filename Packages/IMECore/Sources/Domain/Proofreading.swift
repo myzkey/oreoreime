@@ -6,7 +6,7 @@ import Foundation
 /// itself. Every rule leaves alone what it cannot tell apart from correct Japanese,
 /// so it rather misses a mistake than flags a right expression. See docs/proofreading.md.
 public enum Proofreader {
-    public static let preferenceKey = "ProofreadingEnabled"
+    public static let preferenceKey = Preferences.proofreading.key
     /// Longer text is not looked at.
     public static let longest = 400
 

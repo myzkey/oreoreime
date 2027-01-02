@@ -59,7 +59,7 @@ public extension PolicySnapshot {
 }
 
 public struct ApplicationProfiles: Codable, Equatable, Sendable {
-    public static let preferenceKey = "ApplicationProfiles", maximumCount = 200
+    public static let preferenceKey = Preferences.applicationProfiles.key, maximumCount = 200
     public private(set) var version = 1
     public private(set) var profiles: [ApplicationProfile] = []
     public init() {}

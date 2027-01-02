@@ -3,7 +3,7 @@ import Foundation
 /// Which keys spell which kana and symbols. Only the user's changes are kept:
 /// an empty output switches a standard sequence off.
 public struct RomanTable: Codable, Equatable, Sendable {
-    public static let preferenceKey = "RomanTableV1"
+    public static let preferenceKey = Preferences.romanTable.key
     public static let standard = RomanTable()
     public static let maximumInput = 6, maximumOutput = 8, maximumEntries = 500
     public let version: Int

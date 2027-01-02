@@ -5,7 +5,7 @@ import SettingsFeature
 
 struct ClipboardCard: View {
     @ObservedObject var clipboard: ClipboardModel
-    @AppStorage(ClipboardHistory.hidesPreviewKey) private var hidesPreview = false
+    @AppStorage(Preferences.clipboardHidesPreview.key) private var hidesPreview = Preferences.clipboardHidesPreview.defaultValue
     var body: some View {
         SettingsCard(title: "コピーした内容") {
             Text("ひらがな入力で「;cp」と打つと、今コピーしている文字を入れられます。定型文に「{{clipboard}}」と書くと、呼び出したときにその位置へ入ります。「{{clipboard:select}}」なら、履歴から選んで入れます。")
