@@ -189,7 +189,6 @@ public extension CandidatePresenting {
     /// Keys typed while the client is replacing the confirmed text.
     private var restoring: (id: UUID, keys: [InputKey])?
     private static let undoConfirmation = CandidateShortcut(code: 51, modifiers: .control)
-    private static let reconvert = CandidateShortcut(code: 15, modifiers: [.control, .shift])
     private(set) var candidates: [Candidate] = []
     private(set) var selected = 0
     /// Set while the phrases of the selected candidate are corrected one by one;
@@ -399,7 +398,7 @@ public extension CandidatePresenting {
             confirmed = nil
             // A click moves the caret without a key.
             if previous != nil, !client.secureInput, let range = last.range, let caret = client.selectedRange, caret != NSRange(location: NSMaxRange(range), length: 0) { previous = nil }
-            if composer.text.isEmpty, event.code == Self.undoConfirmation.code, event.modifiers == Self.undoConfirmation.modifiers {
+            if composer.text.isEmpty, KeyIntent.matches(event, Self.undoConfirmation) {
                 restore(last, client: client)
                 // Even when nothing can be taken back, the key must not delete text.
                 return true
@@ -407,19 +406,7 @@ public extension CandidatePresenting {
         }
         let shortcuts = shortcutSettings()
         panel.setShortcuts(shortcuts)
-        var modifiers = event.modifiers
-        var key = event.code
-        if modifiers == .control {
-            switch key {
-            case 45: key = 125
-            case 35: key = 126
-            case 4: key = 51
-            case 38: key = 97
-            case 40: key = 98
-            default: break
-            }
-            if key != event.code { modifiers = [] }
-        }
+        let (key, modifiers) = KeyIntent.normalized(event)
         if continuationInput != nil {
             if key == 53 || !modifiers.intersection([.command, .option]).isEmpty {
                 continuationInput = nil; confirmationToken = nil
@@ -428,72 +415,48 @@ public extension CandidatePresenting {
             }
         }
         if composer.command != nil, let handled = handleCommand(event, key: key, modifiers: modifiers, shortcuts: shortcuts, client: client) { return handled }
-        if (selecting || suggesting), event.code == shortcuts.undo.code, event.modifiers == shortcuts.undo.modifiers {
+        let state = KeyIntent.State(composing: !composer.text.isEmpty, latin: composer.isLatin, selecting: selecting, suggesting: suggesting,
+                                    hasCandidates: !candidates.isEmpty, choosingPhrases: phrases != nil, mode: mode)
+        return carryOut(KeyIntent.decode(event, state: state, shortcuts: shortcuts), event: event, shortcuts: shortcuts, client: client)
+    }
+    /// Do what a key means. Returns whether the key was used here.
+    private func carryOut(_ intent: KeyIntent, event: InputKey, shortcuts: CandidateShortcuts, client: any SessionClient) -> Bool {
+        switch intent {
+        case .passThrough: return false
+        case .undoRule:
             guard !ruleChangePending else { return true }
             if let revision = ruleUndoRevision {
                 undoRule(expectedRevision: revision)
             } else {
                 message = "取り消せる変更がありません"; render()
             }
-            return true
-        }
-        if (selecting || suggesting), event.code == shortcuts.block.code, event.modifiers == shortcuts.block.modifiers {
+        case .blockCandidate:
             if suggesting { message = "↓で候補を選び、\(shortcuts.block.display)で除外できます"; render() }
             else if candidates.isEmpty { message = "除外する候補がありません"; render() }
             else { changeRule(.block) }
-            return true
-        }
-        if selecting, modifiers == [.control, .option] {
-            switch key {
-            case 126: changeRule(.boost); return true
-            case 125: changeRule(.demote); return true
-            case 35: changeRule(.pin); return true
-            case 40: proofread(); return true
-            default: break
-            }
-        }
-        if selecting {
-            if modifiers == .control, key == 9 || key == 15 {
-                panel.scrollPage(key == 9 ? 1 : -1); return true
-            }
-            if modifiers == .shift, key == 125 || key == 126 {
-                panel.scrollPage(key == 125 ? 1 : -1); return true
-            }
-            if modifiers.isEmpty, key == 121 || key == 116 {
-                panel.scrollPage(key == 121 ? 1 : -1); return true
-            }
-        }
-        if event.code == Self.reconvert.code, event.modifiers == Self.reconvert.modifiers, mode == .hiragana {
+        case .changeRule(let kind): changeRule(kind)
+        case .proofread: proofread()
+        case .scrollPage(let delta): panel.scrollPage(delta)
+        case .reconvert:
             if reconversion != nil { readDifferently(); return true }
             if composer.text.isEmpty { return reconvertSelection(client) }
-        }
-        if modifiers == .control, key == 36 || key == 76, let phrases, selecting {
+            return false
+        case .confirmThroughFocus:
             // Keys typed before this finishes belong to what remains.
             continuationInput = []
-            confirmCandidate(client, onlyThroughFocus: !phrases.isLast)
+            confirmCandidate(client, onlyThroughFocus: phrases?.isLast == false)
             if confirmationToken == nil { continuationInput = nil }
-            return true
-        }
-        if !modifiers.intersection([.command, .control, .option]).isEmpty { return false }
-        if key == 102 { commitComposition(); mode = .direct; return true }
-        if key == 104 { commitComposition(); mode = .hiragana; return true }
-        if let shape = Self.shapes[key] {
-            guard !composer.text.isEmpty else { return false }
+        case .switchInputMode(let direct): commitComposition(); mode = direct ? .direct : .hiragana
+        case .reshape(let shape):
             mode = shape
             // These spellings differ in length from the kana being edited.
             if resized { composer.move(composer.text.count) }
             leaveSelection(); liveSuppressed = true; suggestionsSuppressed = true; updateMarked(client); return !composer.text.isEmpty
-        }
-        guard mode != .direct else { return false }
-        switch key {
-        case 36, 76:
-            guard !composer.text.isEmpty else { return false }
+        case .confirm:
             if selecting, candidates.indices.contains(selected) { confirmCandidate(client) }
             else if liveText != nil { confirmLive(client) }
             else { commitDeclining(client) }
-            return true
-        case 53:
-            guard !composer.text.isEmpty else { return false }
+        case .cancel:
             if composer.isLatin { reset(); client.setMarkedText("", cursorUTF16: 0); return true }
             if selecting, proofreading != nil { endProofreading(); return true }
             if selecting, let origin = phrases?.origin {
@@ -505,84 +468,63 @@ public extension CandidatePresenting {
                 let shown = liveConversion() == .learned && !selecting && liveText != nil ? liveCandidate?.key : nil
                 leaveSelection(); declined = shown; liveSuppressed = true; suggestionsSuppressed = true; updateMarked(client) }
             else { reset(); client.setMarkedText("", cursorUTF16: 0) }
-            return true
-        case 49, 48:
-            guard !composer.text.isEmpty else { return false }
-            if composer.isLatin {
-                if key == 48 { commitLiteral(client); return false }
-                composer.insert(" "); updateMarked(client); return true
-            }
-            if suggesting { promoteSuggestions(); if candidates.isEmpty { requestConversion() }; render() }
-            else if selecting { moveSelection(modifiers.contains(.shift) ? -1 : 1) }
-            else { leaveSelection(asking: true); activity = .selecting; requestConversion(); render() }
-            return true
-        case 125, 126:
-            if suggesting { promoteSuggestions(); if candidates.isEmpty { requestConversion() }; render(); return true }
-            guard selecting else { return false }
-            moveSelection(key == 125 ? 1 : -1); return true
-        case 123, 124:
-            guard !composer.text.isEmpty else { return false }
-            if selecting, moveAcrossPhrases(key == 123 ? -1 : 1, resizing: modifiers.contains(.shift)) { return true }
+        case .latinTab: commitLiteral(client); return false
+        case .latinSpace: composer.insert(" "); updateMarked(client)
+        case .openCandidates: promoteSuggestions(); if candidates.isEmpty { requestConversion() }; render()
+        case .moveSelection(let delta): moveSelection(delta)
+        case .convert: leaveSelection(asking: true); activity = .selecting; requestConversion(); render()
+        case .moveCaret(let delta, let resizing):
+            if selecting, moveAcrossPhrases(delta, resizing: resizing) { return true }
             if resized { mode = .hiragana }
-            leaveSelection(); composer.move(key == 123 ? -1 : 1); updateMarked(client); scheduleLive(); return true
-        case 51:
-            guard !composer.text.isEmpty else { return false }
+            leaveSelection(); composer.move(delta); updateMarked(client); scheduleLive()
+        case .deleteBackward:
             if selecting {
                 confirmCandidate(client, deletingLastCharacter: true); return true
             }
-            leaveSelection(keepPanel: automaticSuggestionsEnabled(), asking: true); composer.deleteBackward(); suggestionsSuppressed = false; if composer.text.isEmpty { liveSuppressed = false; reconversion = nil }; updateMarked(client); scheduleLive(); return true
-        default: break
-        }
-        guard let text = event.text, !text.isEmpty,
-              text.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) && !(0xF700...0xF8FF).contains($0.value) }) else { return false }
-        if modifiers.contains(.shift), text.utf8.allSatisfy({ (65...90).contains($0) || (97...122).contains($0) }) {
+            leaveSelection(keepPanel: automaticSuggestionsEnabled(), asking: true); composer.deleteBackward(); suggestionsSuppressed = false; if composer.text.isEmpty { liveSuppressed = false; reconversion = nil }; updateMarked(client); scheduleLive()
+        case .latinLetters(let text):
             if !composer.isLatin {
                 if !composer.text.isEmpty { commitLiteral(client) }
                 composer.beginLatin()
             }
-            composer.insert(text); updateMarked(client); return true
-        }
-        if text == ";" || text == "；", composer.text.isEmpty, mode == .hiragana, offersClipboard || offersSnippets && !snippets().snippets.isEmpty, composer.beginCommand() {
-            updateMarked(client); showCommand(); return true
-        }
-        if selecting, let number = Int(text), (1...8).contains(number), !candidates.isEmpty {
-            if let index = panel.selectLineIndex(number - 1), candidates.indices.contains(index) {
-                selected = index
-                if let phrases {
-                    chooseForPhrase()
-                    if phrases.isLast { render() } else { self.phrases?.move(1); showPhrase() }
-                    return true
-                }
-                render()
-                // Keys typed before the asynchronous confirmation finishes
-                // belong to the next composition.
-                continuationInput = []
-                confirmCandidate(client)
-                if confirmationToken == nil { continuationInput = nil }
+            composer.insert(text); updateMarked(client)
+        case .pickCandidate(let line):
+            guard let index = panel.selectLineIndex(line), candidates.indices.contains(index) else { return true }
+            selected = index
+            if let phrases {
+                chooseForPhrase()
+                if phrases.isLast { render() } else { self.phrases?.move(1); showPhrase() }
+                return true
             }
-            return true
-        }
-        if selecting, !candidates.isEmpty, !ruleChangePending, confirmationToken == nil {
-            continuationInput = [event]
+            render()
+            // Keys typed before the asynchronous confirmation finishes
+            // belong to the next composition.
+            continuationInput = []
             confirmCandidate(client)
-            if confirmationToken != nil { return true }
-            continuationInput = nil
+            if confirmationToken == nil { continuationInput = nil }
+        case .insert(let text):
+            if text == ";" || text == "；", composer.text.isEmpty, mode == .hiragana, offersClipboard || offersSnippets && !snippets().snippets.isEmpty, composer.beginCommand() {
+                updateMarked(client); showCommand(); return true
+            }
+            if selecting, !candidates.isEmpty, !ruleChangePending, confirmationToken == nil {
+                continuationInput = [event]
+                confirmCandidate(client)
+                if confirmationToken != nil { return true }
+                continuationInput = nil
+            }
+            leaveSelection(keepPreview: liveConversion() == .always, keepPanel: automaticSuggestionsEnabled(), asking: true); composer.insert(text); suggestionsSuppressed = false; updateMarked(client); scheduleLive()
         }
-        leaveSelection(keepPreview: liveConversion() == .always, keepPanel: automaticSuggestionsEnabled(), asking: true); composer.insert(text); suggestionsSuppressed = false; updateMarked(client); scheduleLive(); return true
+        return true
     }
     /// Keys while a command is typed; nil when it became ordinary text, which the
     /// key then goes to. A snippet is only ever put in by choosing it.
     private func handleCommand(_ event: InputKey, key: UInt16, modifiers: KeyModifiers, shortcuts: CandidateShortcuts, client: any SessionClient) -> Bool? {
         func leave() -> Bool? { composer.leaveCommand(); leaveSelection(); updateMarked(client); return nil }
         guard offersSnippets || offersClipboard else { return leave() }
-        if [shortcuts.block, shortcuts.undo].contains(where: { $0.code == event.code && $0.modifiers == event.modifiers }) { return true }
-        if selecting {
-            if modifiers == .control, key == 9 || key == 15 { panel.scrollPage(key == 9 ? 1 : -1); return true }
-            if modifiers == .shift, key == 125 || key == 126 { panel.scrollPage(key == 125 ? 1 : -1); return true }
-            if modifiers.isEmpty, key == 121 || key == 116 { panel.scrollPage(key == 121 ? 1 : -1); return true }
-        }
+        if [shortcuts.block, shortcuts.undo].contains(where: { KeyIntent.matches(event, $0) }) { return true }
+        if selecting, let delta = KeyIntent.page(code: key, modifiers: modifiers) { panel.scrollPage(delta); return true }
         if !modifiers.intersection([.command, .control, .option]).isEmpty {
-            if modifiers == [.control, .option] || event.code == Self.reconvert.code && event.modifiers == Self.reconvert.modifiers { return true }
+            if modifiers == [.control, .option] || KeyIntent.matches(event, KeyIntent.reconvertShortcut) { return true }
             return false
         }
         // Without any snippets the mark alone is nothing special.
@@ -693,7 +635,6 @@ public extension CandidatePresenting {
             catch { session.report(.learningPermission, error) }
         }
     }
-    private static let shapes: [UInt16: Mode] = [97: .hiragana, 98: .katakana, 100: .halfKatakana, 101: .fullLatin, 109: .halfLatin]
     private var resized: Bool { [.halfKatakana, .fullLatin, .halfLatin].contains(mode) }
     private var literal: String { shaped(composer.text) }
     private func shaped(_ kana: String) -> String {
