@@ -88,6 +88,19 @@ private func run(_ mock: Mock, _ mode: ProbeMode = ProbeMode(k: 8), timeout: Dur
         #expect(output.error == expected && output.outcome == .unchanged && output.reranked == output.base)
     }
 
+    @Test func theFrameworksErrorsAreKnownByTheirCase() {
+        // As LanguageModelError: the description is a message, the case says what it is.
+        struct Context: Sendable {}
+        enum Made: Error, CustomStringConvertible {
+            case guardrailViolation(Context), refusal(Context), contextSizeExceeded(Context), unsupportedLanguageOrLocale(Context), rateLimited(Context)
+            var description: String { "May contain unsafe content" }
+        }
+        let classes = [Made.guardrailViolation(Context()), .refusal(Context()), .contextSizeExceeded(Context()), .unsupportedLanguageOrLocale(Context()), .rateLimited(Context())]
+            .map { Reranker.classify(AppleChooser.classified($0)) }
+        #expect(classes == [.guardrail, .refused, .tooLong, .unavailable, .other])
+        #expect(Reranker.classify(AppleChooser.classified(CancellationError())) == .cancelled)
+    }
+
     @Test func anUnknownErrorIsOther() async throws {
         struct Strange: Error {}
         let output = try await run(Mock(.fail(Strange()))).rerank(record(surfaces), first: false)

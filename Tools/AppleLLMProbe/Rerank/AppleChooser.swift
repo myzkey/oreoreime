@@ -81,16 +81,18 @@ public final class AppleChooser: CandidateChooser, @unchecked Sendable {
         return nil
     }
 
+    #endif
+
     /// By the name of the case, which stays the same across the versions of the
-    /// framework where the types do not.
-    private static func classified(_ error: any Error) -> any Error {
+    /// framework where the types do not. The description alone is a message for
+    /// people, such as "May contain unsafe content" for a guardrail.
+    static func classified(_ error: any Error) -> any Error {
         if error is CancellationError { return error }
-        let name = String(describing: error).lowercased()
+        let name = (Mirror(reflecting: error).children.first?.label ?? String(describing: error)).lowercased()
         if name.contains("refusal") { return ChooserError.refused }
         if name.contains("guardrail") { return ChooserError.guardrail }
         if name.contains("context") { return ChooserError.tooLong }
         if name.contains("unsupported") || name.contains("assetsunavailable") { return ChooserError.unsupported }
         return error
     }
-    #endif
 }
