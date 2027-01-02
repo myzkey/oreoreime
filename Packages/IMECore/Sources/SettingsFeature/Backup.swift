@@ -27,6 +27,7 @@ public struct BackupSettings: Codable, Equatable, Sendable {
     public var usesLearning: Bool?
     public var automaticSuggestions: Bool?
     public var correctionCandidates: Bool?
+    public var proofreading: Bool?
     public var liveConversion: String?
     public var panelTransparency: Double?
     public var panelAnimation: Bool?
@@ -41,26 +42,26 @@ public struct BackupSettings: Codable, Equatable, Sendable {
     public var privateApplications: [String]?
     public var privateUsesDictionary: Bool?
     public var privateUsesSnippets: Bool?
-    static let suggestionsKey = "AutomaticSuggestionsEnabled"
 
     init(_ stored: SettingsSnapshot, _ preferences: UserDefaults) {
         learningEnabled = stored.learningEnabled; learnsEverywhere = stored.learnsEverywhere
         learningApplications = stored.allowedApplications.sorted(); usesLearning = stored.policy.useLearning
-        automaticSuggestions = preferences.object(forKey: Self.suggestionsKey) as? Bool
-        correctionCandidates = preferences.object(forKey: Misreading.preferenceKey) as? Bool
+        automaticSuggestions = preferences.object(forKey: Preferences.automaticSuggestions.key) as? Bool
+        correctionCandidates = preferences.object(forKey: Preferences.correctionCandidates.key) as? Bool
+        proofreading = preferences.object(forKey: Preferences.proofreading.key) as? Bool
         liveConversion = LiveConversionMode(preferences: preferences).rawValue
-        panelTransparency = preferences.object(forKey: CandidateAppearance.transparencyKey) as? Double
-        panelAnimation = preferences.object(forKey: CandidateAppearance.animationKey) as? Bool
-        panelHorizontal = preferences.object(forKey: CandidateAppearance.horizontalKey) as? Bool
-        shortcuts = preferences.string(forKey: CandidateShortcuts.preferenceKey).map(CandidateShortcuts.decode)
-        romanTable = preferences.string(forKey: RomanTable.preferenceKey).map(RomanTable.decode)
-        privateApplications = preferences.string(forKey: PrivateInput.applicationsKey).map(PrivateInput.identifiers)
-        snippetsByUse = preferences.object(forKey: SnippetUses.ordersKey) as? Bool
-        let own = ApplicationProfiles.decode(preferences.string(forKey: ApplicationProfiles.preferenceKey)).profiles
+        panelTransparency = preferences.object(forKey: Preferences.panelTransparency.key) as? Double
+        panelAnimation = preferences.object(forKey: Preferences.panelAnimation.key) as? Bool
+        panelHorizontal = preferences.object(forKey: Preferences.panelHorizontal.key) as? Bool
+        shortcuts = preferences.string(forKey: Preferences.candidateShortcuts.key).map(CandidateShortcuts.decode)
+        romanTable = preferences.string(forKey: Preferences.romanTable.key).map(RomanTable.decode)
+        privateApplications = preferences.string(forKey: Preferences.privateApplications.key).map(PrivateInput.identifiers)
+        snippetsByUse = preferences.object(forKey: Preferences.snippetsByUse.key) as? Bool
+        let own = ApplicationProfiles.decode(preferences.string(forKey: Preferences.applicationProfiles.key)).profiles
         profiles = own.isEmpty ? nil : own
-        privateUsesDictionary = preferences.object(forKey: PrivateInput.dictionaryKey) as? Bool
-        privateUsesSnippets = preferences.object(forKey: PrivateInput.snippetsKey) as? Bool
-        let library = SnippetLibrary.decode(preferences.string(forKey: SnippetLibrary.preferenceKey))
+        privateUsesDictionary = preferences.object(forKey: Preferences.privateUsesDictionary.key) as? Bool
+        privateUsesSnippets = preferences.object(forKey: Preferences.privateUsesSnippets.key) as? Bool
+        let library = SnippetLibrary.decode(preferences.string(forKey: Preferences.snippets.key))
         snippets = library.snippets.isEmpty ? nil : library.snippets
     }
     /// Drop what this version would not accept, and say how much that was.
@@ -91,27 +92,27 @@ public struct BackupSettings: Codable, Equatable, Sendable {
     /// What was never chosen returns to the standard only when replacing everything.
     func apply(to preferences: UserDefaults, replacing: Bool) {
         let values: [(String, Any?)] = [
-            (Self.suggestionsKey, automaticSuggestions), (Misreading.preferenceKey, correctionCandidates), (LiveConversionMode.key, liveConversion), (CandidateAppearance.transparencyKey, panelTransparency),
-            (CandidateAppearance.animationKey, panelAnimation), (CandidateAppearance.horizontalKey, panelHorizontal),
-            (CandidateShortcuts.preferenceKey, shortcuts?.encoded()), (RomanTable.preferenceKey, romanTable?.encoded()),
-            (PrivateInput.dictionaryKey, privateUsesDictionary), (PrivateInput.snippetsKey, privateUsesSnippets), (SnippetUses.ordersKey, snippetsByUse)
+            (Preferences.automaticSuggestions.key, automaticSuggestions), (Preferences.correctionCandidates.key, correctionCandidates), (Preferences.proofreading.key, proofreading), (Preferences.liveConversion.key, liveConversion), (Preferences.panelTransparency.key, panelTransparency),
+            (Preferences.panelAnimation.key, panelAnimation), (Preferences.panelHorizontal.key, panelHorizontal),
+            (Preferences.candidateShortcuts.key, shortcuts?.encoded()), (Preferences.romanTable.key, romanTable?.encoded()),
+            (Preferences.privateUsesDictionary.key, privateUsesDictionary), (Preferences.privateUsesSnippets.key, privateUsesSnippets), (Preferences.snippetsByUse.key, snippetsByUse)
         ]
         // Adding never makes an application less private.
-        let kept = replacing ? [] : PrivateInput.identifiers(preferences.string(forKey: PrivateInput.applicationsKey) ?? "")
+        let kept = replacing ? [] : PrivateInput.identifiers(preferences.string(forKey: Preferences.privateApplications.key) ?? "")
         let shut = Set(kept + (privateApplications ?? [])).sorted().joined(separator: "\n")
-        if shut.isEmpty { preferences.removeObject(forKey: PrivateInput.applicationsKey) } else { preferences.set(shut, forKey: PrivateInput.applicationsKey) }
+        if shut.isEmpty { preferences.removeObject(forKey: Preferences.privateApplications.key) } else { preferences.set(shut, forKey: Preferences.privateApplications.key) }
         // Like the other settings, the backup counts where both know an application.
         if replacing || profiles != nil {
-            let here = replacing ? [] : ApplicationProfiles.decode(preferences.string(forKey: ApplicationProfiles.preferenceKey)).profiles
+            let here = replacing ? [] : ApplicationProfiles.decode(preferences.string(forKey: Preferences.applicationProfiles.key)).profiles
             let all = ApplicationProfiles(keeping: (profiles ?? []) + here)
-            if all.profiles.isEmpty { preferences.removeObject(forKey: ApplicationProfiles.preferenceKey) } else { preferences.set(all.encoded(), forKey: ApplicationProfiles.preferenceKey) }
+            if all.profiles.isEmpty { preferences.removeObject(forKey: Preferences.applicationProfiles.key) } else { preferences.set(all.encoded(), forKey: Preferences.applicationProfiles.key) }
         }
-        if snippetsByUse == false { preferences.removeObject(forKey: SnippetUses.preferenceKey) }
+        if snippetsByUse == false { preferences.removeObject(forKey: Preferences.snippetUses.key) }
         // Snippets are written by hand: adding a backup never takes one away.
         if replacing || snippets != nil {
-            let here = replacing ? SnippetLibrary() : SnippetLibrary.decode(preferences.string(forKey: SnippetLibrary.preferenceKey))
+            let here = replacing ? SnippetLibrary() : SnippetLibrary.decode(preferences.string(forKey: Preferences.snippets.key))
             let all = here.adding(SnippetLibrary(keeping: snippets ?? []))
-            if all.snippets.isEmpty { preferences.removeObject(forKey: SnippetLibrary.preferenceKey) } else { preferences.set(all.encoded(), forKey: SnippetLibrary.preferenceKey) }
+            if all.snippets.isEmpty { preferences.removeObject(forKey: Preferences.snippets.key) } else { preferences.set(all.encoded(), forKey: Preferences.snippets.key) }
         }
         for (key, value) in values {
             if let value { preferences.set(value, forKey: key) } else if replacing { preferences.removeObject(forKey: key) }

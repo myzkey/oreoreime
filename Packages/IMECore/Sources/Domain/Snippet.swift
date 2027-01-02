@@ -23,7 +23,7 @@ public enum SnippetError: Error, Equatable, Sendable {
 }
 
 public struct SnippetLibrary: Codable, Equatable, Sendable {
-    public static let preferenceKey = "Snippets"
+    public static let preferenceKey = Preferences.snippets.key
     public static let maximumCount = 100, maximumText = 10_000, maximumTotal = 200_000
     /// Lists every snippet, and looks through them with what follows it.
     public static let listCommand = "sn"

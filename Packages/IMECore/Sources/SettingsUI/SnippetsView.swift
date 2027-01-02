@@ -4,8 +4,8 @@ import SettingsFeature
 
 struct SnippetsView: View {
     let clipboard: ClipboardModel?
-    @AppStorage(SnippetLibrary.preferenceKey) private var preference = ""
-    @AppStorage(SnippetUses.ordersKey) private var ordersByUse = true
+    @AppStorage(Preferences.snippets.key) private var preference = Preferences.snippets.defaultValue
+    @AppStorage(Preferences.snippetsByUse.key) private var ordersByUse = Preferences.snippetsByUse.defaultValue
     @State private var editing: UUID?
     @State private var name = ""
     @State private var command = ""
