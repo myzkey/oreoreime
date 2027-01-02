@@ -292,9 +292,20 @@ pub fn from_search(
     corrections: usize,
     neural: Option<f64>,
 ) -> Result<Vector, CostError> {
+    from_search_at(search, corrections, neural, SLIP_COST)
+}
+
+/// As `from_search`, for a search that adds CORRECTION_COST for each corrected
+/// edge (`--v2-correction-cost`).
+pub fn from_search_at(
+    search: &[f64; 9],
+    corrections: usize,
+    neural: Option<f64>,
+    correction_cost: f64,
+) -> Result<Vector, CostError> {
     let mut v = [0.0; FEATURES.len()];
     v[..9].copy_from_slice(search);
-    v[LEXICAL] -= SLIP_COST * corrections as f64;
+    v[LEXICAL] -= correction_cost * corrections as f64;
     v[CORRECTIONS] = corrections as f64;
     v[NEURAL] = neural.unwrap_or(0.0);
     check(&v)?;
@@ -314,6 +325,12 @@ fn check(v: &Vector) -> Result<(), CostError> {
 /// (10, the last for the neural cost). A correction weighs what v1's search
 /// adds for it, so that the total stays v1's score.
 pub fn weights_from(v1: &[f64]) -> Result<Vector, CostError> {
+    weights_from_at(v1, SLIP_COST)
+}
+
+/// As `weights_from`, for a search that adds CORRECTION_COST for each corrected
+/// edge: the weight of `corrections` is that times the weight of `lexical`.
+pub fn weights_from_at(v1: &[f64], correction_cost: f64) -> Result<Vector, CostError> {
     if v1.len() != 9 && v1.len() != 10 {
         return Err(CostError::Length(v1.len()));
     }
@@ -323,7 +340,7 @@ pub fn weights_from(v1: &[f64]) -> Result<Vector, CostError> {
             *weight = v1[at];
         }
     }
-    w[CORRECTIONS] = v1[LEXICAL] * SLIP_COST;
+    w[CORRECTIONS] = v1[LEXICAL] * correction_cost;
     if let Some(name) = w
         .iter()
         .zip(&FEATURES)
@@ -401,11 +418,16 @@ pub fn is_kanji(c: char) -> bool {
 }
 
 pub fn edge_local(edge: &LatticeEdge) -> EdgeLocal {
+    edge_local_at(edge, SLIP_COST)
+}
+
+/// As `edge_local`, in a lattice whose corrected edges cost CORRECTION_COST more.
+pub fn edge_local_at(edge: &LatticeEdge, correction_cost: f64) -> EdgeLocal {
     let structural = structural(edge.source);
     let corrected = edge.source == Source::Correction;
     EdgeLocal {
         lexical: if corrected {
-            edge.cost - SLIP_COST
+            edge.cost - correction_cost
         } else {
             edge.cost
         },

@@ -60,6 +60,8 @@ Packages/IMEQuality/target/release/ime-quality-rs ab --judged build/quality/ab/�
 - 入力中の一覧に正解があるか、1ページ目が8件そろうか、v1とv2で候補の中身が違う読みの数
 - 開発用の文の先頭200件の診断（`ime-quality-rs diagnose`と同じ）: 正解がどの段階で消えたか
 - EngineContractTestsのベンチマークを両方で測り、`Tests/Fixtures/performance-budgets.json`の`reference`と比べたもの
+- 使っている間のふるまい（開発用の文だけ、参考）: 入力途中の安定性、起動、取り消し、fallback、アプリの時間切れ、メモリ（[詳細](v2-behaviour.md)。`--no-behaviour`で外す。`--behaviour`なら、これだけを測る）
+- EngineContractTestsのベンチマークの、起動から最初の変換、取り消し（`give-up`）、失敗と時間切れの数、workerのメモリの最大（peak footprint）を、v1とv2で並べたもの
 - 契約テスト: `engine_choice`（`Packages/IMEQuality/src/runtime.rs`）、`cargo test v2`、`Scripts/test-security.sh`（保護入力・プライベート入力を含む）、v2での固定の変換例（`conversion-corpus.json`、`symbol-corpus.json`）
 
 **開発用以外の文とbenchmark-v1のholdoutは、件数を数えるだけです。** 変わった読みも、外れた読みも報告に書き出しません。例外は、候補を判定するための`invalid-sample.tsv`、`audit-….tsv`、`release-pages.json`で、`build/`の中にだけ残ります。候補を見ないと判定できないからです。使った組は、次からは開発用にします。
@@ -115,8 +117,8 @@ Packages/IMEQuality/target/release/ime-quality-rs ab --change ranking --sentence
 | 目的 | 入力中の一覧から正解が消える割合 | 同じく0.5ポイント |
 | 目的 | 判定済み率 | v1・v2とも95%以上。下回れば、不正候補の条件はどれも合格にしない |
 | 安全 | 変換で8件そろう割合 | 1ポイントを超えて下がっていないと言える |
-| 安全 | 入力途中の安定性 | 1ポイント。**まだ測れない** |
-| 安全 | v1が代わりに答えた割合（v2の時間切れを含む） | 1,000回に1回まで。**まだ測れない** |
+| 安全 | 入力途中の安定性 | 1ポイント。**開発用の文でだけ測る（参考）。どの組で判定するかは決まっていないので、合格にしない**（[ふるまい](v2-behaviour.md)、#135） |
+| 安全 | v1が代わりに答えた割合（v2の時間切れを含む） | 1,000回に1回まで。同上 |
 | 安全 | 速さ | アプリを通した時間で、p50が1.25倍かつ2ミリ秒、p95が1.35倍かつ4ミリ秒を超えて遅くならない |
 | 安全 | 速さ・時間切れ・メモリの予算 | ベンチマークが予算（`reference`）に収まる |
 

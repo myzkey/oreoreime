@@ -375,4 +375,78 @@ import Testing
         #expect(sync.receive(.hiragana, owner: "password", client: "probe", protected: true) == .external(.hiragana))
         #expect(sync.receive(.alphabetic, owner: "password", client: "probe", protected: true) == .external(.direct))
     }
+    /// The order a real run recorded in a password field: the system reports
+    /// Roman before the field turns on secure input, so the report is taken
+    /// as the inherited display and answered with Hiragana. Secure input is
+    /// seen at the first key; the field then becomes direct, asks for Roman,
+    /// and keeps the Hiragana base for the field that follows.
+    @Test func secureInputSeenAfterTheFirstReportMakesThePasswordFieldDirect() {
+        let sync = InputModeSynchronization()
+        leaveTemporaryRoman(sync, owner: "field")
+        _ = sync.activate(owner: "password", client: "probe", reported: nil)
+        #expect(sync.receive(.alphabetic, owner: "password", client: "probe") == .acknowledgement)
+        #expect(reconcile(sync, owner: "password", reported: .alphabetic)?.mode == .hiragana)
+        #expect(acknowledge(sync, .hiragana, owner: "password", client: "probe") == .acknowledgement)
+        #expect(sync.protect(owner: "password"))
+        #expect(sync.isProtected && sync.desired == .alphabetic)
+        // The controller makes the session direct and reconciles.
+        sync.report(.hiragana, owner: "password")
+        #expect(sync.update(owner: "password", base: .direct, temporary: false)?.mode == .alphabetic)
+        #expect(acknowledge(sync, .alphabetic, owner: "password", client: "probe") == .acknowledgement)
+        #expect(sync.update(owner: "password", base: .direct, temporary: false) == nil)
+        #expect(!sync.protect(owner: "password"))
+        #expect(sync.base == .hiragana)
+        sync.deactivate(owner: "password")
+        // A new field inherits the password field's Roman: taken back.
+        #expect(sync.activate(owner: "next", client: "probe", reported: nil) == .hiragana)
+        #expect(sync.receive(.alphabetic, owner: "next", client: "probe") == .acknowledgement)
+        #expect(reconcile(sync, owner: "next", reported: .alphabetic)?.mode == .hiragana)
+        #expect(acknowledge(sync, .hiragana, owner: "next", client: "probe") == .acknowledgement)
+        // After that, a Roman report is still the person's choice.
+        #expect(acknowledge(sync, .alphabetic, owner: "next", client: "probe") == .external(.direct))
+        #expect(sync.base == .direct)
+    }
+    @Test func aRomanReportInAProtectedFieldKeepsItDirectWithoutChangingTheBase() {
+        let sync = InputModeSynchronization()
+        _ = sync.activate(owner: "password", client: "probe", reported: .hiragana)
+        #expect(sync.protect(owner: "password"))
+        #expect(sync.receive(.alphabetic, owner: "password", client: "probe") == .external(.direct))
+        sync.report(.alphabetic, owner: "password")
+        #expect(sync.update(owner: "password", base: .direct, temporary: false) == nil)
+        #expect(sync.base == .hiragana)
+    }
+    @Test func hiraganaChosenInAPasswordFieldIsNotTakenBack() {
+        let sync = InputModeSynchronization()
+        _ = sync.activate(owner: "password", client: "probe", reported: .alphabetic)
+        #expect(sync.protect(owner: "password"))
+        // The person presses the kana key: the session asks for Hiragana.
+        #expect(sync.update(owner: "password", base: .hiragana, temporary: false)?.mode == .hiragana)
+        #expect(!sync.isProtected && sync.base == .hiragana)
+        #expect(!sync.protect(owner: "password"))
+        // So does a Hiragana chosen from the menu.
+        _ = sync.activate(owner: "other", client: "probe", reported: .alphabetic)
+        #expect(sync.protect(owner: "other"))
+        #expect(sync.receive(.hiragana, owner: "other", client: "probe") == .external(.hiragana))
+        #expect(!sync.protect(owner: "other"))
+    }
+    @Test func persistentEnglishStaysAfterAPasswordField() {
+        let sync = InputModeSynchronization()
+        _ = sync.activate(owner: "field", client: "probe", reported: .alphabetic)
+        sync.deactivate(owner: "field")
+        _ = sync.activate(owner: "password", client: "probe", reported: .alphabetic)
+        #expect(sync.protect(owner: "password"))
+        #expect(sync.update(owner: "password", base: .direct, temporary: false) == nil)
+        sync.deactivate(owner: "password")
+        #expect(sync.activate(owner: "next", client: "probe", reported: .alphabetic) == .direct)
+        #expect(sync.receive(.alphabetic, owner: "next", client: "probe") == .external(.direct))
+    }
+    @Test func protectionIsForgottenWithTheField() {
+        let sync = InputModeSynchronization()
+        _ = sync.activate(owner: "password", client: "probe", reported: .alphabetic)
+        #expect(sync.protect(owner: "password"))
+        sync.deactivate(owner: "password")
+        #expect(!sync.isProtected && !sync.protect(owner: "password"))
+        _ = sync.activate(owner: "field", client: "probe", reported: .hiragana)
+        #expect(!sync.isProtected)
+    }
 }

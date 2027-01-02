@@ -10,6 +10,7 @@ pub mod calibration;
 pub mod chance;
 pub mod character;
 pub mod character_model;
+pub mod cost_weights;
 #[allow(dead_code)]
 #[path = "../../IMEQuality/src/error.rs"]
 mod error;

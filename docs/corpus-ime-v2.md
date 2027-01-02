@@ -164,6 +164,7 @@ ValidatorとRankerはInferenceBackendを通してモデルを使います。モ�
 | `--v2-loanwords always` | `Loanword`の辺を探索にも出す（測るため） |
 | `--v2-corrections off` | 既定。打ち間違いの生成器（`Slips`）を動かさない |
 | `--v2-corrections on` | `Slips`の辺を探索に出す（測るため。[打ち間違いの生成器](#打ち間違いの生成器v2slipsrs78の残り)） |
+| `--v2-correction-cost C` | 打ち間違いの辺に足す費用（既定は`SLIP_COST`の12、0〜100）。費用の契約の`corrections`の重み（[学ぶ](local-cost-learning.md)） |
 
 #### ラティスのoracle
 
