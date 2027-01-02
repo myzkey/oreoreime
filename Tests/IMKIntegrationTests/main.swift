@@ -218,6 +218,14 @@ import Carbon
     }
     private func selectOwnContext(_ identifier: String?) -> Bool {
         guard focused, let identifier, [own + ".Japanese", own + ".Roman"].contains(identifier) else { return false }
+        // Only take back a source that the system moved away from this IME.
+        // Selecting one of its own sources again is what a person does when
+        // they choose a mode, and the IME must respect that choice.
+        let current = TISCopyCurrentKeyboardInputSource().takeRetainedValue()
+        if property(current, kTISPropertyBundleID) == own {
+            records.append(["phase": "fixture-source-kept", "target": identifier])
+            return true
+        }
         let sources = TISCreateInputSourceList(nil, true)?.takeRetainedValue() as? [TISInputSource] ?? []
         guard let source = sources.first(where: { property($0, kTISPropertyInputSourceID) == identifier }) else { return false }
         records.append(["phase": "fixture-source-selection", "target": identifier])
@@ -290,9 +298,8 @@ import Carbon
             finish(false, "environment-resumption-mismatch"); return
         }
         // Cocoa may restore the system-default engine on application changes.
-        // Re-establish the saved source as a fixture precondition. In the
-        // temporary case this deliberately requests Roman, not Hiragana, so
-        // the engine must recover its own persistent Hiragana behavior.
+        // Re-establish the saved source as a fixture precondition, only when
+        // another engine took over; otherwise the engine keeps its own mode.
         guard selectOwnContext(sourceBeforeTransition) else { finish(false, "fixture-return-source-failed"); return }
         later(0.2) {
             guard self.focused else { self.finish(false, "test-focus-changed"); return }
