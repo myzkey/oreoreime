@@ -5,8 +5,10 @@ on:
   pull_request:
 permissions:
   contents: read
+# A pull request checks only its last commit. Every commit on main is checked to the
+# end: a run of its own, so a newer one neither cancels it nor replaces it in line.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   changes:
@@ -71,9 +73,21 @@ jobs:
         with:
           path: ~/Library/Caches/org.swift.swiftpm
           key: swiftpm-${{ matrix.os }}-${{ steps.swift.outputs.version }}-${{ hashFiles('Package.resolved') }}
+      # What SwiftPM built, so that a build starts from the last one. SwiftPM builds
+      # again all that changed since, so nothing old is tested in place of the new.
+      - if: needs.changes.outputs.only-site != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build
+          key: swift-build-${{ matrix.os }}-${{ steps.swift.outputs.version }}-${{ hashFiles('Package.resolved') }}-${{ hashFiles('Package.swift', 'Apps/**', 'Packages/IMECore/**', 'Tools/IMEProbe/**', 'Tools/QualityProbe/**', 'Tests/**') }}
+          restore-keys: swift-build-${{ matrix.os }}-${{ steps.swift.outputs.version }}-${{ hashFiles('Package.resolved') }}-
+      # On pull requests the Rust half runs in rust-tests, at the same time; main runs
+      # all of it here.
       - if: needs.changes.outputs.only-site != 'true'
         name: Check source contracts, Rust lint, and that secrets stay where they are typed
-        run: Scripts/test.sh
+        env:
+          TEST_TASKS: ${{ github.event_name == 'pull_request' && '--swift' || '' }}
+        run: Scripts/test.sh $TEST_TASKS
       - if: needs.changes.outputs.only-site != 'true'
         name: Build input method
         run: swift build -c release --product OreoreIME
@@ -92,8 +106,8 @@ jobs:
             build/qa/architecture-check.json
             build/qa/quality-gate.html
           retention-days: 30
-  # On pull requests, the Rust half on macOS 15 too: quick, and on a machine of its
-  # own. main runs all of it there.
+  # On pull requests, the Rust half, on macOS 15 and on a machine of its own, while
+  # source-tests checks the app. main runs both halves in source-tests on each system.
   rust-tests:
     needs: changes
     if: github.event_name == 'pull_request' && needs.changes.outputs.only-site != 'true'
@@ -120,7 +134,9 @@ jobs:
             ~/.cargo/git/db
             Packages/target
             Tools/xtask/target
-          key: cargo-rust-${{ matrix.os }}-1.91.0-${{ hashFiles('Packages/Cargo.lock', 'Tools/xtask/Cargo.lock') }}
-          restore-keys: cargo-rust-${{ matrix.os }}-1.91.0-
+          # What main's source-tests keeps on the same system: a pull request may read
+          # main's caches, and not those of another pull request.
+          key: cargo-all-${{ matrix.os }}-1.91.0-${{ hashFiles('Packages/Cargo.lock', 'Tools/xtask/Cargo.lock') }}
+          restore-keys: cargo-all-${{ matrix.os }}-1.91.0-
       - name: Check source contracts and the Rust crates
         run: Scripts/test.sh --rust
