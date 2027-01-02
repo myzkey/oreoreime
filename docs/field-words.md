@@ -58,7 +58,11 @@
 
 ## 確かめたこと
 
-`FieldWordsTests` が、語の取り出し・一致・順番・上限と、セッションでの動き（上の3）を確かめます。`SecurityTests.fieldWordsAreKeptNowhere` が4を、`ClientAccessTests` が読む範囲を確かめます。
+`FieldWordsTests` が語の取り出し・一致・順番・上限と性能（上の5）を、`FieldWordSessionTests` がセッションでの動きと読む範囲（上の2と3）を、`SecurityTests.fieldWordsAreKeptNowhere` が4を確かめます。入力メソッドの記録（`IMKDiagnostics`）に残るのは、入れた文字の数だけです。
+
+性能（上の5）: 上限いっぱいの文で、リリースビルドの中央値0.09ミリ秒、21回の最大0.15ミリ秒でした（開発機、2027年1月3日）。入力欄から読む2回の問い合わせの時間は、アプリによります。実機で確かめます。
+
+1〜5は満たしています。6が済むまで、既定はオフのままです。
 
 | 入力先 | 結果 |
 | --- | --- |

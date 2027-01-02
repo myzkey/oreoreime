@@ -21,6 +21,10 @@ import Infrastructure
         }
     }
     func insertText(_ text: String) { inserted.append(text) }
+    /// What it tells of its field when asked for words of it, and how often it was asked.
+    var surrounding: SurroundingText?
+    private(set) var surroundingAsks = 0
+    func surroundingText(limitUTF16: Int) -> SurroundingText? { surroundingAsks += 1; return surrounding }
 }
 
 @MainActor final class TestPresenter: CandidatePresenting {
@@ -206,5 +210,17 @@ func sessionCandidates(_ count: Int = 20, reading: String = "そしき", prefix:
     func replace(_ range: NSRange, withMarkedText text: String, cursorUTF16: Int) {
         if replaces { selection = range }
         setMarkedText(text, cursorUTF16: cursorUTF16)
+    }
+    /// Like the adapter: both sides of the composition, read with `text(in:)`. It does not
+    /// refuse a protected field itself, so that the session is seen not to ask there.
+    var tellsSurrounding = true
+    private(set) var surroundingAsks = 0
+    func surroundingText(limitUTF16 limit: Int) -> SurroundingText? {
+        surroundingAsks += 1
+        guard tellsSurrounding, let anchor = markedRange ?? selectedRange else { return nil }
+        let end = NSMaxRange(anchor), first = max(0, anchor.location - limit), last = min(document.length, end + limit)
+        func read(_ from: Int, _ to: Int) -> String? { from == to ? "" : text(in: NSRange(location: from, length: to - from)) }
+        guard let before = read(first, anchor.location), let after = read(end, last) else { return nil }
+        return SurroundingText(before: before, after: after, beforeIsCut: first > 0, afterIsCut: last < document.length)
     }
 }

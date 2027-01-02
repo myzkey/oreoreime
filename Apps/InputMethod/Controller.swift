@@ -35,6 +35,16 @@ private final class ModeObservation: @unchecked Sendable {
         guard !secureInput, ClientText.allows(range) else { return nil }
         return value.attributedSubstring(from: range)?.string
     }
+    /// Both sides of the composition, each within what `text(in:)` allows.
+    func surroundingText(limitUTF16 limit: Int) -> SurroundingText? {
+        guard !secureInput, let anchor = markedRange ?? selectedRange else { return nil }
+        let length = value.length(), end = NSMaxRange(anchor)
+        guard end <= length else { return nil }
+        let first = max(0, anchor.location - limit), last = min(length, end + limit)
+        func read(_ from: Int, _ to: Int) -> String? { from == to ? "" : text(in: NSRange(location: from, length: to - from)) }
+        guard let before = read(first, anchor.location), let after = read(end, last) else { return nil }
+        return SurroundingText(before: before, after: after, beforeIsCut: first > 0, afterIsCut: last < length)
+    }
     func replace(_ range: NSRange, withMarkedText text: String, cursorUTF16: Int) {
         IMKDiagnostics.clientAction("client.marked", count: text.utf16.count)
         value.setMarkedText(text, selectionRange: NSRange(location: cursorUTF16, length: 0), replacementRange: range)

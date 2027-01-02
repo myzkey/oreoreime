@@ -8,7 +8,7 @@ import Application
     /// What earlier versions wrote. Renaming one would lose the user's choice.
     @Test func keysAreTheOnesAlreadyStored() {
         #expect(Preferences.all.map(\.key) == [
-            "AutomaticSuggestionsEnabled", "CorrectionCandidatesEnabled", "ProofreadingEnabled", "LiveConversionMode",
+            "AutomaticSuggestionsEnabled", "CorrectionCandidatesEnabled", "ProofreadingEnabled", "FieldWordCompletionEnabled", "LiveConversionMode",
             "CandidateShortcutsV1", "RomanTableV1", "CandidatePanelTransparency", "CandidatePanelAnimationEnabled", "CandidatePanelMarksUserDictionary",
             "Snippets", "SnippetsByUse", "SnippetUses", "ApplicationProfiles",
             "PrivateInputEnabled", "PrivateInputApplications", "PrivateInputUsesDictionary", "PrivateInputUsesSnippets",
@@ -20,7 +20,7 @@ import Application
 
     @Test func defaultsAreThoseUsedWhenNothingWasChosen() throws {
         let name = "preferences-\(UUID().uuidString)", empty = try #require(UserDefaults(suiteName: name)); defer { empty.removePersistentDomain(forName: name) }
-        #expect(Preferences.automaticSuggestions.value(in: empty) && Preferences.correctionCandidates.value(in: empty) && !Preferences.proofreading.value(in: empty))
+        #expect(Preferences.automaticSuggestions.value(in: empty) && Preferences.correctionCandidates.value(in: empty) && !Preferences.proofreading.value(in: empty) && !Preferences.fieldWords.value(in: empty))
         #expect(LiveConversionMode(preferences: empty) == .learned && CandidateAppearance(preferences: empty) == CandidateAppearance())
         #expect(PrivateInput(preferences: empty) == PrivateInput() && SnippetUsePreference.isOn(empty))
     }
@@ -33,7 +33,7 @@ import Application
         func flip(_ preference: Preference<Bool>) { source.set(!preference.defaultValue, forKey: preference.key) }
         for preference in [Preferences.automaticSuggestions, Preferences.correctionCandidates, Preferences.proofreading, Preferences.panelAnimation,
                            Preferences.panelMarksRegistered, Preferences.snippetsByUse, Preferences.privateUsesDictionary, Preferences.privateUsesSnippets,
-                           Preferences.privateInput, Preferences.clipboardHistory, Preferences.clipboardHidesPreview, Preferences.imkDiagnostics] { flip(preference) }
+                           Preferences.privateInput, Preferences.clipboardHistory, Preferences.clipboardHidesPreview, Preferences.imkDiagnostics, Preferences.fieldWords] { flip(preference) }
         source.set(LiveConversionMode.always.rawValue, forKey: Preferences.liveConversion.key)
         source.set(0.25, forKey: Preferences.panelTransparency.key)
         source.set(CandidateShortcuts(block: .init(code: 51, modifiers: .shift)).encoded(), forKey: Preferences.candidateShortcuts.key)

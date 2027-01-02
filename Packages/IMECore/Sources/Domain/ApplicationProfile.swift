@@ -17,6 +17,8 @@ public struct ApplicationProfile: Codable, Equatable, Identifiable, Sendable {
     public var kaomoji: Bool?
     /// English spellings of loanwords.
     public var english: Bool?
+    /// Only ever takes away: words of the field are offered where they are turned on for all.
+    public var fieldWords: Bool?
     public var id: String { application }
     public var liveConversion: LiveConversionMode? {
         get { live.flatMap(LiveConversionMode.init(rawValue:)) }
@@ -27,9 +29,9 @@ public struct ApplicationProfile: Codable, Equatable, Identifiable, Sendable {
         set { order = newValue?.rawValue }
     }
     public init(application: String, suggestions: Bool? = nil, corrections: Bool? = nil, liveConversion: LiveConversionMode? = nil, starts: StartingMode? = nil,
-                dictionary: Bool? = nil, candidateOrder: CandidateOrder? = nil, kaomoji: Bool? = nil, english: Bool? = nil) {
+                dictionary: Bool? = nil, candidateOrder: CandidateOrder? = nil, kaomoji: Bool? = nil, english: Bool? = nil, fieldWords: Bool? = nil) {
         self.application = application; self.suggestions = suggestions; self.corrections = corrections; self.starts = starts; live = liveConversion?.rawValue
-        self.dictionary = dictionary; order = candidateOrder?.rawValue; self.kaomoji = kaomoji; self.english = english
+        self.dictionary = dictionary; order = candidateOrder?.rawValue; self.kaomoji = kaomoji; self.english = english; self.fieldWords = fieldWords
     }
     /// What conversion may offer here. There is no setting for all of these, so
     /// what is not chosen offers everything that is allowed anyway.

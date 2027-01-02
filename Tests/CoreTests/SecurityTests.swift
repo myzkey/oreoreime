@@ -10,6 +10,14 @@ import Application
 /// one test for all of it: a new feature that keeps something is found here even if
 /// nobody thought of a test of its own. See docs/security.md.
 private let mark = "目印XQZ", reading = "めじるし", keys = "mejirushi"
+/// The same for a word of the field, and keys that complete it (docs/field-words.md).
+private let fieldMark = "zqxMarkSecretValue", fieldKeys = "zqms"
+/// What was reported as failing, which is what reaches the log.
+private final class Reports: @unchecked Sendable {
+    private let lock = NSLock(); private var items: [String] = []
+    func add(_ item: String) { lock.withLock { items.append(item) } }
+    var all: [String] { lock.withLock { items } }
+}
 /// The marks that came with each kind of request.
 private actor Marks {
     private(set) var candidates: [RequestPrivacy] = [], readings: [RequestPrivacy] = [], comparisons: [RequestPrivacy] = []
@@ -35,8 +43,9 @@ enum Shelter: CaseIterable, Sendable { case none, protected, privately, privateA
 @MainActor private final class Desk {
     let store: SQLiteStore, directory: URL, preferences: UserDefaults, name = "security-\(UUID().uuidString)"
     let client = TestClient(), presenter = TestPresenter(), copied = Copied(), engine = Engine(), snippet = Snippet(name: "普通", command: "sig", text: "普通の文")
+    let reports = Reports()
     private(set) var clipboard: ClipboardModel!, session: InputSession!
-    init(_ store: SQLiteStore, _ directory: URL, _ shelter: Shelter) {
+    init(_ store: SQLiteStore, _ directory: URL, _ shelter: Shelter, fieldWords: Bool = false) {
         self.store = store; self.directory = directory; preferences = UserDefaults(suiteName: name)!
         client.applicationIdentifier = "bank"; client.secureInput = shelter == .protected
         preferences.set(shelter == .privately, forKey: PrivateInput.enabledKey)
@@ -45,7 +54,7 @@ enum Shelter: CaseIterable, Sendable { case none, protected, privately, privateA
         clipboard.setCollects(true)
         session = InputSession(composer: RomanComposer(), engine: engine, store: store, presenter: presenter, liveConversion: { .always }, liveDelay: .milliseconds(1), correctsMistakes: { true },
                                snippets: { [snippet] in SnippetLibrary(keeping: [snippet]) }, privacy: { [unowned self] in PrivateInput(preferences: preferences) }, clipboard: clipboard,
-                               snippetUses: SnippetUsePreference(preferences: preferences))
+                               snippetUses: SnippetUsePreference(preferences: preferences), fieldWords: { fieldWords }, report: { [reports] stage, error in reports.add("\(stage) \(error)") })
         session.activate(client)
     }
     func press(_ code: UInt16, text: String? = nil, _ modifiers: KeyModifiers = []) async { _ = session.handle(InputKey(code, text: text, modifiers: modifiers), client: client); await session.waitForIdle() }
@@ -77,6 +86,16 @@ enum Shelter: CaseIterable, Sendable { case none, protected, privately, privateA
         if settings.policy.contexts.count > 0 { found.append("contexts") }
         return found
     }
+    /// Where a text is found among the files, a backup and the preferences.
+    func holding(_ text: String) async throws -> [String] {
+        var found: [String] = []
+        for file in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) where try Data(contentsOf: file).range(of: Data(text.utf8)) != nil { found.append("file " + file.pathExtension) }
+        let settings = await store.settingsSnapshot(), backup = try Backup.encode(settings, preferences: preferences, includingLearning: true)
+        if String(decoding: backup, as: UTF8.self).contains(text) { found.append("backup") }
+        if "\(preferences.persistentDomain(forName: name) ?? [:])".contains(text) { found.append("preferences") }
+        if reports.all.contains(where: { $0.contains(text) }) { found.append("reports") }
+        return found
+    }
     func close() { clipboard.setCollects(false); preferences.removePersistentDomain(forName: name) }
 }
 
@@ -89,6 +108,23 @@ enum Shelter: CaseIterable, Sendable { case none, protected, privately, privateA
             if shelter == .none { for place in ["backup", "snippet uses", "clipboard history"] { #expect(found.contains(place)) }; #expect(found.contains { $0.hasPrefix("file") }) }
             else { #expect(found.isEmpty, "\(found)") }
             #expect(desk.client.inserted.contains { $0.contains(mark) })
+        }
+    }
+    /// A word of the field is offered from memory only: it is kept nowhere, not even
+    /// in the open, and in a protected or private field it is not even read.
+    @Test(arguments: Shelter.allCases) func fieldWordsAreKeptNowhere(shelter: Shelter) async throws {
+        try await withTestStore { store, url in
+            let desk = Desk(store, url.deletingLastPathComponent(), shelter, fieldWords: true); defer { desk.close() }
+            desk.client.surrounding = SurroundingText(before: "call \(fieldMark)(x); ", after: " \(fieldMark)Other()")
+            await desk.type(fieldKeys); await desk.press(48); await desk.press(36)
+            await desk.work()
+            await desk.type(fieldKeys); await desk.press(48); await desk.press(125); desk.session.deactivate(); desk.session.activate(desk.client)
+            let found = try await desk.holding(fieldMark)
+            #expect(found.isEmpty, "\(found)")
+            if shelter == .none { #expect(desk.client.inserted.first == fieldMark + "Other" && desk.client.surroundingAsks == 2) }
+            else { #expect(desk.client.surroundingAsks == 0 && !desk.client.inserted.contains { $0.contains(fieldMark) }) }
+            // Looking for it would prove nothing if it could not be found there.
+            if shelter == .none { #expect(try await desk.holding(mark).contains("backup")) }
         }
     }
     /// The engine keeps nothing of a request with a mark, so every one has to have it.
