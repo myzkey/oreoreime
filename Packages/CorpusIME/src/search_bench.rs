@@ -126,7 +126,6 @@ fn outcome(engine: &Engine, searched: &Searched, pools: bool) -> Result<Value, S
                 row["pool"] = json!(surfaces(alternatives));
             }
             row["reduced"] = engine.diagnosis.reduced.into();
-            row["widened"] = engine.widened.into();
         }
         Err(e) if engine.exactness != Exactness::Beam => row["error"] = e.as_str().into(),
         Err(e) => return Err(e.clone()),
@@ -207,9 +206,7 @@ pub fn measure(
         "beam": engine.beam,
         "pool": engine.pool,
         "adaptive": {
-            "margin": engine.adaptive.margin, "floor": engine.adaptive.floor,
             "pool_margin": engine.adaptive.pool_margin, "pool_floor": engine.adaptive.pool_floor,
-            "cutoff": engine.adaptive.cutoff, "cutoff_floor": engine.adaptive.cutoff_floor,
         },
         "counts": counts,
         "texts": rows.len(),
@@ -383,13 +380,12 @@ pub fn summarize(run: &Value, reference: Option<&Value>, depth: usize) -> Value 
         .collect();
     let (mut first, mut later, mut nodes) = (Vec::new(), Vec::new(), Vec::new());
     let (mut whole, mut prefix) = (Loss::default(), Loss::default());
-    let (mut errors, mut fallbacks, mut reduced, mut widened, mut changed) = (0, 0, 0, 0, 0);
+    let (mut errors, mut fallbacks, mut reduced, mut changed) = (0, 0, 0, 0);
     let mut counts = [0usize; 3];
     let mut note = |row: &Value| {
         errors += usize::from(row.get("error").is_some());
         fallbacks += usize::from(row.get("fallback").is_some());
         reduced += usize::from(row["reduced"] == true);
-        widened += usize::from(row["widened"] == true);
     };
     for row in &rows {
         let chars = row["chars"].as_u64().unwrap_or(0) as usize;
@@ -439,7 +435,7 @@ pub fn summarize(run: &Value, reference: Option<&Value>, depth: usize) -> Value 
     json!({
         "scenario": run["scenario"], "engine": run["engine"], "exactness": run["exactness"],
         "adaptive": run["adaptive"], "texts": rows.len(), "counts": counts,
-        "errors": errors, "fallbacks": fallbacks, "reduced": reduced, "widened": widened,
+        "errors": errors, "fallbacks": fallbacks, "reduced": reduced,
         "changed_when_warm": changed,
         "cold": spread(&grouped(first)),
         (if typing { "per_key" } else { "warm" }): spread(&grouped(later)),
@@ -485,7 +481,7 @@ pub fn compare(args: &[String]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::reference::{tests::lattice, Adaptive};
+    use crate::reference::tests::lattice;
 
     fn open() -> (crate::tests::Fixture, Engine) {
         let f = lattice();
@@ -584,13 +580,7 @@ mod tests {
         assert_eq!(itself["against_reference"]["prefixes"]["spellings_lost"], 0);
         assert_eq!(itself["against_reference"]["texts"]["compared"], 1);
         e.exactness = Exactness::Beam;
-        e.adaptive = Adaptive {
-            margin: Some(1.0),
-            floor: 2,
-            pool_margin: None,
-            pool_floor: 100,
-            ..Adaptive::default()
-        };
+        e.beam = 2;
         let narrow = measure(&mut e, EngineChoice::V1, Scenario::Typing, &texts, true).unwrap();
         let against = summarize(&narrow, Some(&reference), 100);
         let lost = &against["against_reference"];
