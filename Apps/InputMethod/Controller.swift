@@ -145,15 +145,11 @@ private final class ModeObservation: @unchecked Sendable {
     private let candidatePresenter: IMKCandidatePresenter
     private nonisolated let diagnosticSession = UUID().uuidString
     private var reportedEventPath = false
-    private var applyingSystemMode = false
-    private var activeClientIdentifier: String?
-    private var lastReportedMode: InputModeIndicator?
-    private var pendingSystemMode: (InputModeIndicator, String)?
     private var modeObservation: ModeObservation?
-    private var modeRetry: Task<Void, Never>?
-    private var modeSync: InputModeSynchronization { Runtime.shared.inputModes }
+    /// Decides how the session, the client's mode and the shown mode stay in
+    /// step; this controller only forwards what IMK says.
+    private var modeCoordinator: ModeCoordinator!
     private var activationEpoch: UInt64 = 0
-    private var enginePrepared = false
     deinit {
         let owner = diagnosticSession
         IMKDiagnostics.trace("controller.released", session: owner)
@@ -170,6 +166,15 @@ private final class ModeObservation: @unchecked Sendable {
         }
         super.init(server: server, delegate: delegate, client: inputClient)
         MainActor.assumeIsolated {
+            let owner = diagnosticSession
+            modeCoordinator = ModeCoordinator(session: session, synchronization: Runtime.shared.inputModes, owner: owner, host: ModeCoordinator.Host(
+                isSecureInput: { SecureInput.isEnabled },
+                hasClient: { [weak self] in self?.client() != nil },
+                selectMode: { [weak self] mode in self?.client()?.selectMode(Self.identifier(mode)) },
+                startingMode: { Runtime.shared.startingMode(for: $0, now: $1) },
+                prepareEngine: { Runtime.shared.prepareEngine() },
+                trace: { [weak self] phase, mode in self?.traceMode(phase, argument: mode.map(Self.identifier)) },
+                event: { IMKDiagnostics.trace($0, session: owner) }))
             presenter.clientProvider = { [weak self] in self?.client() as? any IMKTextInput }
             presenter.onProtectionChange = { [weak self] in self?.session.protectionChanged() }
             presenter.markedTextProvider = { [weak self] in self?.session.markedText ?? "" }
@@ -177,26 +182,23 @@ private final class ModeObservation: @unchecked Sendable {
             let activityChanged = session.onActivityChanged
             session.onActivityChanged = { [weak self] in
                 activityChanged?()
-                self?.synchronizeInputMode()
+                self?.modeCoordinator.sessionChanged()
             }
             modeObservation = ModeObservation(DistributedNotificationCenter.default().addObserver(
                 forName: Notification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String),
                 object: nil, queue: .main) { [weak self] _ in
-                    MainActor.assumeIsolated { self?.inputSourceSelectionChanged() }
+                    MainActor.assumeIsolated { self?.modeCoordinator.inputSourceChanged() }
                 })
         }
         IMKDiagnostics.trace("controller.end", session: diagnosticSession)
     }
+    private static func identifier(_ mode: InputModeIndicator) -> String { mode == .alphabetic ? IMKModeID.roman : IMKModeID.hiragana }
     nonisolated override func activateServer(_ sender: Any!) {
         IMKDiagnostics.trace("activate.begin", session: diagnosticSession)
         let argument = MainThreadValue(value: sender)
         MainActor.assumeIsolated {
             activationEpoch &+= 1
-            if let client = argument.value as? any IMKTextInput {
-                let identity = clientIdentifier(client)
-                activeClientIdentifier = identity
-                _ = modeSync.activate(owner: diagnosticSession, client: identity, reported: clientReportedMode())
-            }
+            if let client = argument.value as? any IMKTextInput { modeCoordinator.willActivate(client: clientIdentifier(client)) }
             traceMode("activate.before-super")
         }
         super.activateServer(sender)
@@ -205,101 +207,16 @@ private final class ModeObservation: @unchecked Sendable {
             let client = argument.value as? any IMKTextInput
             AccessibleCaret.lastClientBundleIdentifier = client?.bundleIdentifier()
             client?.overrideKeyboard(withKeyboardNamed: "com.apple.keylayout.ABC")
-            applyingSystemMode = true
-            session.activate(client.map(IMKClient.init)); reportedEventPath = false
-            if let (mode, identity) = pendingSystemMode, identity == activeClientIdentifier {
-                _ = modeSync.receive(mode, owner: diagnosticSession, client: identity, protected: SecureInput.isEnabled)
-            }
-            pendingSystemMode = nil
-            if session.inputBehaviorMode != modeSync.base { session.selectInputMode(modeSync.base) }
-            applyingSystemMode = false
-            traceMode("activate.ready")
-            synchronizeAfterCurrentCallback()
-            startInOwnMode(of: client?.bundleIdentifier())
+            reportedEventPath = false
+            modeCoordinator.didActivate(client.map(IMKClient.init), application: client?.bundleIdentifier())
         }
         IMKDiagnostics.trace("activate.end", session: diagnosticSession)
-    }
-    /// Only after the callback, like a choice made with the keyboard: until then
-    /// the system still tells which mode it has.
-    private func startInOwnMode(of application: String?) {
-        guard let mode = Runtime.shared.startingMode(for: application, now: modeSync.base) else { return }
-        let epoch = modeSync.epoch
-        Task { @MainActor [weak self] in
-            await Task.yield()
-            guard let self, self.modeSync.epoch == epoch, !self.session.hasPendingWork else { return }
-            self.session.selectInputMode(mode)
-        }
-    }
-    /// Warm the engine once each time kana input becomes current, so direct
-    /// input alone never launches it.
-    private func prepareEngineIfNeeded() {
-        guard !applyingSystemMode else { return }
-        let needed = session.isActive && session.inputBehaviorMode == .hiragana
-        if needed && !enginePrepared { Runtime.shared.prepareEngine() }
-        enginePrepared = needed
-    }
-    private func synchronizeInputMode() {
-        prepareEngineIfNeeded()
-        guard session.isActive, !applyingSystemMode, modeSync.isActive(owner: diagnosticSession), let client = client() else { return }
-        modeSync.report(clientReportedMode(), owner: diagnosticSession)
-        guard clientReportedMode() != nil else { return }
-        guard let request = modeSync.update(owner: diagnosticSession, base: session.inputBehaviorMode,
-                                             temporary: session.isTemporaryLatinInput) else { return }
-        let identifier = request.mode == .alphabetic ? IMKModeID.roman : IMKModeID.hiragana
-        traceMode("mode.request.begin", argument: identifier)
-        client.selectMode(identifier)
-        traceMode("mode.request.end", argument: identifier)
-        modeRetry?.cancel()
-        modeRetry = Task { @MainActor [weak self] in
-            do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
-            guard let self, self.modeSync.requested == request else { return }
-            self.modeSync.report(self.clientReportedMode(), owner: self.diagnosticSession)
-            if self.modeSync.requested == request {
-                self.modeSync.requestNotObserved(request)
-                if self.clientReportedMode() != nil { self.synchronizeInputMode() }
-            }
-        }
-    }
-    /// A password field turns on secure input only after it has become the
-    /// client, often after its first mode report. Checked again before each
-    /// key, so that no kana is composed there.
-    private func protectIfSecure(_ client: any IMKTextInput) {
-        guard SecureInput.isEnabled, modeSync.protect(owner: diagnosticSession) else { return }
-        IMKDiagnostics.trace("mode.protected", session: diagnosticSession)
-        if session.inputBehaviorMode != .direct || session.isTemporaryLatinInput {
-            applyingSystemMode = true
-            session.selectInputMode(.direct, client: IMKClient(client))
-            applyingSystemMode = false
-        }
-        synchronizeInputMode()
     }
     private func clientIdentifier(_ client: any IMKTextInput) -> String {
         // uniqueClientIdentifierString wraps globallyUniqueString and is not a
         // stable token across calls. The IMK controller owns the input session;
         // the bundle check additionally rejects a proxy from another app.
         client.bundleIdentifier() ?? diagnosticSession
-    }
-    private func inputSourceSelectionChanged() {
-        guard modeSync.isActive(owner: diagnosticSession) else { return }
-        modeSync.report(clientReportedMode(), owner: diagnosticSession)
-        // A source chosen externally is an observation, not an instruction to
-        // force our previous display mode back onto the user's selection.
-        if modeSync.needsReconciliation { synchronizeInputMode() }
-    }
-    private func clientReportedMode() -> InputModeIndicator? {
-        // The server's background TIS source can differ from the input client's.
-        // IMK's default value getter may also return nil. Retain only canonical
-        // mode notifications validated against this controller's active client;
-        // issuing selectMode alone never updates this value.
-        lastReportedMode
-    }
-    private func synchronizeAfterCurrentCallback() {
-        let epoch = modeSync.epoch
-        Task { @MainActor [weak self] in
-            await Task.yield()
-            guard let self, self.modeSync.epoch == epoch else { return }
-            self.synchronizeInputMode()
-        }
     }
     nonisolated override func setValue(_ value: Any!, forTag tag: Int, client sender: Any!) {
         IMKDiagnostics.trace("mode.set.begin", session: diagnosticSession)
@@ -313,43 +230,16 @@ private final class ModeObservation: @unchecked Sendable {
                   identifier == IMKModeID.hiragana || identifier == IMKModeID.roman else { return }
             let indicator: InputModeIndicator = identifier == IMKModeID.roman ? .alphabetic : .hiragana
             guard let client = arguments.value.1 as? any IMKTextInput else { return }
-            let identity = clientIdentifier(client)
-            guard session.isActive else { pendingSystemMode = (indicator, identity); lastReportedMode = indicator; return }
-            let notification = modeSync.receive(indicator, owner: diagnosticSession, client: identity, protected: SecureInput.isEnabled)
-            switch notification {
-            case .acknowledgement: lastReportedMode = indicator; IMKDiagnostics.trace("mode.set.acknowledged", session: diagnosticSession)
-            case .external: lastReportedMode = indicator; IMKDiagnostics.trace("mode.set.external", session: diagnosticSession)
-            case .ignored: IMKDiagnostics.trace("mode.set.ignored", session: diagnosticSession)
-            }
-            if case .external(let base) = notification,
-               base != session.inputBehaviorMode || (session.isTemporaryLatinInput && base == .hiragana) {
-                applyingSystemMode = true
-                session.selectInputMode(base, client: IMKClient(client))
-                applyingSystemMode = false
-            }
-            synchronizeAfterCurrentCallback()
+            modeCoordinator.systemSetMode(indicator, client: clientIdentifier(client), sessionClient: IMKClient(client))
         }
     }
     nonisolated override func deactivateServer(_ sender: Any!) {
-        MainActor.assumeIsolated {
-            traceMode("deactivate.begin"); modeRetry?.cancel()
-            modeSync.deactivate(owner: diagnosticSession)
-            session.deactivate(); traceMode("deactivate.ready")
-        }
+        MainActor.assumeIsolated { modeCoordinator.deactivate() }
         super.deactivateServer(sender)
         IMKDiagnostics.trace("deactivate.end", session: diagnosticSession)
     }
     nonisolated override func commitComposition(_ sender: Any!) {
-        MainActor.assumeIsolated {
-            traceMode("commit.begin")
-            if session.isTemporaryLatinInput { modeSync.rememberTemporaryContext(owner: diagnosticSession) }
-            let previous = applyingSystemMode
-            applyingSystemMode = true; session.commitComposition(); applyingSystemMode = previous
-            traceMode("commit.end")
-            // A source switch can commit before deactivating this controller.
-            // Reconcile only after that callback sequence has completed.
-            synchronizeAfterCurrentCallback()
-        }
+        MainActor.assumeIsolated { modeCoordinator.commitComposition() }
     }
     nonisolated override func value(forTag tag: Int, client sender: Any!) -> Any! {
         let result = super.value(forTag: tag, client: sender)
@@ -364,8 +254,8 @@ private final class ModeObservation: @unchecked Sendable {
     }
     private func traceMode(_ phase: StaticString, argument: String? = nil) {
         IMKDiagnostics.state(phase, controller: diagnosticSession, epoch: activationEpoch,
-                             input: session, tracked: modeSync.requested.map { $0.mode == .alphabetic ? IMKModeID.roman : IMKModeID.hiragana },
-                             reported: lastReportedMode.map { $0 == .alphabetic ? IMKModeID.roman : IMKModeID.hiragana }, argument: argument)
+                             input: session, tracked: modeCoordinator.requested.map { Self.identifier($0.mode) },
+                             reported: modeCoordinator.reportedMode.map(Self.identifier), argument: argument)
     }
     nonisolated override func hidePalettes() { MainActor.assumeIsolated { session.hidePalettes() } }
     nonisolated override func menu() -> NSMenu! {
@@ -422,7 +312,7 @@ private final class ModeObservation: @unchecked Sendable {
             if event.modifierFlags.contains(.option) { modifiers.insert(.option) }
             if event.modifierFlags.contains(.command) { modifiers.insert(.command) }
             if event.modifierFlags.contains(.shift) { modifiers.insert(.shift) }
-            protectIfSecure(client)
+            modeCoordinator.protectIfSecure(IMKClient(client))
             traceMode("handle.begin")
             let handled = session.handle(InputKey(event.keyCode, text: event.characters, modifiers: modifiers, isKeyDown: event.type == .keyDown), client: IMKClient(client))
             traceMode("handle.end")
