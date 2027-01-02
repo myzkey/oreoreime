@@ -170,8 +170,6 @@ Scripts/install.sh --lattice   # 辞書だけで試すとき
 
 元データ、作った辞書、学習したモデルは、リポジトリに入れていません。今のアプリは開発環境の`build/data`を読むので、アプリだけを別のMacにコピーしても使えません。
 
-次の変換エンジン（v2）は、v1と切り替えられる形で作っています。既定はv1です（[CorpusIME v2の構成](docs/corpus-ime-v2.md)）。
-
 ## 開発者向け
 
 ### テスト
@@ -198,7 +196,6 @@ Rustのcrate（`CorpusIME`、`IMEQuality`、`Trainer`）は、`Packages/Cargo.to
 | --- | --- |
 | [docs/input.md](docs/input.md) | 入力と変換の細かな動き |
 | [docs/rust-worker.md](docs/rust-worker.md) | 変換worker（エンジンの本体） |
-| [docs/corpus-ime-v2.md](docs/corpus-ime-v2.md) | v2の構成 |
 | [docs/trainer.md](docs/trainer.md) | モデルの学習と、エンジンのデータの準備 |
 | [docs/security.md](docs/security.md) | 守るものと確かめ方 |
 | [docs/supply-chain.md](docs/supply-chain.md) | 依存するものの管理 |

@@ -1,5 +1,5 @@
 //! Requests and answers in JSON, the same for the command line and for `ffi`.
-use crate::{emoji, everyday, explain, finish, names, normalize, symbols, v2, Engine, CANCELLED};
+use crate::{emoji, everyday, explain, finish, names, normalize, symbols, Engine, CANCELLED};
 use serde::Deserialize;
 use std::{
     io,
@@ -35,16 +35,12 @@ pub struct Request {
     /// With a trace only: the words of each candidate's path, for learning.
     #[serde(default)]
     paths: bool,
-    /// The engine that answers, v1 unless asked; see `v2`.
+    /// Protected or private input: nothing is kept of it. Fields that are not
+    /// known here are ignored.
     #[serde(default)]
-    pub engine: Option<v2::EngineChoice>,
-    /// The adapter contract the caller expects, if it names one.
+    protected: bool,
     #[serde(default)]
-    adapter: Option<u32>,
-    /// What only v2 uses. v1 ignores it, except that nothing is kept of
-    /// protected and private input.
-    #[serde(flatten)]
-    conversion: v2::Fields,
+    private: bool,
 }
 /// Giving up a request arrives while it is being answered.
 #[derive(Deserialize)]
@@ -92,12 +88,7 @@ pub fn requests(
     });
     receiver
 }
-fn answer(
-    engine: &mut Engine,
-    request: Request,
-    trace: bool,
-    route: &mut v2::Route,
-) -> Result<serde_json::Value, String> {
+fn answer(engine: &mut Engine, request: Request, trace: bool) -> Result<serde_json::Value, String> {
     if engine.cancelled() {
         return Err(CANCELLED.into());
     }
@@ -115,8 +106,7 @@ fn answer(
         if !(1..=100).contains(&request.limit) {
             return Err("Invalid candidate limit".into());
         }
-        let (surfaces, alternatives) =
-            v2::search(engine, &request.reading, &request.conversion, 100, route)?;
+        let (surfaces, alternatives) = engine.candidates(&request.reading, 100)?;
         let mut surfaces = finish::ordered(surfaces, &normalize(&request.reading));
         surfaces.truncate(request.limit);
         let phrases = finish::phrases(&surfaces, &alternatives);
@@ -124,13 +114,7 @@ fn answer(
     }
     let start = Instant::now();
     engine.paths = trace && request.paths;
-    let found = v2::search(
-        engine,
-        &request.reading,
-        &request.conversion,
-        request.limit,
-        route,
-    );
+    let found = engine.candidates(&request.reading, request.limit);
     engine.paths = false;
     let (surfaces, alternatives) = found?;
     let elapsed = start.elapsed().as_secs_f64() * 1000.0;
@@ -147,8 +131,7 @@ fn answer(
         )?,
         None => serde_json::Value::Null,
     };
-    let typed = alternatives.iter().any(|a| a.typed.is_some());
-    let mut payload = serde_json::json!({
+    let payload = serde_json::json!({
         "explanation": explanation,
         "surfaces": surfaces,
         "alternatives": alternatives,
@@ -159,9 +142,6 @@ fn answer(
         "symbolCandidates": symbols::candidates(&reading),
         "symbolWordPriority": symbols::word_priority(&reading)
     });
-    if typed {
-        payload["typedFeatures"] = v2::ranking::TYPED_FEATURES.as_slice().into();
-    }
     Ok(payload)
 }
 /// The whole answer to a request. One that was given up is an answer too.
@@ -172,14 +152,12 @@ pub fn respond(
 ) -> Result<serde_json::Value, String> {
     let id = request.id;
     engine.request = id;
-    let mut route = v2::Route::new(request.engine.unwrap_or_default(), request.adapter)?;
-    let hidden = request.conversion.privacy() != v2::request::Privacy::Ordinary;
-    let found = engine.apart(hidden, |engine| answer(engine, request, trace, &mut route));
+    let hidden = request.protected || request.private;
+    let found = engine.apart(hidden, |engine| answer(engine, request, trace));
     let mut payload = match found {
         Err(e) if e == CANCELLED => serde_json::json!({ "surfaces": [], "cancelled": true }),
         other => other?,
     };
-    route.annotate(&mut payload);
     if id != 0 {
         payload["id"] = id.into();
     }

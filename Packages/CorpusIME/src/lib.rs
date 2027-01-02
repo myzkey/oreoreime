@@ -45,7 +45,6 @@ mod reference;
 mod search_bench;
 mod sqlite;
 mod symbols;
-mod v2;
 mod validity;
 /// The whole conversion, with ranking.
 pub mod worker;
@@ -445,9 +444,6 @@ struct Alternative {
     /// Only when asked for: the words of the path, for learning local costs.
     #[serde(skip_serializing_if = "Option::is_none")]
     words: Option<Vec<explain::PathWord>>,
-    /// v2 only: how its path is made, by `v2::ranking::TYPED_FEATURES`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    typed: Option<Vec<f64>>,
 }
 fn normalize(s: &str) -> String {
     s.nfc()
@@ -704,20 +700,6 @@ struct Engine {
     /// The most steps a search held at once since this was last set to 0,
     /// to measure the room searches take.
     peak_nodes: usize,
-    /// While v2 searches its own lattice: its edges by where they start, in
-    /// place of those that `edges` looks up. `None` otherwise.
-    given_edges: Option<Vec<Vec<GivenEdge>>>,
-    /// How v2 decodes; see `v2::Settings`.
-    v2: v2::Settings,
-}
-/// An edge of v2's lattice as the search takes it.
-struct GivenEdge {
-    end: usize,
-    word: Word,
-    /// Its place among the spellings of its reading, for a smaller search.
-    rank: usize,
-    /// Offered only when the search asks for unknown words.
-    unknown: bool,
 }
 /// What a search answers when its request was given up. Not a failure.
 const CANCELLED: &str = "Cancelled";
@@ -831,8 +813,6 @@ impl Engine {
             exactness: Exactness::Beam,
             adaptive: Adaptive::default(),
             peak_nodes: 0,
-            given_edges: None,
-            v2: v2::Settings::default(),
         })
     }
     /// Does `work`, and with `hidden` input (protected or private) leaves nothing
@@ -1054,14 +1034,6 @@ impl Engine {
         pos: usize,
         homophones: usize,
     ) -> Result<Vec<(usize, Word)>, String> {
-        if let Some(given) = &self.given_edges {
-            let found = given.get(pos).map(Vec::as_slice).unwrap_or(&[]);
-            return Ok(found
-                .iter()
-                .filter(|e| e.rank < homophones && (self.unknown_runs || !e.unknown))
-                .map(|e| (e.end, e.word.clone()))
-                .collect());
-        }
         let mut key = String::new();
         let mut edges = Vec::new();
         for (end, c) in chars.iter().enumerate().skip(pos).take(64) {
@@ -1444,7 +1416,6 @@ impl Engine {
                 score: arena[*id].score,
                 phrases: self.phrases(&arena, *id, chars.len()),
                 words: self.paths.then(|| explain::steps(&arena, *id, &chars)),
-                typed: None,
             })
             .collect();
         let mut result: Vec<String> = alternatives
@@ -1790,68 +1761,62 @@ mod tests {
         let words =
             r#"{"format":"oreoreime-local-costs-1","words":[["あ","亜",0,2.0],["い","胃",0,1.0]]}"#;
         fs::write(&table, words).unwrap();
-        let settings = |engine: &str| {
-            let args = [
-                "--dictionary",
-                f.path.to_str().unwrap(),
-                "--weights",
-                "[1,1,0,0,0,0,0,0,0]",
-                "--local-costs",
-                table.to_str().unwrap(),
-                "--engine",
-                engine,
-            ];
-            args.map(str::to_owned)
+        let settings = [
+            "--dictionary",
+            f.path.to_str().unwrap(),
+            "--weights",
+            "[1,1,0,0,0,0,0,0,0]",
+            "--local-costs",
+            table.to_str().unwrap(),
+        ]
+        .map(str::to_owned);
+        let mut e = options::open(&settings).unwrap();
+        let ask = |e: &mut Engine, asked: &str, mark: &str| {
+            let request = format!(r#"{{"limit":9,{asked}{mark}}}"#);
+            let request = serde_json::from_str(&request).unwrap();
+            let mut found = protocol::respond(e, request, true).unwrap();
+            found.as_object_mut().unwrap().remove("searchMilliseconds");
+            if let Some(explanation) = found["explanation"].as_object_mut() {
+                explanation.remove("milliseconds");
+            }
+            found
         };
-        for name in ["v1", "v2"] {
-            let mut e = options::open(&settings(name)).unwrap();
-            let ask = |e: &mut Engine, asked: &str, mark: &str| {
-                let request = format!(r#"{{"limit":9,"engine":"{name}",{asked}{mark}}}"#);
-                let request = serde_json::from_str(&request).unwrap();
-                let mut found = protocol::respond(e, request, true).unwrap();
-                found.as_object_mut().unwrap().remove("searchMilliseconds");
-                if let Some(explanation) = found["explanation"].as_object_mut() {
-                    explanation.remove("milliseconds");
-                }
-                found
-            };
-            ask(&mut e, r#""reading":"い""#, "");
-            // What was used before stays, in the half where it was.
-            e.db.cache.older = std::mem::take(&mut e.db.cache.newer);
-            let before = left(&e);
-            assert!(before.contains('い') && !before.contains('あ'), "{before}");
-            let asked = [
-                r#""reading":"いあ""#,
-                r#""reading":"いあ","final":true"#,
-                r#""reading":"い","among":["あ"]"#,
-                r#""reading":"亜","written":true"#,
-                r#""reading":"いあ","explain":"胃亜","paths":true"#,
-            ];
-            let mut marked = Vec::new();
-            for asked in asked {
-                for mark in [r#","protected":true"#, r#","private":true"#] {
-                    marked.push(ask(&mut e, asked, mark));
-                    assert_eq!(left(&e), before, "{name} {asked}{mark}");
-                }
+        ask(&mut e, r#""reading":"い""#, "");
+        // What was used before stays, in the half where it was.
+        e.db.cache.older = std::mem::take(&mut e.db.cache.newer);
+        let before = left(&e);
+        assert!(before.contains('い') && !before.contains('あ'), "{before}");
+        let asked = [
+            r#""reading":"いあ""#,
+            r#""reading":"いあ","final":true"#,
+            r#""reading":"い","among":["あ"]"#,
+            r#""reading":"亜","written":true"#,
+            r#""reading":"いあ","explain":"胃亜","paths":true"#,
+        ];
+        let mut marked = Vec::new();
+        for asked in asked {
+            for mark in [r#","protected":true"#, r#","private":true"#] {
+                marked.push(ask(&mut e, asked, mark));
+                assert_eq!(left(&e), before, "{asked}{mark}");
             }
-            // Nor after one that fails or is given up.
-            let wrong = r#"{"reading":"いあ","limit":0,"final":true,"private":true}"#;
-            assert!(protocol::respond(&mut e, serde_json::from_str(wrong).unwrap(), true).is_err());
-            e.given_up.store(7, Ordering::Relaxed);
-            ask(&mut e, r#""reading":"いあ","id":7"#, r#","private":true"#);
-            assert_eq!(left(&e), before, "{name}");
-            // The mark changes no answer.
-            for (asked, marked) in asked.iter().zip(marked.chunks(2)) {
-                let plain = ask(&mut e, asked, "");
-                assert!(marked.iter().all(|m| *m == plain), "{name} {asked}");
-            }
-            assert!(left(&e).contains('あ'));
-            e.forget();
-            assert!(!left(&e).contains('あ') && !left(&e).contains('い'));
-            assert_eq!(e.db.cache.size, 0);
-            let (asked, marked) = (asked[0], &marked[0]);
-            assert_eq!(ask(&mut e, asked, ""), *marked, "{name}");
         }
+        // Nor after one that fails or is given up.
+        let wrong = r#"{"reading":"いあ","limit":0,"final":true,"private":true}"#;
+        assert!(protocol::respond(&mut e, serde_json::from_str(wrong).unwrap(), true).is_err());
+        e.given_up.store(7, Ordering::Relaxed);
+        ask(&mut e, r#""reading":"いあ","id":7"#, r#","private":true"#);
+        assert_eq!(left(&e), before);
+        // The mark changes no answer.
+        for (asked, marked) in asked.iter().zip(marked.chunks(2)) {
+            let plain = ask(&mut e, asked, "");
+            assert!(marked.iter().all(|m| *m == plain), "{asked}");
+        }
+        assert!(left(&e).contains('あ'));
+        e.forget();
+        assert!(!left(&e).contains('あ') && !left(&e).contains('い'));
+        assert_eq!(e.db.cache.size, 0);
+        let (asked, marked) = (asked[0], &marked[0]);
+        assert_eq!(ask(&mut e, asked, ""), *marked);
     }
     #[test]
     fn local_costs_by_length_leave_short_readings_as_without_them() {

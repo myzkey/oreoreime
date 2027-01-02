@@ -608,9 +608,7 @@ fn until_ranking_is_ready_the_dictionary_answers_alone() {
 fn mistakes_in_the_profile_are_refused() {
     let world = World::new();
     type Change = fn(&mut Value);
-    let cases: [(Change, &str); 12] = [
-        (|p| p["engine"] = "v3".into(), "Invalid engine"),
-        (|p| p["engine"] = Value::Null, "Invalid engine"),
+    let cases: [(Change, &str); 9] = [
         (|p| p["base_arguments"] = json!([]), "Dictionary"),
         (|p| p["base_arguments"][1] = "/nowhere".into(), ""),
         (|p| p["short_weights"] = json!([1]), "short_weights"),
@@ -626,10 +624,6 @@ fn mistakes_in_the_profile_are_refused() {
             |p| p["validity"]["lexicon_table"] = Value::Null,
             "no lexicon_table",
         ),
-        (
-            |p| (p["engine"], p["v2_ranking"]) = ("v2".into(), json!({"model": "x"})),
-            "no v2 ranking",
-        ),
     ];
     for (change, wanted) in cases {
         let mut profile = world.profile();
@@ -637,41 +631,17 @@ fn mistakes_in_the_profile_are_refused() {
         let error = Worker::open(&profile).err().expect(wanted);
         assert!(error.contains(wanted), "{wanted}: {error}");
     }
-    // Neither is used by v1; v2 without its ranking is ranked as v1.
-    for engine in ["v1", "v2"] {
-        let mut profile = world.profile();
-        profile["engine"] = engine.into();
-        if engine == "v1" {
-            profile["v2_ranking"] = json!({"model": "x"});
-        }
-        let mut worker = Worker::open(&profile).unwrap();
-        let found = converted(&mut worker, "やまかわ");
-        assert_eq!(found, converted(&mut world.open(), "やまかわ"));
-    }
 }
 
 #[test]
-fn who_answered_is_said_only_to_whoever_measures() {
+fn why_the_dictionary_answered_is_said_only_to_whoever_measures() {
     let world = World::new();
-    for engine in ["v1", "v2"] {
-        let mut profile = world.profile();
-        profile["engine"] = engine.into();
-        let mut worker = settled(Worker::open(&profile).unwrap());
-        for more in ["timed", "trace"] {
-            let mut request = json!({"reading": "やまかわ", "limit": 9});
-            request[more] = true.into();
-            let found = ask(&mut worker, request);
-            // v1's answers are as they always were; v2 answered for itself.
-            let noted = (found.get("engine"), found.get("fallback"));
-            match engine {
-                "v1" => assert_eq!(noted, (None, None), "{more}"),
-                _ => assert_eq!(noted, (Some(&json!("v2")), None), "{more}"),
-            }
-            assert!(found.get("ranking").is_none(), "{more}");
-        }
-        // The app's own requests never carry it.
-        let plain = ask(&mut worker, json!({"reading": "かわ", "limit": 9}));
-        assert!(plain.get("engine").is_none() && plain.get("adapter").is_none());
+    let mut worker = settled(world.open());
+    for more in ["timed", "trace"] {
+        let mut request = json!({"reading": "やまかわ", "limit": 9});
+        request[more] = true.into();
+        let found = ask(&mut worker, request);
+        assert!(found.get("ranking").is_none(), "{more}");
     }
     // Before ranking is opened, a timed answer says that the dictionary gave it.
     let mut profile = world.profile();
