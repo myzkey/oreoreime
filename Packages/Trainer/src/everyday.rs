@@ -10,10 +10,14 @@
 //! seen look wrong. One in twenty is left out for good, so that conversion can be
 //! measured with it. The character model is mixed, so that a small source does not make
 //! what Wikipedia knows look unlikely.
-use crate::{arguments::Arguments, texts::is_left_out, Result};
+use crate::{arguments::Arguments, Result};
 use oreoreime_core::morphology::{Analyser, Lattice};
 use oreoreime_core::sha256;
-use oreoreime_quality::{bzip2, object, value::Value};
+use oreoreime_quality::{
+    bzip2, object,
+    sentences::{bare, is_left_out},
+    value::Value,
+};
 use std::{
     collections::{BTreeMap, HashMap},
     fs,
@@ -284,7 +288,10 @@ pub fn run(words: &[String]) -> Result<()> {
     let lines = String::from_utf8(lines).map_err(|_| "The archive is not UTF-8")?;
     let texts: Option<Vec<&str>> = lines.lines().map(|line| line.split('\t').nth(2)).collect();
     let texts = texts.ok_or("A line is no sentence of Tatoeba")?;
-    let kept = texts.iter().copied().filter(|text| !is_left_out(text));
+    let kept = texts
+        .iter()
+        .copied()
+        .filter(|text| !is_left_out(&bare(text)));
     let kept: Vec<&str> = kept.collect();
 
     let vocabulary = parsed(&engine.join("dictionary/vocabulary.json"))?;
@@ -413,7 +420,7 @@ mod tests {
 
     #[test]
     fn the_same_sentences_are_always_left_out() {
-        let left_out = is_left_out;
+        let left_out = |text: &str| is_left_out(&bare(text));
         assert_eq!(left_out("昨日は寝た。"), left_out("昨日は寝た！"));
         let count = (0..4000)
             .filter(|n| left_out(&format!("{n}番目の文")))

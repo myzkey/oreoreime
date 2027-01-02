@@ -6,7 +6,7 @@ import Domain
 /// What is different in single applications.
 struct ApplicationsView: View {
     let resources: SettingsResources
-    @AppStorage(ApplicationProfiles.preferenceKey) private var preference = ""
+    @AppStorage(Preferences.applicationProfiles.key) private var preference = Preferences.applicationProfiles.defaultValue
     private var profiles: ApplicationProfiles { ApplicationProfiles.decode(preference) }
     var body: some View {
         SettingsPage {

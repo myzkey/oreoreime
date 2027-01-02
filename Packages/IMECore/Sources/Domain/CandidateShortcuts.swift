@@ -38,7 +38,7 @@ public enum ShortcutValidationError: Error, Equatable, Sendable { case unsupport
 /// The keys that the user has chosen. Settings from before `keys` existed stay
 /// valid as they are, and an earlier version simply does not see it.
 public struct CandidateShortcuts: Codable, Equatable, Sendable {
-    public static let preferenceKey = "CandidateShortcutsV1"
+    public static let preferenceKey = Preferences.candidateShortcuts.key
     public static let defaults = Self()
     public let version: Int
     public var block: CandidateShortcut

@@ -29,7 +29,7 @@ public enum ClipboardContent: Equatable, Sendable {
 
 /// Copied text, newest first. It is only ever held in memory.
 public struct ClipboardHistory: Equatable, Sendable {
-    public static let collectsKey = "ClipboardHistoryEnabled", hidesPreviewKey = "ClipboardHidesPreview"
+    public static let collectsKey = Preferences.clipboardHistory.key, hidesPreviewKey = Preferences.clipboardHidesPreview.key
     public static let maximumCount = 100, maximumText = 100_000, maximumTotal = 2_000_000
     public static let lifetime: TimeInterval = 24 * 60 * 60
     /// The longest text that is offered at all.

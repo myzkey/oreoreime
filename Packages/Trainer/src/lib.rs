@@ -11,9 +11,6 @@ pub mod chance;
 pub mod character;
 pub mod character_model;
 pub mod cost_weights;
-#[allow(dead_code)]
-#[path = "../../IMEQuality/src/error.rs"]
-mod error;
 pub mod everyday;
 pub mod folds;
 pub mod held_lexicon;
@@ -26,21 +23,13 @@ pub mod logistic;
 pub mod long_weights;
 pub mod manifest;
 pub mod measure;
-#[path = "../../IMEQuality/src/parquet.rs"]
-mod parquet;
 pub mod pcg;
 pub mod preference;
 pub mod preference_compare;
-#[allow(dead_code)]
-mod quality;
-#[allow(dead_code)]
-#[path = "../../IMEQuality/src/random.rs"]
-mod random;
 pub mod softmax;
 pub mod standard;
 // The intervals of the quality tools: both say the same of the same results.
-#[path = "../../IMEQuality/src/stats.rs"]
-pub mod stats;
+pub use oreoreime_quality::stats;
 pub mod table;
 pub mod texts;
 pub mod validity_compare;

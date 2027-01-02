@@ -18,7 +18,7 @@ private struct SymbolChoice: Identifiable {
 }
 
 struct RomanTableView: View {
-    @AppStorage(RomanTable.preferenceKey) private var preference = ""
+    @AppStorage(Preferences.romanTable.key) private var preference = Preferences.romanTable.defaultValue
     @State private var input = ""
     @State private var output = ""
     @State private var error = ""
