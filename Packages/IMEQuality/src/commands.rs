@@ -8,7 +8,7 @@ use crate::{
     evaluate::{self, Judge},
     explain,
     gate::Gate,
-    importers, name_list, names, object, paths,
+    importers, name_list, names, new_names, object, paths,
     probe::{Answers, Probe, Setting, Typed, ENGINE},
     proper_noun_entries, report,
     runtime::Runtime,
@@ -96,6 +96,9 @@ place-names --archive FILE [--engine FILE] [--output FILE]
 name-list [--fetch]                     make the list of well-known names from Wikidata (P1814): the
                                         development part and a check held out like a release holdout,
                                         from the pages of Data/quality/name-list.json or fetched anew
+new-names [--fetch]                     make a set of names that no table has, from Wikidata (P1814), below
+                                        the sitelinks of the table and apart from every other set: a
+                                        development part and a closed part, as Data/quality/new-names.json
 proper-noun-entries [--fetch | --record] [--person-links N] [--cost C] [--output FILE]
                                         make the table of well-known names that the engine adds
                                         (build/data/engine/proper-nouns/entries-v2.tsv) and the set of the
@@ -285,6 +288,10 @@ fn known(command: &str) -> Option<Known> {
             flags: &["fetch"],
             ..Known::NONE
         },
+        "new-names" => Known {
+            flags: &["fetch"],
+            ..Known::NONE
+        },
         "proper-noun-entries" => Known {
             flags: &["fetch", "record"],
             values: &["person-links", "cost", "output"],
@@ -365,6 +372,7 @@ impl Call {
             "place-names" => self.place_names(),
             "name-list" => self.name_list(),
             "proper-noun-entries" => self.proper_noun_entries(),
+            "new-names" => self.new_names(),
             "explain" => self.explain(),
             "diagnose" => self.diagnose(),
             _ => self.report(),
@@ -828,6 +836,15 @@ impl Call {
         let result = name_list::make(&self.root, self.given.flag("fetch"))?;
         Ok(Done {
             message: name_list::describe(&result),
+            result,
+            good: true,
+        })
+    }
+
+    fn new_names(&self) -> Result<Done> {
+        let result = new_names::make(&self.root, self.given.flag("fetch"))?;
+        Ok(Done {
+            message: new_names::describe(&result),
             result,
             good: true,
         })

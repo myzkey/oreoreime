@@ -540,6 +540,47 @@ pub fn make(root: &Path, wish: Wish) -> Result<Value> {
     Value::parse(text.as_bytes()).map_err(Error::Refused)
 }
 
+/// A reading and a label.
+pub type Pair = (String, String);
+
+/// Everything that the pull of the table could put into a table, at any setting its
+/// pages allow: every item of its pages, and the reading and label of every name kept
+/// from them, with those of the shipped table as Data/proper-nouns.json records it.
+/// For keeping a set of names that no table has (`new_names`).
+pub fn pulled(root: &Path) -> Result<(BTreeSet<String>, BTreeSet<Pair>)> {
+    let Some(known) = known_manifest(&root.join(MANIFEST))? else {
+        return refused(format!("{MANIFEST}: none of version {VERSION}"));
+    };
+    let rows = name_list::stored_at(&root.join(FOLDER), &known.pages, MANIFEST, &KINDS, fetched)?;
+    let items = rows
+        .iter()
+        .flat_map(|(_, rows)| rows.iter().map(|row| row.0.clone()))
+        .collect();
+    let mut pairs: BTreeSet<(String, String)> = name_list::pick_of(&KINDS, &rows)
+        .kept
+        .iter()
+        .map(|e| (e.reading.clone(), e.label.nfc().collect()))
+        .collect();
+    let shipped = root.join(OUTPUT);
+    let bytes = paths::read(&shipped)?;
+    let digest = oreoreime_core::sha256::hex(&bytes);
+    if digest != known.output.sha256 {
+        return refused(format!(
+            "{OUTPUT}: SHA-256 {digest}, not {} of {MANIFEST}",
+            known.output.sha256
+        ));
+    }
+    let text =
+        String::from_utf8(bytes).map_err(|_| Error::Refused(format!("{OUTPUT}: not UTF-8")))?;
+    for line in text.lines().filter(|l| !l.starts_with('#')) {
+        let mut fields = line.split('\t');
+        if let (Some(reading), Some(surface)) = (fields.next(), fields.next()) {
+            pairs.insert((reading.to_owned(), surface.nfc().collect()));
+        }
+    }
+    Ok((items, pairs))
+}
+
 /// What a trial reports: its counts and its table, no manifest.
 fn object_of_trial(counts: &BTreeMap<String, Counts>, entries: usize, sha256: &str) -> Value {
     let text = serde_json::json!({
