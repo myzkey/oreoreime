@@ -27,6 +27,7 @@ struct ApplicationsView: View {
                         choice("登録した語・取り込んだ辞書", profile, \.dictionary, "dictionary", [("使う", true), ("使わない", false)])
                         choice("英語のつづり", profile, \.english, "english", [("表示する", true), ("表示しない", false)])
                         choice("顔文字", profile, \.kaomoji, "kaomoji", [("表示する", true), ("表示しない", false)])
+                        choice("入力欄の語の補完", profile, \.fieldWords, "field-words", [("使わない", false)])
                     }.formStyle(.columns)
                     HStack {
                         Text(profile.application).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)

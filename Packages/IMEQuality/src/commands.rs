@@ -2,6 +2,7 @@
 mod data;
 
 use crate::{
+    apple_llm,
     arguments::{Arguments, Known},
     diagnose,
     error::{refused, unusable, Error, Result},
@@ -366,6 +367,19 @@ negative-holdout compare --labels FILE  the declared comparison of v2.1 against 
             ..Known::NONE
         },
         run: Call::negative_holdout,
+    },
+    Command {
+        name: "apple-llm",
+        help: "\
+apple-llm RESULT [--variants FILE] [--labels FILE] [--output FILE]
+                                        the engine's order against the order after Apple's on-device
+                                        model, from a result of AppleLLMProbe (docs/apple-llm.md)",
+        known: Known {
+            values: &["variants", "labels", "output"],
+            places: 1,
+            ..Known::NONE
+        },
+        run: Call::apple_llm,
     },
     Command {
         name: "sentences",
@@ -1164,6 +1178,31 @@ impl Call {
         Ok(Done {
             message: names::describe_towns(&result),
             result,
+            good: true,
+        })
+    }
+
+    fn apple_llm(&self) -> Result<Done> {
+        let place = self.given.place(0, "RESULT")?;
+        let result = paths::limited(&self.root, place.as_ref(), paths::MAX_FILE)?;
+        let rows = self.path("variants", sentences::VARIANTS);
+        let rows = sentences::variants(&self.root, &rows)?;
+        let labels = match self.given.path("labels") {
+            Some(path) => Some(apple_llm::labels(&paths::limited(
+                &self.root,
+                &path,
+                paths::MAX_FILE,
+            )?)?),
+            None => None,
+        };
+        let found = apple_llm::measure(&result, &rows, labels.as_ref())?;
+        if let Some(output) = self.given.path("output") {
+            let place = paths::new(&self.root, &output)?;
+            paths::put(&place, (found.pretty(1) + "\n").as_bytes())?;
+        }
+        Ok(Done {
+            message: apple_llm::describe(&found),
+            result: found,
             good: true,
         })
     }

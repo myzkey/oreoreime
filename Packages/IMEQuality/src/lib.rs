@@ -1,5 +1,6 @@
 //! `ime-quality-rs`: the quality tools; docs/quality-tool.md. A library too, so that
 //! `Packages/Trainer` reads sentences, files and numbers by chance as they do.
+mod apple_llm;
 #[doc(hidden)]
 pub mod arguments;
 pub mod bzip2;

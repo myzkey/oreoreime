@@ -53,12 +53,17 @@ public enum ClientText {
     func text(in range: NSRange) -> String?
     /// Clients that do not support this leave the range as it is.
     func replace(_ range: NSRange, withMarkedText text: String, cursorUTF16: Int)
+    /// Up to `limitUTF16` on each side of the composition, for words of the field
+    /// (docs/field-words.md). Asked only when the user asks for them, never in a
+    /// protected field; nil when the client cannot tell, which offers nothing.
+    func surroundingText(limitUTF16: Int) -> SurroundingText?
 }
 public extension SessionClient {
     var selectedRange: NSRange? { nil }
     var markedRange: NSRange? { nil }
     func text(in range: NSRange) -> String? { nil }
     func replace(_ range: NSRange, withMarkedText text: String, cursorUTF16: Int) {}
+    func surroundingText(limitUTF16: Int) -> SurroundingText? { nil }
     func setMarkedText(_ text: String, phrases: [NSRange], focus: Int?) {
         setMarkedText(text, cursorUTF16: focus.map { phrases[$0].location } ?? text.utf16.count)
     }
@@ -163,6 +168,10 @@ public extension CandidatePresenting {
     /// back. While it is set, the candidates are the text and its fixes.
     private var proofreading: (candidates: [Candidate], selected: Int, phrases: PhraseSelection?)?
     private let proofreadsEverywhere: @MainActor () -> Bool
+    private let fieldWordsEverywhere: @MainActor () -> Bool
+    /// Set while words of the field are listed: the keys they complete and where
+    /// the composition was. The words are `candidates`, and gone with the list.
+    private var fieldWordList: (keys: String, text: String, location: Int?)?
     private var ruleUndoRevision: UInt64?
     public var onActivityChanged: (() -> Void)?
     public var hasPendingWork: Bool { !composer.text.isEmpty || liveTask != nil || conversionTask != nil || !actions.isEmpty || confirmationPending }
@@ -232,6 +241,7 @@ public extension CandidatePresenting {
         noticeShelter(now); noticePrivacy(now.isPrivateNow)
         guard active, now.isSecureNow, let client = currentClient else { return protected }
         ruleUndoRevision = nil; corrections = nil; previous = nil
+        if fieldWordList != nil { leaveSelection(); updateMarked(client) }
         guard !typedProtected, !composer.text.isEmpty else { return true }
         typedProtected = true
         let shown = selecting || liveText != nil || liveCandidate != nil
@@ -285,9 +295,9 @@ public extension CandidatePresenting {
     public var cursorUTF16: Int { composer.cursorUTF16 }
     var confirmationPending: Bool { confirmationToken != nil }
 
-    public init(composer: any CompositionEditing, engine: any ConversionEngine, store: (any SessionPolicyStore)?, presenter: any CandidatePresenting, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { true }, liveConversion: @escaping @MainActor () -> LiveConversionMode = { .off }, liveDelay: Duration = .milliseconds(100), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil, correctsMistakes: @escaping @MainActor () -> Bool = { false }, snippets: @escaping @MainActor () -> SnippetLibrary = { SnippetLibrary() }, privacy: @escaping @MainActor () -> PrivateInput = { PrivateInput() }, clipboard: (any ClipboardReading)? = nil, profiles: @escaping @MainActor () -> ApplicationProfiles = { ApplicationProfiles() }, snippetUses: SnippetUsePreference? = nil, proofreads: @escaping @MainActor () -> Bool = { false }, report: @escaping FailureReporter = FailureReport.ignore) {
+    public init(composer: any CompositionEditing, engine: any ConversionEngine, store: (any SessionPolicyStore)?, presenter: any CandidatePresenting, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { true }, liveConversion: @escaping @MainActor () -> LiveConversionMode = { .off }, liveDelay: Duration = .milliseconds(100), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil, correctsMistakes: @escaping @MainActor () -> Bool = { false }, snippets: @escaping @MainActor () -> SnippetLibrary = { SnippetLibrary() }, privacy: @escaping @MainActor () -> PrivateInput = { PrivateInput() }, clipboard: (any ClipboardReading)? = nil, profiles: @escaping @MainActor () -> ApplicationProfiles = { ApplicationProfiles() }, snippetUses: SnippetUsePreference? = nil, proofreads: @escaping @MainActor () -> Bool = { false }, fieldWords: @escaping @MainActor () -> Bool = { false }, report: @escaping FailureReporter = FailureReport.ignore) {
         self.report = report
-        self.profiles = profiles; self.snippetUses = snippetUses; proofreadsEverywhere = proofreads
+        self.profiles = profiles; self.snippetUses = snippetUses; proofreadsEverywhere = proofreads; fieldWordsEverywhere = fieldWords
         self.clipboard = clipboard
         self.privacy = privacy
         self.snippets = snippets
@@ -299,11 +309,11 @@ public extension CandidatePresenting {
         panel.onChoose = { [weak self] index in self?.choose(index) }
         panel.onPage = { [weak self] delta in self?.page(delta) }
         panel.onRule = { [weak self] id, kind in
-            guard let self, active, (selecting || suggesting), let index = candidates.firstIndex(where: { $0.id == id }), panel.selectionMatches(index) else { return }
+            guard let self, active, fieldWordList == nil, (selecting || suggesting), let index = candidates.firstIndex(where: { $0.id == id }), panel.selectionMatches(index) else { return }
             promoteSuggestions(); selected = candidates.firstIndex { $0.id == id } ?? index; changeRule(kind)
         }
         panel.onUndo = { [weak self] in
-            guard let self, active, (selecting || suggesting), !ruleChangePending, let revision = ruleUndoRevision else { return }
+            guard let self, active, fieldWordList == nil, (selecting || suggesting), !ruleChangePending, let revision = ruleUndoRevision else { return }
             undoRule(expectedRevision: revision)
         }
     }
@@ -335,6 +345,7 @@ public extension CandidatePresenting {
         mode = value == .direct ? .direct : .hiragana
     }
     public func hidePalettes() {
+        if fieldWordList != nil { leaveSelection(); if let client = currentClient { updateMarked(client) } }
         if suggesting { suggestionsSuppressed = true; activity = .editing }
         panel.hide()
     }
@@ -422,6 +433,8 @@ public extension CandidatePresenting {
             }
         }
         if composer.command != nil, let handled = handleCommand(event, key: key, modifiers: modifiers, shortcuts: shortcuts, client: client) { return handled }
+        if fieldWordList != nil, let handled = handleFieldWords(event, key: key, modifiers: modifiers, client: client) { return handled }
+        if key == 48, modifiers.isEmpty, openFieldWords(client) { return true }
         let state = KeyIntent.State(composing: !composer.text.isEmpty, latin: composer.isLatin, selecting: selecting, suggesting: suggesting,
                                     hasCandidates: !candidates.isEmpty, choosingPhrases: phrases != nil, mode: mode)
         return carryOut(KeyIntent.decode(event, state: state, shortcuts: shortcuts), event: event, shortcuts: shortcuts, client: client)
@@ -655,8 +668,57 @@ public extension CandidatePresenting {
     /// stays at the end and nothing more is sent: no key, and no other edit.
     private func placeCaret(_ client: any SessionClient, at caret: Int, of text: String, from start: Int) {
         let length = text.utf16.count
-        guard caret < length, !secureNow(client), client.selectedRange == NSRange(location: start + length, length: 0) else { return }
+        guard caret < length, !protection(of: client).isSecureNow, client.selectedRange == NSRange(location: start + length, length: 0) else { return }
         client.replace(NSRange(location: start + caret, length: 0), withMarkedText: "", cursorUTF16: 0)
+    }
+    /// Whether words of the field may be read and offered now. See docs/field-words.md.
+    private func offersFieldWords(_ client: any SessionClient) -> Bool {
+        fieldWordsEverywhere() && profile?.fieldWords != false && protection(of: client).offersFieldWords
+    }
+    /// Tab after letters: list the words of the field that they complete. The field
+    /// is read only here. False leaves Tab to what it always does.
+    private func openFieldWords(_ client: any SessionClient) -> Bool {
+        guard fieldWordsEverywhere(), profile?.fieldWords != false, !composer.text.isEmpty, !composer.isLatin, composer.command == nil,
+              mode == .hiragana, !selecting, phrases == nil, reconversion == nil, confirmationToken == nil, !noticeProtection(), offersFieldWords(client),
+              let keys = composer.typedText(in: 0..<composer.text.count), FieldWords.isQuery(keys),
+              let around = client.surroundingText(limitUTF16: FieldWords.readLimitUTF16) else { return false }
+        let reading = composer.committedText, span = TextSpan(count: composer.text.count)
+        let found = FieldWords.matches(keys, in: around).enumerated().compactMap { index, word in
+            (try? CandidateKey(reading: reading, surface: word)).map { Candidate(key: $0, span: span, engineRank: index, detail: "入力欄の語") }
+        }
+        // It may have become protected while it was read.
+        guard !found.isEmpty, !noticeProtection(), offersFieldWords(client) else { return false }
+        leaveSelection()
+        fieldWordList = (keys, composer.text, client.markedRange?.location)
+        candidates = found; selected = 0; activity = .selecting
+        message = "入力欄にある語です（保存しません）。Returnで入力、Escで戻ります"
+        render(); return true
+    }
+    /// Keys while words of the field are listed; nil when that closed the list and
+    /// the key does what it always does.
+    private func handleFieldWords(_ event: InputKey, key: UInt16, modifiers: KeyModifiers, client: any SessionClient) -> Bool? {
+        func close() { leaveSelection(); updateMarked(client) }
+        guard let list = fieldWordList, !noticeProtection(), offersFieldWords(client), composer.text == list.text,
+              client.markedRange?.location == list.location else { close(); return nil }
+        let plain = modifiers.isEmpty
+        if plain, key == 48 || key == 125 { moveSelection(1); return true }
+        if key == 48 && modifiers == .shift || plain && key == 126 { moveSelection(-1); return true }
+        if plain, key == 36 || key == 76 { insertFieldWord(client); return true }
+        if plain, key == 53 { close(); return true }
+        if plain, let text = event.text, let number = Int(text), (1...8).contains(number) {
+            if let index = panel.selectLineIndex(number - 1), candidates.indices.contains(index) { selected = index; insertFieldWord(client) }
+            return true
+        }
+        close(); return nil
+    }
+    /// Goes in as it is, and nothing learns from it.
+    private func insertFieldWord(_ client: any SessionClient) {
+        guard fieldWordList != nil, candidates.indices.contains(selected), panel.selectionMatches(selected), !noticeProtection(), offersFieldWords(client) else {
+            leaveSelection(); updateMarked(client); return
+        }
+        let word = candidates[selected].key.surface
+        panel.finish(); reset(); previous = nil; confirmed = nil
+        client.insertText(word)
     }
     private var resized: Bool { [.halfKatakana, .fullLatin, .halfLatin].contains(mode) }
     private var literal: String { shaped(composer.text) }
@@ -903,6 +965,7 @@ public extension CandidatePresenting {
         correctionTask?.cancel(); correctionTask = nil; correctionWaits = false
         if asking { gate.invalidate() } else { outdate() }
         pending = nil; confirmationToken = nil; continuationInput = nil
+        fieldWordList = nil
         if active { activity = .editing }; candidates = []; selected = 0; phrases = nil; proofreading = nil; message = nil; asked = nil; if !keepPanel { panel.hide() }
     }
     private func reset() {
@@ -913,6 +976,8 @@ public extension CandidatePresenting {
         if mode != .direct { mode = .hiragana }
     }
     private func commitLiteral(_ client: any SessionClient, learning keys: [CandidateKey] = []) {
+        // A word of the field is only ever put in by choosing it.
+        if fieldWordList != nil { leaveSelection() }
         let text = (protected ? nil : chosenText) ?? liveText ?? shaped(composer.committedText)
         let state = confirmable(client)
         let last = protected || isPrivateInput || composer.isLatin || composer.command != nil ? nil : selecting ? chosenUnits.last?.surface : text
