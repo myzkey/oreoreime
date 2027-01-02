@@ -126,6 +126,9 @@ fn nfc(text: &str) -> String {
     text.nfc().collect()
 }
 
+/// Narrower than `dataset::text::is_kanji`: not the compatibility ideographs of
+/// U+F900 to U+FAFF. What it tells apart is how paths of #77 are counted, so it stays
+/// as it was measured.
 fn is_kanji(c: char) -> bool {
     matches!(c, '\u{3400}'..='\u{9fff}' | '々')
 }
