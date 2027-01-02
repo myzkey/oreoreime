@@ -328,8 +328,8 @@ pub mod tests {
         let kind = match format {
             "jmdict" | "lexemes" => "word",
             "jmnedict" => "name",
-            "ami" | "mail" => "business",
-            "jmultiwoz" | "real-persona-chat" => "conversation",
+            "ami" | "mail" | "html" => "business",
+            "jmultiwoz" | "real-persona-chat" | "kokkai" => "conversation",
             _ => "general",
         };
         Source {
