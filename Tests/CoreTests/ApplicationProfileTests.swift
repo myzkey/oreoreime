@@ -84,6 +84,9 @@ private let first = Snippet(name: "一", command: "aa", text: "1"), second = Sni
         let kept = ApplicationProfiles(keeping: [broken, ApplicationProfile(application: ""), ApplicationProfile(application: "b", corrections: false), ApplicationProfile(application: "b"), ApplicationProfile(application: "x\ny")])
         #expect(kept.profiles == [ApplicationProfile(application: "b", corrections: false)] && ApplicationProfiles.decode(kept.encoded()) == kept && ApplicationProfiles.decode("{").profiles.isEmpty && kept[nil] == nil)
         #expect(ApplicationProfiles(keeping: (0..<300).map { ApplicationProfile(application: "\($0)") }).profiles.count == ApplicationProfiles.maximumCount)
+        var unknownPlaces = ApplicationProfile(application: "c"); unknownPlaces.places = "python"
+        let places = ApplicationProfiles(keeping: [unknownPlaces, ApplicationProfile(application: "d", codePlaces: .source)])
+        #expect(places.profiles.map(\.application) == ["d"] && ApplicationProfiles.decode(places.encoded())["d"]?.codePlaces == .source)
     }
     @Test func theUsualSnippetsComeFirst() async throws {
         try await withTestStore { store, _ in

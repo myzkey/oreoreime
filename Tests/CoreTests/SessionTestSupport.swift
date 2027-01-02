@@ -24,7 +24,11 @@ import Infrastructure
     /// What it tells of its field when asked for words of it, and how often it was asked.
     var surrounding: SurroundingText?
     private(set) var surroundingAsks = 0
-    func surroundingText(limitUTF16: Int) -> SurroundingText? { surroundingAsks += 1; return surrounding }
+    func surroundingText(beforeUTF16: Int, afterUTF16: Int) -> SurroundingText? {
+        surroundingAsks += 1
+        guard let surrounding, afterUTF16 == 0 else { return surrounding }
+        return SurroundingText(before: surrounding.before, after: "", beforeIsCut: surrounding.beforeIsCut)
+    }
 }
 
 @MainActor final class TestPresenter: CandidatePresenting {
@@ -215,10 +219,10 @@ func sessionCandidates(_ count: Int = 20, reading: String = "そしき", prefix:
     /// refuse a protected field itself, so that the session is seen not to ask there.
     var tellsSurrounding = true
     private(set) var surroundingAsks = 0
-    func surroundingText(limitUTF16 limit: Int) -> SurroundingText? {
+    func surroundingText(beforeUTF16: Int, afterUTF16: Int) -> SurroundingText? {
         surroundingAsks += 1
         guard tellsSurrounding, let anchor = markedRange ?? selectedRange else { return nil }
-        let end = NSMaxRange(anchor), first = max(0, anchor.location - limit), last = min(document.length, end + limit)
+        let end = NSMaxRange(anchor), first = max(0, anchor.location - beforeUTF16), last = min(document.length, end + afterUTF16)
         func read(_ from: Int, _ to: Int) -> String? { from == to ? "" : text(in: NSRange(location: from, length: to - from)) }
         guard let before = read(first, anchor.location), let after = read(end, last) else { return nil }
         return SurroundingText(before: before, after: after, beforeIsCut: first > 0, afterIsCut: last < document.length)

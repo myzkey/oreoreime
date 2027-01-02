@@ -447,7 +447,7 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         dismiss(snippetWindow); let applicationWindow = present(.applications, model: model); await settle()
         let addsProfile = press("settings.profile.add")
         let addedProfile = await wait { profiles() == [ApplicationProfile(application: "test.selected-app")] && node("settings.profile.live.test.selected-app") != nil }
-        let everyChoice = ["suggestions", "live", "corrections", "starts", "order", "dictionary", "english", "kaomoji", "field-words"].allSatisfy { node("settings.profile.\($0).test.selected-app") != nil }
+        let everyChoice = ["suggestions", "live", "corrections", "starts", "order", "dictionary", "english", "kaomoji", "field-words", "code-places"].allSatisfy { node("settings.profile.\($0).test.selected-app") != nil }
         if let view = applicationWindow.contentView, let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
             view.cacheDisplay(in: view.bounds, to: bitmap)
             try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: CommandLine.arguments[CommandLine.arguments.firstIndex(of: "--output")! + 1]).deletingLastPathComponent()
@@ -490,6 +490,11 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         let fieldWordsOn = (UserDefaults.standard.object(forKey: Preferences.fieldWords.key) as? Bool) == true
         check("SETUI76", !Preferences.fieldWords.defaultValue && fieldWordsToggled && fieldWordsOn, "Completing words of the field is off until it is turned on")
         if let oldFieldWords { UserDefaults.standard.set(oldFieldWords, forKey: Preferences.fieldWords.key) } else { UserDefaults.standard.removeObject(forKey: Preferences.fieldWords.key) }
+        let oldCodePlaces = UserDefaults.standard.object(forKey: Preferences.codePlaces.key); UserDefaults.standard.removeObject(forKey: Preferences.codePlaces.key)
+        let codePlacesToggled = press("settings.code-places"); await settle()
+        let codePlacesOn = (UserDefaults.standard.object(forKey: Preferences.codePlaces.key) as? Bool) == true
+        check("SETUI77", !Preferences.codePlaces.defaultValue && codePlacesToggled && codePlacesOn, "Keeping code as it is typed is off until it is turned on")
+        if let oldCodePlaces { UserDefaults.standard.set(oldCodePlaces, forKey: Preferences.codePlaces.key) } else { UserDefaults.standard.removeObject(forKey: Preferences.codePlaces.key) }
         let liveKeys = [LiveConversionMode.key]
         let oldLive = liveKeys.map { UserDefaults.standard.object(forKey: $0) }
         liveKeys.forEach { UserDefaults.standard.removeObject(forKey: $0) }

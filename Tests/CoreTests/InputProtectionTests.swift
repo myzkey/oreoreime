@@ -14,14 +14,14 @@ import Domain
         let state = of(secure: false)
         #expect(state == .normal && state.state == .normal && !state.isSheltered)
         #expect(state.request == .ordinary && state.personal(usesDictionary: false) == .all)
-        #expect(state.offersSnippets(usesSnippets: false) && state.offersClipboard && state.offersFieldWords)
+        #expect(state.offersSnippets(usesSnippets: false) && state.offersClipboard && state.offersFieldWords && state.readsCodePlaces)
     }
 
     @Test func aFieldThatCannotBeToldCountsAsProtected() {
         let state = of(secure: nil)
         #expect(state.state == .protected(.unknownField) && !state.isSecureNow)
         #expect(state.personal(usesDictionary: true) == .none && state.request == RequestPrivacy(isProtected: true, isPrivate: false))
-        #expect(!state.offersSnippets(usesSnippets: true) && !state.offersClipboard && !state.offersFieldWords)
+        #expect(!state.offersSnippets(usesSnippets: true) && !state.offersClipboard && !state.offersFieldWords && !state.readsCodePlaces)
     }
 
     @Test func secureInputProtectsAndWinsOverWhatWasTypedBefore() {
@@ -35,7 +35,7 @@ import Domain
         let on = of(secure: false, privacy: PrivateInput(enabled: true))
         #expect(on.state == .private(.switchedOn) && on.isPrivateNow && !on.isProtected)
         #expect(on.personal(usesDictionary: true) == .withoutHistory(dictionary: true) && on.personal(usesDictionary: false) == .withoutHistory(dictionary: false))
-        #expect(on.offersSnippets(usesSnippets: true) && !on.offersSnippets(usesSnippets: false) && !on.offersClipboard && !on.offersFieldWords)
+        #expect(on.offersSnippets(usesSnippets: true) && !on.offersSnippets(usesSnippets: false) && !on.offersClipboard && !on.offersFieldWords && !on.readsCodePlaces)
         #expect(on.request == RequestPrivacy(isProtected: false, isPrivate: true))
         let chosen = of(secure: false, privacy: PrivateInput(applications: ["bank"]), application: "bank")
         #expect(chosen.state == .private(.application) && chosen.isPrivateNow)

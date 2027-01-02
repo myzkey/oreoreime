@@ -35,12 +35,13 @@ private final class ModeObservation: @unchecked Sendable {
         guard !secureInput, ClientText.allows(range) else { return nil }
         return value.attributedSubstring(from: range)?.string
     }
-    /// Both sides of the composition, each within what `text(in:)` allows.
-    func surroundingText(limitUTF16 limit: Int) -> SurroundingText? {
+    /// Both sides of the composition, each within what `text(in:)` allows. A side
+    /// asked for with 0 is not read.
+    func surroundingText(beforeUTF16: Int, afterUTF16: Int) -> SurroundingText? {
         guard !secureInput, let anchor = markedRange ?? selectedRange else { return nil }
         let length = value.length(), end = NSMaxRange(anchor)
         guard end <= length else { return nil }
-        let first = max(0, anchor.location - limit), last = min(length, end + limit)
+        let first = max(0, anchor.location - max(0, beforeUTF16)), last = min(length, end + max(0, afterUTF16))
         func read(_ from: Int, _ to: Int) -> String? { from == to ? "" : text(in: NSRange(location: from, length: to - from)) }
         guard let before = read(first, anchor.location), let after = read(end, last) else { return nil }
         return SurroundingText(before: before, after: after, beforeIsCut: first > 0, afterIsCut: last < length)

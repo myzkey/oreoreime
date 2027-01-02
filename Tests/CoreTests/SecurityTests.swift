@@ -45,7 +45,7 @@ enum Shelter: CaseIterable, Sendable { case none, protected, privately, privateA
     let client = TestClient(), presenter = TestPresenter(), copied = Copied(), engine = Engine(), snippet = Snippet(name: "普通", command: "sig", text: "普通の文")
     let reports = Reports()
     private(set) var clipboard: ClipboardModel!, session: InputSession!
-    init(_ store: SQLiteStore, _ directory: URL, _ shelter: Shelter, fieldWords: Bool = false) {
+    init(_ store: SQLiteStore, _ directory: URL, _ shelter: Shelter, fieldWords: Bool = false, codePlaces: Bool = false) {
         self.store = store; self.directory = directory; preferences = UserDefaults(suiteName: name)!
         client.applicationIdentifier = "bank"; client.secureInput = shelter == .protected
         preferences.set(shelter == .privately, forKey: PrivateInput.enabledKey)
@@ -54,7 +54,7 @@ enum Shelter: CaseIterable, Sendable { case none, protected, privately, privateA
         clipboard.setCollects(true)
         session = InputSession(composer: RomanComposer(), engine: engine, store: store, presenter: presenter, liveConversion: { .always }, liveDelay: .milliseconds(1), correctsMistakes: { true },
                                snippets: { [snippet] in SnippetLibrary(keeping: [snippet]) }, privacy: { [unowned self] in PrivateInput(preferences: preferences) }, clipboard: clipboard,
-                               snippetUses: SnippetUsePreference(preferences: preferences), fieldWords: { fieldWords }, report: { [reports] stage, error in reports.add("\(stage) \(error)") })
+                               snippetUses: SnippetUsePreference(preferences: preferences), fieldWords: { fieldWords }, codePlaces: { codePlaces }, report: { [reports] stage, error in reports.add("\(stage) \(error)") })
         session.activate(client)
     }
     func press(_ code: UInt16, text: String? = nil, _ modifiers: KeyModifiers = []) async { _ = session.handle(InputKey(code, text: text, modifiers: modifiers), client: client); await session.waitForIdle() }
@@ -123,6 +123,24 @@ enum Shelter: CaseIterable, Sendable { case none, protected, privately, privateA
             #expect(found.isEmpty, "\(found)")
             if shelter == .none { #expect(desk.client.inserted.first == fieldMark + "Other" && desk.client.surroundingAsks == 2) }
             else { #expect(desk.client.surroundingAsks == 0 && !desk.client.inserted.contains { $0.contains(fieldMark) }) }
+            // Looking for it would prove nothing if it could not be found there.
+            if shelter == .none { #expect(try await desk.holding(mark).contains("backup")) }
+        }
+    }
+    /// The text before the caret is read to tell where code stands, and kept nowhere;
+    /// in a protected or private field it is not even read (docs/code-places.md).
+    @Test(arguments: Shelter.allCases) func codePlacesAreKeptNowhere(shelter: Shelter) async throws {
+        try await withTestStore { store, url in
+            let desk = Desk(store, url.deletingLastPathComponent(), shelter, codePlaces: true); defer { desk.close() }
+            desk.client.surrounding = SurroundingText(before: "```ts\nconst \(fieldMark) = ", after: "")
+            let letThrough = !desk.session.handle(InputKey(18, text: "1"), client: desk.client)
+            await desk.session.waitForIdle(); await desk.press(53)
+            desk.client.surrounding = SurroundingText(before: "本文 \(fieldMark) ", after: "")
+            await desk.work()
+            let found = try await desk.holding(fieldMark)
+            #expect(found.isEmpty, "\(found)")
+            if shelter == .none { #expect(letThrough && desk.client.surroundingAsks > 1) }
+            else { #expect(!letThrough && desk.client.surroundingAsks == 0) }
             // Looking for it would prove nothing if it could not be found there.
             if shelter == .none { #expect(try await desk.holding(mark).contains("backup")) }
         }

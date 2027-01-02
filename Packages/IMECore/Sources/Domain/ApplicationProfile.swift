@@ -6,6 +6,9 @@ public struct ApplicationProfile: Codable, Equatable, Identifiable, Sendable {
     /// How candidates are ordered: with what was chosen before, as far as the
     /// learning settings allow, or as the dictionary has them.
     public enum CandidateOrder: String, Codable, CaseIterable, Sendable { case learned, standard }
+    /// Only ever takes away, like words of the field: the whole field as JavaScript or
+    /// TypeScript instead of Markdown, or not at all.
+    public enum CodePlaceChoice: String, Codable, CaseIterable, Sendable { case source, off }
     public let application: String
     public var suggestions: Bool?
     public var corrections: Bool?
@@ -19,7 +22,13 @@ public struct ApplicationProfile: Codable, Equatable, Identifiable, Sendable {
     public var english: Bool?
     /// Only ever takes away: words of the field are offered where they are turned on for all.
     public var fieldWords: Bool?
+    /// How the places of code are told here (docs/code-places.md); nil is Markdown, where they are told at all.
+    public var places: String?
     public var id: String { application }
+    public var codePlaces: CodePlaceChoice? {
+        get { places.flatMap(CodePlaceChoice.init(rawValue:)) }
+        set { places = newValue?.rawValue }
+    }
     public var liveConversion: LiveConversionMode? {
         get { live.flatMap(LiveConversionMode.init(rawValue:)) }
         set { live = newValue?.rawValue }
@@ -29,9 +38,9 @@ public struct ApplicationProfile: Codable, Equatable, Identifiable, Sendable {
         set { order = newValue?.rawValue }
     }
     public init(application: String, suggestions: Bool? = nil, corrections: Bool? = nil, liveConversion: LiveConversionMode? = nil, starts: StartingMode? = nil,
-                dictionary: Bool? = nil, candidateOrder: CandidateOrder? = nil, kaomoji: Bool? = nil, english: Bool? = nil, fieldWords: Bool? = nil) {
+                dictionary: Bool? = nil, candidateOrder: CandidateOrder? = nil, kaomoji: Bool? = nil, english: Bool? = nil, fieldWords: Bool? = nil, codePlaces: CodePlaceChoice? = nil) {
         self.application = application; self.suggestions = suggestions; self.corrections = corrections; self.starts = starts; live = liveConversion?.rawValue
-        self.dictionary = dictionary; order = candidateOrder?.rawValue; self.kaomoji = kaomoji; self.english = english; self.fieldWords = fieldWords
+        self.dictionary = dictionary; order = candidateOrder?.rawValue; self.kaomoji = kaomoji; self.english = english; self.fieldWords = fieldWords; places = codePlaces?.rawValue
     }
     /// What conversion may offer here. There is no setting for all of these, so
     /// what is not chosen offers everything that is allowed anyway.
@@ -71,7 +80,7 @@ public struct ApplicationProfiles: Codable, Equatable, Sendable {
         profiles = Array(given.filter { profile in
             let name = profile.application
             return !name.isEmpty && name.count <= 256 && !name.contains { $0.isNewline || $0 == "\0" }
-                && (profile.live == nil || profile.liveConversion != nil) && (profile.order == nil || profile.candidateOrder != nil) && seen.insert(name).inserted
+                && (profile.live == nil || profile.liveConversion != nil) && (profile.order == nil || profile.candidateOrder != nil) && (profile.places == nil || profile.codePlaces != nil) && seen.insert(name).inserted
         }.prefix(Self.maximumCount))
     }
     public subscript(application: String?) -> ApplicationProfile? {

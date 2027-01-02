@@ -8,6 +8,7 @@ struct InputView: View {
     @AppStorage(Preferences.correctionCandidates.key) private var correctionCandidatesEnabled = Preferences.correctionCandidates.defaultValue
     @AppStorage(Preferences.proofreading.key) private var proofreadingEnabled = Preferences.proofreading.defaultValue
     @AppStorage(Preferences.fieldWords.key) private var fieldWordsEnabled = Preferences.fieldWords.defaultValue
+    @AppStorage(Preferences.codePlaces.key) private var codePlacesEnabled = Preferences.codePlaces.defaultValue
     @AppStorage(Preferences.automaticSuggestions.key) private var automaticSuggestionsEnabled = Preferences.automaticSuggestions.defaultValue
     @AppStorage(Preferences.liveConversion.key) private var liveConversion = LiveConversionMode(preferences: .standard)
     @AppStorage(Preferences.candidateShortcuts.key) private var shortcutPreferences = Preferences.candidateShortcuts.defaultValue
@@ -35,6 +36,9 @@ struct InputView: View {
                 Divider()
                 SettingsToggleRow(title: "入力欄の語を補完", detail: "ローマ字で語の始まりや区切りの頭（lid → loadInvoiceDetails）を打ってTabを押すと、同じ入力欄にある英字の語から選べます。読むのはTabを押したときの前後1,000文字だけで、保存・送信・学習はしません。パスワード欄とプライベート入力では読みません。",
                     identifier: "settings.field-words", value: $fieldWordsEnabled)
+                Divider()
+                SettingsToggleRow(title: "コードの位置では英数字のまま入力", detail: "ひらがなのままでも、Markdownのコード（`code`、```のフェンスの中）では打った英数字と記号をそのまま入れます。文章・コメント・文字列では日本語になります。コードで日本語を書くときは、かなキーを押します。読むのは打ち始める位置の前の1,000文字だけで、保存・送信・学習はしません。パスワード欄とプライベート入力では読みません。",
+                    identifier: "settings.code-places", value: $codePlacesEnabled)
                 Divider()
                 HStack {
                     Text("ライブ変換").fontWeight(.medium)

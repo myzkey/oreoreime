@@ -131,4 +131,6 @@ public struct InputProtection: Equatable, Sendable {
     public var offersClipboard: Bool { !isSheltered }
     /// Words of the field are read out of it, so neither may be (docs/field-words.md).
     public var offersFieldWords: Bool { !isSheltered }
+    /// The text before the caret is read to tell where code stands (docs/code-places.md).
+    public var readsCodePlaces: Bool { !isSheltered }
 }

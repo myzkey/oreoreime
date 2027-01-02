@@ -53,17 +53,20 @@ public enum ClientText {
     func text(in range: NSRange) -> String?
     /// Clients that do not support this leave the range as it is.
     func replace(_ range: NSRange, withMarkedText text: String, cursorUTF16: Int)
-    /// Up to `limitUTF16` on each side of the composition, for words of the field
-    /// (docs/field-words.md). Asked only when the user asks for them, never in a
-    /// protected field; nil when the client cannot tell, which offers nothing.
-    func surroundingText(limitUTF16: Int) -> SurroundingText?
+    /// Up to `beforeUTF16` before the composition and `afterUTF16` after it, for words
+    /// of the field and places of code (docs/field-words.md, docs/code-places.md). Asked
+    /// only for those, never in a protected field; nil when the client cannot tell,
+    /// which offers nothing and changes nothing.
+    func surroundingText(beforeUTF16: Int, afterUTF16: Int) -> SurroundingText?
 }
 public extension SessionClient {
     var selectedRange: NSRange? { nil }
     var markedRange: NSRange? { nil }
     func text(in range: NSRange) -> String? { nil }
     func replace(_ range: NSRange, withMarkedText text: String, cursorUTF16: Int) {}
-    func surroundingText(limitUTF16: Int) -> SurroundingText? { nil }
+    func surroundingText(beforeUTF16: Int, afterUTF16: Int) -> SurroundingText? { nil }
+    /// The same on each side.
+    func surroundingText(limitUTF16 limit: Int) -> SurroundingText? { surroundingText(beforeUTF16: limit, afterUTF16: limit) }
     func setMarkedText(_ text: String, phrases: [NSRange], focus: Int?) {
         setMarkedText(text, cursorUTF16: focus.map { phrases[$0].location } ?? text.utf16.count)
     }
@@ -172,6 +175,9 @@ public extension CandidatePresenting {
     /// Set while words of the field are listed: the keys they complete and where
     /// the composition was. The words are `candidates`, and gone with the list.
     private var fieldWordList: (keys: String, text: String, location: Int?)?
+    private let codePlacesEverywhere: @MainActor () -> Bool
+    /// Nothing of the text: see docs/code-places.md.
+    private var codePlaceMemory = CodePlaceMemory()
     private var ruleUndoRevision: UInt64?
     public var onActivityChanged: (() -> Void)?
     public var hasPendingWork: Bool { !composer.text.isEmpty || liveTask != nil || conversionTask != nil || !actions.isEmpty || confirmationPending }
@@ -295,9 +301,9 @@ public extension CandidatePresenting {
     public var cursorUTF16: Int { composer.cursorUTF16 }
     var confirmationPending: Bool { confirmationToken != nil }
 
-    public init(composer: any CompositionEditing, engine: any ConversionEngine, store: (any SessionPolicyStore)?, presenter: any CandidatePresenting, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { true }, liveConversion: @escaping @MainActor () -> LiveConversionMode = { .off }, liveDelay: Duration = .milliseconds(100), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil, correctsMistakes: @escaping @MainActor () -> Bool = { false }, snippets: @escaping @MainActor () -> SnippetLibrary = { SnippetLibrary() }, privacy: @escaping @MainActor () -> PrivateInput = { PrivateInput() }, clipboard: (any ClipboardReading)? = nil, profiles: @escaping @MainActor () -> ApplicationProfiles = { ApplicationProfiles() }, snippetUses: SnippetUsePreference? = nil, proofreads: @escaping @MainActor () -> Bool = { false }, fieldWords: @escaping @MainActor () -> Bool = { false }, report: @escaping FailureReporter = FailureReport.ignore) {
+    public init(composer: any CompositionEditing, engine: any ConversionEngine, store: (any SessionPolicyStore)?, presenter: any CandidatePresenting, automaticSuggestionsEnabled: @escaping @MainActor () -> Bool = { true }, liveConversion: @escaping @MainActor () -> LiveConversionMode = { .off }, liveDelay: Duration = .milliseconds(100), shortcutSettings: @escaping @MainActor () -> CandidateShortcuts = { .defaults }, clock: LocalClock = .system, addresses: (any AddressLookup)? = nil, loanwords: (any LoanwordLookup)? = nil, correctsMistakes: @escaping @MainActor () -> Bool = { false }, snippets: @escaping @MainActor () -> SnippetLibrary = { SnippetLibrary() }, privacy: @escaping @MainActor () -> PrivateInput = { PrivateInput() }, clipboard: (any ClipboardReading)? = nil, profiles: @escaping @MainActor () -> ApplicationProfiles = { ApplicationProfiles() }, snippetUses: SnippetUsePreference? = nil, proofreads: @escaping @MainActor () -> Bool = { false }, fieldWords: @escaping @MainActor () -> Bool = { false }, codePlaces: @escaping @MainActor () -> Bool = { false }, report: @escaping FailureReporter = FailureReport.ignore) {
         self.report = report
-        self.profiles = profiles; self.snippetUses = snippetUses; proofreadsEverywhere = proofreads; fieldWordsEverywhere = fieldWords
+        self.profiles = profiles; self.snippetUses = snippetUses; proofreadsEverywhere = proofreads; fieldWordsEverywhere = fieldWords; codePlacesEverywhere = codePlaces
         self.clipboard = clipboard
         self.privacy = privacy
         self.snippets = snippets
@@ -341,6 +347,7 @@ public extension CandidatePresenting {
         if let client { currentClient = client }
         if let client = currentClient, !composer.text.isEmpty { settle(client) }
         else { reset() }
+        if value == .direct { codePlaceMemory.forget() } else { codePlaceMemory.forgetNext() }
         confirmed = nil; previous = nil
         mode = value == .direct ? .direct : .hiragana
     }
@@ -364,7 +371,7 @@ public extension CandidatePresenting {
     }
     /// What was found for one application, with its settings, and what tells
     /// what was written there.
-    private func forgetApplication() { confirmed = nil; previous = nil; corrections = nil; asked = nil }
+    private func forgetApplication() { confirmed = nil; previous = nil; corrections = nil; asked = nil; codePlaceMemory.forget() }
     /// The same as the key that stands for it, whatever keys the user has chosen.
     @discardableResult public func perform(_ command: SessionCommand, client: any SessionClient) -> Bool {
         defer { rememberProtection(client); onActivityChanged?() }
@@ -437,7 +444,9 @@ public extension CandidatePresenting {
         if key == 48, modifiers.isEmpty, openFieldWords(client) { return true }
         let state = KeyIntent.State(composing: !composer.text.isEmpty, latin: composer.isLatin, selecting: selecting, suggesting: suggesting,
                                     hasCandidates: !candidates.isEmpty, choosingPhrases: phrases != nil, mode: mode)
-        return carryOut(KeyIntent.decode(event, state: state, shortcuts: shortcuts), event: event, shortcuts: shortcuts, client: client)
+        let intent = KeyIntent.decode(event, state: state, shortcuts: shortcuts)
+        if letsThrough(intent, event: event, client: client) { return false }
+        return carryOut(intent, event: event, shortcuts: shortcuts, client: client)
     }
     /// Do what a key means. Returns whether the key was used here.
     private func carryOut(_ intent: KeyIntent, event: InputKey, shortcuts: CandidateShortcuts, client: any SessionClient) -> Bool {
@@ -466,7 +475,9 @@ public extension CandidatePresenting {
             continuationInput = []
             confirmCandidate(client, onlyThroughFocus: phrases?.isLast == false)
             if confirmationToken == nil { continuationInput = nil }
-        case .switchInputMode(let direct): commitComposition(); mode = direct ? .direct : .hiragana
+        case .switchInputMode(let direct):
+            commitComposition(); mode = direct ? .direct : .hiragana
+            if direct { codePlaceMemory.forget() } else { codePlaceMemory.chooseKana() }
         case .reshape(let shape):
             mode = shape
             // These spellings differ in length from the kana being edited.
@@ -654,6 +665,39 @@ public extension CandidatePresenting {
             do { if try await store.learns(from: application) { snippetUses.record(used.id, in: library) } }
             catch { session.report(.learningPermission, error) }
         }
+    }
+    /// How places of code are told for this client now, or nil where they may not be
+    /// read: see docs/code-places.md.
+    private func codePlaceSyntax(_ client: any SessionClient) -> CodePlaces.Syntax? {
+        guard codePlacesEverywhere(), protection(of: client).readsCodePlaces else { return nil }
+        switch profile?.codePlaces {
+        case .off?: return nil
+        case .source?: return .source
+        case nil: return .markdown
+        }
+    }
+    /// A key that begins text where code stands goes to the application as it is.
+    /// Only in hiragana with nothing typed, and the mode stays as it is; whatever
+    /// cannot be told leaves the key to what it always does.
+    private func letsThrough(_ intent: KeyIntent, event: InputKey, client: any SessionClient) -> Bool {
+        let typed: String
+        switch intent {
+        case .insert(let text), .latinLetters(let text): typed = text
+        default: codePlaceMemory.forgetNext(); return false
+        }
+        guard event.code != .max, composer.text.isEmpty, mode == .hiragana, !selecting, reconversion == nil, confirmationToken == nil,
+              composer.command == nil, let syntax = codePlaceSyntax(client), !noticeProtection() else { codePlaceMemory.forgetNext(); return false }
+        let caret = client.selectedRange
+        if codePlaceMemory.continues(typed, at: caret, syntax: syntax) { codePlaceMemory.went(typed, from: caret, syntax: syntax); return true }
+        codePlaceMemory.forgetNext()
+        guard let text = client.surroundingText(beforeUTF16: CodePlaces.readLimitUTF16, afterUTF16: 0),
+              // It may have become protected while it was read.
+              !noticeProtection(), codePlaceSyntax(client) == syntax else { return false }
+        let judgment = CodePlaces.judge(before: text.before, typed: typed, isCut: text.beforeIsCut, syntax: syntax)
+        guard codePlaceMemory.keepsRaw(judgment, typed: typed) else { return false }
+        // Letters go on unread only where the key itself leaves code, not where it ends it.
+        if judgment.after.keepsRaw { codePlaceMemory.went(typed, from: caret, syntax: syntax) }
+        return true
     }
     /// Whether words of the field may be read and offered now. See docs/field-words.md.
     private func offersFieldWords(_ client: any SessionClient) -> Bool {
