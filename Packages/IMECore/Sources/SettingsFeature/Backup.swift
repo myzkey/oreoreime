@@ -32,6 +32,7 @@ public struct BackupSettings: Codable, Equatable, Sendable {
     public var panelTransparency: Double?
     public var panelAnimation: Bool?
     public var panelHorizontal: Bool?
+    public var panelMarksRegistered: Bool?
     public var shortcuts: CandidateShortcuts?
     public var romanTable: RomanTable?
     public var snippets: [Snippet]?
@@ -53,6 +54,7 @@ public struct BackupSettings: Codable, Equatable, Sendable {
         panelTransparency = preferences.object(forKey: Preferences.panelTransparency.key) as? Double
         panelAnimation = preferences.object(forKey: Preferences.panelAnimation.key) as? Bool
         panelHorizontal = preferences.object(forKey: Preferences.panelHorizontal.key) as? Bool
+        panelMarksRegistered = preferences.object(forKey: Preferences.panelMarksRegistered.key) as? Bool
         shortcuts = preferences.string(forKey: Preferences.candidateShortcuts.key).map(CandidateShortcuts.decode)
         romanTable = preferences.string(forKey: Preferences.romanTable.key).map(RomanTable.decode)
         privateApplications = preferences.string(forKey: Preferences.privateApplications.key).map(PrivateInput.identifiers)
@@ -93,7 +95,7 @@ public struct BackupSettings: Codable, Equatable, Sendable {
     func apply(to preferences: UserDefaults, replacing: Bool) {
         let values: [(String, Any?)] = [
             (Preferences.automaticSuggestions.key, automaticSuggestions), (Preferences.correctionCandidates.key, correctionCandidates), (Preferences.proofreading.key, proofreading), (Preferences.liveConversion.key, liveConversion), (Preferences.panelTransparency.key, panelTransparency),
-            (Preferences.panelAnimation.key, panelAnimation), (Preferences.panelHorizontal.key, panelHorizontal),
+            (Preferences.panelAnimation.key, panelAnimation), (Preferences.panelHorizontal.key, panelHorizontal), (Preferences.panelMarksRegistered.key, panelMarksRegistered),
             (Preferences.candidateShortcuts.key, shortcuts?.encoded()), (Preferences.romanTable.key, romanTable?.encoded()),
             (Preferences.privateUsesDictionary.key, privateUsesDictionary), (Preferences.privateUsesSnippets.key, privateUsesSnippets), (Preferences.snippetsByUse.key, snippetsByUse)
         ]

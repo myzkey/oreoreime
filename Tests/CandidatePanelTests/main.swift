@@ -21,8 +21,9 @@ struct Check: Codable {
     for appearance in [NSAppearance.Name.aqua, .darkAqua] {
         NSApp.appearance = NSAppearance(named: appearance)
         var transparency = 1.0
+        var marksRegistered = true
         // Geometry checks read the settled frame; motion has its own checks below.
-        let panel = CandidatePanel(reduceMotion: { true }, appearance: { CandidateAppearance(transparency: transparency, horizontal: panelIsHorizontal) })
+        let panel = CandidatePanel(reduceMotion: { true }, appearance: { CandidateAppearance(transparency: transparency, horizontal: panelIsHorizontal, marksRegistered: marksRegistered) })
         var choices: [Int] = [], pages: [Int] = []
         panel.onChoose = { choices.append($0) }; panel.onPage = { pages.append($0) }
         func check(_ id: String, _ condition: Bool, _ detail: String) {
@@ -388,6 +389,40 @@ struct Check: Codable {
                   && row[0].attributedTitle.size().width <= row[0].bounds.width + 0.5 && !buttons.contains { $0.accessibilityIdentifier().hasPrefix("OreoreIME.candidate.block") }
                   && panel.menuForRow(0)?.items.contains { $0.title == "この候補を除外" } == false,
                   "A snippet shows its command and beginning, and offers no rules")
+            // Words from the user dictionary say so, with their annotation, unless that is turned off.
+            let own = try [Candidate(key: CandidateKey(reading: "そしき", surface: "組織"), span: TextSpan(count: 3), engineRank: 0),
+                           Candidate(key: CandidateKey(reading: "そしき", surface: "祖式"), span: TextSpan(count: 3), engineRank: 1, registration: "社内の用語"),
+                           Candidate(key: CandidateKey(reading: "そしき", surface: "素式"), span: TextSpan(count: 3), engineRank: 2, registration: "")]
+            func hasMark(_ button: NSButton) -> Bool {
+                var found = false
+                button.attributedTitle.enumerateAttribute(.attachment, in: NSRange(location: 0, length: button.attributedTitle.length)) { value, _, _ in if value != nil { found = true } }
+                return found
+            }
+            func ownRows() -> [String: NSButton] {
+                content.layoutSubtreeIfNeeded()
+                let buttons = descendants(content).compactMap { $0 as? NSButton }.filter { !$0.isHiddenOrHasHiddenAncestor && $0.accessibilityIdentifier().hasPrefix("OreoreIME.candidate.") && !$0.accessibilityIdentifier().contains("block") }
+                return Dictionary(buttons.compactMap { button in ["組織", "祖式", "素式"].first { button.title.contains($0) }.map { ($0, button) } }, uniquingKeysWith: { a, _ in a })
+            }
+            transparency = 0
+            panel.show(candidates: own, selected: 1, reading: "そしき", caret: NSRect(x: 300, y: 400, width: 1, height: 18), message: nil)
+            let marked = ownRows()
+            let fits = marked.values.allSatisfy { $0.attributedTitle.size().width <= $0.bounds.width + 0.5 }
+            check("NOTE\(sideways ? 6 : 5)", marked.count == 3 && fits
+                  && marked["祖式"]?.title.hasSuffix("祖式  社内の用語  \u{FFFC}") == true && marked["祖式"].map(hasMark) == true && marked["祖式"]?.accessibilityLabel() == "祖式、社内の用語、ユーザ辞書"
+                  && marked["素式"]?.title.hasSuffix("素式  \u{FFFC}") == true && marked["素式"]?.accessibilityLabel() == "素式、ユーザ辞書"
+                  && marked["組織"].map(hasMark) == false && marked["組織"]?.accessibilityLabel() == "組織",
+                  "Only words from the user dictionary carry the book mark, with their annotation, and it fits")
+            if let bitmap = content.bitmapImageRepForCachingDisplay(in: content.bounds), let index = CommandLine.arguments.firstIndex(of: "--output"), CommandLine.arguments.indices.contains(index + 1) {
+                content.cacheDisplay(in: content.bounds, to: bitmap)
+                let folder = URL(fileURLWithPath: CommandLine.arguments[index + 1]).deletingLastPathComponent().appendingPathComponent("candidate-panel-tests")
+                let name = "user-dictionary-\(appearance == .darkAqua ? "dark" : "light")-\(sideways ? "horizontal" : "vertical").png"
+                try? bitmap.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent(name))
+            }
+            marksRegistered = false; panel.show(candidates: own, selected: 1, reading: "そしき", caret: NSRect(x: 300, y: 400, width: 1, height: 18), message: nil)
+            let plain = ownRows()
+            check("NOTE\(sideways ? 8 : 7)", plain.count == 3 && plain.values.allSatisfy { !hasMark($0) && !$0.title.contains("社内の用語") && !($0.accessibilityLabel() ?? "").contains("ユーザ辞書") },
+                  "Turning the mark off leaves the words as they are")
+            marksRegistered = true; transparency = 1
         }
         for (number, pool) in [(1, Array(candidates.prefix(2))), (2, candidates)] {
             func footer() -> NSTextField? { descendants(content).compactMap { $0 as? NSTextField }.first { !$0.isHiddenOrHasHiddenAncestor && ($0.accessibilityLabel() ?? "").hasPrefix("プライベート入力中") } }

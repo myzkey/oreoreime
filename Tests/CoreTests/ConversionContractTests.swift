@@ -21,7 +21,7 @@ import ProcessEngine
         let engine = ScriptedEngine([[pool[0]], [pool[0], pool[8]]])
         let result = try await ConversionService(engine: engine, store: MemoryPolicyStore(PolicySnapshot(dictionary: dictionary))).convert("そしき")
         #expect(await engine.calls.map(\.limit) == [30, 60])
-        #expect(result.candidates.count == 9 && result.candidates.contains(pool[0]))
+        #expect(result.candidates.count == 9 && result.candidates.contains(pool[0].registered("")))
         #expect(result.candidates.filter { $0.key == pool[0].key }.count == 1)
     }
     @Test(arguments: [("ソシキ", "そしき"), ("マージ", "まーじ"), ("コーヒー", "こーひー")])

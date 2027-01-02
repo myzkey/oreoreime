@@ -5,6 +5,7 @@ struct AppearanceView: View {
     @AppStorage(Preferences.panelTransparency.key) private var panelTransparency = Preferences.panelTransparency.defaultValue
     @AppStorage(Preferences.panelAnimation.key) private var panelAnimation = Preferences.panelAnimation.defaultValue
     @AppStorage(Preferences.panelHorizontal.key) private var panelHorizontal = Preferences.panelHorizontal.defaultValue
+    @AppStorage(Preferences.panelMarksRegistered.key) private var panelMarksRegistered = Preferences.panelMarksRegistered.defaultValue
     var body: some View {
         SettingsPage {
             PanelPreview(transparency: panelTransparency, animates: panelAnimation, horizontal: panelHorizontal)
@@ -29,6 +30,9 @@ struct AppearanceView: View {
                 Divider()
                 SettingsToggleRow(title: "アニメーション", detail: "候補の表示・選択・ページ送り・確定などをなめらかに動かします。macOSの「視差効果を減らす」がオンのときは動きません。",
                     identifier: "settings.panel.animation", value: $panelAnimation)
+                Divider()
+                SettingsToggleRow(title: "ユーザ辞書の言葉に印をつける", detail: "候補の横に本のアイコンと、注釈があればその始めを表示します。",
+                    identifier: "settings.panel.marksRegistered", value: $panelMarksRegistered)
             }
             Text("次に候補を表示したときから反映されます。")
                 .font(.caption).foregroundStyle(.secondary).padding(.leading, 4)

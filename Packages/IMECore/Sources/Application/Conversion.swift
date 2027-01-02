@@ -107,10 +107,25 @@ public struct ConversionService: Sendable {
                     let place = normalized.contains { $0.isASCII && $0.isLetter } ? 1 : typed.key.surface.count <= 16 ? 7 : shown.count
                     shown = Self.raising(latin, to: place, in: shown, snapshot: snapshot)
                 }
-                return ConversionResult(candidates: shown, policyRevision: snapshot.revision)
+                return ConversionResult(candidates: Self.marking(shown, reading: normalized, snapshot: snapshot), policyRevision: snapshot.revision)
             }
         }
         return ConversionResult(candidates: [], policyRevision: snapshot.revision)
+    }
+    /// Marks each word that the user registered under this reading, whether it came
+    /// from their dictionary or the engine offered it as well. Whatever the policy
+    /// leaves out, as in private input without the dictionary, is not marked.
+    static func marking(_ candidates: [Candidate], reading: String, snapshot: PolicySnapshot) -> [Candidate] {
+        var registered: [String: String] = [:]
+        for entry in snapshot.dictionary where entry.key.reading == reading && registered[entry.key.surface] == nil {
+            registered[entry.key.surface] = entry.annotation
+        }
+        guard !registered.isEmpty else { return candidates }
+        return candidates.map { candidate in
+            guard candidate.key.reading == reading, candidate.corrected == nil, candidate.snippet == nil,
+                  let annotation = registered[candidate.key.surface] else { return candidate }
+            return candidate.registered(annotation)
+        }
     }
     /// What is offered while typing: the first page, without the candidates that
     /// the engine doubts. Nothing comes up in their place, so the page may be

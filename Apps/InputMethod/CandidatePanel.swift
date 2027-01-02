@@ -305,16 +305,48 @@ private struct CandidatePageSnapshot {
 }
 
 /// Says of a word that it corrects the reading, so that it is not taken for one of its spellings,
-/// and of a snippet how it is called and begins.
+/// of a snippet how it is called and begins, and of a word the user registered that it is theirs:
+/// its annotation, then the book that stands for the user dictionary in Settings.
 @MainActor private enum CandidateNote {
     static let font = NSFont.systemFont(ofSize: 11)
-    static func text(_ candidate: Candidate?) -> String {
+    static func text(_ candidate: Candidate?, marks: Bool) -> String {
         if let detail = candidate?.detail { return "  " + detail }
         if let snippet = candidate?.snippet { return (snippet.command.isEmpty ? "" : "  ;\(snippet.command)") + "  " + snippet.preview(14) }
-        return candidate?.corrected == nil ? "" : "  もしかして"
+        if candidate?.corrected != nil { return "  もしかして" }
+        guard isMarked(candidate, marks: marks), let annotation = candidate?.registration else { return "" }
+        let shown = brief(annotation)
+        return shown.isEmpty ? "" : "  " + shown
     }
-    static func width(_ candidate: Candidate?) -> CGFloat { ceil((text(candidate) as NSString).size(withAttributes: [.font: font]).width) }
-    static func spoken(_ surface: String, _ note: String) -> String { note.isEmpty ? surface : "\(surface)、\(note.trimmingCharacters(in: .whitespaces))" }
+    static func isMarked(_ candidate: Candidate?, marks: Bool) -> Bool {
+        guard let candidate, marks, candidate.isRegistered else { return false }
+        return candidate.detail == nil && candidate.snippet == nil && candidate.corrected == nil
+    }
+    /// The note in the colour of the rest of the row, with the mark after it.
+    static func attributed(_ candidate: Candidate?, marks: Bool, color: NSColor) -> NSAttributedString {
+        let result = NSMutableAttributedString(string: text(candidate, marks: marks), attributes: [.font: font, .foregroundColor: color])
+        guard isMarked(candidate, marks: marks) else { return result }
+        result.append(NSAttributedString(string: "  ", attributes: [.font: font]))
+        guard let symbol = NSImage(systemSymbolName: "book.closed", accessibilityDescription: "ユーザ辞書")?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 11, weight: .regular).applying(.init(paletteColors: [color]))) else { return result }
+        let attachment = NSTextAttachment(); attachment.image = symbol
+        attachment.bounds = NSRect(x: 0, y: (font.capHeight - symbol.size.height) / 2, width: symbol.size.width, height: symbol.size.height)
+        result.append(NSAttributedString(attachment: attachment))
+        return result
+    }
+    private static let markWidth = attributed(Candidate(key: try! CandidateKey(reading: "あ", surface: "あ"), span: TextSpan(count: 1), engineRank: 0, registration: ""), marks: true, color: .labelColor).size().width
+    static func width(_ candidate: Candidate?, marks: Bool) -> CGFloat {
+        ceil((text(candidate, marks: marks) as NSString).size(withAttributes: [.font: font]).width + (isMarked(candidate, marks: marks) ? markWidth : 0))
+    }
+    static func spoken(_ surface: String, _ candidate: Candidate?, marks: Bool) -> String {
+        let note = text(candidate, marks: marks).trimmingCharacters(in: .whitespaces)
+        let parts = [surface] + (note.isEmpty ? [] : [note]) + (isMarked(candidate, marks: marks) ? ["ユーザ辞書"] : [])
+        return parts.joined(separator: "、")
+    }
+    /// An annotation may be long or span lines; the list shows how it begins.
+    private static func brief(_ annotation: String) -> String {
+        let line = annotation.prefix(200).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return line.count > 14 || annotation.count > 200 ? line.prefix(14) + "…" : line
+    }
 }
 
 @MainActor private final class CandidateCell: NSTableCellView {
@@ -355,15 +387,16 @@ private struct CandidatePageSnapshot {
         button.layer?.add(animation, forKey: "pop")
     }
     func stopPop() { button.layer?.removeAnimation(forKey: "pop") }
-    func configure(surface: String, note: String = "", number index: Int, selected: Bool, suggesting: Bool = false) {
-        if button.title != surface + note { stopPop() }
+    func configure(surface: String, candidate: Candidate? = nil, marks: Bool = true, number index: Int, selected: Bool, suggesting: Bool = false) {
+        let note = CandidateNote.attributed(candidate, marks: marks, color: selected ? NSColor.selectedMenuItemTextColor : .candidateDetail)
+        if button.title != surface + note.string { stopPop() }
         let title = NSMutableAttributedString(string: surface, attributes: [
             .font: NSFont.systemFont(ofSize: selected && surface.isEmoji ? Self.selectedEmojiSize : 14),
             .foregroundColor: selected ? NSColor.selectedMenuItemTextColor : NSColor.labelColor
         ])
-        title.append(NSAttributedString(string: note, attributes: [.font: CandidateNote.font, .foregroundColor: selected ? NSColor.selectedMenuItemTextColor : .candidateDetail]))
+        title.append(note)
         button.attributedTitle = title
-        button.setAccessibilityLabel(CandidateNote.spoken(surface, note))
+        button.setAccessibilityLabel(CandidateNote.spoken(surface, candidate, marks: marks))
         button.setAccessibilityIdentifier("OreoreIME.candidate.\(index)")
         button.toolTip = "\(surface)（クリックで選択、Returnで確定）"
         number.setAccessibilityIdentifier("OreoreIME.candidate.shortcut.\(index)")
@@ -396,6 +429,7 @@ private struct CandidatePageSnapshot {
     private let horizontalScroll = NSScrollView()
     private let horizontalStack = NSStackView()
     private var horizontal = false
+    private var marksRegistered = true
     private var allCandidates: [Candidate] = []
     private var lastReading = ""
     private var lastCaret: NSRect?
@@ -426,6 +460,8 @@ private struct CandidatePageSnapshot {
     private var generation = UUID()
     private var rows: [String] { page.rows }
     private func candidate(at row: Int) -> Candidate? { visibleCandidates.indices.contains(row) ? visibleCandidates[row] : nil }
+    private func noteWidth(_ row: Int) -> CGFloat { CandidateNote.width(candidate(at: row), marks: marksRegistered) }
+    private func spoken(_ surface: String, _ row: Int) -> String { CandidateNote.spoken(surface, candidate(at: row), marks: marksRegistered) }
     private var pageStart = 0
     private var selectedIndex = 0
     private var contentWidth: CGFloat = 160
@@ -528,7 +564,7 @@ private struct CandidatePageSnapshot {
         table.allowsEmptySelection = suggesting || !nextPageData.rows.indices.contains(selection - pageStart)
         generation = UUID()
         let look = appearance()
-        tint.opacity = 1 - look.transparency; horizontal = look.horizontal
+        tint.opacity = 1 - look.transparency; horizontal = look.horizontal; marksRegistered = look.marksRegistered
         page = nextPageData
         // Publish one coherent page, then synchronize the table before any
         // frame/column changes can ask AppKit to draw its previous row range.
@@ -536,10 +572,10 @@ private struct CandidatePageSnapshot {
         selectedIndex = selection
         let font = NSFont.systemFont(ofSize: 14)
         let previousWidth = contentWidth
-        contentWidth = min(360, max(message == nil ? 176 : 280, (rows.enumerated().map { ($1 as NSString).size(withAttributes: [.font: font]).width + CandidateNote.width(candidate(at: $0)) }.max() ?? 70) + 86))
+        contentWidth = min(360, max(message == nil ? 176 : 280, (rows.enumerated().map { ($1 as NSString).size(withAttributes: [.font: font]).width + noteWidth($0) }.max() ?? 70) + 86))
         paged = candidates.count > 8
         if horizontal {
-            contentWidth = min(720, max(176, rows.enumerated().reduce(CGFloat(0)) { $0 + ($1.element as NSString).size(withAttributes: [.font: font]).width + CandidateNote.width(candidate(at: $1.offset)) + 66 } + 10))
+            contentWidth = min(720, max(176, rows.enumerated().reduce(CGFloat(0)) { $0 + ($1.element as NSString).size(withAttributes: [.font: font]).width + noteWidth($1.offset) + 66 } + 10))
         }
         if headerHeight > 0 { contentWidth = max(contentWidth, min(horizontal ? 720 : 480, phraseBar.wantedWidth + 10)) }
         // Paging, excluding and undoing must not move the buttons under the
@@ -817,15 +853,14 @@ private struct CandidatePageSnapshot {
             button.font = font; button.isBordered = false; button.refusesFirstResponder = true; button.tag = row
             button.cell?.lineBreakMode = .byTruncatingTail
             button.setAccessibilityIdentifier("OreoreIME.candidate.horizontal.\(row + 1)")
-            let note = CandidateNote.text(candidate(at: row))
-            button.setAccessibilityLabel(CandidateNote.spoken(surface, note))
+            button.setAccessibilityLabel(spoken(surface, row))
             button.toolTip = "\(surface)（クリックで選択、Returnで確定）"
             configureChoice(button, row: row)
             let selected = !suggesting && pageStart + row == selectedIndex
             let title = NSMutableAttributedString(string: button.title, attributes: [.font: font,
                 .foregroundColor: selected ? NSColor.selectedMenuItemTextColor : NSColor.labelColor])
-            let size = min(334, title.size().width + CandidateNote.width(candidate(at: row)) + 24)
-            title.append(NSAttributedString(string: note, attributes: [.font: CandidateNote.font, .foregroundColor: selected ? NSColor.selectedMenuItemTextColor : .candidateDetail]))
+            let size = min(334, title.size().width + noteWidth(row) + 24)
+            title.append(CandidateNote.attributed(candidate(at: row), marks: marksRegistered, color: selected ? NSColor.selectedMenuItemTextColor : .candidateDetail))
             button.attributedTitle = title
             if selected {
                 button.wantsLayer = true; button.layer?.cornerRadius = 5
@@ -884,7 +919,7 @@ private struct CandidatePageSnapshot {
         let cell = tableView.makeView(withIdentifier: NSUserInterfaceItemIdentifier("candidateCell"), owner: self) as? CandidateCell ?? CandidateCell()
         guard generation == token else { return nil }
         cell.identifier = NSUserInterfaceItemIdentifier("candidateCell")
-        cell.configure(surface: surface, note: CandidateNote.text(candidate(at: row)), number: row + 1, selected: row == table.selectedRow, suggesting: suggesting)
+        cell.configure(surface: surface, candidate: candidate(at: row), marks: marksRegistered, number: row + 1, selected: row == table.selectedRow, suggesting: suggesting)
         cell.button.tag = row; cell.button.target = self; cell.button.action = #selector(choose(_:))
         configureChoice(cell.button, row: row)
         configureBlock(cell.blockButton, row: row)
@@ -895,7 +930,7 @@ private struct CandidatePageSnapshot {
         for row in snapshot.rows.indices {
             if let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? CandidateCell {
                 guard token == generation else { return }
-                cell.configure(surface: snapshot.rows[row], note: CandidateNote.text(candidate(at: row)), number: row + 1, selected: row == table.selectedRow, suggesting: suggesting)
+                cell.configure(surface: snapshot.rows[row], candidate: candidate(at: row), marks: marksRegistered, number: row + 1, selected: row == table.selectedRow, suggesting: suggesting)
                 configureChoice(cell.button, row: row)
                 configureBlock(cell.blockButton, row: row)
             }
