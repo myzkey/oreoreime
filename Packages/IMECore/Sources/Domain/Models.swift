@@ -46,10 +46,20 @@ public struct Candidate: Hashable, Sendable, Identifiable {
     /// Set when the engine doubts that this is Japanese at all. It is then not
     /// offered while typing, but conversion still shows it.
     public let doubted: Bool
+    /// Set when the user registered this very word in their own dictionary: the
+    /// annotation given to it, empty when there is none. An entry counts even when
+    /// the engine knows the same word too.
+    public let registration: String?
+    public var isRegistered: Bool { registration != nil }
     public var id: ID { ID(key: key, span: span) }
-    public init(key: CandidateKey, span: TextSpan, engineRank: Int, isDictionary: Bool = false, phrases: [CandidateKey] = [], corrected: CandidateKey? = nil, snippet: Snippet? = nil, detail: String? = nil, doubted: Bool = false) {
+    public init(key: CandidateKey, span: TextSpan, engineRank: Int, isDictionary: Bool = false, phrases: [CandidateKey] = [], corrected: CandidateKey? = nil, snippet: Snippet? = nil, detail: String? = nil, doubted: Bool = false, registration: String? = nil) {
         self.snippet = snippet; self.detail = detail; self.key = key; self.span = span; self.engineRank = engineRank; self.isDictionary = isDictionary
-        self.phrases = phrases; self.corrected = corrected; self.doubted = doubted
+        self.phrases = phrases; self.corrected = corrected; self.doubted = doubted; self.registration = registration
+    }
+    /// The same candidate, marked as a word of the user's dictionary.
+    public func registered(_ annotation: String) -> Candidate {
+        Candidate(key: key, span: span, engineRank: engineRank, isDictionary: isDictionary, phrases: phrases, corrected: corrected,
+                  snippet: snippet, detail: detail, doubted: doubted, registration: annotation)
     }
 }
 

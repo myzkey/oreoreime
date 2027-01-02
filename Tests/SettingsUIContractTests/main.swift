@@ -320,7 +320,7 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         check("SETUI44", node("settings.history.empty") != nil && node("settings.history.configure") == nil && node("settings.learning.reset-all")?.isAccessibilityEnabled() == false,
               "Empty history says so and disables clear all")
         dismiss(learning)
-        let looks = [CandidateAppearance.transparencyKey, CandidateAppearance.animationKey, CandidateAppearance.horizontalKey]
+        let looks = [CandidateAppearance.transparencyKey, CandidateAppearance.animationKey, CandidateAppearance.horizontalKey, CandidateAppearance.marksRegisteredKey]
         let oldLooks = looks.map { UserDefaults.standard.object(forKey: $0) }
         looks.forEach { UserDefaults.standard.removeObject(forKey: $0) }
         let looksWindow = present(.appearance, model: model); await settle()
@@ -334,8 +334,9 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         let sampleVisible = node("settings.panel.preview") != nil && node("settings.panel.horizontal") != nil
         let slider = node("settings.panel.transparency"), lowered = slider?.accessibilityPerformDecrement() != nil; await settle()
         let animationToggled = press("settings.panel.animation"); await settle()
+        let markToggled = press("settings.panel.marksRegistered"); await settle()
         let look = CandidateAppearance(preferences: .standard)
-        check("SETUI54", sampleVisible && lowered && look.transparency < 1 && look.transparency > 0.5 && animationToggled && !look.animates, "Panel transparency and animation persist through native controls")
+        check("SETUI54", sampleVisible && lowered && look.transparency < 1 && look.transparency > 0.5 && animationToggled && !look.animates && markToggled && !look.marksRegistered, "Panel transparency, animation and the user dictionary mark persist through native controls")
         for (key, value) in zip(looks, oldLooks) {
             if let value { UserDefaults.standard.set(value, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) }
         }
