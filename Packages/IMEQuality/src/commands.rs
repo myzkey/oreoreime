@@ -667,7 +667,7 @@ impl Call {
 
 const SENTENCES: &str = "build/quality/sentences";
 const ARCHIVE: &str = "build/data/raw/tatoeba-jpn-20261230.tsv.bz2";
-const PROGRAM: &str = "Packages/CorpusIME/target/release/oreoreime-corpus";
+const PROGRAM: &str = "Packages/target/release/oreoreime-corpus";
 
 /// For whoever waits; what was found goes to the standard output.
 fn say(message: &str) {

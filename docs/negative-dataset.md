@@ -182,7 +182,7 @@ MITです。リポジトリと同じライセンスで、このリポジトリ�
 
 ```sh
 cargo build --release --locked --manifest-path Packages/IMEQuality/Cargo.toml
-Q=Packages/IMEQuality/target/release/ime-quality-rs
+Q=Packages/target/release/ime-quality-rs
 swift build -c release --product QualityProbe
 
 $Q init
@@ -365,7 +365,7 @@ $Q export --output build/quality/export
 ### v2の作り直し方
 
 ```sh
-Q=Packages/IMEQuality/target/release/ime-quality-rs
+Q=Packages/target/release/ime-quality-rs
 D=build/quality/negative-v2/quality.sqlite3
 $Q --database $D init
 $Q --database $D import --repository

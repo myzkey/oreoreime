@@ -44,13 +44,13 @@ Rustの本体は、モデルを開けないと、エラーにせず辞書だけ�
 cargo xtask configure-engine                  # v1の構成。"engine"を書かない
 swift build -c release --product QualityProbe
 cargo build --release --locked --manifest-path Packages/IMEQuality/Cargo.toml
-Packages/IMEQuality/target/release/ime-quality-rs ab --change ranking      # 並べ替えだけを変えたとき。探索も変えたらsearch
+Packages/target/release/ime-quality-rs ab --change ranking      # 並べ替えだけを変えたとき。探索も変えたらsearch
 # 採用を決めるとき。確認用の文（release-holdout.json）を開く。一度しかできない
-Packages/IMEQuality/target/release/ime-quality-rs ab --change ranking --sentences build/quality/datasets --release
+Packages/target/release/ime-quality-rs ab --change ranking --sentences build/quality/datasets --release
 # 1. モデルが invalid-sample.tsv にラベルを付ける。2. そのラベルから、人が確かめる標本を選ぶ
-Packages/IMEQuality/target/release/ime-quality-rs ab --judged build/quality/ab/日時 --labels ラベル.tsv --labelled-by モデル名と版
+Packages/target/release/ime-quality-rs ab --judged build/quality/ab/日時 --labels ラベル.tsv --labelled-by モデル名と版
 # 3. 人が audit-….tsv を判定したあと、合否を出す
-Packages/IMEQuality/target/release/ime-quality-rs ab --judged build/quality/ab/日時 --labels ラベル.tsv --labelled-by モデル名と版 --audit 判定した監査.tsv
+Packages/target/release/ime-quality-rs ab --judged build/quality/ab/日時 --labels ラベル.tsv --labelled-by モデル名と版 --audit 判定した監査.tsv
 ```
 
 `build/quality/ab/日時/`（日時は世界標準時）に、`report.txt`、`report.json`、`manifest.json`、両方の測定（`benchmark-v1.json.gz`、`benchmark-v2.json.gz`）が残ります。測るもの:
@@ -73,7 +73,7 @@ Release Holdoutと回帰例は、採用条件のファイルにSHA-256が書か�
 `--external`を付けると、同じフォルダの`external-holdout.json`も測ります。ほかの文章でも同じような結果になるかを見るためのもので、**参考の数字です。合否には使いません。** 合否を出し終えてから測るので、条件に影響しません。
 
 ```sh
-Packages/IMEQuality/target/release/ime-quality-rs ab --change ranking --sentences build/quality/datasets --release --external
+Packages/target/release/ime-quality-rs ab --change ranking --sentences build/quality/datasets --release --external
 ```
 
 開いたことは、Release Holdoutと同じく`dataset-uses.json`に残ります。記録にない組、一度使った組は開きません。出すのは件数だけで、文は出しません。`--release`とは別の指定です。付けなければ開きません。

@@ -5,8 +5,8 @@
 ```sh
 swift build -c release --product QualityProbe
 cargo build --release --locked --manifest-path Packages/IMEQuality/Cargo.toml
-Packages/IMEQuality/target/release/ime-quality-rs probe --keys de-ta      # キーを1つずつ打つ
-Packages/IMEQuality/target/release/ime-quality-rs probe --reading でーた   # 読みをそのまま入れる
+Packages/target/release/ime-quality-rs probe --keys de-ta      # キーを1つずつ打つ
+Packages/target/release/ime-quality-rs probe --reading でーた   # 読みをそのまま入れる
 ```
 
 変換エンジンの用意（`build/engine/EngineRuntime.json`）が要ります。
@@ -54,7 +54,7 @@ Packages/IMEQuality/target/release/ime-quality-rs probe --reading でーた   # 
 ## 欲しい表記がどこで消えたかを見る
 
 ```sh
-Packages/IMEQuality/target/release/ime-quality-rs explain でーた デー多
+Packages/target/release/ime-quality-rs explain でーた デー多
 ```
 
 ```text
@@ -82,8 +82,8 @@ Packages/IMEQuality/target/release/ime-quality-rs explain でーた デー多
 ## 段階ごとに、どこで、なぜ消えたかを診断する
 
 ```sh
-Packages/IMEQuality/target/release/ime-quality-rs diagnose でーた --expect デー多
-Packages/IMEQuality/target/release/ime-quality-rs diagnose --set build/quality/sentences/development.json --output build/quality/diagnosis.json
+Packages/target/release/ime-quality-rs diagnose でーた --expect デー多
+Packages/target/release/ime-quality-rs diagnose --set build/quality/sentences/development.json --output build/quality/diagnosis.json
 ```
 
 ```text
@@ -148,8 +148,8 @@ Packages/IMEQuality/target/release/ime-quality-rs diagnose --set build/quality/s
 ## 日常の文をまとめて測る
 
 ```sh
-Packages/IMEQuality/target/release/ime-quality-rs sentence-sets
-Packages/IMEQuality/target/release/ime-quality-rs sentences build/quality/sentences/development.json
+Packages/target/release/ime-quality-rs sentence-sets
+Packages/target/release/ime-quality-rs sentences build/quality/sentences/development.json
 ```
 
 `sentence-sets`は、モデルの学習から外したTatoebaの20分の1（`oreoreime-trainer everyday-models`と同じ決め方）から、読みが4〜16字で漢字を含む文を選び、2つに分けて`build/quality/sentences/`に書きます。
@@ -160,7 +160,7 @@ Packages/IMEQuality/target/release/ime-quality-rs sentences build/quality/senten
 確認用の文を一度判断に使ったあとは、まだ使っていない文で決め直せるよう、`fresh-sentences`で新しい確認用の組を作れます。
 
 ```sh
-Packages/IMEQuality/target/release/ime-quality-rs fresh-sentences \
+Packages/target/release/ime-quality-rs fresh-sentences \
   --used build/quality/sentences/development.json build/quality/sentences/holdout.json build/data/local-costs/training.json
 ```
 
@@ -169,7 +169,7 @@ Packages/IMEQuality/target/release/ime-quality-rs fresh-sentences \
 新しい確認用の組も、一度判断に使えば使用済みです。次の組は、使った組を`--used`に足し、`--name`で別の名前を付けて作ります（名前には`holdout`を入れます。学習のプログラムは、名前に`holdout`がある組で学びません）。`--longest`で、17字より長い読みの上限を変えられます（標準24字、最大256字）。
 
 ```sh
-Packages/IMEQuality/target/release/ime-quality-rs fresh-sentences \
+Packages/target/release/ime-quality-rs fresh-sentences \
   --used build/quality/sentences/development.json build/quality/sentences/holdout.json \
          build/quality/sentences/fresh-holdout.json build/data/local-costs/training.json \
   --name fresh-holdout-2 --longest 256 --count 100000

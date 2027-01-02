@@ -1,7 +1,9 @@
 //! The notices of what others wrote.
 use crate::failure::Result;
 use crate::options::Options;
-use crate::supply_chain::{DEVELOPMENT_LICENSES, DEVELOPMENT_LOCKS, ENGINE_LICENSES, ENGINE_LOCK};
+use crate::supply_chain::{
+    engine_crates, DEVELOPMENT_LICENSES, DEVELOPMENT_LOCKS, ENGINE_LICENSES, ENGINE_LOCK,
+};
 use crate::{files, json};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -26,10 +28,12 @@ pub fn collect(root: &Path, arguments: &[String]) -> Result<()> {
 pub fn collect_rust(root: &Path, arguments: &[String]) -> Result<()> {
     let options = Options::parse(arguments, &["--output"], &["--development"], 0)?;
     let development = options.has("--development");
-    let (locks, manifest) = if development {
-        (DEVELOPMENT_LOCKS, DEVELOPMENT_LICENSES)
+    // The workspace of the engine has the tools beside it, which the app does not.
+    let (locks, manifest): (Vec<&str>, _) = if development {
+        let locks = DEVELOPMENT_LOCKS.iter().copied().chain([ENGINE_LOCK]);
+        (locks.collect(), DEVELOPMENT_LICENSES)
     } else {
-        (&[ENGINE_LOCK][..], ENGINE_LICENSES)
+        (vec![ENGINE_LOCK], ENGINE_LICENSES)
     };
     let output = match options.value("--output") {
         Some(output) => PathBuf::from(output),
@@ -54,6 +58,14 @@ pub fn collect_rust(root: &Path, arguments: &[String]) -> Result<()> {
                 found.push(package.clone());
             }
         }
+    }
+    if !development {
+        let engine = engine_crates(root)?;
+        found.retain(|package| {
+            engine
+                .iter()
+                .any(|c| package["name"] == *c.name && package["version"] == *c.version)
+        });
     }
     let packages = copy_notices(&found, &output)?;
     let count = packages.len();

@@ -170,7 +170,7 @@
 `ime-quality-rs dataset`に`--collection validity-next`を足しました。今ある組（`datasets`）とは、出どころ・計画・目録のファイルが別です。今ある組は1つも変わりません。
 
 ```sh
-Q=Packages/IMEQuality/target/release/ime-quality-rs
+Q=Packages/target/release/ime-quality-rs
 $Q dataset steps --collection validity-next    # 入手の手順
 $Q dataset build --collection validity-next --corpora DIR
 $Q dataset check --collection validity-next

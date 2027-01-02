@@ -423,7 +423,7 @@ cargo build --release --features accelerate --manifest-path Packages/CorpusIME/C
 cargo xtask configure-engine
 swift build -c release --product QualityProbe
 cargo build --release --locked --manifest-path Packages/IMEQuality/Cargo.toml
-Q=Packages/IMEQuality/target/release/ime-quality-rs
+Q=Packages/target/release/ime-quality-rs
 
 # 開発用の組の固有名詞（30秒ほど）
 $Q proper-nouns --output build/quality/proper-nouns.json

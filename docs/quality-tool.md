@@ -12,7 +12,7 @@ v1とv2を比べるための、公開の文章から作る文の組と、その�
 
 ```sh
 cargo build --release --locked --manifest-path Packages/IMEQuality/Cargo.toml
-Packages/IMEQuality/target/release/ime-quality-rs --help
+Packages/target/release/ime-quality-rs --help
 ```
 
 このページのほかに、[`probe`、`explain`、`diagnose`、`sentences`、`sentence-sets`、`fresh-sentences`](quality-probe.md)、[`ab`](v2-ab.md)、[`dataset`](quality-datasets.md)、[`proper-nouns`、`place-names`、`name-list`、`proper-noun-entries`](proper-nouns.md)の命令があります。
@@ -43,15 +43,15 @@ Pythonの`Tools/IMEQuality`は、テストも含めて消しました。最後�
 ## 使い方
 
 ```sh
-Packages/IMEQuality/target/release/ime-quality-rs init                  # 作業用データベースを作る（build/quality/quality.sqlite3）
-Packages/IMEQuality/target/release/ime-quality-rs import --repository   # 今の除外リスト、正例、許容表記を取り込む
-Packages/IMEQuality/target/release/ime-quality-rs validate              # 誤りと矛盾を探す（何も変えない）
-Packages/IMEQuality/target/release/ime-quality-rs validate --repository # データベースなしで、リポジトリのファイルだけを調べる
-Packages/IMEQuality/target/release/ime-quality-rs status                # 件数
-Packages/IMEQuality/target/release/ime-quality-rs backup FILE           # 新しいファイルに写す
-Packages/IMEQuality/target/release/ime-quality-rs restore FILE          # 写しに戻す。今のデータベースは別の名前で残る
-Packages/IMEQuality/target/release/ime-quality-rs migrate               # 前の版のデータベースを新しくする。元のファイルは残る
-Packages/IMEQuality/target/release/ime-quality-rs schema                # 表の定義
+Packages/target/release/ime-quality-rs init                  # 作業用データベースを作る（build/quality/quality.sqlite3）
+Packages/target/release/ime-quality-rs import --repository   # 今の除外リスト、正例、許容表記を取り込む
+Packages/target/release/ime-quality-rs validate              # 誤りと矛盾を探す（何も変えない）
+Packages/target/release/ime-quality-rs validate --repository # データベースなしで、リポジトリのファイルだけを調べる
+Packages/target/release/ime-quality-rs status                # 件数
+Packages/target/release/ime-quality-rs backup FILE           # 新しいファイルに写す
+Packages/target/release/ime-quality-rs restore FILE          # 写しに戻す。今のデータベースは別の名前で残る
+Packages/target/release/ime-quality-rs migrate               # 前の版のデータベースを新しくする。元のファイルは残る
+Packages/target/release/ime-quality-rs schema                # 表の定義
 ```
 
 どのコマンドでも`--database`、`--config`、`--json`が使えます。設定ファイルはJSONで、今は`{"database": "…"}`だけを書けます。終了コードは`--help`にあります。
@@ -59,9 +59,9 @@ Packages/IMEQuality/target/release/ime-quality-rs schema                # 表の
 ## 入力を作る
 
 ```sh
-Packages/IMEQuality/target/release/ime-quality-rs generate --count 1000 --seed 42 --include-prefixes   # 小さな確認用
-Packages/IMEQuality/target/release/ime-quality-rs generate --count 10000 --seed 42 --include-prefixes --output build/quality/inputs-10000.jsonl
-Packages/IMEQuality/target/release/ime-quality-rs import inputs build/quality/inputs.jsonl
+Packages/target/release/ime-quality-rs generate --count 1000 --seed 42 --include-prefixes   # 小さな確認用
+Packages/target/release/ime-quality-rs generate --count 10000 --seed 42 --include-prefixes --output build/quality/inputs-10000.jsonl
+Packages/target/release/ime-quality-rs import inputs build/quality/inputs.jsonl
 ```
 
 - `Data/quality/vocabulary.tsv`の、このプロジェクトのために書いた語を組み合わせます。既存の正例と許容表記も使います。保留中の表記は答えに入れません。
@@ -84,10 +84,10 @@ Packages/IMEQuality/target/release/ime-quality-rs import inputs build/quality/in
 
 ```sh
 swift build -c release --product QualityProbe      # 先に、観測用のプログラムを作る
-Packages/IMEQuality/target/release/ime-quality-rs collect --input build/quality/inputs.jsonl            # 1,000件
-Packages/IMEQuality/target/release/ime-quality-rs collect --input build/quality/inputs-10000.jsonl      # 10,000件
-Packages/IMEQuality/target/release/ime-quality-rs collect --input build/quality/inputs-10000.jsonl --resume  # 止めた後の続き
-Packages/IMEQuality/target/release/ime-quality-rs runs                  # これまでの収集の一覧。IDを付けると、その内訳
+Packages/target/release/ime-quality-rs collect --input build/quality/inputs.jsonl            # 1,000件
+Packages/target/release/ime-quality-rs collect --input build/quality/inputs-10000.jsonl      # 10,000件
+Packages/target/release/ime-quality-rs collect --input build/quality/inputs-10000.jsonl --resume  # 止めた後の続き
+Packages/target/release/ime-quality-rs runs                  # これまでの収集の一覧。IDを付けると、その内訳
 ```
 
 - 受け付けるのは、`generate`が作ったファイルだけです。取り込みと同じ照合をします。実際に打った文、入力履歴、ほかのIMEの出力は使えません。
@@ -103,9 +103,9 @@ Packages/IMEQuality/target/release/ime-quality-rs runs                  # これ
 ## 候補を分類する
 
 ```sh
-Packages/IMEQuality/target/release/ime-quality-rs classify                          # 最後に集めた候補に、分類の提案を付ける
-Packages/IMEQuality/target/release/ime-quality-rs proposals --label invalid          # 先に見るべき順に一覧にする
-Packages/IMEQuality/target/release/ime-quality-rs proposals --reason conflict        # 正例と食い違うもの
+Packages/target/release/ime-quality-rs classify                          # 最後に集めた候補に、分類の提案を付ける
+Packages/target/release/ime-quality-rs proposals --label invalid          # 先に見るべき順に一覧にする
+Packages/target/release/ime-quality-rs proposals --reason conflict        # 正例と食い違うもの
 ```
 
 **付けるのは提案だけです。** 人が承認したラベル、除外リスト、アプリの動作は変わりません。承認済みの候補には提案を付けません。
@@ -136,13 +136,13 @@ Packages/IMEQuality/target/release/ime-quality-rs proposals --reason conflict   
 
 ```sh
 # 表で確認する。件数が多いときに向く
-Packages/IMEQuality/target/release/ime-quality-rs review --write build/quality/review.tsv --label invalid --sort reading --limit 500
-Packages/IMEQuality/target/release/ime-quality-rs review --read build/quality/review.tsv --reviewer NAME
+Packages/target/release/ime-quality-rs review --write build/quality/review.tsv --label invalid --sort reading --limit 500
+Packages/target/release/ime-quality-rs review --read build/quality/review.tsv --reviewer NAME
 # 端末で1件ずつ確認する
-Packages/IMEQuality/target/release/ime-quality-rs review --reviewer NAME --label invalid
+Packages/target/release/ime-quality-rs review --reviewer NAME --label invalid
 # これまでの判断を見る、取り消す
-Packages/IMEQuality/target/release/ime-quality-rs history でーた
-Packages/IMEQuality/target/release/ime-quality-rs history --withdraw ID --reviewer NAME --reason 理由
+Packages/target/release/ime-quality-rs history でーた
+Packages/target/release/ime-quality-rs history --withdraw ID --reviewer NAME --reason 理由
 ```
 
 表では、左の4列だけを書き込みます。UTF-8のタブ区切りのまま保存してください。
@@ -163,8 +163,8 @@ Packages/IMEQuality/target/release/ime-quality-rs history --withdraw ID --review
 ## 承認したものを書き出す
 
 ```sh
-Packages/IMEQuality/target/release/ime-quality-rs export --output build/quality/export     # 新しいフォルダに書き出す
-Packages/IMEQuality/target/release/ime-quality-rs import labels build/quality/export       # 別のデータベースに取り込む
+Packages/target/release/ime-quality-rs export --output build/quality/export     # 新しいフォルダに書き出す
+Packages/target/release/ime-quality-rs import labels build/quality/export       # 別のデータベースに取り込む
 ```
 
 - `labels.train.jsonl`、`labels.development.jsonl`、`labels.holdout.jsonl`に、承認したラベルだけが入ります。提案だけのもの、却下、未決は入りません。
@@ -176,8 +176,8 @@ Packages/IMEQuality/target/release/ime-quality-rs import labels build/quality/ex
 ## 除外リストに反映する
 
 ```sh
-Packages/IMEQuality/target/release/ime-quality-rs build-filter            # 何が増えるかを見る。何も書き換えない
-Packages/IMEQuality/target/release/ime-quality-rs build-filter --write    # 除外リストと、そこから作るSwiftのファイルを書き換える
+Packages/target/release/ime-quality-rs build-filter            # 何が増えるかを見る。何も書き換えない
+Packages/target/release/ime-quality-rs build-filter --write    # 除外リストと、そこから作るSwiftのファイルを書き換える
 git diff Data Packages/IMECore/Sources/Domain
 ```
 
@@ -242,10 +242,10 @@ git diff Data Packages/IMECore/Sources/Domain
 ## 評価して比べる
 
 ```sh
-Packages/IMEQuality/target/release/ime-quality-rs evaluate --dataset benchmark-v1                    # 最後の収集を測り、測定ファイルに残す
-Packages/IMEQuality/target/release/ime-quality-rs baseline previous build/quality/measurement-….json.gz   # 比較の基準として名前を付ける
-Packages/IMEQuality/target/release/ime-quality-rs compare build/quality/measurement-….json.gz --baseline previous
-Packages/IMEQuality/target/release/ime-quality-rs report build/quality/measurement-….json.gz --baseline previous --format html --output build/quality/report.html
+Packages/target/release/ime-quality-rs evaluate --dataset benchmark-v1                    # 最後の収集を測り、測定ファイルに残す
+Packages/target/release/ime-quality-rs baseline previous build/quality/measurement-….json.gz   # 比較の基準として名前を付ける
+Packages/target/release/ime-quality-rs compare build/quality/measurement-….json.gz --baseline previous
+Packages/target/release/ime-quality-rs report build/quality/measurement-….json.gz --baseline previous --format html --output build/quality/report.html
 ```
 
 `benchmark-v1`は、`generate --count 1000 --seed 42 --include-prefixes`と同じ1,000件です。`Data/quality/datasets.json`にハッシュを固定しています。生成器や語彙を変えて中身が変わったときは、測るのを断るので、新しい名前を付けます。
@@ -277,9 +277,9 @@ Packages/IMEQuality/target/release/ime-quality-rs report build/quality/measureme
 評価に使う負例は、アプリの除外リストと同じです。そのため、表示された候補は、それで判定すると不正なものが必ず0件になります。除外リストに入っていない不正な候補が、どれだけ表示されているかを見積もるには、まだ判定されていない候補を無作為に選び、人が判定します。
 
 ```sh
-Packages/IMEQuality/target/release/ime-quality-rs sample MEASUREMENT --output build/quality/evaluation-labels/v1-conversion.tsv
+Packages/target/release/ime-quality-rs sample MEASUREMENT --output build/quality/evaluation-labels/v1-conversion.tsv
 # labelの列に valid、invalid、unsure のどれかを書く。空の行は判定していないものとして扱う
-Packages/IMEQuality/target/release/ime-quality-rs estimate MEASUREMENT --labels build/quality/evaluation-labels/v1-conversion.tsv
+Packages/target/release/ime-quality-rs estimate MEASUREMENT --labels build/quality/evaluation-labels/v1-conversion.tsv
 ```
 
 `sample`は、表示された先頭8件のうち判定されていない場所から、どの場所も同じ確率で選びます。同じ候補は1回だけ出します（既定は300件）。`estimate`は、既知の不正な候補に、標本で見つかった不正の割合を判定されていない場所の数に掛けたものを足し、Invalid@8の推定値とその95%の範囲（Wilsonの方法）を出します。`unsure`は割合の計算から外し、件数だけを示します。
@@ -319,7 +319,7 @@ CIにはモデルも辞書もありません。そこで、前にエンジンが
 
 ```sh
 Scripts/test-quality.sh                                                      # 今のエンジンの答えを集める
-Packages/IMEQuality/target/release/ime-quality-rs gate --record --database build/quality/runs/…/quality.sqlite3
+Packages/target/release/ime-quality-rs gate --record --database build/quality/runs/…/quality.sqlite3
 git diff Tests/Fixtures/quality-gate
 ```
 
@@ -327,7 +327,7 @@ git diff Tests/Fixtures/quality-gate
 
 ```sh
 Scripts/test-quality.sh                       # 1,000件。約2分
-Packages/IMEQuality/target/release/ime-quality-rs baseline before-change build/quality/runs/…/measurement.json.gz
+Packages/target/release/ime-quality-rs baseline before-change build/quality/runs/…/measurement.json.gz
 Scripts/test-quality.sh --baseline before-change     # 変更した後に、もう一度
 ```
 

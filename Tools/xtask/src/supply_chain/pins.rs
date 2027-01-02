@@ -8,16 +8,17 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-/// The crates of the engine, which are part of the app.
-pub const ENGINE_LOCK: &str = "Packages/CorpusIME/Cargo.lock";
+/// The lock of the Rust workspace in Packages: the engine, which is part of the app,
+/// and the tools for development beside it. Only what the engine reaches is in the
+/// app: see engine_crates.
+pub const ENGINE_LOCK: &str = "Packages/Cargo.lock";
+/// The package of the engine in that lock.
+pub const ENGINE_PACKAGE: &str = "oreoreime-corpus";
 pub const ENGINE_LICENSES: &str = "Licenses/rust/manifest.json";
 /// The crates of tools for development: checked and audited like those of the
-/// engine, but not in the app and so not in its SBOM. A new tool is one line here.
-pub const DEVELOPMENT_LOCKS: &[&str] = &[
-    "Tools/xtask/Cargo.lock",
-    "Packages/IMEQuality/Cargo.lock",
-    "Packages/Trainer/Cargo.lock",
-];
+/// engine, but not in the app and so not in its SBOM. A new tool is one line here,
+/// or a member of the workspace in Packages, whose crates the engine does not reach.
+pub const DEVELOPMENT_LOCKS: &[&str] = &["Tools/xtask/Cargo.lock"];
 pub const DEVELOPMENT_LICENSES: &str = "Tools/xtask/Licenses/manifest.json";
 
 /// Every Cargo.lock of the repository.
@@ -37,12 +38,60 @@ pub struct Crate {
     pub version: String,
     pub source: String,
     pub checksum: String,
+    /// As the lock writes them: `name`, or `name version`, perhaps with a source.
+    pub dependencies: Vec<String>,
 }
 
 /// The crates of a Cargo.lock that come from somewhere else.
 pub fn crates(root: &Path, name: &str) -> Result<Vec<Crate>> {
+    let mut found = packages(root, name)?;
+    found.retain(|package| !package.source.is_empty());
+    Ok(found)
+}
+
+/// Every package of a Cargo.lock, those of the workspace too.
+fn packages(root: &Path, name: &str) -> Result<Vec<Crate>> {
     parse_lock(&files::read(&root.join(name))?)
         .map_err(|error| Failure::from(format!("{name}: {error}")))
+}
+
+/// The crates of ENGINE_LOCK that the engine reaches, and so the app has. The tools
+/// beside it in the workspace may have more.
+pub fn engine_crates(root: &Path) -> Result<Vec<Crate>> {
+    let mut found = reached(packages(root, ENGINE_LOCK)?, ENGINE_PACKAGE)
+        .map_err(|error| Failure::from(format!("{ENGINE_LOCK}: {error}")))?;
+    found.retain(|package| !package.source.is_empty());
+    Ok(found)
+}
+
+fn reached(packages: Vec<Crate>, start: &str) -> std::result::Result<Vec<Crate>, String> {
+    let matches = |package: &Crate, wanted: &str| {
+        let mut words = wanted.split(' ');
+        words.next() == Some(package.name.as_str())
+            && words
+                .next()
+                .is_none_or(|version| version == package.version)
+    };
+    let mut wanted = vec![start.to_string()];
+    let mut taken = vec![false; packages.len()];
+    while let Some(name) = wanted.pop() {
+        let mut found = packages
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| matches(p, &name));
+        let (index, package) = found.next().ok_or_else(|| format!("no package {name}"))?;
+        if found.next().is_some() {
+            return Err(format!("more than one package {name}"));
+        }
+        if !std::mem::replace(&mut taken[index], true) {
+            wanted.extend(package.dependencies.iter().cloned());
+        }
+    }
+    let mut taken = taken.into_iter();
+    Ok(packages
+        .into_iter()
+        .filter(|_| taken.next() == Some(true))
+        .collect())
 }
 
 fn parse_lock(text: &str) -> std::result::Result<Vec<Crate>, String> {
@@ -55,6 +104,9 @@ fn parse_lock(text: &str) -> std::result::Result<Vec<Crate>, String> {
             let item = line.strip_prefix(" \"").and_then(|l| l.strip_suffix("\","));
             if in_list && item.is_none_or(|item| item.contains(['"', '\\'])) {
                 return Err(unknown());
+            }
+            if let (true, Some(item), Some(package)) = (in_list, item, found.last_mut()) {
+                package.dependencies.push(item.into());
             }
             continue;
         }
@@ -105,7 +157,6 @@ fn parse_lock(text: &str) -> std::result::Result<Vec<Crate>, String> {
     {
         return Err("a package without a name or version".into());
     }
-    found.retain(|package| !package.source.is_empty());
     Ok(found)
 }
 
@@ -202,9 +253,10 @@ mod tests {
     #[test]
     fn lock_files_are_read_whole_or_not_at_all() {
         let found = parse_lock(LOCK).unwrap();
-        assert_eq!(found.len(), 1);
-        assert_eq!((&*found[0].name, &*found[0].version), ("a", "1.2.3"));
-        assert_eq!((&*found[0].source, &*found[0].checksum), ("registry", "00"));
+        assert_eq!(found.len(), 2);
+        assert_eq!(found[0].dependencies, ["a", "b 1.0.0"]);
+        assert_eq!((&*found[1].name, &*found[1].version), ("a", "1.2.3"));
+        assert_eq!((&*found[1].source, &*found[1].checksum), ("registry", "00"));
         for (old, new) in [
             ("source =", "sources ="),
             ("source = \"registry\"", "source = 'registry'"),
@@ -224,5 +276,80 @@ mod tests {
             assert!(LOCK.contains(old), "{old}");
             assert!(parse_lock(&LOCK.replacen(old, new, 1)).is_err(), "{new}");
         }
+    }
+
+    #[test]
+    fn the_engine_has_only_what_it_reaches() {
+        let lock = r#"version = 4
+
+[[package]]
+name = "engine"
+version = "0.1.0"
+dependencies = [
+ "a 1.0.0",
+]
+
+[[package]]
+name = "tool"
+version = "0.1.0"
+dependencies = [
+ "a 2.0.0",
+ "engine",
+ "c",
+]
+
+[[package]]
+name = "a"
+version = "1.0.0"
+source = "registry"
+checksum = "00"
+dependencies = [
+ "b",
+]
+
+[[package]]
+name = "a"
+version = "2.0.0"
+source = "registry"
+checksum = "00"
+
+[[package]]
+name = "b"
+version = "1.0.0"
+source = "registry"
+checksum = "00"
+dependencies = [
+ "engine",
+]
+
+[[package]]
+name = "c"
+version = "1.0.0"
+source = "registry"
+checksum = "00"
+"#;
+        let names = |start: &str| -> Vec<String> {
+            let found = reached(parse_lock(lock).unwrap(), start).unwrap();
+            found
+                .iter()
+                .map(|p| format!("{} {}", p.name, p.version))
+                .collect()
+        };
+        assert_eq!(names("engine"), ["engine 0.1.0", "a 1.0.0", "b 1.0.0"]);
+        assert_eq!(names("tool").len(), 6);
+        assert!(reached(parse_lock(lock).unwrap(), "a").is_err());
+        assert!(reached(parse_lock(lock).unwrap(), "none").is_err());
+    }
+
+    #[test]
+    fn the_app_has_the_crates_of_the_engine_alone() {
+        let root = crate::testing::repository();
+        let engine = engine_crates(&root).unwrap();
+        assert!(engine.iter().any(|c| c.name == "serde_json"));
+        assert!(engine.len() <= crates(&root, ENGINE_LOCK).unwrap().len());
+        assert!(crates(&root, ENGINE_LOCK)
+            .unwrap()
+            .iter()
+            .all(|c| c.name != ENGINE_PACKAGE));
     }
 }

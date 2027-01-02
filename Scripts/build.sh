@@ -19,7 +19,7 @@ if [[ $task_engine == rust && ! -e $task_table && -d build/data/engine/dictionar
     # Made from data that is there anyway; its hash is in Data/engine-assets.lock.json.
     print "Making $task_table"
     mkdir -p "${task_table:h}"
-    Packages/CorpusIME/target/release/oreoreime-corpus validity-lexicon --output "$task_table" \
+    Packages/target/release/oreoreime-corpus validity-lexicon --output "$task_table" \
         --vocabulary build/data/engine/dictionary/vocabulary.json \
         --word-model build/data/engine/everyday/word/wordlm.bin
 fi
@@ -28,7 +28,7 @@ if [[ $task_engine == rust && ! -e $task_names && -d build/data/proper-nouns/v2/
     # From the pages of Wikidata that Data/proper-nouns.json records (docs/proper-nouns.md).
     print "Making $task_names"
     cargo build --quiet --locked --release --manifest-path Packages/IMEQuality/Cargo.toml
-    Packages/IMEQuality/target/release/ime-quality-rs proper-noun-entries
+    Packages/target/release/ime-quality-rs proper-noun-entries
 fi
 $task_xtask configure-engine "$@"
 $task_xtask supply-chain check
@@ -55,7 +55,7 @@ done
 cp Data/postal-codes.tsv "$task_app/Contents/Resources/postal-codes.tsv"
 cp Data/loanwords.tsv "$task_app/Contents/Resources/loanwords.tsv"
 mkdir -p "$task_app/Contents/Resources/Engine"
-cp Packages/CorpusIME/target/release/oreoreime-corpus "$task_app/Contents/Resources/Engine/"
+cp Packages/target/release/oreoreime-corpus "$task_app/Contents/Resources/Engine/"
 task_embed_flags=()
 # A release app holds its dictionaries and models, checked against the lock file,
 # and its engine reads nothing outside (docs/security.md#変換エンジンの実行).

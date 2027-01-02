@@ -41,7 +41,7 @@
 - 記録: 文の組・候補のファイルのSHA-256、プロファイルのSHA-256、費用の契約の版と指紋、学習コード（`manifest::code`）とプログラムのハッシュ、設定を、結果のファイルに書きます。
 
 ```sh
-T=Packages/Trainer/target/release/oreoreime-trainer
+T=Packages/target/release/oreoreime-trainer
 $T cost-pools --set build/data/local-costs/training.json --from 0 --count 18000 --jobs 6 --output build/data/cost-weights/train-pools.json.gz
 $T cost-pools --set build/data/local-costs/training.json --from 18000 --count 2000 --jobs 6 --output build/data/cost-weights/select-pools.json.gz
 $T cost-fit --train build/data/cost-weights/train-pools.json.gz --select build/data/cost-weights/select-pools.json.gz --output build/data/cost-weights/fit-train-only.json

@@ -35,6 +35,9 @@ jobs:
         # Few of these machines may run at a time. macOS 15 follows on main.
         os: ${{ fromJSON(github.event_name == 'pull_request' && '["macos-26-intel"]' || '["macos-15-intel", "macos-26-intel"]') }}
     runs-on: ${{ needs.changes.outputs.only-site == 'true' && 'ubuntu-24.04' || matrix.os }}
+    timeout-minutes: 60
+    env:
+      CARGO_INCREMENTAL: 0
     steps:
       - if: needs.changes.outputs.only-site != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -45,6 +48,29 @@ jobs:
         with:
           toolchain: '1.91.0'
           components: rustfmt, clippy
+      # What Cargo fetched and built, for this system and toolchain. A lock that
+      # changed starts from the last build and is kept anew.
+      - if: needs.changes.outputs.only-site != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            Packages/target
+            Tools/xtask/target
+          key: cargo-all-${{ matrix.os }}-1.91.0-${{ hashFiles('Packages/Cargo.lock', 'Tools/xtask/Cargo.lock') }}
+          restore-keys: cargo-all-${{ matrix.os }}-1.91.0-
+      - if: needs.changes.outputs.only-site != 'true'
+        id: swift
+        run: echo "version=$(swift --version 2>&1 | shasum -a 256 | cut -c1-16)" | tee -a "$GITHUB_OUTPUT"
+      # Only what SwiftPM fetched: the clone of Sparkle and its release, whose
+      # checksum SwiftPM checks again. Nothing that it built.
+      - if: needs.changes.outputs.only-site != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/org.swift.swiftpm
+          key: swiftpm-${{ matrix.os }}-${{ steps.swift.outputs.version }}-${{ hashFiles('Package.resolved') }}
       - if: needs.changes.outputs.only-site != 'true'
         name: Check source contracts, Rust lint, and that secrets stay where they are typed
         run: Scripts/test.sh
@@ -67,3 +93,35 @@ jobs:
             build/qa/quality-gate.html
             build/qa/v2-ab-fixed.json
           retention-days: 30
+  # On pull requests, the Rust half on macOS 15 too: quick, and on a machine of its
+  # own. main runs all of it there.
+  rust-tests:
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.only-site != 'true'
+    strategy:
+      matrix:
+        os: [macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: '1.91.0'
+          components: rustfmt, clippy
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            Packages/target
+            Tools/xtask/target
+          key: cargo-rust-${{ matrix.os }}-1.91.0-${{ hashFiles('Packages/Cargo.lock', 'Tools/xtask/Cargo.lock') }}
+          restore-keys: cargo-rust-${{ matrix.os }}-1.91.0-
+      - name: Check source contracts and the Rust crates
+        run: Scripts/test.sh --rust
