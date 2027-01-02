@@ -29,7 +29,7 @@ pub const AGENT: &str = "OreoreIME-quality-tool/0.1 (https://github.com/myzkey/o
 pub const SEED: u64 = 167;
 /// The share of each kind for development; the rest is the check, used once.
 pub const DEVELOPMENT: f64 = 0.6;
-const PAGE: usize = 2000;
+pub const PAGE: usize = 2000;
 /// The most kana for one kanji in a reading that is not obviously another name's.
 const PER_KANJI: usize = 5;
 
@@ -142,6 +142,11 @@ pub const KINDS: [Kind; 4] = [
     },
 ];
 
+/// What the check part is for. Most of its names are in the shipped table
+/// (`on_check` of Data/proper-nouns.json), so it cannot tell how well names that are
+/// not in the table come out; Data/quality/new-names.json has a closed set for that.
+pub const PURPOSE: &str = "decided 2027-01-02, before it was opened: the check is used once, only to see that names which the shipped table has come out (most of its names are in the table: on_check of Data/proper-nouns.json); it does not measure names that are not in the table, which the closed part of Data/quality/new-names.json measures";
+
 /// Why an item is not on the list, in the order in which it is checked.
 pub const REASONS: [&str; 7] = [
     "brackets",
@@ -203,6 +208,8 @@ pub struct Manifest {
     pub seed: u64,
     pub development: f64,
     pub pages: Vec<Page>,
+    /// What the check is used for, decided before it is opened.
+    pub purpose: String,
     pub dropped: BTreeMap<String, BTreeMap<String, usize>>,
     pub counts: BTreeMap<String, Counts>,
     pub files: BTreeMap<String, Made>,
@@ -501,7 +508,7 @@ pub fn set_text(entries: &[Entry]) -> String {
 }
 
 /// Asks the endpoint with curl, a few times if it is busy, and gives the bytes.
-fn ask(text: &str) -> Result<Vec<u8>> {
+pub fn ask(text: &str) -> Result<Vec<u8>> {
     let mut waited = 0;
     for attempt in 1..=4 {
         let done = Command::new("curl")
@@ -714,6 +721,7 @@ pub fn make(root: &Path, fetching: bool) -> Result<Value> {
         seed: SEED,
         development: DEVELOPMENT,
         pages,
+        purpose: PURPOSE.into(),
         dropped: picked
             .dropped
             .iter()

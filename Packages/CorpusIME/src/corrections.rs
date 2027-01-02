@@ -1,6 +1,6 @@
 //! How natural readings are, compared with one another. Which mistakes are
 //! likely is decided by the caller; this only says what each reading would become.
-use crate::{normalize, Engine};
+use crate::{normalize, search::SearchParams, Engine};
 
 /// Enough to find the best sentence for a reading; its other candidates are not needed.
 const BEAM: usize = 8;
@@ -18,24 +18,25 @@ impl Engine {
         {
             return Err("Invalid comparison".into());
         }
+        let params = SearchParams {
+            beam: BEAM,
+            pool: BEAM,
+            homophones: HOMOPHONES,
+            unknown_runs: false,
+            ..self.params
+        };
         // One set of weights for all, or their costs could not be compared.
-        self.weigh(&normalize(&readings[0]));
+        let (params, _) = self.weigh(&normalize(&readings[0]), params);
         // Learned corrections choose between spellings of one reading; across
         // readings they would favour those whose words happen to be corrected.
         self.db.set_local_scale(0.0);
-        let saved = (self.beam, self.pool, self.unknown_runs, self.homophones);
-        (self.beam, self.pool) = (BEAM, BEAM);
-        self.homophones = HOMOPHONES;
-        self.unknown_runs = false;
-        let found = readings
+        readings
             .iter()
             .map(|reading| {
-                let best = self.search(reading, 1)?.1.into_iter().next();
+                let best = self.search(reading, 1, params)?.1.into_iter().next();
                 let best = best.ok_or("No spelling")?;
                 Ok((best.surface, best.score))
             })
-            .collect();
-        (self.beam, self.pool, self.unknown_runs, self.homophones) = saved;
-        found
+            .collect()
     }
 }

@@ -29,6 +29,13 @@ pub(crate) fn judge(bias: f64, inputs: &[(&str, f64)]) -> Judge {
     with(&numbers(bias, inputs))
 }
 fn with(model: &Value) -> Judge {
+    without_associations(model).with(associations())
+}
+fn associations() -> Associations {
+    let words = fixtures().join("validity/wordlm.bin");
+    Associations::open(&words, &words).unwrap()
+}
+fn without_associations(model: &Value) -> Judge {
     let analyser = Analyser::open(&fixtures().join("morphology/tiny")).unwrap();
     Judge {
         model: Model::parse(model.to_string().as_bytes()).unwrap(),
@@ -154,14 +161,23 @@ fn a_doubt_without_grounds_moves_nothing() {
         row
     };
     // A word that nobody knows is no ground, however sure the model is.
-    assert!(!has_grounds(&row(&[
-        ("new_unknown", 3.0),
-        ("new_words", 3.0)
-    ])));
-    assert!(has_grounds(&row(&[("readok", 0.0)])));
-    for name in ["cut_words", "new_lone_pairs", "new_kana_switches"] {
-        assert!(has_grounds(&row(&[(name, 1.0)])), "{name}");
+    let all = [true; COUNT];
+    assert!(!has_grounds(
+        &row(&[("new_unknown", 3.0), ("new_words", 3.0)]),
+        &all
+    ));
+    assert!(has_grounds(&row(&[("readok", 0.0)]), &all));
+    for name in [
+        "cut_words",
+        "new_lone_pairs",
+        "new_kana_switches",
+        "new_script_pieces",
+    ] {
+        assert!(has_grounds(&row(&[(name, 1.0)]), &all), "{name}");
     }
+    // What a model was not trained with is no ground for it.
+    let before = NAMES.map(|name| name != "new_script_pieces");
+    assert!(!has_grounds(&row(&[("new_script_pieces", 1.0)]), &before));
     let judged = Judgements {
         list: vec![Judgement {
             surface: "山".into(),
@@ -244,4 +260,81 @@ fn the_number_that_came_first_stays_first() {
         assert_eq!(judged.order(&list)[0], 0);
         assert!(!judged.left_out(&list).contains(&0));
     }
+}
+
+/// A model made before a feature came `LATER` judges as it did: the feature adds
+/// nothing, is never far, and is no ground. Any other feature missing is refused.
+#[test]
+fn a_model_without_a_later_feature_judges_as_before() {
+    let pieces = NAMES
+        .iter()
+        .position(|n| *n == "new_script_pieces")
+        .unwrap();
+    let mut old = numbers(-9.0, &[("readok", -20.0), ("new_script_pieces", 50.0)]);
+    let drop = |list: &mut Value| {
+        list.as_array_mut().unwrap().remove(pieces);
+    };
+    for field in ["names", "mean", "scale", "low", "high"] {
+        drop(&mut old[field]);
+    }
+    drop(&mut old["units"][0]);
+    let (old, new) = (
+        Model::parse(old.to_string().as_bytes()).unwrap(),
+        Model::parse(numbers(-9.0, &[("readok", -20.0)]).to_string().as_bytes()).unwrap(),
+    );
+    assert!(!old.has()[pieces] && new.has()[pieces]);
+    let mut row = [0.0; COUNT];
+    for value in [0.0, 1.0, 1e9] {
+        row[pieces] = value;
+        assert_eq!(old.doubt(&row), new.doubt(&[0.0; COUNT]));
+        assert!(!old.is_far(&row));
+    }
+    let mut other = numbers(0.0, &[]);
+    other["names"].as_array_mut().unwrap().remove(0);
+    for field in ["mean", "scale", "low", "high"] {
+        other[field].as_array_mut().unwrap().remove(0);
+    }
+    other["units"][0].as_array_mut().unwrap().remove(0);
+    assert!(Model::parse(other.to_string().as_bytes()).is_err());
+}
+
+/// A model that has the costs of the word models judges nothing without them, and
+/// one made before them needs none.
+#[test]
+fn the_word_models_are_needed_only_by_a_model_that_has_them() {
+    let model = numbers(-9.0, &[("readok", -20.0)]);
+    let mut judge = without_associations(&model);
+    assert!(judge.needs_associations());
+    let judged = judge.judge(&entries(&LIST), "あい", &nobody);
+    assert!(matches!(judged, Err(ValidityError::Missing(_))));
+    let mut old = model.clone();
+    let later: Vec<usize> = (NAMES.iter().enumerate())
+        .filter(|(_, n)| n.starts_with("d_local_"))
+        .map(|(at, _)| at)
+        .collect();
+    for at in later.iter().rev() {
+        for field in ["names", "mean", "scale", "low", "high"] {
+            old[field].as_array_mut().unwrap().remove(*at);
+        }
+        old["units"][0].as_array_mut().unwrap().remove(*at);
+    }
+    let mut judge = without_associations(&old);
+    assert!(!judge.needs_associations());
+    assert!(judge.judge(&entries(&LIST), "あい", &nobody).is_ok());
+}
+
+/// Only what the local costs say beyond the margin is a ground.
+#[test]
+fn local_costs_are_a_ground_from_the_margin_on() {
+    let at = NAMES.iter().position(|n| *n == "d_local_words").unwrap();
+    let all = [true; COUNT];
+    let mut row = [0.0; COUNT];
+    row[NAMES.iter().position(|n| *n == "readok").unwrap()] = 1.0;
+    row[at] = features::LOCAL_GROUND - 0.01;
+    assert!(!has_grounds(&row, &all));
+    row[at] = features::LOCAL_GROUND;
+    assert!(has_grounds(&row, &all));
+    let mut before = all;
+    before[at] = false;
+    assert!(!has_grounds(&row, &before));
 }

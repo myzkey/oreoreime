@@ -285,7 +285,7 @@ impl Arranger {
         };
         let (mut doubts, mut judgements, mut failed) = (None, None, None);
         if let Some(judge) = &mut self.next {
-            match judge.describer().rows(&entries, reading) {
+            match judge.rows(&entries, reading) {
                 Ok(described) => {
                     // The app itself keeps what the user registered or chose.
                     judgements = Some(judge.judged(&entries, &described, &|_| false));

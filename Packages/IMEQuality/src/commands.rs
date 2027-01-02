@@ -9,7 +9,7 @@ use crate::{
     evaluate::{self, Judge},
     explain,
     gate::Gate,
-    importers, name_list, names, object, paths,
+    importers, name_list, names, new_names, object, paths,
     probe::{Answers, Probe, Setting, Typed, ENGINE},
     proper_noun_entries, report,
     runtime::Runtime,
@@ -21,98 +21,10 @@ use crate::{
 };
 use std::path::{Path, PathBuf};
 
-pub const HELP: &str = "\
-usage: ime-quality-rs [--database FILE] [--config FILE] [--json] COMMAND ...
+const USAGE: &str = "usage: ime-quality-rs [--database FILE] [--config FILE] [--json] COMMAND ...";
 
-init                                    create an empty working database
-status                                  count what the database holds
-generate [--count N] [--seed N] [--include-prefixes] [--output FILE]
-                                        make input from the vocabulary of this project
-import --repository                     bring in the exclusions and accepted spellings of this repository
-import (exclusions | positive | variants) FILE [--license TEXT --origin TEXT]
-                                        the same from another file; one from elsewhere needs its terms
-import (inputs FILE | labels FOLDER)    bring in what generate made, or labels that were exported
-migrate                                 bring an older database up to date; the old file is kept
-backup FILE                             copy the database to a new file
-restore FILE                            put a backup in place; the present database is kept
-schema                                  print the tables
-collect --input FILE [--limit N] [--stage S]... [--mode M]... [--split S]... [--resume | --again]
-        [--jobs N] [--retries N] [--timeout SECONDS]
-                                        put generated input through the engine and keep what was seen
-runs [RUN]                              list the runs, or show what one of them found
-classify [--run RUN] [--dry-run]        propose what the candidates of a run are; decides nothing
-proposals [--run RUN] [--label L] [--reason R] [--limit N]
-                                        list proposals, the most important to look at first
-review --reviewer NAME [--run RUN] [--label L] [--reason R] [--status S] [--sort impact|reading] [--limit N]
-       [--scope S]                      decide about proposals one by one; --scope for each negative label
-review --write FILE [the same]          write them as a table to fill in
-review --read FILE --reviewer NAME      take over a table that was filled in; all of it or nothing
-history [READING [SURFACE]] [--limit N] show decisions
-history --withdraw ID --reviewer NAME --reason TEXT
-                                        take back the newest decision about a candidate
-export [--format jsonl] [--output FOLDER]
-                                        write the approved labels to a new folder
-build-filter [--labels FOLDER] [--approved-only] [--dry-run | --write]
-                                        show what approved labels would add to the exclusions of the app, or
-                                        change Data/default-candidate-exclusions.tsv and the Swift file
-validate [--repository] [--show N]      look for errors without changing anything
-gate [--output FILE]                    put recorded answers of the engine through the app, and compare
-                                        with what is expected; needs no engine
-gate --record [--run RUN] [--dataset D] take the answers of a run, and what the app makes of them now,
-                                        as what is expected
-probe (--reading TEXT | --keys KEYS)    show the candidates of one made-up input at each stage; keeps nothing
-evaluate [--dataset D] [--run RUN] [--output FILE]
-                                        measure a run against what is known to be right or wrong
-baseline NAME MEASUREMENT               keep a measurement under a name, to compare others with; never
-                                        replaces one
-compare MEASUREMENT --baseline B [--show N]
-                                        say what became better or worse since a baseline
-report MEASUREMENT --output FILE [--baseline B] [--format html|json]
-                                        write a measurement, and what changed, as a file
-sample MEASUREMENT --output FILE [--mode M] [--count N] [--seed N]
-                                        draw shown candidates not known yet, for a person to judge; for
-                                        measuring only
-estimate MEASUREMENT --labels FILE [--mode M]
-                                        how many of the shown candidates are wrong, from a judged sample
-negative-holdout draw [--run RUN] [--count N] [--seed N]
-                                        note the fixed holdout of the negative dataset (#70) in the ledger,
-                                        open it, and write the table to judge to 
-negative-holdout compare --labels FILE  the declared comparison of v2.1 against the app, once; writes
-                                        Data/quality/negative-dataset-holdout.json
-apple-llm RESULT [--variants FILE] [--labels FILE] [--output FILE]
-                                        the engine's order against the order after Apple's on-device
-                                        model, from a result of AppleLLMProbe (docs/apple-llm.md)
-sentences FILE [--variants FILE] [--engine FILE] [--output FILE] [--show N]
-                                        convert whole sentences; exact spelling, approved variants and
-                                        proposed ones apart
-sentence-sets [--archive FILE] [--output FOLDER]
-                                        cut the Tatoeba sentences the models never saw into a development
-                                        and a hold-out set
-fresh-sentences --used FILE... [--archive FILE] [--output FOLDER] [--count N] [--seed N] [--name NAME]
-                [--longest N]           make a new hold-out set from left-out sentences no set has used
-proper-nouns [--set FILE] [--engine FILE] [--variants FILE] [--output FILE] [--show N]
-                                        convert the names of a development set (category name) and count
-                                        top1, recall@8, one entry of the dictionary or not, and kinds of error
-place-names --archive FILE [--engine FILE] [--output FILE]
-                                        count the (reading, town) pairs of Japan Post's utf_ken_all.zip that
-                                        are not one entry of the dictionary; the archive is the one in
-                                        Data/sources.lock.json
-name-list [--fetch]                     make the list of well-known names from Wikidata (P1814): the
-                                        development part and a check held out like a release holdout,
-                                        from the pages of Data/quality/name-list.json or fetched anew
-proper-noun-entries [--fetch | --record] [--person-links N] [--cost C] [--output FILE]
-                                        make the table of well-known names that the engine adds
-                                        (build/data/engine/proper-nouns/entries-v2.tsv) and the set of the
-                                        names held out of it from Wikidata, as Data/proper-nouns.json
-                                        records them; --record takes a table that
-                                        differs (its settings or the dictionary changed); with --output,
-                                        a trial that writes only its table
-explain READING SURFACE                 say where the spelling wanted for one made-up reading is lost
-diagnose (READING --expect SPELLING | --set FILE [--limit N]) [--budget MS] [--no-app] [--engine FILE]
-         [--variants FILE] [--output FILE]
-                                        say stage by stage where, and why, it is lost; keeps nothing
-
-  --repository      the files of this repository; validate needs no database for them
+/// What help says after the commands.
+const OPTIONS: &str = "  --repository      the files of this repository; validate needs no database for them
   --count N         generate: how many, beginnings included (default: 1000)
   --seed N          generate: another seed gives another choice (default: 42)
   --include-prefixes
@@ -150,6 +62,493 @@ exit codes:
 
 const COMMON: [&str; 2] = ["database", "config"];
 
+/// A command: its name, what help says of it, the options it knows, and what it does.
+/// The one table for both help and what is run.
+struct Command {
+    name: &'static str,
+    /// Its lines in help, from its name on.
+    help: &'static str,
+    known: Known,
+    run: fn(&Call) -> Result<Done>,
+}
+
+const COMMANDS: &[Command] = &[
+    Command {
+        name: "init",
+        help: "\
+init                                    create an empty working database",
+        known: Known::NONE,
+        run: Call::init,
+    },
+    Command {
+        name: "status",
+        help: "\
+status                                  count what the database holds",
+        known: Known::NONE,
+        run: Call::status,
+    },
+    Command {
+        name: "generate",
+        help: "\
+generate [--count N] [--seed N] [--include-prefixes] [--output FILE]
+                                        make input from the vocabulary of this project",
+        known: Known {
+            flags: &["include-prefixes"],
+            values: &["count", "seed", "output"],
+            ..Known::NONE
+        },
+        run: Call::generate,
+    },
+    Command {
+        name: "import",
+        help: "\
+import --repository                     bring in the exclusions and accepted spellings of this repository
+import (exclusions | positive | variants) FILE [--license TEXT --origin TEXT]
+                                        the same from another file; one from elsewhere needs its terms
+import (inputs FILE | labels FOLDER)    bring in what generate made, or labels that were exported",
+        known: Known {
+            flags: &["repository"],
+            values: &["license", "origin"],
+            places: 2,
+            ..Known::NONE
+        },
+        run: Call::import,
+    },
+    Command {
+        name: "migrate",
+        help: "\
+migrate                                 bring an older database up to date; the old file is kept",
+        known: Known::NONE,
+        run: Call::migrate,
+    },
+    Command {
+        name: "backup",
+        help: "\
+backup FILE                             copy the database to a new file",
+        known: Known {
+            places: 1,
+            ..Known::NONE
+        },
+        run: Call::backup,
+    },
+    Command {
+        name: "restore",
+        help: "\
+restore FILE                            put a backup in place; the present database is kept",
+        known: Known {
+            places: 1,
+            ..Known::NONE
+        },
+        run: Call::restore,
+    },
+    Command {
+        name: "schema",
+        help: "\
+schema                                  print the tables",
+        known: Known::NONE,
+        run: Call::schema,
+    },
+    Command {
+        name: "collect",
+        help: "\
+collect --input FILE [--limit N] [--stage S]... [--mode M]... [--split S]... [--resume | --again]
+        [--jobs N] [--retries N] [--timeout SECONDS]
+                                        put generated input through the engine and keep what was seen",
+        known: Known {
+            flags: &["resume", "again"],
+            values: &["input", "limit", "jobs", "retries", "timeout"],
+            lists: &["stage", "mode", "split"],
+            ..Known::NONE
+        },
+        run: Call::collect,
+    },
+    Command {
+        name: "runs",
+        help: "\
+runs [RUN]                              list the runs, or show what one of them found",
+        known: Known {
+            places: 1,
+            ..Known::NONE
+        },
+        run: Call::runs,
+    },
+    Command {
+        name: "classify",
+        help: "\
+classify [--run RUN] [--dry-run]        propose what the candidates of a run are; decides nothing",
+        known: Known {
+            flags: &["dry-run"],
+            values: &["run"],
+            ..Known::NONE
+        },
+        run: Call::classify,
+    },
+    Command {
+        name: "proposals",
+        help: "\
+proposals [--run RUN] [--label L] [--reason R] [--limit N]
+                                        list proposals, the most important to look at first",
+        known: Known {
+            values: &["run", "label", "reason", "limit"],
+            ..Known::NONE
+        },
+        run: Call::proposals,
+    },
+    Command {
+        name: "review",
+        help: "\
+review --reviewer NAME [--run RUN] [--label L] [--reason R] [--status S] [--sort impact|reading] [--limit N]
+       [--scope S]                      decide about proposals one by one; --scope for each negative label
+review --write FILE [the same]          write them as a table to fill in
+review --read FILE --reviewer NAME      take over a table that was filled in; all of it or nothing",
+        known: Known {
+            values: &[
+                "reviewer", "write", "read", "status", "sort", "run", "label", "reason", "limit",
+                "scope",
+            ],
+            ..Known::NONE
+        },
+        run: Call::review,
+    },
+    Command {
+        name: "history",
+        help: "\
+history [READING [SURFACE]] [--limit N] show decisions
+history --withdraw ID --reviewer NAME --reason TEXT
+                                        take back the newest decision about a candidate",
+        known: Known {
+            values: &["limit", "withdraw", "reviewer", "reason"],
+            places: 2,
+            ..Known::NONE
+        },
+        run: Call::history,
+    },
+    Command {
+        name: "export",
+        help: "\
+export [--format jsonl] [--output FOLDER]
+                                        write the approved labels to a new folder",
+        known: Known {
+            values: &["format", "output"],
+            ..Known::NONE
+        },
+        run: Call::export,
+    },
+    Command {
+        name: "build-filter",
+        help: "\
+build-filter [--labels FOLDER] [--approved-only] [--dry-run | --write]
+                                        show what approved labels would add to the exclusions of the app, or
+                                        change Data/default-candidate-exclusions.tsv and the Swift file",
+        known: Known {
+            flags: &["approved-only", "dry-run", "write"],
+            values: &["labels"],
+            ..Known::NONE
+        },
+        run: Call::build_filter,
+    },
+    Command {
+        name: "validate",
+        help: "\
+validate [--repository] [--show N]      look for errors without changing anything",
+        known: Known {
+            flags: &["repository"],
+            values: &["show"],
+            ..Known::NONE
+        },
+        run: Call::validate,
+    },
+    Command {
+        name: "gate",
+        help: "\
+gate [--output FILE]                    put recorded answers of the engine through the app, and compare
+                                        with what is expected; needs no engine
+gate --record [--run RUN] [--dataset D] take the answers of a run, and what the app makes of them now,
+                                        as what is expected",
+        known: Known {
+            flags: &["record"],
+            values: &["output", "run", "dataset"],
+            ..Known::NONE
+        },
+        run: Call::gate,
+    },
+    Command {
+        name: "probe",
+        help: "\
+probe (--reading TEXT | --keys KEYS)    show the candidates of one made-up input at each stage; keeps nothing",
+        known: Known {
+            values: &["reading", "keys"],
+            ..Known::NONE
+        },
+        run: Call::probe,
+    },
+    Command {
+        name: "evaluate",
+        help: "\
+evaluate [--dataset D] [--run RUN] [--output FILE]
+                                        measure a run against what is known to be right or wrong",
+        known: Known {
+            values: &["dataset", "run", "output"],
+            ..Known::NONE
+        },
+        run: Call::evaluate,
+    },
+    Command {
+        name: "baseline",
+        help: "\
+baseline NAME MEASUREMENT               keep a measurement under a name, to compare others with; never
+                                        replaces one",
+        known: Known {
+            places: 2,
+            ..Known::NONE
+        },
+        run: Call::baseline,
+    },
+    Command {
+        name: "compare",
+        help: "\
+compare MEASUREMENT --baseline B [--show N]
+                                        say what became better or worse since a baseline",
+        known: Known {
+            values: &["baseline", "show"],
+            places: 1,
+            ..Known::NONE
+        },
+        run: Call::compare,
+    },
+    Command {
+        name: "report",
+        help: "\
+report MEASUREMENT --output FILE [--baseline B] [--format html|json]
+                                        write a measurement, and what changed, as a file",
+        known: Known {
+            values: &["baseline", "format", "output"],
+            places: 1,
+            ..Known::NONE
+        },
+        run: Call::report,
+    },
+    Command {
+        name: "sample",
+        help: "\
+sample MEASUREMENT --output FILE [--mode M] [--count N] [--seed N]
+                                        draw shown candidates not known yet, for a person to judge; for
+                                        measuring only",
+        known: Known {
+            values: &["mode", "count", "seed", "output"],
+            places: 1,
+            ..Known::NONE
+        },
+        run: Call::sample,
+    },
+    Command {
+        name: "estimate",
+        help: "\
+estimate MEASUREMENT --labels FILE [--mode M]
+                                        how many of the shown candidates are wrong, from a judged sample",
+        known: Known {
+            values: &["mode", "labels"],
+            places: 1,
+            ..Known::NONE
+        },
+        run: Call::estimate,
+    },
+    Command {
+        name: "negative-holdout",
+        help: "\
+negative-holdout draw [--run RUN] [--count N] [--seed N]
+                                        note the fixed holdout of the negative dataset (#70) in the ledger,
+                                        open it, and write the table to judge to 
+negative-holdout compare --labels FILE  the declared comparison of v2.1 against the app, once; writes
+                                        Data/quality/negative-dataset-holdout.json",
+        known: Known {
+            values: &["run", "count", "seed", "labels"],
+            places: 1,
+            ..Known::NONE
+        },
+        run: Call::negative_holdout,
+    },
+    Command {
+        name: "apple-llm",
+        help: "\
+apple-llm RESULT [--variants FILE] [--labels FILE] [--output FILE]
+                                        the engine's order against the order after Apple's on-device
+                                        model, from a result of AppleLLMProbe (docs/apple-llm.md)",
+        known: Known {
+            values: &["variants", "labels", "output"],
+            places: 1,
+            ..Known::NONE
+        },
+        run: Call::apple_llm,
+    },
+    Command {
+        name: "sentences",
+        help: "\
+sentences FILE [--variants FILE] [--engine FILE] [--output FILE] [--show N]
+                                        convert whole sentences; exact spelling, approved variants and
+                                        proposed ones apart",
+        known: Known {
+            values: &["variants", "output", "show", "engine"],
+            places: 1,
+            ..Known::NONE
+        },
+        run: Call::sentences,
+    },
+    Command {
+        name: "sentence-sets",
+        help: "\
+sentence-sets [--archive FILE] [--output FOLDER]
+                                        cut the Tatoeba sentences the models never saw into a development
+                                        and a hold-out set",
+        known: Known {
+            values: &["archive", "output"],
+            ..Known::NONE
+        },
+        run: Call::sentence_sets,
+    },
+    Command {
+        name: "fresh-sentences",
+        help: "\
+fresh-sentences --used FILE... [--archive FILE] [--output FOLDER] [--count N] [--seed N] [--name NAME]
+                [--longest N]           make a new hold-out set from left-out sentences no set has used",
+        known: Known {
+            values: &["archive", "output", "count", "seed", "name", "longest"],
+            lists: &["used"],
+            ..Known::NONE
+        },
+        run: Call::fresh_sentences,
+    },
+    Command {
+        name: "proper-nouns",
+        help: "\
+proper-nouns [--set FILE] [--engine FILE] [--variants FILE] [--output FILE] [--show N]
+             [--release --purpose WHY]
+                                        convert the names of a development set (category name) and count
+                                        top1, recall@8, one entry of the dictionary or not, and kinds of error
+                                        --release opens a release holdout after noting it in the ledger",
+        known: Known {
+            flags: &["release"],
+            values: &["set", "engine", "variants", "output", "show", "purpose"],
+            ..Known::NONE
+        },
+        run: Call::proper_nouns,
+    },
+    Command {
+        name: "compare-names",
+        help: "\
+compare-names REFERENCE CANDIDATE [--output FILE]
+                                        two outputs of proper-nouns on one set: top1 and recall@8 of each,
+                                        Wilson intervals, and the paired difference of top1 with its
+                                        bootstrap interval (seed 167, 1,999), overall and by kind",
+        known: Known {
+            places: 2,
+            values: &["output"],
+            ..Known::NONE
+        },
+        run: Call::compare_names,
+    },
+    Command {
+        name: "place-names",
+        help: "\
+place-names --archive FILE [--engine FILE] [--output FILE]
+                                        count the (reading, town) pairs of Japan Post's utf_ken_all.zip that
+                                        are not one entry of the dictionary; the archive is the one in
+                                        Data/sources.lock.json",
+        known: Known {
+            values: &["archive", "engine", "output"],
+            ..Known::NONE
+        },
+        run: Call::place_names,
+    },
+    Command {
+        name: "name-list",
+        help: "\
+name-list [--fetch]                     make the list of well-known names from Wikidata (P1814): the
+                                        development part and a check held out like a release holdout,
+                                        from the pages of Data/quality/name-list.json or fetched anew",
+        known: Known {
+            flags: &["fetch"],
+            ..Known::NONE
+        },
+        run: Call::name_list,
+    },
+    Command {
+        name: "new-names",
+        help: "\
+new-names [--fetch]                     make a set of names that no table has, from Wikidata (P1814), below
+                                        the sitelinks of the table and apart from every other set: a
+                                        development part and a closed part, as Data/quality/new-names.json",
+        known: Known {
+            flags: &["fetch"],
+            ..Known::NONE
+        },
+        run: Call::new_names,
+    },
+    Command {
+        name: "proper-noun-entries",
+        help: "\
+proper-noun-entries [--fetch | --record] [--person-links N] [--cost C] [--output FILE]
+                    [--evaluation-output FILE] [--held-out-output FILE]
+                                        make the table of well-known names that the engine adds
+                                        (build/data/engine/proper-nouns/entries-v2.tsv) and the set of the
+                                        names held out of it from Wikidata, as Data/proper-nouns.json
+                                        records them; --record takes a table that
+                                        differs (its settings or the dictionary changed); with --output,
+                                        a trial that writes only its tables (the evaluation one to
+                                        --evaluation-output) and, to --held-out-output under
+                                        build/quality, the held-out names it takes that the recorded
+                                        settings do not, as a set for development",
+        known: Known {
+            flags: &["fetch", "record"],
+            values: &[
+                "person-links",
+                "cost",
+                "output",
+                "evaluation-output",
+                "held-out-output",
+            ],
+            ..Known::NONE
+        },
+        run: Call::proper_noun_entries,
+    },
+    Command {
+        name: "explain",
+        help: "\
+explain READING SURFACE                 say where the spelling wanted for one made-up reading is lost",
+        known: Known {
+            places: 2,
+            ..Known::NONE
+        },
+        run: Call::explain,
+    },
+    Command {
+        name: "diagnose",
+        help: "\
+diagnose (READING --expect SPELLING | --set FILE [--limit N]) [--budget MS] [--no-app] [--engine FILE]
+         [--variants FILE] [--output FILE]
+                                        say stage by stage where, and why, it is lost; keeps nothing",
+        known: Known {
+            flags: &["no-app"],
+            values: &[
+                "expect", "set", "limit", "budget", "engine", "variants", "output",
+            ],
+            places: 1,
+            ..Known::NONE
+        },
+        run: Call::diagnose,
+    },
+];
+
+/// What `--help` prints of these commands, and what wrong use is told.
+pub fn help() -> String {
+    let commands: Vec<&str> = COMMANDS.iter().map(|command| command.help).collect();
+    format!("{USAGE}\n\n{}\n\n{OPTIONS}", commands.join("\n"))
+}
+
+fn command(name: &str) -> Option<&'static Command> {
+    COMMANDS.iter().find(|command| command.name == name)
+}
+
 /// What a command found: for programs, for people, and whether that is good.
 pub struct Done {
     result: Value,
@@ -162,159 +561,6 @@ struct Call {
     given: Arguments,
 }
 
-fn known(command: &str) -> Option<Known> {
-    Some(match command {
-        "init" | "status" | "migrate" | "schema" => Known::NONE,
-        "backup" | "restore" | "runs" => Known {
-            places: 1,
-            ..Known::NONE
-        },
-        "generate" => Known {
-            flags: &["include-prefixes"],
-            values: &["count", "seed", "output"],
-            ..Known::NONE
-        },
-        "import" => Known {
-            flags: &["repository"],
-            values: &["license", "origin"],
-            places: 2,
-            ..Known::NONE
-        },
-        "collect" => Known {
-            flags: &["resume", "again"],
-            values: &["input", "limit", "jobs", "retries", "timeout"],
-            lists: &["stage", "mode", "split"],
-            ..Known::NONE
-        },
-        "classify" => Known {
-            flags: &["dry-run"],
-            values: &["run"],
-            ..Known::NONE
-        },
-        "proposals" => Known {
-            values: &["run", "label", "reason", "limit"],
-            ..Known::NONE
-        },
-        "review" => Known {
-            values: &[
-                "reviewer", "write", "read", "status", "sort", "run", "label", "reason", "limit",
-                "scope",
-            ],
-            ..Known::NONE
-        },
-        "history" => Known {
-            values: &["limit", "withdraw", "reviewer", "reason"],
-            places: 2,
-            ..Known::NONE
-        },
-        "export" => Known {
-            values: &["format", "output"],
-            ..Known::NONE
-        },
-        "build-filter" => Known {
-            flags: &["approved-only", "dry-run", "write"],
-            values: &["labels"],
-            ..Known::NONE
-        },
-        "validate" => Known {
-            flags: &["repository"],
-            values: &["show"],
-            ..Known::NONE
-        },
-        "gate" => Known {
-            flags: &["record"],
-            values: &["output", "run", "dataset"],
-            ..Known::NONE
-        },
-        "probe" => Known {
-            values: &["reading", "keys"],
-            ..Known::NONE
-        },
-        "evaluate" => Known {
-            values: &["dataset", "run", "output"],
-            ..Known::NONE
-        },
-        "baseline" => Known {
-            places: 2,
-            ..Known::NONE
-        },
-        "compare" => Known {
-            values: &["baseline", "show"],
-            places: 1,
-            ..Known::NONE
-        },
-        "report" => Known {
-            values: &["baseline", "format", "output"],
-            places: 1,
-            ..Known::NONE
-        },
-        "sample" => Known {
-            values: &["mode", "count", "seed", "output"],
-            places: 1,
-            ..Known::NONE
-        },
-        "estimate" => Known {
-            values: &["mode", "labels"],
-            places: 1,
-            ..Known::NONE
-        },
-        "negative-holdout" => Known {
-            values: &["run", "count", "seed", "labels"],
-            places: 1,
-            ..Known::NONE
-        },
-        "apple-llm" => Known {
-            values: &["variants", "labels", "output"],
-            places: 1,
-            ..Known::NONE
-        },
-        "sentences" => Known {
-            values: &["variants", "output", "show", "engine"],
-            places: 1,
-            ..Known::NONE
-        },
-        "sentence-sets" => Known {
-            values: &["archive", "output"],
-            ..Known::NONE
-        },
-        "fresh-sentences" => Known {
-            values: &["archive", "output", "count", "seed", "name", "longest"],
-            lists: &["used"],
-            ..Known::NONE
-        },
-        "proper-nouns" => Known {
-            values: &["set", "engine", "variants", "output", "show"],
-            ..Known::NONE
-        },
-        "place-names" => Known {
-            values: &["archive", "engine", "output"],
-            ..Known::NONE
-        },
-        "name-list" => Known {
-            flags: &["fetch"],
-            ..Known::NONE
-        },
-        "proper-noun-entries" => Known {
-            flags: &["fetch", "record"],
-            values: &["person-links", "cost", "output"],
-            ..Known::NONE
-        },
-        "explain" => Known {
-            places: 2,
-            ..Known::NONE
-        },
-        "diagnose" => Known {
-            flags: &["no-app"],
-            values: &[
-                "expect", "set", "limit", "budget", "engine", "variants", "output",
-            ],
-            places: 1,
-            ..Known::NONE
-        },
-        _ => return None,
-    })
-}
-
 /// Runs a command and prints what it found; false when that is not good.
 pub fn run(words: &[String]) -> Result<bool> {
     let mut words = words.to_vec();
@@ -325,22 +571,22 @@ pub fn run(words: &[String]) -> Result<bool> {
         at += if COMMON.contains(&name) { 2 } else { 1 };
     }
     if words.iter().any(|word| word == "--help" || word == "-h") {
-        println!("{}\n\n{HELP}", crate::dataset::HELP);
+        println!("{}\n\n{}", crate::dataset::help(), help());
         return Ok(true);
     }
     if at >= words.len() {
-        return Err(Error::Usage(HELP.into()));
+        return Err(Error::Usage(help()));
     }
-    let command = words.remove(at);
-    let known = known(&command)
-        .ok_or_else(|| Error::Usage(format!("{command}: no such command\n\n{HELP}")))?;
-    let given = Arguments::of(&words, &known)?;
+    let name = words.remove(at);
+    let command = command(&name)
+        .ok_or_else(|| Error::Usage(format!("{name}: no such command\n\n{}", help())))?;
+    let given = Arguments::of(&words, &command.known)?;
     let json = given.flag("json");
     let call = Call {
         root: paths::root()?,
         given,
     };
-    let done = call.run(&command)?;
+    let done = (command.run)(&call)?;
     println!(
         "{}",
         if json {
@@ -353,34 +599,6 @@ pub fn run(words: &[String]) -> Result<bool> {
 }
 
 impl Call {
-    fn run(&self, command: &str) -> Result<Done> {
-        if let Some(done) = self.data(command) {
-            return done;
-        }
-        match command {
-            "validate" => self.validate(),
-            "gate" => self.gate(),
-            "probe" => self.probe(),
-            "evaluate" => self.evaluate(),
-            "baseline" => self.baseline(),
-            "compare" => self.compare(),
-            "sample" => self.sample(),
-            "estimate" => self.estimate(),
-            "negative-holdout" => self.negative_holdout(),
-            "apple-llm" => self.apple_llm(),
-            "sentences" => self.sentences(),
-            "sentence-sets" => self.sentence_sets(),
-            "fresh-sentences" => self.fresh_sentences(),
-            "proper-nouns" => self.proper_nouns(),
-            "place-names" => self.place_names(),
-            "name-list" => self.name_list(),
-            "proper-noun-entries" => self.proper_noun_entries(),
-            "explain" => self.explain(),
-            "diagnose" => self.diagnose(),
-            _ => self.report(),
-        }
-    }
-
     fn database(&self) -> Result<PathBuf> {
         let mut set = None;
         if let Some(path) = self.given.path("config") {
@@ -803,11 +1021,32 @@ impl Call {
         Ok(())
     }
 
+    fn compare_names(&self) -> Result<Done> {
+        let read = |at: usize, what: &str| -> Result<Value> {
+            let place = self.readable(Path::new(self.given.place(at, what)?))?;
+            Value::parse(&paths::read(&place)?)
+                .map_err(|e| Error::Refused(format!("{}: {e}", place.display())))
+        };
+        let result = names::compare(&read(0, "REFERENCE")?, &read(1, "CANDIDATE")?)?;
+        self.write_output(&result)?;
+        Ok(Done {
+            message: names::describe_comparison(&result),
+            result,
+            good: true,
+        })
+    }
+
     fn proper_nouns(&self) -> Result<Done> {
         let show = self.given.number("show", 5)?;
-        let set = self.readable(&self.path("set", "build/quality/datasets/development.json"))?;
+        let given = self.path("set", "build/quality/datasets/development.json");
+        // A release holdout is opened only after the ledger notes it, for a purpose.
+        let set = if self.given.flag("release") {
+            names::open_release(&self.root, &given, self.given.need("purpose")?)?
+        } else {
+            self.readable(&given)?
+        };
         let name = set.file_name().unwrap_or_default().to_string_lossy();
-        let names = names::read(&paths::limited(&self.root, &set, paths::LARGEST)?, &name)?;
+        let names = names::read(&paths::read(&set)?, &name)?;
         let rows = self.path("variants", sentences::VARIANTS);
         let rows = sentences::variants(&self.root, &rows)?;
         let engine = self.readable(&self.path("engine", ENGINE))?;
@@ -843,9 +1082,22 @@ impl Call {
         })
     }
 
+    fn new_names(&self) -> Result<Done> {
+        let result = new_names::make(&self.root, self.given.flag("fetch"))?;
+        Ok(Done {
+            message: new_names::describe(&result),
+            result,
+            good: true,
+        })
+    }
+
     fn proper_noun_entries(&self) -> Result<Done> {
         let trial = match self.given.path("output") {
-            None if self.given.flag("person-links") || self.given.flag("cost") => {
+            None if self.given.flag("person-links")
+                || self.given.flag("cost")
+                || self.given.flag("evaluation-output")
+                || self.given.flag("held-out-output") =>
+            {
                 return Err(Error::Usage("a trial needs --output".into()))
             }
             None => None,
@@ -865,6 +1117,14 @@ impl Call {
                     person_links,
                     cost,
                     output: paths::writable(&self.root, &output)?,
+                    evaluation: match self.given.path("evaluation-output") {
+                        Some(place) => Some(paths::writable(&self.root, &place)?),
+                        None => None,
+                    },
+                    newly_held: match self.given.path("held-out-output") {
+                        Some(place) => Some(paths::writable(&self.root, &place)?),
+                        None => None,
+                    },
                 })
             }
         };
@@ -1131,6 +1391,48 @@ mod tests {
         run(&words)
     }
 
+    /// Help and what is run come from one table: every command is in help once, under
+    /// its own name.
+    #[test]
+    fn help_lists_every_command() {
+        let help = help();
+        for (at, command) in COMMANDS.iter().enumerate() {
+            assert!(command.help.starts_with(&format!("{} ", command.name)));
+            assert!(help.contains(command.help), "{}", command.name);
+            assert!(COMMANDS[at + 1..]
+                .iter()
+                .all(|other| other.name != command.name));
+            // A line that starts with a name belongs to that command.
+            for line in help
+                .lines()
+                .filter(|line| line.starts_with(char::is_alphabetic))
+            {
+                let first = line.split(' ').next().unwrap();
+                if first == command.name {
+                    assert!(command.help.contains(line), "{line}");
+                }
+            }
+        }
+        assert!(call("--help").unwrap());
+    }
+
+    /// An option that a command does not know is wrong use, never left unread.
+    #[test]
+    fn every_command_refuses_what_it_does_not_know() {
+        for command in COMMANDS {
+            for wrong in ["--no-such-option", "--no-such-option=1", "--seed-of 1"] {
+                let line = format!("{} {wrong}", command.name);
+                let Err(Error::Usage(message)) = call(&line) else {
+                    panic!("{line}");
+                };
+                assert!(message.contains("not known here"), "{line}: {message}");
+            }
+            let places = vec!["x"; command.known.places + 1].join(" ");
+            let line = format!("{} {places}", command.name);
+            assert!(matches!(call(&line), Err(Error::Usage(_))), "{line}");
+        }
+    }
+
     #[test]
     fn wrong_use_is_told_from_refused_data() {
         for line in [
@@ -1217,12 +1519,13 @@ mod tests {
                 });
                 let command = words.next().unwrap();
                 let words: Vec<String> = words.collect();
-                let given = Arguments::of(&words, &known_of(&command)).unwrap();
+                let command = super::command(&command).unwrap();
+                let given = Arguments::of(&words, &command.known).unwrap();
                 let call = Call {
                     root: root.clone(),
                     given,
                 };
-                let error = call.run(&command).err().unwrap().to_string();
+                let error = (command.run)(&call).err().unwrap().to_string();
                 assert!(
                     error.contains(&format!("held out ({role})")),
                     "{line}: {error}"
@@ -1262,10 +1565,6 @@ mod tests {
         for line in ["review", "proposals", "runs x"] {
             assert!(matches!(run(line), Err(Error::Refused(_))), "{line}");
         }
-    }
-
-    fn known_of(command: &str) -> Known {
-        known(command).unwrap()
     }
 
     /// Scripts/test-quality.sh is no success where there is no engine.

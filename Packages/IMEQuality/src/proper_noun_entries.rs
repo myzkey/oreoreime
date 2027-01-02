@@ -39,8 +39,6 @@ pub const EVALUATION: &str = "build/data/engine/proper-nouns/entries-v2-eval.tsv
 pub const FORMAT: &str = "# oreoreime-proper-nouns-1";
 /// The names held out of the table, as a set that `proper-nouns` reads.
 pub const HELD_OUT_SET: &str = "build/quality/proper-nouns/held-out.json";
-/// Its name in the ledger (Data/quality/dataset-uses.json).
-const HELD_OUT_NAME: &str = "proper-nouns/held-out.json";
 /// The share of the items held out, and what is hashed with each item's number.
 pub const HELD_OUT: f64 = 0.1;
 pub const HELD_OUT_SEED: &str = "167-held-out";
@@ -286,7 +284,8 @@ pub fn table(lines: &[Line], cost: f64) -> String {
 }
 
 /// What is asked for: from the pages of the manifest, or fetched anew, with its
-/// settings or with those of a trial. A trial writes only its table, to `output`.
+/// settings or with those of a trial. A trial writes only its tables, to `output`
+/// and `evaluation`, and the set of `newly_held`; never the manifest.
 pub struct Wish {
     pub fetching: bool,
     /// Writes the manifest anew when the table is not the one it records.
@@ -298,14 +297,19 @@ pub struct Trial {
     pub person_links: Option<u32>,
     pub cost: Option<f64>,
     pub output: std::path::PathBuf,
+    /// Where the evaluation table of the trial goes, if anywhere.
+    pub evaluation: Option<std::path::PathBuf>,
+    /// Where the held-out names go that the trial takes and the settings of the
+    /// manifest do not (fewer sitelinks), as a set for development, if anywhere.
+    pub newly_held: Option<std::path::PathBuf>,
 }
 
-/// Persons as chosen on the development part of the name list; works, places and
-/// the held-out share decided before anything was measured with them
+/// Persons of 10 sitelinks or more, as the conditions decided before they were
+/// measured let them (Data/quality/proper-noun-person-links-check.json); works, places
+/// and the held-out share decided before anything was measured with them
 /// (Data/quality/proper-noun-places-check.json).
 pub fn default_settings() -> Settings {
     let mut links: BTreeMap<String, u32> = FETCHED.iter().map(|(k, n)| ((*k).into(), *n)).collect();
-    links.insert("person".into(), 20);
     links.insert("place".into(), 5);
     Settings {
         links,
@@ -475,8 +479,46 @@ pub fn make(root: &Path, wish: Wish) -> Result<Value> {
         None => root.join(OUTPUT),
     };
     paths::write(root, &output, text.as_bytes(), &[])?;
-    if wish.trial.is_some() {
-        let manifest = object_of_trial(&counts, lines.len(), &sha256);
+    if let Some(trial) = &wish.trial {
+        let mut manifest = object_of_trial(&counts, lines.len(), &sha256);
+        if let Some(place) = &trial.evaluation {
+            paths::write(root, place, evaluation_text.as_bytes(), &[])?;
+            manifest.set(
+                "evaluation",
+                crate::object! {
+                    "entries": evaluation.len(),
+                    "sha256": evaluation_sha256.as_str(),
+                },
+            );
+        }
+        if let Some(place) = &trial.newly_held {
+            let Some(entries) = &measured else {
+                return refused(format!(
+                    "{}: the name list is not at hand, so its check cannot be kept out",
+                    name_list::MANIFEST
+                ));
+            };
+            let before = known
+                .as_ref()
+                .map_or_else(default_settings, |k| k.settings.clone());
+            let newly: Vec<Entry> = entries
+                .iter()
+                .filter(|e| {
+                    let least = before.links.get(e.kind).copied().unwrap_or(u32::MAX);
+                    e.links < i64::from(least)
+                })
+                .cloned()
+                .collect();
+            let made = write_set_at(root, place, &newly)?;
+            manifest.set(
+                "newly_held",
+                crate::object! {
+                    "file": made.file.as_str(),
+                    "inputs": made.inputs,
+                    "sha256": made.sha256.as_str(),
+                },
+            );
+        }
         return Ok(manifest);
     }
     paths::write(
@@ -540,6 +582,47 @@ pub fn make(root: &Path, wish: Wish) -> Result<Value> {
     Value::parse(text.as_bytes()).map_err(Error::Refused)
 }
 
+/// A reading and a label.
+pub type Pair = (String, String);
+
+/// Everything that the pull of the table could put into a table, at any setting its
+/// pages allow: every item of its pages, and the reading and label of every name kept
+/// from them, with those of the shipped table as Data/proper-nouns.json records it.
+/// For keeping a set of names that no table has (`new_names`).
+pub fn pulled(root: &Path) -> Result<(BTreeSet<String>, BTreeSet<Pair>)> {
+    let Some(known) = known_manifest(&root.join(MANIFEST))? else {
+        return refused(format!("{MANIFEST}: none of version {VERSION}"));
+    };
+    let rows = name_list::stored_at(&root.join(FOLDER), &known.pages, MANIFEST, &KINDS, fetched)?;
+    let items = rows
+        .iter()
+        .flat_map(|(_, rows)| rows.iter().map(|row| row.0.clone()))
+        .collect();
+    let mut pairs: BTreeSet<(String, String)> = name_list::pick_of(&KINDS, &rows)
+        .kept
+        .iter()
+        .map(|e| (e.reading.clone(), e.label.nfc().collect()))
+        .collect();
+    let shipped = root.join(OUTPUT);
+    let bytes = paths::read(&shipped)?;
+    let digest = oreoreime_core::sha256::hex(&bytes);
+    if digest != known.output.sha256 {
+        return refused(format!(
+            "{OUTPUT}: SHA-256 {digest}, not {} of {MANIFEST}",
+            known.output.sha256
+        ));
+    }
+    let text =
+        String::from_utf8(bytes).map_err(|_| Error::Refused(format!("{OUTPUT}: not UTF-8")))?;
+    for line in text.lines().filter(|l| !l.starts_with('#')) {
+        let mut fields = line.split('\t');
+        if let (Some(reading), Some(surface)) = (fields.next(), fields.next()) {
+            pairs.insert((reading.to_owned(), surface.nfc().collect()));
+        }
+    }
+    Ok((items, pairs))
+}
+
 /// What a trial reports: its counts and its table, no manifest.
 fn object_of_trial(counts: &BTreeMap<String, Counts>, entries: usize, sha256: &str) -> Value {
     let text = serde_json::json!({
@@ -553,15 +636,33 @@ fn object_of_trial(counts: &BTreeMap<String, Counts>, entries: usize, sha256: &s
 
 /// Writes the held-out set and puts it into the ledger as a set for development.
 fn write_set(root: &Path, entries: &[Entry]) -> Result<MadeSet> {
+    write_set_at(root, &root.join(HELD_OUT_SET), entries)
+}
+
+/// Writes a set of names to `place`, which is under build/quality, and puts it into
+/// the ledger as a set for development, by its path below build/quality.
+fn write_set_at(root: &Path, place: &Path, entries: &[Entry]) -> Result<MadeSet> {
+    let quality = root.join("build/quality");
+    let Some(name) = place
+        .strip_prefix(&quality)
+        .ok()
+        .and_then(|p| p.to_str())
+        .map(str::to_owned)
+    else {
+        return refused(format!(
+            "{}: a set goes under build/quality",
+            place.display()
+        ));
+    };
     let text = name_list::set_text(entries);
     let sha256 = oreoreime_core::sha256::hex(text.as_bytes());
-    paths::write(root, &root.join(HELD_OUT_SET), text.as_bytes(), &[])?;
+    paths::write(root, place, text.as_bytes(), &[])?;
     let mut ledger = Ledger::read(root)?;
-    ledger.replace_unused(HELD_OUT_NAME);
+    ledger.replace_unused(&name);
     ledger.add(
         sha256.clone(),
         Set {
-            name: HELD_OUT_NAME.into(),
+            name: name.clone(),
             role: "development".into(),
             inputs: entries.len(),
             made: today::date(),
@@ -570,7 +671,7 @@ fn write_set(root: &Path, entries: &[Entry]) -> Result<MadeSet> {
     )?;
     ledger.write(root)?;
     Ok(MadeSet {
-        file: HELD_OUT_SET.into(),
+        file: format!("build/quality/{name}"),
         sha256,
         inputs: entries.len(),
     })
@@ -656,7 +757,7 @@ mod tests {
             None
         );
         assert_eq!(
-            why(entry("person", &kept, "宮崎駿", "みやざきはやお", 19)),
+            why(entry("person", &kept, "宮崎駿", "みやざきはやお", 9)),
             Some("fewer_links")
         );
         assert_eq!(

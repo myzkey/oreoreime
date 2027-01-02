@@ -82,7 +82,8 @@ pub(crate) fn judge(
 }
 
 /// The next judge, when PROFILE (the `validity` part) asks for it with
-/// `"next": {"model": FILE}`. It shares the lexicon of v1's.
+/// `"next": {"model": FILE}`, and `"words"` and `"content"` for a model that needs
+/// the word models. It shares the lexicon of v1's.
 pub(crate) fn next(
     profile: &Value,
     analyser: &Arc<Analyser>,
@@ -94,7 +95,14 @@ pub(crate) fn next(
     let lexicon = argument(args, "--lexicon").ok_or("--lexicon required")?;
     let model = file(part, "model")?;
     let judge = super::next::Judge::open(model, Path::new(&lexicon), analyser.clone());
-    judge.map(Some).map_err(|e| e.to_string())
+    let judge = judge.map_err(|e| e.to_string())?;
+    // The word models of a model with `d_local_words` (#137).
+    if part.get("words").is_none() {
+        return Ok(Some(judge));
+    }
+    let (words, content) = (file(part, "words")?, file(part, "content")?);
+    let words = super::next::Associations::open(words, content).map_err(|e| e.to_string())?;
+    Ok(Some(judge.with(words)))
 }
 
 /// Preference, when PROFILE asks for it with `"preference": {"model": FILE}`. It

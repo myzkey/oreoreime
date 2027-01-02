@@ -14,10 +14,10 @@ use crate::{
     python,
     validity::{features::Tools, Lexicon},
 };
-use features::{Spelled, COUNT};
+use features::{Spelled, COUNT, NAMES};
 use std::{path::Path, sync::Arc};
 
-pub use features::Costs;
+pub use features::{Associations, Costs};
 pub use model::{Model, FORMAT};
 
 /// How far down candidates are judged, and moved back.
@@ -137,6 +137,18 @@ impl Judge {
         Ok(Self { model, describer })
     }
 
+    /// With the word models that a model with `d_local_words` needs.
+    pub fn with(mut self, associations: Associations) -> Self {
+        self.describer = self.describer.with(associations);
+        self
+    }
+    /// Whether the model was trained with the costs of the word models, and so
+    /// judges nothing without them.
+    pub fn needs_associations(&self) -> bool {
+        let has = self.model.has();
+        (NAMES.iter().zip(has)).any(|(name, has)| *has && name.starts_with("d_local_"))
+    }
+
     /// Judges the first `WINDOW` of a list. Not judged are the first one, the
     /// reading in kana, letters and symbols as typed, what the search did not find,
     /// and what TRUSTED says the user registered or chose.
@@ -146,12 +158,22 @@ impl Judge {
         reading: &str,
         trusted: &dyn Fn(&str) -> bool,
     ) -> Result<Judgements> {
-        let rows = self.describer.rows(entries, reading)?;
+        let rows = self.rows(entries, reading)?;
         Ok(self.judged(entries, &rows, trusted))
     }
 
-    pub(crate) fn describer(&mut self) -> &mut Describer {
-        &mut self.describer
+    /// The features of what can be judged, for `judged`.
+    pub(crate) fn rows(
+        &mut self,
+        entries: &[Entry],
+        reading: &str,
+    ) -> Result<Vec<(usize, [f64; COUNT])>> {
+        if self.needs_associations() && !self.describer.has_associations() {
+            return Err(ValidityError::Missing(
+                "the word models of the next judge".into(),
+            ));
+        }
+        self.describer.rows(entries, reading)
     }
 
     /// The same from ROWS that `describer` made of these ENTRIES.
@@ -165,7 +187,7 @@ impl Judge {
         let list = judged.map(|(at, row)| Judgement {
             surface: entries[*at].surface.to_owned(),
             doubt: self.model.doubt(row),
-            grounds: features::has_grounds(row),
+            grounds: features::has_grounds(row, self.model.has()),
             far: self.model.is_far(row),
         });
         Judgements {
@@ -177,15 +199,31 @@ impl Judge {
 }
 
 /// Makes the features, for the judge and for training alike.
-pub struct Describer(Tools);
+pub struct Describer {
+    tools: Tools,
+    associations: Option<Associations>,
+}
 
 impl Describer {
     pub fn open(lexicon: &Path, analyser: impl Into<Arc<Analyser>>) -> Result<Self> {
-        Ok(Self(Tools {
-            analyser: analyser.into(),
-            lattice: Lattice::default(),
-            lexicon: Lexicon::open(lexicon)?,
-        }))
+        Ok(Self {
+            tools: Tools {
+                analyser: analyser.into(),
+                lattice: Lattice::default(),
+                lexicon: Lexicon::open(lexicon)?,
+            },
+            associations: None,
+        })
+    }
+
+    /// With the word models, for `d_local_words` and `d_local_content`. Without
+    /// them, those are 0.
+    pub fn with(mut self, associations: Associations) -> Self {
+        self.associations = Some(associations);
+        self
+    }
+    pub fn has_associations(&self) -> bool {
+        self.associations.is_some()
     }
 
     /// The features of each candidate that can be judged, with its place.
@@ -218,13 +256,25 @@ impl Describer {
                 continue;
             };
             let higher: Vec<&Spelled> = found[..at].iter().flatten().collect();
-            let row = features::features((own, costs), at + 1, (first, *first_costs), &higher);
+            let (first, associations) = ((first, *first_costs), self.associations.as_ref());
+            let row = features::features((own, costs), at + 1, first, &higher, associations);
             // What cannot be counted cannot be judged.
             if row.iter().all(|value| value.is_finite()) {
                 rows.push((at, row));
             }
         }
         Ok(rows)
+    }
+
+    /// How two spellings differ word by word. None if one is too long.
+    pub fn aligned(
+        &mut self,
+        reading: &str,
+        own: &str,
+        other: &str,
+    ) -> Result<Option<features::Aligned>> {
+        let (a, b) = (self.spelled(reading, own)?, self.spelled(reading, other)?);
+        Ok(a.zip(b).map(|(a, b)| features::aligned(&a, &b)))
     }
 
     /// Whether these are the same words, however they are written. No if one of
@@ -236,7 +286,7 @@ impl Describer {
 
     /// None for a text that is too long to be analysed.
     fn spelled(&mut self, reading: &str, surface: &str) -> Result<Option<Spelled>> {
-        match features::spelled(&mut self.0, reading, surface) {
+        match features::spelled(&mut self.tools, reading, surface) {
             Err(ValidityError::Dictionary(MorphologyError::Budget(_))) => Ok(None),
             other => other.map(Some),
         }

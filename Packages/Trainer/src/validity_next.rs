@@ -3,11 +3,15 @@
 //!   validity-next --dictionary DIR --lexicon lexicon.bin --held-lexicon FILE
 //!                 --known LISTS.jsonl --labelled LISTS.jsonl --labels FILE.json
 //!                 --output NEW.json [--compare yes] [--doubtful NEW.json]
+//!                 [--pieces NEW.json] [--words wordlm.bin --content wordlm.bin]
+//!                 [--homophones NEW.json] [--latin NEW.json]
 //!
 //! What is right is known of the lists in `--known`; what is wrong is known only
 //! from labels. Of the sentences that the word model learned from, every pair of
 //! words was found. They are described with `--held-lexicon`, which `lexicon` makes
 //! without pairs that were found once: what is left is what other sentences say.
+//! The costs of the word models (`--words`, `--content`) count each pair of those
+//! sentences once fewer, for the same reason.
 use crate::{
     arguments::Arguments,
     calibration::Calibration,
@@ -24,7 +28,7 @@ use crate::{
 use oreoreime_core::development::{
     next::{
         features::{COUNT, NAMES},
-        Describer, FORMAT,
+        Associations, Describer, FORMAT,
     },
     next_describer,
 };
@@ -107,6 +111,110 @@ impl Examples {
             let same = counts[of(at, &self.table)];
             self.table.weights[at] = self.table.len() as f64 / (kinds * same);
         }
+    }
+}
+
+/// Candidates in pieces of scripts (`new_script_pieces`) that are neither right nor
+/// labelled: for labels, which are what teaches that such words are wrong.
+fn unlabelled_pieces(
+    describer: &mut Describer,
+    list: &List,
+    labels: &Labels,
+) -> Result<Vec<(String, String)>> {
+    let pieces = NAMES.iter().position(|name| *name == "new_script_pieces");
+    let pieces = pieces.ok_or("No feature new_script_pieces")?;
+    let (right, reading) = (list.right(), &list.item.reading);
+    let rows = describer.rows(&list.entries(), reading);
+    let rows = rows.map_err(|e| e.to_string())?.into_iter();
+    let found = rows.filter(|(at, row)| row[pieces] > 0.0 && !right.contains(at));
+    let pairs = found.map(|(at, _)| (reading.clone(), list.surfaces[at].clone()));
+    Ok(pairs.filter(|pair| !labels.contains_key(pair)).collect())
+}
+
+/// The word models of `--words` and `--content`, if both are given.
+pub fn associations(given: &Arguments, manifest: &mut Manifest) -> Result<Option<Associations>> {
+    let (Some(_), Some(_)) = (given.get("words"), given.get("content")) else {
+        return Ok(None);
+    };
+    let (words, content) = (given.path("words")?, given.path("content")?);
+    manifest.read("words", &words)?;
+    manifest.read("content", &content)?;
+    let opened = Associations::open(&words, &content).map_err(|e| e.to_string())?;
+    Ok(Some(opened))
+}
+
+fn has_latin(text: &str) -> bool {
+    text.chars().any(|c| c.is_ascii_alphabetic())
+}
+
+/// Candidates that are neither right nor labelled and differ from the first right
+/// spelling by words of the same reading (#137): for labels, which are what
+/// teaches which of those are wrong.
+#[derive(Default)]
+struct Substitutions {
+    /// One run of changed words, at most two on each side, of another lemma and
+    /// with kanji in this one: 要します for 用します.
+    homophones: Vec<(String, String)>,
+    /// Anything else that changes a word with Latin letters or the one beside it.
+    latin: Vec<(String, String)>,
+}
+
+/// Whether the changed words make one run of at most `MOST`.
+fn one_run(words: &[(String, String, bool)]) -> bool {
+    const MOST: usize = 2;
+    let changed: Vec<usize> = (0..words.len()).filter(|at| words[*at].2).collect();
+    let run = changed.windows(2).all(|two| two[1] == two[0] + 1);
+    (1..=MOST).contains(&changed.len()) && run
+}
+
+impl Substitutions {
+    fn add(&mut self, describer: &mut Describer, list: &List, labels: &Labels) -> Result<()> {
+        let Some(right) = list.item.right.first() else {
+            return Ok(());
+        };
+        let reading = &list.item.reading;
+        let rows = describer.rows(&list.entries(), reading);
+        let rows = rows.map_err(|e| e.to_string())?;
+        let places = list.right();
+        for (at, _) in rows.iter().filter(|(at, _)| !places.contains(at)) {
+            let surface = &list.surfaces[*at];
+            let pair = (reading.clone(), surface.clone());
+            if labels.contains_key(&pair) || list.item.right.contains(surface) {
+                continue;
+            }
+            let Some(aligned) = describer
+                .aligned(reading, surface, right)
+                .map_err(|e| e.to_string())?
+            else {
+                continue;
+            };
+            let lemmas = |words: &[(String, String, bool)]| {
+                let words = words.iter().filter(|w| w.2);
+                words.map(|w| w.1.clone()).collect::<Vec<_>>()
+            };
+            let kanji = aligned
+                .own
+                .iter()
+                .filter(|w| w.2)
+                .any(|w| w.0.chars().any(|c| ('\u{4e00}'..='\u{9fff}').contains(&c)));
+            let latin = |words: &[(String, String, bool)]| {
+                (0..words.len()).any(|at| {
+                    let near = at.saturating_sub(1)..(at + 2).min(words.len());
+                    words[at].2 && words[near].iter().any(|w| has_latin(&w.0))
+                })
+            };
+            if has_latin(right) && (latin(&aligned.own) || latin(&aligned.other)) {
+                self.latin.push(pair);
+            } else if aligned.fits
+                && kanji
+                && one_run(&aligned.own)
+                && one_run(&aligned.other)
+                && lemmas(&aligned.own) != lemmas(&aligned.other)
+            {
+                self.homophones.push(pair);
+            }
+        }
+        Ok(())
     }
 }
 
@@ -286,6 +394,11 @@ pub fn run(words: &[String]) -> Result<()> {
         "output",
         "compare",
         "doubtful",
+        "pieces",
+        "words",
+        "content",
+        "homophones",
+        "latin",
         "seed",
         "hidden",
         "strength",
@@ -307,16 +420,46 @@ pub fn run(words: &[String]) -> Result<()> {
     };
     let mut whole = describer("lexicon")?;
     let mut held = describer("held-lexicon")?;
+    if let Some(words) = associations(&given, &mut manifest)? {
+        whole = whole.with(words);
+        let held_words = associations(&given, &mut Manifest::default())?;
+        held = held.with(held_words.ok_or("No word models")?.held());
+    }
+    let mut substitutions = Substitutions::default();
     let labels = labels(&manifest.read("labels", &given.path("labels")?)?)?;
     let mut examples = Examples {
         table: Table::new(COUNT),
         texts: Vec::new(),
     };
+    let mut pieces = Vec::new();
     for part in ["known", "labelled"] {
         for list in lists::noted(&mut manifest, part, &given.path(part)?)? {
             let learned = list.item.id.starts_with("tatoeba/");
             let describer = if learned { &mut held } else { &mut whole };
             examples.add(describer, &list, &labels)?;
+            if part == "known" {
+                pieces.extend(unlabelled_pieces(describer, &list, &labels)?);
+                substitutions.add(describer, &list, &labels)?;
+            }
+        }
+    }
+    if let Some(path) = given.get("pieces") {
+        let rows = pieces
+            .iter()
+            .map(|(reading, surface)| json!([reading, surface]));
+        write_new(path.as_ref(), &json!(rows.collect::<Vec<_>>()))?;
+        println!("{} candidates in pieces without labels", pieces.len());
+    }
+    for (part, found) in [
+        ("homophones", &substitutions.homophones),
+        ("latin", &substitutions.latin),
+    ] {
+        if let Some(path) = given.get(part) {
+            let rows = found
+                .iter()
+                .map(|(reading, surface)| json!([reading, surface]));
+            write_new(path.as_ref(), &json!(rows.collect::<Vec<_>>()))?;
+            println!("{} {part} without labels", found.len());
         }
     }
     examples.balance();

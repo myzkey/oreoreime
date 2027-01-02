@@ -15,6 +15,20 @@
    "name": "negative-v2/holdout.json",
    "role": "release"
   },
+  "4087b783ead23f7561d39ce0d48750d34f14287cb28f999582f7eec6eca6ad5c": {
+   "inputs": 1973,
+   "made": "2027-01-02",
+   "moved": null,
+   "name": "proper-nouns/held-out.json",
+   "role": "development"
+  },
+  "4736189a28a358e083200508b3bdb6a094d9701d68f6d175b62746fb43da4469": {
+   "inputs": 705,
+   "made": "2027-01-02",
+   "moved": null,
+   "name": "proper-nouns/held-out-person-10-19.json",
+   "role": "development"
+  },
   "4b2125b8e001bb28119e4a715a43839fb9508efda4231bdaf2f4f436c3f5af23": {
    "inputs": 4796,
    "made": "2026-12-31",
@@ -57,13 +71,6 @@
    "name": "validity-next/development.json",
    "role": "development"
   },
-  "9557686415a426e85340c16844ccda2e5ecf843785547ae521a52a97b110334d": {
-   "inputs": 1268,
-   "made": "2027-01-01",
-   "moved": null,
-   "name": "proper-nouns/held-out.json",
-   "role": "development"
-  },
   "9e0d8346e108ae3e123c8175be723975577702a95e33525d6085496fec8ad172": {
    "inputs": 3850,
    "made": "2026-12-31",
@@ -77,6 +84,13 @@
    "moved": null,
    "name": "datasets/reserve-holdout.json",
    "role": "reserve"
+  },
+  "bee1616b89221e99373abec06c3d3d56a162179c8f994c958697c0ed2679a256": {
+   "inputs": 2377,
+   "made": "2027-01-02",
+   "moved": null,
+   "name": "new-names/development.json",
+   "role": "development"
   },
   "e522df97dc920508b0becf0554a0045e806446fc8021a79a1d17937813b5b552": {
    "inputs": 8183,
@@ -97,6 +111,13 @@
    "made": "2026-12-31",
    "moved": null,
    "name": "sentences/fresh-holdout.json",
+   "role": "release"
+  },
+  "ecaac6f35aeef5cc67def282b115b1a0de5a8e6f46d76d59052320f29cb2e414": {
+   "inputs": 1585,
+   "made": "2027-01-02",
+   "moved": null,
+   "name": "new-names/closed.json",
    "role": "release"
   },
   "f5200ad3d462f898c2b35744e27caca33b4e347c7f21f223fc2e475031dd5bdd": {
@@ -154,6 +175,22 @@
    "date": "2027-01-02",
    "purpose": "#70: negative dataset v2.1 against the shipped exclusions and judge (A), declared in docs/negative-dataset.md before measuring",
    "sha256": "401bc7ca9d0a6f3fffb1f04ddc6c14d27962aac9db18fbd62750261be4dcdba7",
+   "status": "finished"
+  },
+  {
+   "by": "ime-quality-rs proper-nouns",
+   "commit": "2157f899679464ea98fc04eac2f3cf5331eb940e",
+   "date": "2027-01-02",
+   "purpose": "#167 second completion condition: top1 of the names not in any table, person table of 10 sitelinks against 20 (and against no names), declared in docs/proper-nouns.md before opening",
+   "sha256": "ecaac6f35aeef5cc67def282b115b1a0de5a8e6f46d76d59052320f29cb2e414",
+   "status": "finished"
+  },
+  {
+   "by": "ime-quality-rs proper-nouns",
+   "commit": "2157f899679464ea98fc04eac2f3cf5331eb940e",
+   "date": "2027-01-02",
+   "purpose": "#167: names in the table come out, person table of 10 sitelinks against no names, declared in docs/proper-nouns.md before opening",
+   "sha256": "7ba667bf226c0c78666f2971a87ae470628098e2464f14824bc5bd7ebf8a89c5",
    "status": "finished"
   }
  ],

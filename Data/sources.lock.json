@@ -85,7 +85,7 @@
     "license": "CC0-1.0",
     "license_url": "https://www.wikidata.org/wiki/Wikidata:Licensing",
     "role": "labels in Japanese and their readings in kana (P1814) of well-known people, works, facilities, organisations and places, as build/data/engine/proper-nouns/entries-v2.tsv; nothing else about a person",
-    "sha256": "1d53f867e28b9c4669a92a5a95d01620ba50ca17cf502458870d0f9c15146d3a",
+    "sha256": "1512762df60ad66c0da667e0dab0ad81619cd5f442da77af9edcaeb17d0b6faa",
     "hashed": "sha256 is of build/data/engine/proper-nouns/entries-v2.tsv, the table made from the pages; each page has its own in the manifest"
   }
 }

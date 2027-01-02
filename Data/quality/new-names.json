@@ -1,0 +1,1377 @@
+{
+ "about": "Names that no table of the engine has, from Wikidata, for #167 (docs/proper-nouns.md), made by `ime-quality-rs new-names`. The set is under build/ and not kept in Git; its closed part is a release holdout in dataset-uses.json, looked at once.",
+ "agent": "OreoreIME-quality-tool/0.1 (https://github.com/myzkey/oreoreime)",
+ "cap": 1000,
+ "counts": {
+  "facility": {
+   "closed": 400,
+   "development": 600,
+   "held_out": 0,
+   "items": 11293,
+   "kept": 7887,
+   "left": 7772,
+   "name_list": 0,
+   "sets": 12,
+   "table": 103
+  },
+  "organisation": {
+   "closed": 241,
+   "development": 361,
+   "held_out": 0,
+   "items": 978,
+   "kept": 620,
+   "left": 602,
+   "name_list": 0,
+   "sets": 17,
+   "table": 1
+  },
+  "person": {
+   "closed": 400,
+   "development": 600,
+   "held_out": 0,
+   "items": 13375,
+   "kept": 12995,
+   "left": 12923,
+   "name_list": 0,
+   "sets": 24,
+   "table": 48
+  },
+  "place": {
+   "closed": 400,
+   "development": 600,
+   "held_out": 0,
+   "items": 16982,
+   "kept": 13713,
+   "left": 11784,
+   "name_list": 0,
+   "sets": 204,
+   "table": 1725
+  },
+  "work": {
+   "closed": 144,
+   "development": 216,
+   "held_out": 0,
+   "items": 724,
+   "kept": 378,
+   "left": 360,
+   "name_list": 0,
+   "sets": 7,
+   "table": 11
+  }
+ },
+ "development": 0.6,
+ "dropped": {
+  "facility": {
+   "brackets": 533,
+   "duplicate": 2694,
+   "label-characters": 20,
+   "list": 0,
+   "reading-characters": 2,
+   "reading-mismatch": 43,
+   "readings": 114
+  },
+  "organisation": {
+   "brackets": 11,
+   "duplicate": 0,
+   "label-characters": 330,
+   "list": 0,
+   "reading-characters": 0,
+   "reading-mismatch": 11,
+   "readings": 6
+  },
+  "person": {
+   "brackets": 54,
+   "duplicate": 18,
+   "label-characters": 113,
+   "list": 0,
+   "reading-characters": 3,
+   "reading-mismatch": 95,
+   "readings": 97
+  },
+  "place": {
+   "brackets": 85,
+   "duplicate": 3076,
+   "label-characters": 5,
+   "list": 0,
+   "reading-characters": 1,
+   "reading-mismatch": 55,
+   "readings": 47
+  },
+  "work": {
+   "brackets": 13,
+   "duplicate": 10,
+   "label-characters": 291,
+   "list": 0,
+   "reading-characters": 0,
+   "reading-mismatch": 12,
+   "readings": 20
+  }
+ },
+ "endpoint": "https://query.wikidata.org/sparql",
+ "fetched": "2027-01-02",
+ "files": {
+  "closed": {
+   "file": "build/quality/new-names/closed.json",
+   "inputs": 1585,
+   "sha256": "ecaac6f35aeef5cc67def282b115b1a0de5a8e6f46d76d59052320f29cb2e414"
+  },
+  "development": {
+   "file": "build/quality/new-names/development.json",
+   "inputs": 2377,
+   "sha256": "bee1616b89221e99373abec06c3d3d56a162179c8f994c958697c0ed2679a256"
+  }
+ },
+ "license": "CC0 1.0: Wikidata's structured data is in the public domain, and needs no attribution",
+ "pages": [
+  {
+   "below": 10,
+   "class": "Q5",
+   "kind": "person",
+   "least": 5,
+   "offset": 0,
+   "rows": 2000,
+   "sha256": "77dd89777b48eacb7a0210e668582bc4a5694d17206e0c9bd9fe4f7b057dc4aa"
+  },
+  {
+   "below": 10,
+   "class": "Q5",
+   "kind": "person",
+   "least": 5,
+   "offset": 2000,
+   "rows": 2000,
+   "sha256": "b046b12ace57b082f04c467eaa53848d79c89b7cdc5f95631030adc779b2eafe"
+  },
+  {
+   "below": 10,
+   "class": "Q5",
+   "kind": "person",
+   "least": 5,
+   "offset": 4000,
+   "rows": 2000,
+   "sha256": "960c3abb4c6f369b136841d177b385d0b6530ccf081f8f8dff6429bf9b25c362"
+  },
+  {
+   "below": 10,
+   "class": "Q5",
+   "kind": "person",
+   "least": 5,
+   "offset": 6000,
+   "rows": 2000,
+   "sha256": "53b0f85c6b168f48ef067cc93caf4db69df78d3a4a5023caf231de305fab83c9"
+  },
+  {
+   "below": 10,
+   "class": "Q5",
+   "kind": "person",
+   "least": 5,
+   "offset": 8000,
+   "rows": 2000,
+   "sha256": "46d474a2d60e84d6d66acc9a6ba0b6e07b73ea8ca2d96dd172bbdca32fc25f37"
+  },
+  {
+   "below": 10,
+   "class": "Q5",
+   "kind": "person",
+   "least": 5,
+   "offset": 10000,
+   "rows": 2000,
+   "sha256": "e7372b2c306449d27279f71d3e128830ee0474a0206886e534cabeef7b82300c"
+  },
+  {
+   "below": 10,
+   "class": "Q5",
+   "kind": "person",
+   "least": 5,
+   "offset": 12000,
+   "rows": 1549,
+   "sha256": "7e8cc8ad07ab68d6864536da8f12aa5c3259dcbee3ce4408e2a03fd7878d62ca"
+  },
+  {
+   "below": 1,
+   "class": "Q21198342",
+   "kind": "work",
+   "least": 0,
+   "offset": 0,
+   "rows": 7,
+   "sha256": "42c466502b3b99dc1f66dce9cafe45ccdbd70867e38bebfba25f6bb8edb8530d"
+  },
+  {
+   "below": 1,
+   "class": "Q8274",
+   "kind": "work",
+   "least": 0,
+   "offset": 0,
+   "rows": 2,
+   "sha256": "271c2dcd92ad7c72d2cdaf8a106b3cf76c66f75dd1d81aa66c4f1f3e003d1b24"
+  },
+  {
+   "below": 1,
+   "class": "Q63952888",
+   "kind": "work",
+   "least": 0,
+   "offset": 0,
+   "rows": 3,
+   "sha256": "915b999612ca69d529b0746cc22eba3c8de58841e65499e1a8f270bdc39755e0"
+  },
+  {
+   "below": 1,
+   "class": "Q20650540",
+   "kind": "work",
+   "least": 0,
+   "offset": 0,
+   "rows": 1,
+   "sha256": "4ed3ffe8271e00ebc32dc45b79cd7842a4928d390d9c415ead1b0342232aa54e"
+  },
+  {
+   "below": 1,
+   "class": "Q11424",
+   "kind": "work",
+   "least": 0,
+   "offset": 0,
+   "rows": 4,
+   "sha256": "e3b63abffd4e44230fe448f1487aac31e34918236b05429dfe93464e5a604a3a"
+  },
+  {
+   "below": 1,
+   "class": "Q5398426",
+   "kind": "work",
+   "least": 0,
+   "offset": 0,
+   "rows": 0,
+   "sha256": "477770f9a4260aae3cfd54bfea7ea86badfd3e1811d4a6495643f8cc7c601313"
+  },
+  {
+   "below": 1,
+   "class": "Q15416",
+   "kind": "work",
+   "least": 0,
+   "offset": 0,
+   "rows": 1,
+   "sha256": "5a1fa75f4241606b010374123c84e4d94505295d1388a758f97215236ff42ac9"
+  },
+  {
+   "below": 1,
+   "class": "Q7889",
+   "kind": "work",
+   "least": 0,
+   "offset": 0,
+   "rows": 3,
+   "sha256": "cc14696311c4b193a08fb1b8d13abbafde1ce24078503dd0ed1d6df716101a38"
+  },
+  {
+   "below": 1,
+   "class": "Q7058673",
+   "kind": "work",
+   "least": 0,
+   "offset": 0,
+   "rows": 0,
+   "sha256": "477770f9a4260aae3cfd54bfea7ea86badfd3e1811d4a6495643f8cc7c601313"
+  },
+  {
+   "below": 1,
+   "class": "Q7725634",
+   "kind": "work",
+   "least": 0,
+   "offset": 0,
+   "rows": 48,
+   "sha256": "766c76c20d9add97bdc5cd31661889dbe5c60ceb7164abbd2156e7d6bb26cb8b"
+  },
+  {
+   "below": 1,
+   "class": "Q47461344",
+   "kind": "work",
+   "least": 0,
+   "offset": 0,
+   "rows": 7,
+   "sha256": "93783c44c866f57a3f491df806a4471d115b5d8b0aa5f491278ca2f1c4df5cb1"
+  },
+  {
+   "below": 1,
+   "class": "Q41298",
+   "kind": "work",
+   "least": 0,
+   "offset": 0,
+   "rows": 13,
+   "sha256": "c65203abd7d9227d59fc3ff5e0cb621fcb0dbff49efb06e76c73fd41bcbd1753"
+  },
+  {
+   "below": 1,
+   "class": "Q105543609",
+   "kind": "work",
+   "least": 0,
+   "offset": 0,
+   "rows": 74,
+   "sha256": "fb809cc9a47c26ecd803ae9e0fe0079e1ff8cce1be9af803f3ad32ee0d2f1553"
+  },
+  {
+   "below": 1,
+   "class": "Q7366",
+   "kind": "work",
+   "least": 0,
+   "offset": 0,
+   "rows": 0,
+   "sha256": "477770f9a4260aae3cfd54bfea7ea86badfd3e1811d4a6495643f8cc7c601313"
+  },
+  {
+   "below": 1,
+   "class": "Q134556",
+   "kind": "work",
+   "least": 0,
+   "offset": 0,
+   "rows": 5,
+   "sha256": "159b07f8db8338d9e8fae11ef8fb17cbbb740fe09ca5126ab7672c749ec4dfdc"
+  },
+  {
+   "below": 1,
+   "class": "Q482994",
+   "kind": "work",
+   "least": 0,
+   "offset": 0,
+   "rows": 0,
+   "sha256": "477770f9a4260aae3cfd54bfea7ea86badfd3e1811d4a6495643f8cc7c601313"
+  },
+  {
+   "below": 1,
+   "class": "Q196600",
+   "kind": "work",
+   "least": 0,
+   "offset": 0,
+   "rows": 1,
+   "sha256": "9286377df162c6656795f8417fb61c81e07cf97c2bfbd7972351e785e049f398"
+  },
+  {
+   "below": 1000000,
+   "class": "Q1555508",
+   "kind": "work",
+   "least": 0,
+   "offset": 0,
+   "rows": 164,
+   "sha256": "cc9ec89a0ea5bc8adf161d8e932463dd9d3bb75d4895420d6f920b96b052ef4c"
+  },
+  {
+   "below": 1000000,
+   "class": "Q18219090",
+   "kind": "work",
+   "least": 0,
+   "offset": 0,
+   "rows": 287,
+   "sha256": "0bf5d093f7060a2c2ac0a55693d4b061cc1addadf09048dd4e9f9bb57a9b7c6b"
+  },
+  {
+   "below": 1000000,
+   "class": "Q19960510",
+   "kind": "work",
+   "least": 0,
+   "offset": 0,
+   "rows": 31,
+   "sha256": "c2e5bbdeedf452d4330869fa8cd60ba7c671066ddd8e1159f612543fe4e6b983"
+  },
+  {
+   "below": 1000000,
+   "class": "Q3305213",
+   "kind": "work",
+   "least": 0,
+   "offset": 0,
+   "rows": 53,
+   "sha256": "e45ea62b954efbcfeed333e163b2f3fdfebb62a07bd9bb8ff1456e7156df6048"
+  },
+  {
+   "below": 1000000,
+   "class": "Q277759",
+   "kind": "work",
+   "least": 0,
+   "offset": 0,
+   "rows": 20,
+   "sha256": "85a56e728e0e5ab2b2ac74b29f53fbb53a380487ec88d16f5446e22007ef2164"
+  },
+  {
+   "below": 1000000,
+   "class": "Q24856",
+   "kind": "work",
+   "least": 0,
+   "offset": 0,
+   "rows": 5,
+   "sha256": "7d3ce11fc6a37659f5c74969bff05b3cdb8fb62ec0c6cf753470695198ae3a58"
+  },
+  {
+   "below": 1000000,
+   "class": "Q220898",
+   "kind": "work",
+   "least": 0,
+   "offset": 0,
+   "rows": 9,
+   "sha256": "3fb4c65f06da09cd3f899b1ad72e6c2be6310993e70a0767f44b8c0efa3682f2"
+  },
+  {
+   "below": 1000000,
+   "class": "Q1259759",
+   "kind": "work",
+   "least": 0,
+   "offset": 0,
+   "rows": 2,
+   "sha256": "df66073cd012db34a18371aed836a57e18bc9bae1cbc3f53557f7dd71699e5e4"
+  },
+  {
+   "below": 1000000,
+   "class": "Q24862",
+   "kind": "work",
+   "least": 0,
+   "offset": 0,
+   "rows": 3,
+   "sha256": "f458b0d4c6f2df5e6da0907a134050c6587a3b83b4d9703c75ae1a0b9048751e"
+  },
+  {
+   "below": 1000000,
+   "class": "Q838795",
+   "kind": "work",
+   "least": 0,
+   "offset": 0,
+   "rows": 1,
+   "sha256": "5bc36bd5ab2bebca92e2fe61b6543ddce8b77308a62ba07e3c5837cc80871bb2"
+  },
+  {
+   "below": 1000000,
+   "class": "Q1667921",
+   "kind": "work",
+   "least": 0,
+   "offset": 0,
+   "rows": 1,
+   "sha256": "85a4d96d3825312abb21b1e0187e1c8c0c63683d31aeb6cfad6c5d276485751b"
+  },
+  {
+   "below": 1000000,
+   "class": "Q7725310",
+   "kind": "work",
+   "least": 0,
+   "offset": 0,
+   "rows": 3,
+   "sha256": "ede12eee1bee30f031c626f4a290af269f443b67e16744dc73edcb314e238c91"
+  },
+  {
+   "below": 1000000,
+   "class": "Q202866",
+   "kind": "work",
+   "least": 0,
+   "offset": 0,
+   "rows": 1,
+   "sha256": "96b9529fc3c8919c0fb759a77a06e670a3eba870e9817de6dd2632a5228fcd1e"
+  },
+  {
+   "below": 1000000,
+   "class": "Q21191270",
+   "kind": "work",
+   "least": 0,
+   "offset": 0,
+   "rows": 1,
+   "sha256": "938e5d4d148aa15a2af0b3d057b8614f398e1497503904efa0545ef3861a679e"
+  },
+  {
+   "below": 5,
+   "class": "Q55488",
+   "kind": "facility",
+   "least": 1,
+   "offset": 0,
+   "rows": 192,
+   "sha256": "80901e7ed457ca792c1e8a3e2acaba9fd9f3fba4aa36a4722f35d2685279dfed"
+  },
+  {
+   "below": 5,
+   "class": "Q928830",
+   "kind": "facility",
+   "least": 1,
+   "offset": 0,
+   "rows": 9,
+   "sha256": "6288e0865d75423ca1081de85325545cc63e7dbf122c2918380f011933337203"
+  },
+  {
+   "below": 5,
+   "class": "Q1248784",
+   "kind": "facility",
+   "least": 1,
+   "offset": 0,
+   "rows": 1,
+   "sha256": "bd556b1e43c1af07718963ea3cdb8360fc2686e87bd37ca7d4df4ec49b63f3fc"
+  },
+  {
+   "below": 5,
+   "class": "Q845945",
+   "kind": "facility",
+   "least": 1,
+   "offset": 0,
+   "rows": 2000,
+   "sha256": "5aac9c126a485d9736892eaaab2d16ae4550ae6324d5f35729399699975de85b"
+  },
+  {
+   "below": 5,
+   "class": "Q845945",
+   "kind": "facility",
+   "least": 1,
+   "offset": 2000,
+   "rows": 2000,
+   "sha256": "a8f1fa417b6314109ee24619a314c74d1f994626669a16eb904498e89a0f23f0"
+  },
+  {
+   "below": 5,
+   "class": "Q845945",
+   "kind": "facility",
+   "least": 1,
+   "offset": 4000,
+   "rows": 1686,
+   "sha256": "4cb9d71bf4e1ca1c8db635adcf7b83d9310316716c68f9c6903fd5def7fadefa"
+  },
+  {
+   "below": 5,
+   "class": "Q5393308",
+   "kind": "facility",
+   "least": 1,
+   "offset": 0,
+   "rows": 2000,
+   "sha256": "6f0fe8f7b7d7073a60c0d69e0937c43d8f6a79f13703e6205279f77a8f266085"
+  },
+  {
+   "below": 5,
+   "class": "Q5393308",
+   "kind": "facility",
+   "least": 1,
+   "offset": 2000,
+   "rows": 2000,
+   "sha256": "4185ee5970dc748a843f23b4b02e004a3a8cf5569eb4a9bf0debf65f5c3b95cb"
+  },
+  {
+   "below": 5,
+   "class": "Q5393308",
+   "kind": "facility",
+   "least": 1,
+   "offset": 4000,
+   "rows": 989,
+   "sha256": "f4142d43926de3b037382f99aeb491224677efe76d09c0ac0d08b5b67890f3b0"
+  },
+  {
+   "below": 5,
+   "class": "Q92026",
+   "kind": "facility",
+   "least": 1,
+   "offset": 0,
+   "rows": 54,
+   "sha256": "a6625277ac801a503abc1f8581c1a8b2c0daa8020e4486257739402df9dbe92e"
+  },
+  {
+   "below": 5,
+   "class": "Q23413",
+   "kind": "facility",
+   "least": 1,
+   "offset": 0,
+   "rows": 4,
+   "sha256": "18d4cf892aa67f4f3a8057bac20c79a9accf92acc62105d466f49d4de97ab9c6"
+  },
+  {
+   "below": 5,
+   "class": "Q16560",
+   "kind": "facility",
+   "least": 1,
+   "offset": 0,
+   "rows": 1,
+   "sha256": "669a19406b957fc9a48b0775c0ffe70b3124c034ee0c275e3747788c10814608"
+  },
+  {
+   "below": 5,
+   "class": "Q33506",
+   "kind": "facility",
+   "least": 1,
+   "offset": 0,
+   "rows": 31,
+   "sha256": "0e6ca647a28cbffef31002afc663d7bf4c902e3256a960e9f6da238e859b5545"
+  },
+  {
+   "below": 5,
+   "class": "Q207694",
+   "kind": "facility",
+   "least": 1,
+   "offset": 0,
+   "rows": 26,
+   "sha256": "2419d4c844a89e5952897953de4b6bd76719da70c361c2159447eaa3529ec030"
+  },
+  {
+   "below": 5,
+   "class": "Q4409567",
+   "kind": "facility",
+   "least": 1,
+   "offset": 0,
+   "rows": 5,
+   "sha256": "01de6ce9e7e6314280354824c189cb40ebccc333adfdcd9799cff10ff6bdc2cf"
+  },
+  {
+   "below": 5,
+   "class": "Q41176",
+   "kind": "facility",
+   "least": 1,
+   "offset": 0,
+   "rows": 74,
+   "sha256": "5670579dabeea8f35e88e6144814e3927fec9f2b4bed1de453267a52e8418e25"
+  },
+  {
+   "below": 5,
+   "class": "Q11303",
+   "kind": "facility",
+   "least": 1,
+   "offset": 0,
+   "rows": 13,
+   "sha256": "be8eb1d5dc3cc111d4298b722a1dcd9b6228864c55b02fbf4a682eb8bfaa173c"
+  },
+  {
+   "below": 5,
+   "class": "Q1440300",
+   "kind": "facility",
+   "least": 1,
+   "offset": 0,
+   "rows": 1,
+   "sha256": "a9b94a63c202876d1d4908f111d0e20cfd14e228c33509871fc3bc94e6e647cb"
+  },
+  {
+   "below": 5,
+   "class": "Q12280",
+   "kind": "facility",
+   "least": 1,
+   "offset": 0,
+   "rows": 85,
+   "sha256": "db1ca33265f5b84af13d76d013a7cdaf72da2bbbe867504de6cda59842853e38"
+  },
+  {
+   "below": 5,
+   "class": "Q537127",
+   "kind": "facility",
+   "least": 1,
+   "offset": 0,
+   "rows": 69,
+   "sha256": "215894a3fd2a2117771f3ec9c2e54120bb6213ecb6bcc6dafacc0d86541e25a2"
+  },
+  {
+   "below": 5,
+   "class": "Q483110",
+   "kind": "facility",
+   "least": 1,
+   "offset": 0,
+   "rows": 3,
+   "sha256": "402bcd0ed88715260f99b9c4e067dc26620713b58b772ceb98aac7be366222d0"
+  },
+  {
+   "below": 5,
+   "class": "Q39715",
+   "kind": "facility",
+   "least": 1,
+   "offset": 0,
+   "rows": 37,
+   "sha256": "790df01617639c034304e5be4bae015f3277ec958aae6e11d3303f2da18a3292"
+  },
+  {
+   "below": 5,
+   "class": "Q44782",
+   "kind": "facility",
+   "least": 1,
+   "offset": 0,
+   "rows": 16,
+   "sha256": "0778a0d95f12b46aa53429dec0c0d53bda1c0b27d2429ba6daae89326f966f27"
+  },
+  {
+   "below": 5,
+   "class": "Q22698",
+   "kind": "facility",
+   "least": 1,
+   "offset": 0,
+   "rows": 129,
+   "sha256": "79e936272e2448d76d77179b4920212e8b3b594dc2717fcbd09051649f3cb156"
+  },
+  {
+   "below": 3,
+   "class": "Q43229",
+   "kind": "organisation",
+   "least": 1,
+   "offset": 0,
+   "rows": 93,
+   "sha256": "349e9a5e0b409ba15b1a31c2297e52537a663d5af82710193202a8978371a49d"
+  },
+  {
+   "below": 3,
+   "class": "Q4830453",
+   "kind": "organisation",
+   "least": 1,
+   "offset": 0,
+   "rows": 517,
+   "sha256": "3792cd143651492f9ed61e2f0a5ab3e5796370404c12c87836010072d0ba4f26"
+  },
+  {
+   "below": 3,
+   "class": "Q783794",
+   "kind": "organisation",
+   "least": 1,
+   "offset": 0,
+   "rows": 16,
+   "sha256": "aaf32c27ae6dcb5d75f3d40a0aaf2a78f395881ac26ebf5351f820fff41528d4"
+  },
+  {
+   "below": 3,
+   "class": "Q6881511",
+   "kind": "organisation",
+   "least": 1,
+   "offset": 0,
+   "rows": 37,
+   "sha256": "61213306bff9825d728ed145db84cf398d2c76b9de3b40c0c3a600e62393dc87"
+  },
+  {
+   "below": 3,
+   "class": "Q1480166",
+   "kind": "organisation",
+   "least": 1,
+   "offset": 0,
+   "rows": 88,
+   "sha256": "0bde1ef93a790daaee7fa743c04db648f720897c86a43739649b9463df3a463b"
+  },
+  {
+   "below": 3,
+   "class": "Q60997538",
+   "kind": "organisation",
+   "least": 1,
+   "offset": 0,
+   "rows": 20,
+   "sha256": "eeb6155f65bf72ea471938edef3c9a681620d8bb9603510562c430f0e7b84180"
+  },
+  {
+   "below": 3,
+   "class": "Q219577",
+   "kind": "organisation",
+   "least": 1,
+   "offset": 0,
+   "rows": 14,
+   "sha256": "6495a078d585213793a0ce496827c1dbd232601356c82fe57f319bfc14fa51c0"
+  },
+  {
+   "below": 3,
+   "class": "Q85907346",
+   "kind": "organisation",
+   "least": 1,
+   "offset": 0,
+   "rows": 8,
+   "sha256": "440931cd3a5a025d3287a58b3bac60098eba451438bbb2ebe0423cda38b98836"
+  },
+  {
+   "below": 3,
+   "class": "Q8018268",
+   "kind": "organisation",
+   "least": 1,
+   "offset": 0,
+   "rows": 0,
+   "sha256": "477770f9a4260aae3cfd54bfea7ea86badfd3e1811d4a6495643f8cc7c601313"
+  },
+  {
+   "below": 3,
+   "class": "Q10438042",
+   "kind": "organisation",
+   "least": 1,
+   "offset": 0,
+   "rows": 59,
+   "sha256": "f9676b4e3d17f3acf40820f9ec05b901366951a54b2c3d79be83d14133aea90e"
+  },
+  {
+   "below": 3,
+   "class": "Q215380",
+   "kind": "organisation",
+   "least": 1,
+   "offset": 0,
+   "rows": 195,
+   "sha256": "260fec8dc030c58b691746eda7b6a9d5d595814efdab96ba871ce67531e0aafd"
+  },
+  {
+   "below": 3,
+   "class": "Q641066",
+   "kind": "organisation",
+   "least": 1,
+   "offset": 0,
+   "rows": 4,
+   "sha256": "946e2166a0800abcb99123e90003ba5f99625e686b550467244c8861032a9290"
+  },
+  {
+   "below": 3,
+   "class": "Q11446438",
+   "kind": "organisation",
+   "least": 1,
+   "offset": 0,
+   "rows": 16,
+   "sha256": "fd04106aef0a2a4066b64c7cd2f54117b83f3311c3181de86b2cb3bb5df4773f"
+  },
+  {
+   "below": 3,
+   "class": "Q216337",
+   "kind": "organisation",
+   "least": 1,
+   "offset": 0,
+   "rows": 7,
+   "sha256": "d439ed84162f49b703ff4643625af037c7f6fd8605173fc31f7c219987489949"
+  },
+  {
+   "below": 3,
+   "class": "Q3918",
+   "kind": "organisation",
+   "least": 1,
+   "offset": 0,
+   "rows": 13,
+   "sha256": "2ae937d8948e78922b27dd9eba625b63fe0f43a50ac4e45b631b3182b9015c05"
+  },
+  {
+   "below": 3,
+   "class": "Q902104",
+   "kind": "organisation",
+   "least": 1,
+   "offset": 0,
+   "rows": 1,
+   "sha256": "4860d826cf3a42b85fdbbaff505279cb17da8f2b51673e362d397e67fad401f9"
+  },
+  {
+   "below": 3,
+   "class": "Q265662",
+   "kind": "organisation",
+   "least": 1,
+   "offset": 0,
+   "rows": 0,
+   "sha256": "477770f9a4260aae3cfd54bfea7ea86badfd3e1811d4a6495643f8cc7c601313"
+  },
+  {
+   "below": 3,
+   "class": "Q2085381",
+   "kind": "organisation",
+   "least": 1,
+   "offset": 0,
+   "rows": 28,
+   "sha256": "5b4e1c0aeb2a5d2eee21ce45668ec936422421ad7347b061013c7b869c99b908"
+  },
+  {
+   "below": 3,
+   "class": "Q96888669",
+   "kind": "organisation",
+   "least": 1,
+   "offset": 0,
+   "rows": 2,
+   "sha256": "1407b460b88371bc75e820b76ec2a268d801993b861560c3ad1c340eaa9174a6"
+  },
+  {
+   "below": 3,
+   "class": "Q1616075",
+   "kind": "organisation",
+   "least": 1,
+   "offset": 0,
+   "rows": 3,
+   "sha256": "2a83067f1b18fd677c8b38e37c9a3cdf6967188251ebed07098f8dcbc5746ed8"
+  },
+  {
+   "below": 3,
+   "class": "Q14350",
+   "kind": "organisation",
+   "least": 1,
+   "offset": 0,
+   "rows": 4,
+   "sha256": "08fa1566ab2d2fa007b4d9be648336a5c40652af9e92688be580fe71dc93a0ae"
+  },
+  {
+   "below": 3,
+   "class": "Q1110794",
+   "kind": "organisation",
+   "least": 1,
+   "offset": 0,
+   "rows": 9,
+   "sha256": "a5ddcc71cd4aa7dd70d8402830aa1cb4893043d10fb28312d926e5561703efcf"
+  },
+  {
+   "below": 3,
+   "class": "Q210167",
+   "kind": "organisation",
+   "least": 1,
+   "offset": 0,
+   "rows": 16,
+   "sha256": "7cae1c412a775bd2880b593b6b37680a48c435a7ee2cb0d10e3e8e5a53945bf8"
+  },
+  {
+   "below": 3,
+   "class": "Q18127",
+   "kind": "organisation",
+   "least": 1,
+   "offset": 0,
+   "rows": 24,
+   "sha256": "90d185a80e0799d83562d30db03e5834dedfb043847fb2eecb5824d8fb19c721"
+  },
+  {
+   "below": 3,
+   "class": "Q5354754",
+   "kind": "organisation",
+   "least": 1,
+   "offset": 0,
+   "rows": 42,
+   "sha256": "4fb9b4beb075c525cb7c19d84ddb65d8da760f754a1929d4f80c392c896071a7"
+  },
+  {
+   "below": 3,
+   "class": "Q7278",
+   "kind": "organisation",
+   "least": 1,
+   "offset": 0,
+   "rows": 2,
+   "sha256": "5ceb5e47682d996041542574a70afdca298e4cf47d29db3d2a8083efb0207afd"
+  },
+  {
+   "below": 3,
+   "class": "Q476028",
+   "kind": "organisation",
+   "least": 1,
+   "offset": 0,
+   "rows": 6,
+   "sha256": "36565635b19bc719ea7dc804d65eb8e461595c3c2bb1820fbd92feea456ea506"
+  },
+  {
+   "below": 3,
+   "class": "Q327333",
+   "kind": "organisation",
+   "least": 1,
+   "offset": 0,
+   "rows": 3,
+   "sha256": "5b990ced836833e5f35ae5f3e3f1e110e373efa5f47b2c05ad2900b08abe45b5"
+  },
+  {
+   "below": 5,
+   "class": "Q50337",
+   "kind": "place",
+   "least": 1,
+   "offset": 0,
+   "rows": 2,
+   "sha256": "e5172dec58ba16aca017ee7e7c70f567478f544b4216909d7b5b3dc444d5cc94"
+  },
+  {
+   "below": 5,
+   "class": "Q860290",
+   "kind": "place",
+   "least": 1,
+   "offset": 0,
+   "rows": 0,
+   "sha256": "477770f9a4260aae3cfd54bfea7ea86badfd3e1811d4a6495643f8cc7c601313"
+  },
+  {
+   "below": 5,
+   "class": "Q494721",
+   "kind": "place",
+   "least": 1,
+   "offset": 0,
+   "rows": 0,
+   "sha256": "477770f9a4260aae3cfd54bfea7ea86badfd3e1811d4a6495643f8cc7c601313"
+  },
+  {
+   "below": 5,
+   "class": "Q1059478",
+   "kind": "place",
+   "least": 1,
+   "offset": 0,
+   "rows": 5,
+   "sha256": "3058e72036778d1d6ff3b824408a3ce3e4c188e8b05309ff229219c68fcaa5ea"
+  },
+  {
+   "below": 5,
+   "class": "Q4174776",
+   "kind": "place",
+   "least": 1,
+   "offset": 0,
+   "rows": 4,
+   "sha256": "a8a790087fe8a9cfd60ca75ef1bd7d3d7b975c8e42db6d6deecc676daf0a1c60"
+  },
+  {
+   "below": 5,
+   "class": "Q137773",
+   "kind": "place",
+   "least": 1,
+   "offset": 0,
+   "rows": 1,
+   "sha256": "c5b63590482bba8681e647550a6ca3f53861840990a770e5d06db60f14602de1"
+  },
+  {
+   "below": 5,
+   "class": "Q5327704",
+   "kind": "place",
+   "least": 1,
+   "offset": 0,
+   "rows": 0,
+   "sha256": "477770f9a4260aae3cfd54bfea7ea86badfd3e1811d4a6495643f8cc7c601313"
+  },
+  {
+   "below": 5,
+   "class": "Q1122846",
+   "kind": "place",
+   "least": 1,
+   "offset": 0,
+   "rows": 1,
+   "sha256": "0c30cccd25c43f934fa9a7e33b56bcc567e95b30cd6b2b1da72921d009275549"
+  },
+  {
+   "below": 5,
+   "class": "Q18663566",
+   "kind": "place",
+   "least": 1,
+   "offset": 0,
+   "rows": 2000,
+   "sha256": "5b33cca4793cde0225b916a84e04225d1d219863e876e024b95e5153327b4ed0"
+  },
+  {
+   "below": 5,
+   "class": "Q18663566",
+   "kind": "place",
+   "least": 1,
+   "offset": 2000,
+   "rows": 2000,
+   "sha256": "e2be9e2d394d4f9291da10761a9a4579ab164112fce1e4b1b4dedc63ce5672ed"
+  },
+  {
+   "below": 5,
+   "class": "Q18663566",
+   "kind": "place",
+   "least": 1,
+   "offset": 4000,
+   "rows": 2000,
+   "sha256": "262d2c70fe00e425d299ef519ae0194a4b5c30c522df1bc4d274547f1c0316fe"
+  },
+  {
+   "below": 5,
+   "class": "Q18663566",
+   "kind": "place",
+   "least": 1,
+   "offset": 6000,
+   "rows": 2000,
+   "sha256": "70ffa2d9eae361c9e0e58021896351b997b26a959d6ee9296605073cd11f69d4"
+  },
+  {
+   "below": 5,
+   "class": "Q18663566",
+   "kind": "place",
+   "least": 1,
+   "offset": 8000,
+   "rows": 2000,
+   "sha256": "a499cd55e48a3dad68d8f77488bf913edb4019905dc899060ea4ee0738e6013f"
+  },
+  {
+   "below": 5,
+   "class": "Q18663566",
+   "kind": "place",
+   "least": 1,
+   "offset": 10000,
+   "rows": 2000,
+   "sha256": "bf191dc1fbd6f02ae7546ade5314b032e6630b940d05b09f38987719808ec8fd"
+  },
+  {
+   "below": 5,
+   "class": "Q18663566",
+   "kind": "place",
+   "least": 1,
+   "offset": 12000,
+   "rows": 1266,
+   "sha256": "865e7df63fe52305e0a358955fd5aa31b05be0e6087e3cb684fac9ed9c99814a"
+  },
+  {
+   "below": 5,
+   "class": "Q424857",
+   "kind": "place",
+   "least": 1,
+   "offset": 0,
+   "rows": 587,
+   "sha256": "6ec33d17ddc4d683e02644f7ded7498285ca5fe042c68d45f9fe5499a7fe3f49"
+  },
+  {
+   "below": 5,
+   "class": "Q5327369",
+   "kind": "place",
+   "least": 1,
+   "offset": 0,
+   "rows": 1570,
+   "sha256": "5bc1eaf2b544a5c77112b6b9fecb054b4715488c1b64e0d88c324034cb802297"
+  },
+  {
+   "below": 5,
+   "class": "Q65948724",
+   "kind": "place",
+   "least": 1,
+   "offset": 0,
+   "rows": 151,
+   "sha256": "51fada0b00307b02612daca7907f6eb1981285f9795cff16fffae91ab03947d2"
+  },
+  {
+   "below": 5,
+   "class": "Q123705",
+   "kind": "place",
+   "least": 1,
+   "offset": 0,
+   "rows": 68,
+   "sha256": "71e3d8e331357124ab05c2cdef817608e35fa73fa56891dacc6b8c55539cc311"
+  },
+  {
+   "below": 5,
+   "class": "Q486972",
+   "kind": "place",
+   "least": 1,
+   "offset": 0,
+   "rows": 423,
+   "sha256": "eee0293be88d39fb31bb52eeef33c13b56519d98d6ace90347389757d160743a"
+  },
+  {
+   "below": 5,
+   "class": "Q11484330",
+   "kind": "place",
+   "least": 1,
+   "offset": 0,
+   "rows": 129,
+   "sha256": "7a4850ee0a217267b68cd607511be2314d52b4dfc97ba6adaca4b50dbd386106"
+  },
+  {
+   "below": 5,
+   "class": "Q8502",
+   "kind": "place",
+   "least": 1,
+   "offset": 0,
+   "rows": 296,
+   "sha256": "5b419d489df6badd67a1936a9adf5c0079c24b5985a8284eedc5a6c82f0eb9be"
+  },
+  {
+   "below": 5,
+   "class": "Q4022",
+   "kind": "place",
+   "least": 1,
+   "offset": 0,
+   "rows": 103,
+   "sha256": "d602805e268bd4827425ed6e39dfa50308ac5a5a7c5bd2ce14717b24794d38c8"
+  },
+  {
+   "below": 5,
+   "class": "Q23397",
+   "kind": "place",
+   "least": 1,
+   "offset": 0,
+   "rows": 8,
+   "sha256": "a7860c7149f205c4b539c41898dd5cbf74c2cacd02279a5c175e4ef1d1f42dcd"
+  },
+  {
+   "below": 5,
+   "class": "Q23442",
+   "kind": "place",
+   "least": 1,
+   "offset": 0,
+   "rows": 30,
+   "sha256": "276ce9d7d0e662fa561df69972e6fa209fade505fa373159e3fcdeeaa351eecd"
+  },
+  {
+   "below": 5,
+   "class": "Q655311",
+   "kind": "place",
+   "least": 1,
+   "offset": 0,
+   "rows": 558,
+   "sha256": "f28b484bcdee94febef98e237c447dda9947692bd2ad364ddb15f5997a22a89e"
+  },
+  {
+   "below": 5,
+   "class": "Q34038",
+   "kind": "place",
+   "least": 1,
+   "offset": 0,
+   "rows": 20,
+   "sha256": "f9fdc6649f328920d556eb6f8c2b694392493d5f7200c60109a332ea10ec6ee1"
+  }
+ ],
+ "pulls": [
+  {
+   "below": 10,
+   "classes": {
+    "Q5": "human"
+   },
+   "kind": "person",
+   "least": 5
+  },
+  {
+   "below": 1,
+   "classes": {
+    "Q105543609": "musical work/composition",
+    "Q11424": "film",
+    "Q134556": "single",
+    "Q15416": "television program",
+    "Q196600": "media franchise",
+    "Q20650540": "anime film",
+    "Q21198342": "manga series",
+    "Q41298": "magazine",
+    "Q47461344": "written work",
+    "Q482994": "album",
+    "Q5398426": "television series",
+    "Q63952888": "anime television series",
+    "Q7058673": "video game series",
+    "Q7366": "song",
+    "Q7725634": "literary work",
+    "Q7889": "video game",
+    "Q8274": "manga"
+   },
+   "kind": "work",
+   "least": 0
+  },
+  {
+   "below": 1000000,
+   "classes": {
+    "Q1259759": "miniseries",
+    "Q1555508": "radio program",
+    "Q1667921": "novel series",
+    "Q18219090": "woodcut print",
+    "Q19960510": "series of prints",
+    "Q202866": "animated film",
+    "Q21191270": "television series episode",
+    "Q220898": "original video animation",
+    "Q24856": "film series",
+    "Q24862": "short film",
+    "Q277759": "book series",
+    "Q3305213": "painting",
+    "Q7725310": "series of creative works",
+    "Q838795": "comic strip"
+   },
+   "kind": "work",
+   "least": 0
+  },
+  {
+   "below": 5,
+   "classes": {
+    "Q11303": "skyscraper",
+    "Q12280": "bridge",
+    "Q1248784": "airport",
+    "Q1440300": "observation tower",
+    "Q16560": "palace",
+    "Q207694": "art museum",
+    "Q22698": "park",
+    "Q23413": "castle",
+    "Q33506": "museum",
+    "Q39715": "lighthouse",
+    "Q41176": "building",
+    "Q4409567": "prefectural museum",
+    "Q44782": "port",
+    "Q483110": "stadium",
+    "Q537127": "road bridge",
+    "Q5393308": "Buddhist temple",
+    "Q55488": "railway station",
+    "Q845945": "Shinto shrine",
+    "Q92026": "Japanese castle",
+    "Q928830": "metro station"
+   },
+   "kind": "facility",
+   "least": 1
+  },
+  {
+   "below": 3,
+   "classes": {
+    "Q10438042": "bus company",
+    "Q1110794": "daily newspaper",
+    "Q11446438": "female idol group",
+    "Q14350": "radio station",
+    "Q1480166": "kabushiki gaisha",
+    "Q1616075": "television station",
+    "Q18127": "record label",
+    "Q2085381": "publishing house",
+    "Q210167": "video game developer",
+    "Q215380": "musical group",
+    "Q216337": "boy band",
+    "Q219577": "holding company",
+    "Q265662": "national university",
+    "Q327333": "government agency",
+    "Q3918": "university",
+    "Q43229": "organization",
+    "Q476028": "association football club",
+    "Q4830453": "business",
+    "Q5354754": "talent agency",
+    "Q60997538": "kōkai gaisha",
+    "Q641066": "girl group",
+    "Q6881511": "enterprise",
+    "Q7278": "political party",
+    "Q783794": "company",
+    "Q8018268": "major railway company",
+    "Q85907346": "rail company (Japan)",
+    "Q902104": "private university",
+    "Q96888669": "academic publisher"
+   },
+   "kind": "organisation",
+   "least": 1
+  },
+  {
+   "below": 5,
+   "classes": {
+    "Q1059478": "town of Japan",
+    "Q1122846": "district of Japan",
+    "Q11484330": "kōiki chimei",
+    "Q123705": "neighborhood",
+    "Q137773": "ward of Japan",
+    "Q18663566": "dissolved municipality of Japan",
+    "Q23397": "lake",
+    "Q23442": "island",
+    "Q34038": "waterfall",
+    "Q4022": "river",
+    "Q4174776": "village of Japan",
+    "Q424857": "ōaza",
+    "Q486972": "human settlement",
+    "Q494721": "city of Japan",
+    "Q50337": "prefecture of Japan",
+    "Q5327369": "chōchō",
+    "Q5327704": "special ward of Tokyo",
+    "Q655311": "onsen",
+    "Q65948724": "neighborhood in Japan",
+    "Q8502": "mountain",
+    "Q860290": "province of Japan"
+   },
+   "kind": "place",
+   "least": 1
+  }
+ ],
+ "purpose": "decided 2027-01-02, before anything was measured on it: the closed part is used once, to measure how well the engine converts names that are not in its table (the second condition of #167 being done); the development part is for looking at errors and trying things",
+ "query": "SELECT ?item ?label ?kana ?links WHERE {\n  ?item wdt:P31 wd:{class}; wdt:P1814 ?kana; wikibase:sitelinks ?links; rdfs:label ?label.\n  FILTER(LANG(?label) = \"ja\")\n  FILTER(?links >= {least} && ?links < {below})\n}\nORDER BY ?item ?kana\nLIMIT {limit} OFFSET {offset}",
+ "rules": [
+  "the rules of the label and the reading are those of the name list (Data/quality/name-list.json); an item of two kinds is of the first of person, work, facility, organisation, place",
+  "pulls: each kind's classes at least sitelinks and below: fewer than the table takes (person 20, and 10 for a wider table; work 1; facility 5; organisation 3; place 5); works also of classes that the table does not ask for",
+  "table: the item is on a page of the pull of the table (Data/proper-nouns.json), at whatever sitelinks, or its reading and label are those of a name kept from those pages or of a line of the shipped table",
+  "name-list: the item, or its reading and label, is on a part of the name list, made again from its pages; the check part is not opened",
+  "held-out: the item, or its reading and label, is in the set of the names held out of the table (build/quality/proper-nouns/held-out.json)",
+  "sets: the label is found in a sentence or word of a set for development, regression or training (sets); sets that are closed are not opened",
+  "the checks are in this order, and an item is counted once, at the first",
+  "what is left of each kind is sorted by SHA-256 of \"{seed}:{item}\"; the first cap are the set, the rest are not used",
+  "of those, the first development share (rounded) are for development, the others are closed: role release in dataset-uses.json, used once",
+  "both parts are sorted by kind and item, and written as the name list writes its parts",
+  "a closed part that was opened already is not made again"
+ ],
+ "seed": "167-new-names",
+ "sets": [
+  {
+   "file": "build/quality/proper-nouns/held-out.json",
+   "sha256": "4087b783ead23f7561d39ce0d48750d34f14287cb28f999582f7eec6eca6ad5c"
+  },
+  {
+   "file": "build/quality/datasets/development.json",
+   "sha256": "9e0d8346e108ae3e123c8175be723975577702a95e33525d6085496fec8ad172"
+  },
+  {
+   "file": "build/quality/datasets/regression.json",
+   "sha256": "027245bbbefbfd1a2e435aa75a47834a8ee887f200187913d965c6d5ab159f65"
+  },
+  {
+   "file": "build/quality/sentences/development.json",
+   "sha256": "f5200ad3d462f898c2b35744e27caca33b4e347c7f21f223fc2e475031dd5bdd"
+  },
+  {
+   "file": "build/quality/validity-next-datasets/development.json",
+   "sha256": "7e2018f00518f12764325fa736114fa331fc2bef1e14e86dcfbc58531c0a5034"
+  },
+  {
+   "file": "build/data/local-costs/training.json",
+   "sha256": "a583ae16163d13493e95bf28e756147024042ed8cc5585289b5618d275fa141b"
+  },
+  {
+   "file": "build/quality/datasets-input/tatoeba.tsv",
+   "sha256": "5847e7d7d86d61467e09ea9114714847d339c3d45e43f5c66c61e53519a2cb87"
+  }
+ ],
+ "source": "Wikidata, the labels in Japanese and P1814 (name in kana) of items",
+ "table": {
+  "file": "build/data/engine/proper-nouns/entries-v2.tsv",
+  "sha256": "1512762df60ad66c0da667e0dab0ad81619cd5f442da77af9edcaeb17d0b6faa"
+ },
+ "version": 1
+}

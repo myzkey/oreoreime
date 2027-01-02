@@ -11,7 +11,7 @@ case "${1:-}" in
   --built) task_build=(--skip-build) ;;
   *) print -u2 'Usage: Scripts/test-security.sh [--built]'; exit 2 ;;
 esac
-task_suites=(SecurityTests StorageProtectionTests LearningRetentionTests ProtectedInputTests PrivateInputTests ClientAccessTests ClipboardTests ImportHardeningTests EngineTransportTests EngineLaunchPolicyTests FailureReportTests)
+task_suites=(SecurityTests InputProtectionTests StorageProtectionTests LearningRetentionTests ProtectedInputTests PrivateInputTests ClientAccessTests ClipboardTests ImportHardeningTests EngineTransportTests EngineLaunchPolicyTests FailureReportTests)
 for task_suite in $task_suites; do
   # A suite that was renamed must not pass by running nothing.
   grep -rqE "struct $task_suite\b" Tests/CoreTests || { print -u2 "No such suite: $task_suite"; exit 1; }

@@ -4,6 +4,7 @@
 //!   validity-compare --profile PROFILE.json --lexicon lexicon.bin --model FILE.json
 //!                    --lists FILE.jsonl[,...] --variants FILE.tsv [--labels FILE.json]
 //!                    [--thresholds NEW.json] [--orders NEW.json]
+//!                    [--words wordlm.bin --content wordlm.bin]
 //!
 //! With `--thresholds` a new model is written with the lowest ones that keep to the
 //! rules in `choose`; then all is measured with those. `--orders` writes the first
@@ -320,6 +321,8 @@ pub fn run(words: &[String]) -> Result<()> {
         "labels",
         "thresholds",
         "orders",
+        "words",
+        "content",
     ];
     let given = Arguments::parse(words, &known)?;
     let mut manifest = Manifest::default();
@@ -337,6 +340,9 @@ pub fn run(words: &[String]) -> Result<()> {
         .ok_or("No morphology")?;
     let analyser = Analyser::open(dictionary.as_ref()).map_err(|e| e.to_string())?;
     let mut next = Judge::open(&model, &lexicon, analyser).map_err(|e| e.to_string())?;
+    if let Some(words) = crate::validity_next::associations(&given, &mut manifest)? {
+        next = next.with(words);
+    }
     let mut judge = first_judge(&profile, &lexicon)?;
 
     let mut all = Vec::new();

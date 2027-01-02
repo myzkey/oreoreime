@@ -40,11 +40,11 @@ pub struct Model {
 impl Model {
     pub fn parse(bytes: &[u8]) -> Result<Self> {
         let found: Value = serde_json::from_slice(bytes).map_err(|_| corrupt("not JSON"))?;
-        let units = Units::parse(&found)?;
+        let seen = Seen::parse(&found, FORMAT)?;
+        let units = Units::parse(&found, &seen)?;
         Ok(Self {
-            seen: Seen::parse(&found, FORMAT)?,
-            line: (numbers(&found["line"], "line", COUNT)?.try_into())
-                .map_err(|_| corrupt("line"))?,
+            line: seen.numbers(&found["line"], "line")?,
+            seen,
             output: numbers(&found["output"], "output", units.len())?,
             units,
             bias: one(&found, "bias", -LARGEST, LARGEST)?,

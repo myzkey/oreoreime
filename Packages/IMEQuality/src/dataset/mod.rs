@@ -27,20 +27,8 @@ use plan::Collection;
 use serde_json::Value;
 use std::path::PathBuf;
 
-pub const HELP: &str = "\
-dataset steps                          how the corpora are downloaded, as shell commands
-dataset build  --corpora DIR           import, leave out, join, divide and draw the sets
-dataset check                          look at the finished sets again: overlap, form, hashes
-dataset summary                        counts by set, category and source
-dataset sample --set NAME --source ID  inputs to judge the readings by; never of a holdout
-dataset readings --corpora DIR         how often the dictionary reads otherwise than people
-dataset record                         put the manifest and the hashes into the repository
-dataset uses                           which set was used when, for what, at which commit
-dataset use    --set NAME --purpose WHY [--by WHO]   note that a set is opened, or refuse
-dataset finish --set NAME              note that the result of that use is known
-dataset move   --sha256 HASH --reason WHY            make a spent set one for development
-
-  --collection NAME datasets (default), or validity-next: new text for the
+/// What help says after the commands.
+const OPTIONS: &str = "  --collection NAME datasets (default), or validity-next: new text for the
                     adoption of the new validity judge, apart from all of datasets
   --data DIR        what stands for build/ (default: build)
   --output DIR      the folder of the sets (default: quality/datasets in --data,
@@ -49,21 +37,152 @@ dataset move   --sha256 HASH --reason WHY            make a spent set one for de
   --count N         how many to show (sample; default: 100)
   --draw NAME       another name draws another sample";
 
-const FLAGS: [&str; 13] = [
-    "collection",
-    "draw",
-    "corpora",
-    "data",
-    "output",
-    "dictionary",
-    "set",
-    "source",
-    "count",
-    "purpose",
-    "by",
-    "sha256",
-    "reason",
+/// A command of `dataset`: its name, its line in help, the options it knows (each
+/// with a value), and what it does. The one table for both help and what is run.
+struct Command {
+    name: &'static str,
+    help: &'static str,
+    options: &'static [&'static str],
+    run: fn(&Call) -> Result<bool>,
+}
+
+const COMMANDS: &[Command] = &[
+    Command {
+        name: "steps",
+        help: "dataset steps                          how the corpora are downloaded, as shell commands",
+        options: &["collection"],
+        run: |call| {
+            let sources = plan::sources(&call.root, call.collection.sources)?.sources;
+            println!("{}", steps(&sources));
+            Ok(true)
+        },
+    },
+    Command {
+        name: "build",
+        help: "dataset build  --corpora DIR           import, leave out, join, divide and draw the sets",
+        options: &["collection", "data", "output", "dictionary", "corpora"],
+        run: |call| {
+            let corpora = PathBuf::from(call.arguments.need("corpora")?);
+            let places = call.places(corpora);
+            let made = build::run(&places, &mut call.reader()?, &call.output, &|m| {
+                eprintln!("{m}")
+            })?;
+            println!("{}", summary(&made));
+            Ok(true)
+        },
+    },
+    Command {
+        name: "check",
+        help: "dataset check                          look at the finished sets again: overlap, form, hashes",
+        options: &["collection", "data", "output", "dictionary"],
+        run: |call| {
+            let check::Found { problems, notes } = call.checked()?;
+            notes.iter().for_each(|note| println!("{note}"));
+            problems.iter().for_each(|problem| println!("{problem}"));
+            if problems.is_empty() {
+                println!("the sets are apart from each other and from all that existed");
+            }
+            Ok(problems.is_empty())
+        },
+    },
+    Command {
+        name: "summary",
+        help: "dataset summary                        counts by set, category and source",
+        options: &["collection", "data", "output"],
+        run: |call| {
+            println!("{}", summary(&call.manifest()?));
+            Ok(true)
+        },
+    },
+    Command {
+        name: "sample",
+        help: "dataset sample --set NAME --source ID  inputs to judge the readings by; never of a holdout",
+        options: &["collection", "data", "output", "set", "source", "count", "draw"],
+        run: |call| {
+            println!("{}", sample(call)?);
+            Ok(true)
+        },
+    },
+    Command {
+        name: "readings",
+        help: "dataset readings --corpora DIR         how often the dictionary reads otherwise than people",
+        options: &["collection", "data", "dictionary", "corpora"],
+        run: |call| {
+            let corpora = PathBuf::from(call.arguments.need("corpora")?);
+            let mut reader = call.reader()?;
+            for source in plan::sources(&call.root, call.collection.sources)?
+                .sources
+                .iter()
+                .filter(|s| s.format == "ruby")
+            {
+                let records = sources::read(source, &call.root, &corpora)?;
+                let found = check::readings(records.iter(), &mut reader)?;
+                println!("{}: {found:?}", source.id);
+            }
+            Ok(true)
+        },
+    },
+    Command {
+        name: "record",
+        help: "dataset record                         put the manifest and the hashes into the repository",
+        options: &["collection", "data", "output", "dictionary"],
+        run: |call| record(call).map(|()| true),
+    },
+    Command {
+        name: "uses",
+        help: "dataset uses                           which set was used when, for what, at which commit",
+        options: &[],
+        run: |call| {
+            println!("{}", Ledger::read(&call.root)?.describe());
+            Ok(true)
+        },
+    },
+    Command {
+        name: "use",
+        help: "dataset use    --set NAME --purpose WHY [--by WHO]   note that a set is opened, or refuse",
+        options: &["collection", "data", "output", "set", "purpose", "by"],
+        run: |call| {
+            let (mut ledger, hash) = (Ledger::read(&call.root)?, call.hash()?);
+            let by = call.arguments.get("by").unwrap_or("ime-quality-rs");
+            ledger.open(
+                &hash,
+                &today::commit(&call.root)?,
+                call.arguments.need("purpose")?,
+                by,
+            )?;
+            ledger.write(&call.root).map(|()| true)
+        },
+    },
+    Command {
+        name: "finish",
+        help: "dataset finish --set NAME              note that the result of that use is known",
+        options: &["collection", "data", "output", "set"],
+        run: |call| {
+            let mut ledger = Ledger::read(&call.root)?;
+            ledger.finish(&call.hash()?)?;
+            ledger.write(&call.root).map(|()| true)
+        },
+    },
+    Command {
+        name: "move",
+        help: "dataset move   --sha256 HASH --reason WHY            make a spent set one for development",
+        options: &["sha256", "reason"],
+        run: |call| {
+            let mut ledger = Ledger::read(&call.root)?;
+            ledger.move_to_development(
+                call.arguments.need("sha256")?,
+                call.arguments.need("reason")?,
+            )?;
+            ledger.write(&call.root).map(|()| true)
+        },
+    },
 ];
+
+/// What help says of `dataset`, and what wrong use of it is told.
+pub fn help() -> String {
+    let commands: Vec<&str> = COMMANDS.iter().map(|command| command.help).collect();
+    format!("{}\n\n{OPTIONS}", commands.join("\n"))
+}
 
 struct Call {
     collection: Collection,
@@ -112,12 +231,15 @@ impl Call {
     }
 }
 
-/// Runs a command; false if it found something wrong.
+/// Runs a command; false if it found something wrong. An option that the command
+/// does not use is refused.
 pub fn run(words: &[String]) -> Result<bool> {
-    let (command, rest) = words
-        .split_first()
-        .ok_or_else(|| Error::Usage(HELP.into()))?;
-    let arguments = Arguments::parse(rest, &FLAGS)?;
+    let (name, rest) = words.split_first().ok_or_else(|| Error::Usage(help()))?;
+    let command = COMMANDS
+        .iter()
+        .find(|command| command.name == name)
+        .ok_or_else(|| Error::Usage(help()))?;
+    let arguments = Arguments::parse(rest, command.options)?;
     let root = paths::root()?;
     let collection = Collection::named(arguments.get("collection").unwrap_or("datasets"))?;
     let data = arguments.path("data").unwrap_or_else(|| root.join("build"));
@@ -131,72 +253,7 @@ pub fn run(words: &[String]) -> Result<bool> {
         data,
         output,
     };
-    match command.as_str() {
-        "steps" => println!(
-            "{}",
-            steps(&plan::sources(&call.root, collection.sources)?.sources)
-        ),
-        "build" => {
-            let corpora = PathBuf::from(call.arguments.need("corpora")?);
-            let places = call.places(corpora);
-            let made = build::run(&places, &mut call.reader()?, &call.output, &|m| {
-                eprintln!("{m}")
-            })?;
-            println!("{}", summary(&made));
-        }
-        "check" => {
-            let check::Found { problems, notes } = call.checked()?;
-            notes.iter().for_each(|note| println!("{note}"));
-            problems.iter().for_each(|problem| println!("{problem}"));
-            if problems.is_empty() {
-                println!("the sets are apart from each other and from all that existed");
-            }
-            return Ok(problems.is_empty());
-        }
-        "summary" => println!("{}", summary(&call.manifest()?)),
-        "sample" => println!("{}", sample(&call)?),
-        "readings" => {
-            let corpora = PathBuf::from(call.arguments.need("corpora")?);
-            let mut reader = call.reader()?;
-            for source in plan::sources(&call.root, collection.sources)?
-                .sources
-                .iter()
-                .filter(|s| s.format == "ruby")
-            {
-                let records = sources::read(source, &call.root, &corpora)?;
-                let found = check::readings(records.iter(), &mut reader)?;
-                println!("{}: {found:?}", source.id);
-            }
-        }
-        "record" => record(&call)?,
-        "uses" => println!("{}", Ledger::read(&call.root)?.describe()),
-        "use" => {
-            let (mut ledger, hash) = (Ledger::read(&call.root)?, call.hash()?);
-            let by = call.arguments.get("by").unwrap_or("ime-quality-rs");
-            ledger.open(
-                &hash,
-                &today::commit(&call.root)?,
-                call.arguments.need("purpose")?,
-                by,
-            )?;
-            ledger.write(&call.root)?;
-        }
-        "finish" => {
-            let mut ledger = Ledger::read(&call.root)?;
-            ledger.finish(&call.hash()?)?;
-            ledger.write(&call.root)?;
-        }
-        "move" => {
-            let mut ledger = Ledger::read(&call.root)?;
-            ledger.move_to_development(
-                call.arguments.need("sha256")?,
-                call.arguments.need("reason")?,
-            )?;
-            ledger.write(&call.root)?;
-        }
-        _ => return Err(Error::Usage(HELP.into())),
-    }
-    Ok(true)
+    (command.run)(&call)
 }
 
 /// Shell commands, to be read before they are run. Nothing is downloaded here.
@@ -363,6 +420,49 @@ mod tests {
                 .iter()
                 .filter(|s| !s.own)
                 .all(|s| text.contains(&format!("mkdir -p {}\n", s.id))));
+        }
+    }
+
+    #[test]
+    fn help_lists_every_command() {
+        let help = help();
+        for (at, command) in COMMANDS.iter().enumerate() {
+            assert!(command
+                .help
+                .starts_with(&format!("dataset {} ", command.name)));
+            assert!(help.contains(command.help), "{}", command.name);
+            assert!(COMMANDS[at + 1..]
+                .iter()
+                .all(|other| other.name != command.name));
+        }
+        let Err(Error::Usage(told)) = run(&["nothing".to_owned()]) else {
+            panic!("a command that is not there");
+        };
+        assert_eq!(told, help);
+    }
+
+    /// Also an option that another command of `dataset` knows.
+    #[test]
+    fn every_command_refuses_what_it_does_not_know() {
+        let words = |line: &str| -> Vec<String> { line.split(' ').map(str::to_owned).collect() };
+        let all = [
+            "corpora",
+            "set",
+            "source",
+            "sha256",
+            "collection",
+            "json",
+            "database",
+        ];
+        for command in COMMANDS {
+            let unknown = all.iter().filter(|name| !command.options.contains(name));
+            for name in unknown.chain(&["no-such-option"]) {
+                let line = format!("{} --{name} x", command.name);
+                let Err(Error::Usage(message)) = run(&words(&line)) else {
+                    panic!("{line}");
+                };
+                assert!(message.contains("not known here"), "{line}: {message}");
+            }
         }
     }
 

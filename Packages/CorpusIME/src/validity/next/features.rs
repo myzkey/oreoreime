@@ -2,8 +2,9 @@
 //! the length of the reading: v1 counted over whole sentences, and doubted half
 //! of the right spellings of long ones (docs/validity-analysis.md).
 use super::super::features::{kind, typed, Kind, Tools, SAID};
-use super::super::Result;
-use crate::python::hiragana;
+use super::super::{Result, ValidityError};
+use crate::{models::WordModel, python::hiragana};
+use std::path::Path;
 
 /// Fields of UniDic.
 const PART_OF_SPEECH: usize = 0;
@@ -13,7 +14,7 @@ pub const SEARCHED: usize = 9;
 /// From this many kana on, a word that is cut was probably one word.
 const LONG: usize = 3;
 
-pub const COUNT: usize = 48;
+pub const COUNT: usize = 51;
 /// The order of the model's inputs. `d_` is held against the first candidate, and
 /// `new_` is about the words that the first one does not have.
 pub const NAMES: [&str; COUNT] = [
@@ -65,7 +66,12 @@ pub const NAMES: [&str; COUNT] = [
     "search_words",
     "search_unknown",
     "content_lm",
+    "new_script_pieces",
+    "d_local_words",
+    "d_local_content",
 ];
+/// Features that came after models were trained: a model may lack them (#137).
+pub const LATER: [&str; 3] = ["new_script_pieces", "d_local_words", "d_local_content"];
 
 /// Where `name` is in `NAMES`; wrong names do not compile when used in a constant.
 const fn place(name: &str) -> usize {
@@ -99,6 +105,11 @@ struct Word {
     lemma: String,
     /// Kana that it reads.
     kana: usize,
+    /// A particle or an auxiliary verb, which leans on the word before.
+    leans: bool,
+    /// What the model of content words has: not a particle, an auxiliary verb,
+    /// a suffix or a symbol.
+    content: bool,
 }
 
 /// One spelling, taken apart.
@@ -127,7 +138,12 @@ pub fn spelled(tools: &mut Tools, reading: &str, surface: &str) -> Result<Spelle
         let id = tools.lexicon.known(piece);
         let mut characters = piece.chars();
         let alone = characters.next().filter(|_| characters.next().is_none());
+        let part = features.get(PART_OF_SPEECH).map(String::as_str);
         words.push(Word {
+            content: !matches!(
+                part,
+                Some("助詞" | "助動詞" | "接尾辞" | "補助記号" | "記号" | "空白")
+            ),
             id,
             log: tools.lexicon.log(id),
             unknown: token.unknown || id == 0,
@@ -138,6 +154,10 @@ pub fn spelled(tools: &mut Tools, reading: &str, surface: &str) -> Result<Spelle
                 None => piece.to_owned(),
             },
             kana: kana.chars().count(),
+            leans: matches!(
+                features.get(PART_OF_SPEECH).map(String::as_str),
+                Some("助詞" | "助動詞")
+            ),
             surface: piece.to_owned(),
         });
     }
@@ -345,6 +365,64 @@ fn cuts(own: &Spelled, first: &Spelled) -> (f64, f64) {
     (cut, single)
 }
 
+/// Which of the scripts of words a character is in, if any.
+fn script(c: Option<char>) -> Option<Kind> {
+    let kind = kind(c?);
+    matches!(kind, Kind::Kanji | Kind::Hiragana | Kind::Katakana).then_some(kind)
+}
+
+/// Whether two words side by side switch scripts, and not to a particle or an
+/// auxiliary verb in kana.
+fn switches(two: &[Word]) -> bool {
+    let (a, b) = (&two[0], &two[1]);
+    let (left, right) = (
+        script(a.surface.chars().last()),
+        script(b.surface.chars().next()),
+    );
+    let (Some(left), Some(right)) = (left, right) else {
+        return false;
+    };
+    let kana = |kind: Kind| kind != Kind::Kanji;
+    let leans = (kana(left) && a.leans) || (kana(right) && b.leans);
+    left != right && !leans
+}
+
+/// The share of the characters that are in pieces of a word: words of this one
+/// that meet inside a word of two kana or more of the first candidate, in scripts
+/// that switch there between kanji and kana, or hiragana and katakana, as in 年ない
+/// for 年内 and ブッ法 for 仏法. A particle or an auxiliary verb in kana is a word of
+/// its own (家で for 家出), and no piece. Nothing when either does not read as typed.
+fn script_pieces(own: &Spelled, first: &Spelled) -> f64 {
+    if !own.fits || !first.fits {
+        return 0.0;
+    }
+    // Where the words of the first that have two kana or more begin and end.
+    let mut start = 0;
+    let mut inside = Vec::new();
+    for (word, end) in first.words.iter().zip(first.ends()) {
+        if word.kana >= 2 {
+            inside.push(start + 1..end);
+        }
+        start = end;
+    }
+    let ends = own.ends();
+    let mut pieces = vec![false; own.words.len()];
+    for at in 0..own.words.len().saturating_sub(1) {
+        let within = inside.iter().any(|range| range.contains(&ends[at]));
+        if within && switches(&own.words[at..at + 2]) {
+            pieces[at] = true;
+            pieces[at + 1] = true;
+        }
+    }
+    let chars = |word: &Word| word.surface.chars().count();
+    let words = own.words.iter().zip(pieces);
+    let count: usize = words
+        .filter(|(_, piece)| *piece)
+        .map(|(w, _)| chars(w))
+        .sum();
+    count as f64 / own.chars().max(1) as f64
+}
+
 /// Where phrases of A end and none of B does.
 fn phrases_only_in(a: &[(usize, String)], b: &[(usize, String)]) -> f64 {
     let ends = |phrases: &[(usize, String)]| {
@@ -357,6 +435,52 @@ fn phrases_only_in(a: &[(usize, String)], b: &[(usize, String)]) -> f64 {
     };
     let b = ends(b);
     ends(a).iter().filter(|end| !b.contains(end)).count() as f64
+}
+
+/// The everyday word models that the search scores paths with: of all words, and
+/// of content words only. Their words are the lexicon's.
+pub struct Associations {
+    words: WordModel,
+    content: WordModel,
+    /// Found this many times fewer: 1 for sentences that the models learned from,
+    /// so that they say what the other sentences say.
+    less: f64,
+}
+
+impl Associations {
+    pub fn open(words: &Path, content: &Path) -> Result<Self> {
+        let open = |path: &Path, what: &str| {
+            WordModel::open(path).map_err(|e| ValidityError::Corrupt(format!("{what}: {e}")))
+        };
+        Ok(Self {
+            words: open(words, "word model")?,
+            content: open(content, "content word model")?,
+            less: 0.0,
+        })
+    }
+    /// The same for sentences that the models learned from.
+    pub fn held(mut self) -> Self {
+        self.less = 1.0;
+        self
+    }
+
+    /// What the pairs with a changed word cost, in the model of all words and in
+    /// that of content words: only the changed words and the word on each side, so
+    /// that one wrong word of a long sentence counts as much as of a short one.
+    fn local(&self, spelled: &Spelled, is_new: &[bool]) -> [f64; 2] {
+        let cost = |model: &WordModel, content: bool| {
+            let words = spelled.words.iter().zip(is_new);
+            let words: Vec<(u32, bool)> = words
+                .filter(|(word, _)| !content || word.content)
+                .map(|(word, new)| (word.id, *new))
+                .collect();
+            let pairs = words.windows(2).filter(|two| two[0].1 || two[1].1);
+            pairs
+                .map(|two| model.cost_without(two[0].0, two[1].0, self.less))
+                .sum()
+        };
+        [cost(&self.words, false), cost(&self.content, true)]
+    }
 }
 
 /// What the search and the character model said of a candidate.
@@ -374,9 +498,14 @@ pub fn features(
     rank: usize,
     first: (&Spelled, Costs),
     higher: &[&Spelled],
+    associations: Option<&Associations>,
 ) -> [f64; COUNT] {
     let ((own, costs), (first, first_costs)) = (own, first);
     let (new, old) = changed(&own.words, &first.words);
+    let local = associations.map_or([0.0; 2], |words| {
+        let (own, first) = (words.local(own, &new), words.local(first, &old));
+        [own[0] - first[0], own[1] - first[1]]
+    });
     let (new, old) = (New::of(own, &new), New::of(first, &old));
     let (cut, cut_to_single) = cuts(own, first);
     let chars = own.chars().max(1) as f64;
@@ -434,19 +563,112 @@ pub fn features(
         more(5),
         more(7),
         more(8),
+        script_pieces(own, first),
+        local[0],
+        local[1],
     ]
 }
 
+/// The words of two spellings as surface, lemma and whether only this one has
+/// it, and whether both read as typed: for finding candidates to label.
+pub struct Aligned {
+    pub own: Vec<(String, String, bool)>,
+    pub other: Vec<(String, String, bool)>,
+    pub fits: bool,
+}
+
+pub fn aligned(own: &Spelled, other: &Spelled) -> Aligned {
+    let (a, b) = changed(&own.words, &other.words);
+    let words = |spelled: &Spelled, new: Vec<bool>| {
+        let words = spelled.words.iter().zip(new);
+        let words = words.map(|(w, new)| (w.surface.clone(), w.lemma.clone(), new));
+        words.collect()
+    };
+    Aligned {
+        fits: own.fits && other.fits,
+        own: words(own, a),
+        other: words(other, b),
+    }
+}
+
+/// From here on, what the pairs with the changed words cost more than those of the
+/// first candidate speaks against it.
+pub const LOCAL_GROUND: f64 = 2.0;
+
 /// Whether anything speaks against it but the model: a word that was cut, a
 /// reading that does not fit, words that were never found side by side, or a
-/// spelling between the scripts. A word nobody knows is no such thing.
-pub fn has_grounds(row: &[f64; COUNT]) -> bool {
+/// spelling between the scripts, or a word in pieces of scripts. A word nobody
+/// knows is no such thing. Only what the model HAS counts.
+pub fn has_grounds(row: &[f64; COUNT], has: &[bool; COUNT]) -> bool {
     const READS: usize = place("readok");
-    const GROUNDS: [usize; 4] = [
+    const LOCAL: usize = place("d_local_words");
+    const GROUNDS: [usize; 5] = [
         place("cut_words"),
         place("new_lone_pairs"),
         place("new_kana_switches"),
         place("new_single"),
+        place("new_script_pieces"),
     ];
-    row[READS] == 0.0 || GROUNDS.iter().any(|at| row[*at] > 0.0)
+    row[READS] == 0.0
+        || GROUNDS.iter().any(|at| has[*at] && row[*at] > 0.0)
+        || has[LOCAL] && row[LOCAL] >= LOCAL_GROUND
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Words as surface, kana that it reads, and whether it leans.
+    fn spelled(words: &[(&str, usize, bool)]) -> Spelled {
+        let words: Vec<Word> = (words.iter())
+            .map(|(surface, kana, leans)| Word {
+                surface: (*surface).into(),
+                id: 0,
+                log: 0.0,
+                unknown: false,
+                single: false,
+                katakana: false,
+                lemma: (*surface).into(),
+                kana: *kana,
+                leans: *leans,
+                content: !*leans,
+            })
+            .collect();
+        let surface: String = words.iter().map(|w| w.surface.as_str()).collect();
+        Spelled {
+            pairs: vec![None; words.len().saturating_sub(1)],
+            kinds: surface.chars().map(kind).collect(),
+            fits: true,
+            words,
+        }
+    }
+
+    #[test]
+    fn a_word_in_pieces_of_scripts_is_found() {
+        let first = spelled(&[("年内", 4, false), ("に", 1, true)]);
+        let own = spelled(&[("年", 2, false), ("ない", 2, false), ("に", 1, true)]);
+        assert!((script_pieces(&own, &first) - 3.0 / 4.0).abs() < 1e-9);
+        let first = spelled(&[("仏法", 4, false)]);
+        let own = spelled(&[("ブッ", 2, false), ("法", 2, false)]);
+        assert_eq!(script_pieces(&own, &first), 1.0);
+    }
+
+    #[test]
+    fn particles_whole_words_and_what_does_not_fit_are_no_pieces() {
+        // 家出 and 家で: で is a word of its own.
+        let first = spelled(&[("家出", 3, false)]);
+        let own = spelled(&[("家", 2, false), ("で", 1, true)]);
+        assert_eq!(script_pieces(&own, &first), 0.0);
+        // A word of its own in kana, between words of the first.
+        let first = spelled(&[("時計", 3, false), ("を", 1, true), ("買う", 2, false)]);
+        let own = spelled(&[("とけい", 3, false), ("を", 1, true), ("買う", 2, false)]);
+        assert_eq!(script_pieces(&own, &first), 0.0);
+        // Cut, but in one script.
+        let first = spelled(&[("部分", 3, false)]);
+        let own = spelled(&[("部", 1, false), ("分", 2, false)]);
+        assert_eq!(script_pieces(&own, &first), 0.0);
+        let mut own = spelled(&[("年", 2, false), ("ない", 2, false)]);
+        own.fits = false;
+        assert_eq!(script_pieces(&own, &spelled(&[("年内", 4, false)])), 0.0);
+    }
 }
