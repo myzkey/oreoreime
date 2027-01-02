@@ -2,7 +2,6 @@
 //! model (`Tests/Fixtures/inference`), and its handling of bad files, budgets,
 //! cancellation and time.
 use super::{kernel::Vector, *};
-use crate::v2::stages::NoBackend;
 use serde_json::Value;
 use std::{
     cell::Cell,
@@ -501,8 +500,8 @@ fn errors_never_carry_input_or_paths() {
     );
     let mut model = load(&fixture(), Budget::default()).unwrap();
     let cancel = || true;
-    let error: V2Error = model.score(&["ひみつ"], &cancel).unwrap_err().into();
-    assert!(matches!(error, V2Error::Cancelled));
+    let error = model.score(&["ひみつ"], &cancel).unwrap_err();
+    assert_eq!(error, InferenceError::Cancelled);
 }
 
 #[test]
@@ -603,8 +602,6 @@ fn cancellation_and_timeout_stop_between_passes() {
     )
     .unwrap();
     assert_eq!(late.score(&texts, &never()), Err(InferenceError::Timeout));
-    let timeout: V2Error = InferenceError::Timeout.into();
-    assert!(matches!(timeout, V2Error::Timeout));
 }
 
 #[test]
@@ -643,17 +640,14 @@ fn files_are_closed_and_memory_released() {
 }
 
 #[test]
-fn offered_to_v2_as_an_inference_backend() {
+fn offered_as_an_inference_backend() {
     let (texts, scores) = expected();
     let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
     let mut backend = RustBackend::new(load(&fixture(), Budget::default()).unwrap());
     let backend: &mut dyn InferenceBackend = &mut backend;
     assert_eq!(backend.name(), "rust-cpu");
-    assert!(backend.available());
     let got = backend.score(&texts, &never()).unwrap();
     for (a, b) in got.iter().zip(&scores) {
         assert!((a - b).abs() <= tolerance(*b));
     }
-    // The default stays without a model.
-    assert!(!NoBackend.available());
 }

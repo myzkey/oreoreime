@@ -3,7 +3,7 @@
 //! `CharacterModel` reads a model directory as `train.py` made it and the trainer
 //! makes it now, checks it against its manifest, and scores texts exactly as
 //! `scorer.py` did, within the tolerance stated in `docs/rust-inference.md`.
-//! `RustBackend` offers it to v2 as an `InferenceBackend`, and the worker uses it.
+//! `RustBackend` offers it as an `InferenceBackend`, and the worker uses it.
 //!
 //! Only the model directory is read. Texts are scored in memory and forgotten;
 //! nothing is written, logged with its input, or sent anywhere.
@@ -17,10 +17,6 @@ pub mod trie;
 #[cfg(any(target_arch = "aarch64", target_arch = "x86_64"))]
 pub mod vector;
 
-use crate::v2::{
-    stages::{Cancel, InferenceBackend},
-    V2Error,
-};
 use kernel::Kernel;
 use memory::Memory;
 use std::{
@@ -100,14 +96,21 @@ impl fmt::Display for InferenceError {
     }
 }
 
-impl From<InferenceError> for V2Error {
-    fn from(error: InferenceError) -> Self {
-        match error {
-            InferenceError::Cancelled => V2Error::Cancelled,
-            InferenceError::Timeout => V2Error::Timeout,
-            other => V2Error::Stage(other.to_string()),
-        }
+/// Whether the request was given up. Asked between steps and inside long ones.
+pub trait Cancel {
+    fn cancelled(&self) -> bool;
+}
+impl<F: Fn() -> bool> Cancel for F {
+    fn cancelled(&self) -> bool {
+        self()
     }
+}
+
+/// A model that scores texts. Its runtime is its own business.
+pub trait InferenceBackend {
+    fn name(&self) -> &'static str;
+    /// One score for each text, lower being better.
+    fn score(&mut self, texts: &[&str], cancel: &dyn Cancel) -> Result<Vec<f64>, InferenceError>;
 }
 
 /// A loaded, verified character model.
@@ -361,8 +364,7 @@ fn split<'a, 'b>(
     found
 }
 
-/// The character model as v2's `InferenceBackend`. Chosen explicitly; never
-/// the default.
+/// The character model as an `InferenceBackend`.
 pub struct RustBackend {
     model: CharacterModel,
 }
@@ -387,11 +389,8 @@ impl InferenceBackend for RustBackend {
             Kernel::Accelerate => "rust-accelerate",
         }
     }
-    fn available(&self) -> bool {
-        true
-    }
-    fn score(&mut self, texts: &[&str], cancel: &dyn Cancel) -> Result<Vec<f64>, V2Error> {
-        Ok(self.model.score(texts, cancel)?)
+    fn score(&mut self, texts: &[&str], cancel: &dyn Cancel) -> Result<Vec<f64>, InferenceError> {
+        self.model.score(texts, cancel)
     }
 }
 

@@ -9,18 +9,9 @@ use super::{
     analysis::Analysis,
     candidate::{AnalyzedInput, Candidate, CandidatePath, Lattice},
     request::ConversionRequest,
-    V2Error,
+    InferenceError, V2Error,
 };
-
-/// Whether the request was given up. Asked between stages and inside long ones.
-pub trait Cancel {
-    fn cancelled(&self) -> bool;
-}
-impl<F: Fn() -> bool> Cancel for F {
-    fn cancelled(&self) -> bool {
-        self()
-    }
-}
+pub use super::{Cancel, InferenceBackend};
 
 /// Where spans may start and end, and later what the input may also have meant.
 pub trait InputAnalyzer {
@@ -77,14 +68,6 @@ pub trait Ranker {
 pub trait Selector {
     fn select(&self, request: &ConversionRequest, candidates: Vec<Candidate>) -> Vec<Candidate>;
 }
-/// A model that scores texts. Its runtime is its own business.
-pub trait InferenceBackend {
-    fn name(&self) -> &'static str;
-    fn available(&self) -> bool;
-    /// One score for each text, lower being better.
-    fn score(&mut self, texts: &[&str], cancel: &dyn Cancel) -> Result<Vec<f64>, V2Error>;
-}
-
 /// The analysis v1 does: spans on scalar values, cut only on boundaries.
 pub struct Analyzer;
 impl InputAnalyzer for Analyzer {
@@ -139,11 +122,8 @@ impl InferenceBackend for NoBackend {
     fn name(&self) -> &'static str {
         "none"
     }
-    fn available(&self) -> bool {
-        false
-    }
-    fn score(&mut self, _: &[&str], _: &dyn Cancel) -> Result<Vec<f64>, V2Error> {
-        Err(V2Error::Stage("No inference backend".into()))
+    fn score(&mut self, _: &[&str], _: &dyn Cancel) -> Result<Vec<f64>, InferenceError> {
+        Err(InferenceError::Unsupported("No inference backend".into()))
     }
 }
 
@@ -290,7 +270,6 @@ mod tests {
     #[test]
     fn without_a_backend_nothing_is_scored() {
         let mut backend = NoBackend;
-        assert!(!backend.available());
         assert_eq!(backend.name(), "none");
         assert!(backend.score(&["あ"], &|| false).is_err());
     }
