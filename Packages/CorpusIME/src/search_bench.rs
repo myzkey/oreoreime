@@ -209,6 +209,7 @@ pub fn measure(
         "adaptive": {
             "margin": engine.adaptive.margin, "floor": engine.adaptive.floor,
             "pool_margin": engine.adaptive.pool_margin, "pool_floor": engine.adaptive.pool_floor,
+            "cutoff": engine.adaptive.cutoff, "cutoff_floor": engine.adaptive.cutoff_floor,
         },
         "counts": counts,
         "texts": rows.len(),
@@ -588,6 +589,7 @@ mod tests {
             floor: 2,
             pool_margin: None,
             pool_floor: 100,
+            ..Adaptive::default()
         };
         let narrow = measure(&mut e, EngineChoice::V1, Scenario::Typing, &texts, true).unwrap();
         let against = summarize(&narrow, Some(&reference), 100);

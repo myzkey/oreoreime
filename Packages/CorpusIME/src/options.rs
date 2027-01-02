@@ -66,6 +66,8 @@ pub fn open(args: &[String]) -> Result<Engine, String> {
         floor: floor("--beam-floor", 64, 1)?,
         pool_margin: margin("--pool-margin")?,
         pool_floor: floor("--pool-floor", 128, 100)?,
+        cutoff: margin("--cutoff-margin")?,
+        cutoff_floor: floor("--cutoff-floor", 128, 1)?,
     };
     // Only to measure the beam: see `reference`.
     if let Some(value) = argument(args, "--reference") {
