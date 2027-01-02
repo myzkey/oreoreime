@@ -5,7 +5,8 @@ let package = Package(
     name: "OreoreIME",
     platforms: [.macOS(.v15)],
     products: [.executable(name: "OreoreIME", targets: ["InputMethod"]),
-               .executable(name: "ime-probe", targets: ["IMEProbe"])],
+               .executable(name: "ime-probe", targets: ["IMEProbe"]),
+               .executable(name: "apple-llm-probe", targets: ["AppleLLMProbe"])],
     dependencies: [.package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.1")],
     targets: [
         .target(name: "Domain", path: "Packages/IMECore/Sources/Domain"),
@@ -21,8 +22,12 @@ let package = Package(
         .executableTarget(name: "IMEProbe", dependencies: ["Domain", "Application", "Infrastructure", "ProcessEngine"], path: "Tools/IMEProbe"),
         .target(name: "QualityObservation", dependencies: ["Domain", "Application", "Infrastructure", "ProcessEngine", "Session"], path: "Tools/QualityProbe/Observation"),
         .executableTarget(name: "QualityProbe", dependencies: ["Domain", "Infrastructure", "ProcessEngine", "QualityObservation"], path: "Tools/QualityProbe/Probe"),
+        // Measuring only; the app does not use it (docs/apple-llm.md).
+        .target(name: "AppleLLMRerank", path: "Tools/AppleLLMProbe/Rerank"),
+        .executableTarget(name: "AppleLLMProbe", dependencies: ["AppleLLMRerank"], path: "Tools/AppleLLMProbe/Probe"),
         .executableTarget(name: "EngineContractTests", dependencies: ["Domain", "Application", "Infrastructure", "ProcessEngine", "Session", "CSQLite"], path: "Tests/EngineContractTests"),
         .executableTarget(name: "SettingsUIContractTests", dependencies: ["Domain", "Application", "Infrastructure", "SettingsFeature", "SettingsUI"], path: "Tests/SettingsUIContractTests"),
-        .testTarget(name: "CoreTests", dependencies: ["Domain", "Application", "Infrastructure", "ProcessEngine", "Session", "SettingsFeature", "Updating", "CSQLite", "QualityObservation"], path: "Tests/CoreTests")
+        .testTarget(name: "CoreTests", dependencies: ["Domain", "Application", "Infrastructure", "ProcessEngine", "Session", "SettingsFeature", "Updating", "CSQLite", "QualityObservation"], path: "Tests/CoreTests"),
+        .testTarget(name: "AppleLLMProbeTests", dependencies: ["AppleLLMRerank"], path: "Tests/AppleLLMProbeTests")
     ]
 )
