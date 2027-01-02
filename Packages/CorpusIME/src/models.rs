@@ -67,6 +67,11 @@ impl WordModel {
         }
     }
     pub(crate) fn cost(&self, a: u32, b: u32) -> f64 {
+        self.cost_without(a, b, 0.0)
+    }
+    /// The same as if the pair had been found LESS times fewer, but never less than
+    /// none: for a sentence that the model learned from, what the others say (#137).
+    pub(crate) fn cost_without(&self, a: u32, b: u32, less: f64) -> f64 {
         if a == 0 || b == 0 {
             return 0.0;
         }
@@ -78,6 +83,7 @@ impl WordModel {
             .pairs
             .get(&self.file, (a as u64) << 32 | b as u64)
             .unwrap_or(0) as f64;
+        let pair = (pair - less).max(0.0);
         -((pair * self.total / cb + 20.0) / (ca + 20.0))
             .ln()
             .clamp(-5.0, 8.0)
