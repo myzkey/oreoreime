@@ -100,12 +100,16 @@ new-names [--fetch]                     make a set of names that no table has, f
                                         the sitelinks of the table and apart from every other set: a
                                         development part and a closed part, as Data/quality/new-names.json
 proper-noun-entries [--fetch | --record] [--person-links N] [--cost C] [--output FILE]
+                    [--evaluation-output FILE] [--held-out-output FILE]
                                         make the table of well-known names that the engine adds
                                         (build/data/engine/proper-nouns/entries-v2.tsv) and the set of the
                                         names held out of it from Wikidata, as Data/proper-nouns.json
                                         records them; --record takes a table that
                                         differs (its settings or the dictionary changed); with --output,
-                                        a trial that writes only its table
+                                        a trial that writes only its tables (the evaluation one to
+                                        --evaluation-output) and, to --held-out-output under
+                                        build/quality, the held-out names it takes that the recorded
+                                        settings do not, as a set for development
 explain READING SURFACE                 say where the spelling wanted for one made-up reading is lost
 diagnose (READING --expect SPELLING | --set FILE [--limit N]) [--budget MS] [--no-app] [--engine FILE]
          [--variants FILE] [--output FILE]
@@ -294,7 +298,13 @@ fn known(command: &str) -> Option<Known> {
         },
         "proper-noun-entries" => Known {
             flags: &["fetch", "record"],
-            values: &["person-links", "cost", "output"],
+            values: &[
+                "person-links",
+                "cost",
+                "output",
+                "evaluation-output",
+                "held-out-output",
+            ],
             ..Known::NONE
         },
         "explain" => Known {
@@ -852,7 +862,11 @@ impl Call {
 
     fn proper_noun_entries(&self) -> Result<Done> {
         let trial = match self.given.path("output") {
-            None if self.given.flag("person-links") || self.given.flag("cost") => {
+            None if self.given.flag("person-links")
+                || self.given.flag("cost")
+                || self.given.flag("evaluation-output")
+                || self.given.flag("held-out-output") =>
+            {
                 return Err(Error::Usage("a trial needs --output".into()))
             }
             None => None,
@@ -872,6 +886,14 @@ impl Call {
                     person_links,
                     cost,
                     output: paths::writable(&self.root, &output)?,
+                    evaluation: match self.given.path("evaluation-output") {
+                        Some(place) => Some(paths::writable(&self.root, &place)?),
+                        None => None,
+                    },
+                    newly_held: match self.given.path("held-out-output") {
+                        Some(place) => Some(paths::writable(&self.root, &place)?),
+                        None => None,
+                    },
                 })
             }
         };

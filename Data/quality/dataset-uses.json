@@ -15,6 +15,13 @@
    "name": "negative-v2/holdout.json",
    "role": "release"
   },
+  "4736189a28a358e083200508b3bdb6a094d9701d68f6d175b62746fb43da4469": {
+   "inputs": 705,
+   "made": "2027-01-02",
+   "moved": null,
+   "name": "proper-nouns/held-out-person-10-19.json",
+   "role": "development"
+  },
   "4b2125b8e001bb28119e4a715a43839fb9508efda4231bdaf2f4f436c3f5af23": {
    "inputs": 4796,
    "made": "2026-12-31",
