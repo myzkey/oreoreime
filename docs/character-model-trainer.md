@@ -1,7 +1,7 @@
 # 文字のモデルをRustで学習する
 
 - 状態: 学習の道具まで。使うモデルは変えていません（[#140](https://github.com/myzkey/oreoreime/issues/140)）
-- 関連: [Rustで小さなモデルを学習する](trainer.md)、[Transformerの学習を試した記録](transformer-training-trial.md)
+- 関連: [Rustで小さなモデルを学習する](trainer.md)
 
 変換の候補を採点する文字のモデル（`build/data/engine/neural`）を、Pythonを使わずに学習します。これまでは`Packages/CorpusIME/Python/train.py`と`model.py`がMLXで学習していました。
 
@@ -15,6 +15,14 @@ nice -n 10 Packages/target/release/oreoreime-trainer character-model \
 - `--output`は、まだないフォルダにします。あると止まります。
 - 既定は`train.py`と同じで、24,000歩、1回32行、1,000歩ごとに記録です。今のモデルは64行・2,000歩ごとで学習したので、比べるときはそれに合わせます。
 - `--threads`は計算に使うスレッドの数です。Accelerateの行列の積にも同じ数を渡します。
+
+## ほかの方法を選ばなかった理由
+
+学習を書く前に、1,000歩だけ動かして3つの方法を比べました（Apple M4 Pro、メモリ24GB）。
+
+- **Burn（Metal）**: 動き、損失の下がり方もMLXとほぼ同じでした。ただし1歩がMLXの2.4倍（0.132秒）かかり、依存するクレートが199個増えます。手元のRust 1.91で使える版は0.20.1まででした（0.22以降は1.95以上）。
+- **mlx-rs**: 作れませんでした。cmakeが要り、ビルドの途中でMLXのソースをGitHubから取ってきます。これは`Cargo.lock`のハッシュで固定されず、サプライチェーンの決まりに合いません。
+- **自分で書く（CPUとAccelerate）**: 依存が増えず、Command Line ToolsだけでもAccelerateがあります。`cblas_sgemm`は1,200 GFLOP/s出ました。速さが足りなければ、あとからMetalの計算シェーダーに移せます。
 
 ## train.pyと同じところ
 

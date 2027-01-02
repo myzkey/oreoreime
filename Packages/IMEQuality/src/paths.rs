@@ -24,7 +24,7 @@ const CLOSED: [&str; 3] = ["release", "reserve", "external"];
 pub fn root() -> Result<PathBuf> {
     let here = env::current_dir().map_err(|e| Error::Unusable(e.to_string()))?;
     here.ancestors()
-        .find(|folder| folder.join("Data/quality/v2-adoption.json").is_file())
+        .find(|folder| folder.join("Data/quality/datasets.json").is_file())
         .map(Path::to_path_buf)
         .ok_or_else(|| Error::Unusable("not inside of the repository".into()))
 }
@@ -135,14 +135,13 @@ pub fn compared(path: &Path) -> Result<PathBuf> {
     refused(format!("{}: no such file", place.display()))
 }
 
-/// Every command names its files here. A held-out set is refused: `ab` alone opens
-/// one, and notes it.
+/// Every command names its files here. A held-out set is refused.
 pub fn readable(root: &Path, path: &Path) -> Result<PathBuf> {
     let place = compared(path)?;
     match closed(root, &place)? {
         None => Ok(place),
         Some(role) => refused(format!(
-            "{}: held out ({role}) by dataset-uses.json; only \"ime-quality-rs ab\" may open a release holdout, once",
+            "{}: held out ({role}) by dataset-uses.json",
             place.file_name().unwrap_or_default().display()
         )),
     }

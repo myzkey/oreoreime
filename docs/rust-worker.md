@@ -488,7 +488,6 @@ cargo xtask compare-engines build/engine-before/EngineRuntime.json build/engine/
 `worker.py`と、それだけが使っていたPythonのファイル（`Packages/CorpusIME/Python/`）、一致の試験（`Tests/NeuralToolsTests/`、`Tests/CorpusToolsTests/`）を消しました。`--engine python`もなくしました。
 
 - 一致の試験が作った答えは`Tests/Fixtures`に残しています。`cargo test`が、今もRustの答えと比べます。
-- `ime-quality-rs ab --fixed`は、探索の引数を`contracts.py`ではなく、Rustで組み立てます（`Packages/IMEQuality/src/runtime.rs`）。
 - 文字モデルの記録（`model_source_sha256`）は、消した`model.py`のSHA-256のままです。Rustの試験は、この値を定数として持ちます。
 - 診断の`Tools/IMEQuality/ime_quality/stages.py`も、Pythonのworkerの関数を使っていたので消しました。`ime-quality-rs`は、Pythonのworkerの設定を受け取りません。
 

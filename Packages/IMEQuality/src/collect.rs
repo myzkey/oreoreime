@@ -76,6 +76,9 @@ impl Options {
     }
 }
 
+/// What a run asked, and how much of it failed. The commands print the summary in the
+/// store instead; the tests read these.
+#[cfg_attr(not(test), allow(dead_code))]
 pub struct Counts {
     pub asked: usize,
     pub failed: usize,

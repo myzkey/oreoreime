@@ -29,7 +29,7 @@ fn meaning(place: &str) -> &'static str {
 pub fn search(runtime: &Runtime, request: &Value, seconds: f64) -> Result<Value> {
     let mut command = Command::new(&runtime.search);
     command
-        .args(runtime.search_arguments()?)
+        .args(runtime.base()?)
         .arg("--trace")
         .env_clear()
         .env("PATH", "/usr/bin:/bin");

@@ -2,7 +2,7 @@
 //! worker in Rust (docs/rust-worker.md).
 use crate::{
     child::Lines,
-    error::{about, refused, unusable, Error, Result},
+    error::{unusable, Error, Result},
     object,
     value::Value,
 };
@@ -20,8 +20,6 @@ pub struct Runtime {
     pub configuration: PathBuf,
     pub profile: Value,
     given: Value,
-    /// Which argument names the profile.
-    place: usize,
 }
 
 impl Runtime {
@@ -52,7 +50,6 @@ impl Runtime {
             configuration,
             profile: profile.ok_or_else(unknown)?,
             given,
-            place,
         };
         found.base()?;
         Ok(found)
@@ -69,16 +66,6 @@ impl Runtime {
             },
             Ok,
         )
-    }
-
-    pub fn engine(&self) -> Option<&str> {
-        engine_of(&self.profile)
-    }
-
-    /// The arguments of the search as both workers make them: v1 gets those it always
-    /// got.
-    pub fn search_arguments(&self) -> Result<Vec<String>> {
-        arguments_of(self.base()?, self.engine())
     }
 
     /// Where a file or folder is that follows this argument.
@@ -130,56 +117,6 @@ impl Runtime {
             return Ok(());
         }
     }
-
-    /// The same configuration in a new folder, with this engine.
-    pub fn choosing(&self, engine: &str, folder: &Path) -> Result<PathBuf> {
-        let mut profile = self.profile.clone();
-        profile.set("engine", engine);
-        self.changed(folder, profile, None)
-    }
-
-    /// This configuration in a new folder with another PROFILE, and another program if
-    /// one is named: for measuring what a part does, never for the app.
-    pub fn changed(
-        &self,
-        folder: &Path,
-        profile: Value,
-        program: Option<&Path>,
-    ) -> Result<PathBuf> {
-        std::fs::create_dir(folder).map_err(about(folder))?;
-        let configuration = folder.join("profile.json");
-        let mut given = self.given.clone();
-        if let Some(program) = program {
-            given.set("executable", program.display().to_string());
-        }
-        let mut arguments = given["arguments"].as_list().unwrap_or_default().to_vec();
-        arguments[self.place] = configuration.display().to_string().into();
-        given.set("arguments", arguments);
-        let runtime = folder.join("EngineRuntime.json");
-        for (file, value) in [(&configuration, profile), (&runtime, given)] {
-            std::fs::write(file, value.pretty(2) + "\n").map_err(about(file))?;
-        }
-        Ok(runtime)
-    }
-}
-
-/// Which engine PROFILE chooses: v1 unless it says v2. None for one that there is not.
-pub fn engine_of(profile: &Value) -> Option<&str> {
-    profile
-        .get("engine")
-        .map_or(Some("v1"), Value::as_str)
-        .filter(|name| ["v1", "v2"].contains(name))
-}
-
-/// The arguments of the search, from the profile's BASE and the ENGINE that it
-/// chooses: v1 gets those it always got.
-pub fn arguments_of(mut words: Vec<String>, engine: Option<&str>) -> Result<Vec<String>> {
-    match engine {
-        Some("v1") => {}
-        Some(other) => words.extend(["--engine".into(), other.into()]),
-        None => return refused("the profile chooses an engine that there is not"),
-    }
-    Ok(words)
 }
 
 #[cfg(test)]
@@ -207,23 +144,13 @@ pub mod tests {
     }
 
     #[test]
-    fn the_worker_is_known_and_the_engine_is_chosen() {
+    fn the_worker_is_known() {
         let folder = folder("runtime");
         let profile = object! {"base_arguments": vec!["--dictionary", "d"], "model": "m"};
         let runtime = Runtime::read(&written(&folder, &profile)).unwrap();
         assert_eq!(runtime.search, folder.join("search"));
         assert_eq!(runtime.executable, runtime.search);
         assert_eq!(runtime.argument("--dictionary").unwrap(), Path::new("d"));
-        for engine in ["v1", "v2"] {
-            let made = runtime.choosing(engine, &folder.join(engine)).unwrap();
-            let made = Runtime::read(&made).unwrap();
-            assert_eq!(made.search, runtime.search);
-            assert_eq!(made.engine(), Some(engine));
-            assert_eq!(made.profile.without(&["engine"]), profile);
-            let words = made.search_arguments().unwrap();
-            assert_eq!(words[..2], ["--dictionary", "d"]);
-            assert_eq!(words[2..].is_empty(), engine == "v1");
-        }
         std::fs::remove_dir_all(&folder).unwrap();
     }
 
@@ -274,47 +201,5 @@ pub mod tests {
             assert!(matches!(Runtime::read(&file), Err(Error::Unusable(_))));
         }
         std::fs::remove_dir_all(&folder).unwrap();
-    }
-
-    fn choosing(engine: Option<Value>) -> Result<Vec<String>> {
-        let folder = folder("engine-choice");
-        let shipped = crate::paths::root()
-            .unwrap()
-            .join("Data/engine-profile.json");
-        let mut profile = Value::parse(&std::fs::read(shipped).unwrap()).unwrap();
-        profile = profile.without(&["engine"]);
-        if let Some(engine) = engine {
-            profile.set("engine", engine);
-        }
-        let read = Runtime::read(&written(&folder, &profile));
-        read.and_then(|runtime| runtime.search_arguments())
-    }
-
-    /// A condition of Data/quality/v2-adoption.json (src/ab/conditions.rs): v1 unless
-    /// the profile asks for v2, and back by one setting (#85) with exactly the
-    /// arguments of before.
-    #[test]
-    fn engine_choice_goes_to_v2_and_back_by_one_setting() {
-        let before = choosing(None).unwrap();
-        assert!(!before.contains(&"--engine".to_owned()));
-        assert_eq!(choosing(Some("v1".into())).unwrap(), before);
-        let on_v2 = choosing(Some("v2".into())).unwrap();
-        assert_eq!(on_v2[..before.len()], before);
-        assert_eq!(on_v2[before.len()..], ["--engine", "v2"]);
-        for wrong in ["v3".into(), "V2".into(), Value::Null, 2i64.into()] {
-            assert!(choosing(Some(wrong)).is_err());
-        }
-    }
-
-    #[test]
-    fn engine_choice_that_is_shipped_is_the_one_adopted() {
-        let root = crate::paths::root().unwrap();
-        let read = |name: &str| Value::parse(&std::fs::read(root.join(name)).unwrap()).unwrap();
-        let shipped = read("Data/engine-profile.json");
-        let adopted = &read("Data/quality/v2-adoption.json")["default"];
-        assert_eq!(
-            shipped["engine"].as_str().unwrap_or("v1"),
-            adopted.as_str().unwrap()
-        );
     }
 }
