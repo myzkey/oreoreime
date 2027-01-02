@@ -1452,6 +1452,10 @@ impl Engine {
         let mut at = vec![Vec::new(); chars.len() + 1];
         at[0].push(0);
         let mut limits = vec![f64::INFINITY; chars.len() + 1];
+        // For the cutoff: the best score made at each place, and how many paths reached it.
+        let cutoff = self.cutoff();
+        let mut bests = vec![f64::INFINITY; chars.len() + 1];
+        let mut reached = vec![0usize; chars.len() + 1];
         let exact = self.exactness != Exactness::Beam;
         let mut exact_threshold = vec![reference::FIRST_PRUNE; chars.len() + 1];
         let mut next_collection = 200000;
@@ -1566,7 +1570,16 @@ impl Engine {
                     DIGIT_WITHOUT_COUNTER
                 };
                 let limit = limits[dest];
+                // Inside the reading, once the floor has reached this place, a path
+                // beyond the best one made here so far plus the margin is not made.
+                let cut = match cutoff {
+                    Some((margin, floor)) if !finals && reached[dest] >= floor => {
+                        bests[dest] + margin
+                    }
+                    _ => f64::INFINITY,
+                };
                 local.clear();
+                let mut cut_off = false;
                 for (index, (id, state)) in previous.iter().zip(&states).enumerate() {
                     let n = &arena[*id];
                     let (_, char_cost, end_cost) = character_costs[state[0]];
@@ -1602,7 +1615,11 @@ impl Engine {
                     }
                     let score = self.score(&f);
                     if score < limit {
-                        local.push((score, *id, index, f));
+                        if score <= cut {
+                            local.push((score, *id, index, f));
+                        } else {
+                            cut_off = true;
+                        }
                     }
                 }
                 if let Some(allowed) = &allowed {
@@ -1611,7 +1628,26 @@ impl Engine {
                 local.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
                 // At most pool distinct prefixes can contribute to the requested
                 // N-best final surfaces for this fixed edge.
-                let distinct = if exact { usize::MAX } else { self.pool };
+                let mut distinct = if exact { usize::MAX } else { self.pool }.min(local.len());
+                if let (Some((margin, floor)), false, Some(first)) = (cutoff, finals, local.first())
+                {
+                    // This edge's own best can lower the cutoff for the rest of it.
+                    bests[dest] = bests[dest].min(first.0);
+                    let free = floor.saturating_sub(reached[dest]).min(distinct);
+                    let beyond = local[free..distinct]
+                        .iter()
+                        .position(|p| p.0 > bests[dest] + margin);
+                    if let Some(beyond) = beyond {
+                        distinct = free + beyond;
+                        cut_off = true;
+                    }
+                    reached[dest] += distinct;
+                }
+                // Too few at the end then searches again with the fixed beam, as
+                // after narrowing.
+                if cut_off {
+                    self.narrowings.set(self.narrowings.get() + 1);
+                }
                 for (score, id, index, features) in local.iter().take(distinct) {
                     let n = &arena[*id];
                     let node = Node {
