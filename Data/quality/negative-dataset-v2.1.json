@@ -1,0 +1,65 @@
+{
+  "about": "Version 2.1 of our own negative and positive candidate data (#70): v2 with its 157 records not labelled invalid reviewed again by a model. What changed, its counts and its hashes. The data card is docs/negative-dataset.md (section v2.1). v2 (Data/quality/negative-dataset-v2/) is kept unchanged for comparison.",
+  "version": "2.1",
+  "based_on": {"version": 2, "folder": "Data/quality/negative-dataset-v2", "manifest_id": "407ecde23e3ad4792308b86917c36659e09a05d0b3166881c7a14f45c7c2b080"},
+  "labels_reviewed_by": "a language model, not a person",
+  "status": "made and reviewed by a model; none of it is in the app's exclusion list; adopting any of it needs its own check declared in advance on a closed set, which is for the owner of the project",
+  "unit": "one reading and one spelling (key_reading, key_surface), normalized as in CandidateKey",
+  "review": {
+    "kind": "model",
+    "pass": "v2.1 re-review",
+    "reviewer": "claude-model-review",
+    "model": "claude-opus-5-5",
+    "date": "2027-01-02",
+    "decided_by": "the owner of the project on 2027-01-02: Claude may review the candidates instead of a person",
+    "why": "the blind sample check of v2 (Data/quality/negative-dataset-v2/audit-2027-01-02.json) judged 16 of 20 non-invalid controls invalid",
+    "what": "all 157 records of v2 labelled context_dependent (66) or unknown (91), judged blind from reading and surface first, then compared with the v2 label and evidence; no blind judgement was changed after the reveal",
+    "marked_in_each_line": "review.reviewer is claude-model-review, review.id is new and review.reason begins with 'model review (claude-opus-5-5, 2027-01-02), v2.1 re-review:' and ends with the v2 label",
+    "record": "Data/quality/negative-dataset-v2.1/rereview-2027-01-02.json: the criteria, the procedure and the blind and final label of each of the 157",
+    "unchanged": "the 753 records labelled invalid in v2, byte for byte, and protected.jsonl",
+    "scope": "left undecided (null) in every line, so build-filter adds none of them to Data/default-candidate-exclusions.tsv"
+  },
+  "changes": {
+    "context_dependent -> invalid": 37,
+    "unknown -> invalid": 79,
+    "unknown -> context_dependent": 11,
+    "context_dependent -> context_dependent": 29,
+    "unknown -> unknown": 1
+  },
+  "labels": {
+    "count": 910,
+    "v2": {"invalid": 753, "unknown": 91, "context_dependent": 66},
+    "v2.1": {"invalid": 869, "context_dependent": 40, "unknown": 1},
+    "splits": {"train": 807, "development": 103, "holdout": 0}
+  },
+  "negatives": {
+    "count": 869,
+    "readings": 230,
+    "added": 116,
+    "added_by_proposal": {"low_quality mixed-kana": 70, "invalid split-loanword": 36, "low_quality split-loanword-into-words": 10},
+    "by_reason": {"split-loanword": 686, "mixed-kana": 150, "split-loanword-into-words": 33},
+    "splits": {"train": 775, "development": 94, "holdout": 0},
+    "in_the_app": "none; adding any to Data/default-candidate-exclusions.tsv changes the product and is the owner's choice"
+  },
+  "protected": {"records": 13724, "unique": 13287, "same_as": "v2"},
+  "export": {
+    "made_by": "the v2 files with the 157 re-reviewed lines replaced (jq), written in the export's canonical form; ime-quality-rs import labels reads the folder (910 records)",
+    "id": "e6bd1984c58b2b4c65a060b3407e670fdfb02361564a63c207bd4e79e8ec97ae",
+    "files": {
+      "labels.train.jsonl": {"records": 807, "sha256": "50381f18309e00aff057d92f8cdd499e886c575c1aaed9fcf19cfe57cb2e617d"},
+      "labels.development.jsonl": {"records": 103, "sha256": "4c24ef56b6fbda6b3cf788ca2506d9df97e0a5b0da7953197919ec4afa0d704c"},
+      "labels.holdout.jsonl": {"records": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+      "protected.jsonl": {"records": 13724, "unique": 13287, "sha256": "551b7dda1aa7bbfde09b1b2a3627c2d1bdd57531617a9d2ef2cdf916ed304811"},
+      "manifest.json": {"sha256": "55082ce2f5a1ed7a456932639efe3c9f84029d625ec21b063c2fb572e97f6c1b"},
+      "rereview-2027-01-02.json": {"records": 157, "sha256": "3fbb490cebfa14bc0e77e09fd76d21b11ad1ba6f7f1f34481582ac01927cbd43"}
+    },
+    "left_out": {},
+    "license": "MIT; published in this repository only, never outside GitHub"
+  },
+  "not_in_v2.1": [
+    "v1's labels approved by a person: they stay in Data/quality/negative-dataset-v1/",
+    "the working database of all candidates",
+    "any label for a holdout reading",
+    "a new best presented rank of the 116 added negatives: not measured"
+  ]
+}

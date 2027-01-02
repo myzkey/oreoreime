@@ -426,9 +426,6 @@ private struct CandidatePageSnapshot {
     private let appearance: @MainActor () -> CandidateAppearance
     private let systemReducesMotion: @MainActor () -> Bool
     private func reduceMotion() -> Bool { systemReducesMotion() || !appearance().animates }
-    private let horizontalScroll = NSScrollView()
-    private let horizontalStack = NSStackView()
-    private var horizontal = false
     private var marksRegistered = true
     private var allCandidates: [Candidate] = []
     private var lastReading = ""
@@ -453,7 +450,7 @@ private struct CandidatePageSnapshot {
         guard shortcuts != value else { return }
         shortcuts = value; generation = UUID()
         undoButton.toolTip = "直前のルール変更を元に戻す（\(value.undo.display)）"
-        refreshCells(); rebuildHorizontal()
+        refreshCells()
     }
     private var page = CandidatePageSnapshot.empty
     private var visibleCandidates: [Candidate] { page.candidates }
@@ -465,13 +462,13 @@ private struct CandidatePageSnapshot {
     private var pageStart = 0
     private var selectedIndex = 0
     private var contentWidth: CGFloat = 160
-    private var widthOwner: (reading: String, horizontal: Bool)?
+    private var widthOwner: String?
     private var placement: Placement?
     private var footerHeight: CGFloat = 28
     private var naturalWidth: CGFloat = 176
     /// A vertical list always has room for a whole page, so that typing on
     /// never makes the panel taller or shorter.
-    private var shownRows: Int { horizontal ? 1 : 8 }
+    private let shownRows = 8
     private var holdRelease: Task<Void, Never>?
     private var contentLayout = ContentLayout()
     private var resize: Resize?
@@ -504,10 +501,6 @@ private struct CandidatePageSnapshot {
         scroll.autohidesScrollers = true
         scroll.documentView = table; scroll.drawsBackground = false; scroll.borderType = .noBorder
         scroll.automaticallyAdjustsContentInsets = false; scroll.contentInsets = NSEdgeInsetsZero
-        horizontalStack.orientation = .horizontal; horizontalStack.spacing = 2
-        horizontalScroll.documentView = horizontalStack
-        horizontalScroll.drawsBackground = false; horizontalScroll.borderType = .noBorder
-        horizontalScroll.hasHorizontalScroller = true; horizontalScroll.autohidesScrollers = true
         status.font = .systemFont(ofSize: 11); status.textColor = .candidateDetail
         status.lineBreakMode = .byWordWrapping; status.maximumNumberOfLines = 3
         table.contextualMenu = { [weak self] row in self?.menuForRow(row) }
@@ -521,7 +514,7 @@ private struct CandidatePageSnapshot {
         undoButton.setAccessibilityIdentifier("OreoreIME.candidate.undo")
         undoButton.setAccessibilityLabel("直前のルール変更を元に戻す")
         undoButton.toolTip = "直前のルール変更を元に戻す（⌃Z）"
-        for view in [phraseBar, highlight, scroll, horizontalScroll, status, previous, next, actionsButton, undoButton] { container.addSubview(view) }
+        for view in [phraseBar, highlight, scroll, status, previous, next, actionsButton, undoButton] { container.addSubview(view) }
     }
     /// The system replaces either material when Reduce Transparency is on.
     private static func makeBackground() -> NSView {
@@ -564,7 +557,7 @@ private struct CandidatePageSnapshot {
         table.allowsEmptySelection = suggesting || !nextPageData.rows.indices.contains(selection - pageStart)
         generation = UUID()
         let look = appearance()
-        tint.opacity = 1 - look.transparency; horizontal = look.horizontal; marksRegistered = look.marksRegistered
+        tint.opacity = 1 - look.transparency; marksRegistered = look.marksRegistered
         page = nextPageData
         // Publish one coherent page, then synchronize the table before any
         // frame/column changes can ask AppKit to draw its previous row range.
@@ -574,17 +567,14 @@ private struct CandidatePageSnapshot {
         let previousWidth = contentWidth
         contentWidth = min(360, max(message == nil ? 176 : 280, (rows.enumerated().map { ($1 as NSString).size(withAttributes: [.font: font]).width + noteWidth($0) }.max() ?? 70) + 86))
         paged = candidates.count > 8
-        if horizontal {
-            contentWidth = min(720, max(176, rows.enumerated().reduce(CGFloat(0)) { $0 + ($1.element as NSString).size(withAttributes: [.font: font]).width + noteWidth($1.offset) + 66 } + 10))
-        }
-        if headerHeight > 0 { contentWidth = max(contentWidth, min(horizontal ? 720 : 480, phraseBar.wantedWidth + 10)) }
+        if headerHeight > 0 { contentWidth = max(contentWidth, min(480, phraseBar.wantedWidth + 10)) }
         // Paging, excluding and undoing must not move the buttons under the
         // pointer, so one reading's list never gets narrower while it is open.
         naturalWidth = contentWidth
-        if panel.isVisible, let owner = widthOwner, owner.reading == reading, owner.horizontal == horizontal {
+        if panel.isVisible, widthOwner == reading {
             contentWidth = max(contentWidth, previousWidth)
         }
-        widthOwner = (reading, horizontal)
+        widthOwner = reading
         holdWidthWhileLoading(previousWidth)
         messageVisible = message != nil
         footerHeight = messageVisible ? 62 : 28
@@ -593,7 +583,6 @@ private struct CandidatePageSnapshot {
         else { table.selectRowIndexes(IndexSet(integer: selection - pageStart), byExtendingSelection: false) }
         if rows.indices.contains(selection - pageStart) { table.scrollRowToVisible(suggesting ? 0 : selection - pageStart) }
         refreshCells()
-        rebuildHorizontal()
         previous.isHidden = !paged; next.isHidden = !paged
         previous.isEnabled = pageStart > 0; next.isEnabled = pageStart + 8 < candidates.count
         undoButton.isHidden = !canUndo; undoButton.isEnabled = canUndo
@@ -618,7 +607,7 @@ private struct CandidatePageSnapshot {
     private func turnPage() {
         let list = allCandidates.map(\.id), previous = shownList
         shownList = (list, pageStart)
-        guard panel.isVisible, !horizontal, previous.start != pageStart, previous.candidates == list, !reduceMotion() else {
+        guard panel.isVisible, previous.start != pageStart, previous.candidates == list, !reduceMotion() else {
             if previous.candidates != list { stopTurning() }
             return
         }
@@ -635,7 +624,7 @@ private struct CandidatePageSnapshot {
     }
     /// Emoji differ in small details, so the selected one is drawn larger.
     private func popSelectedEmoji(_ row: Int) {
-        let selected = visibleCandidates.indices.contains(row) && !horizontal && rows[row].isEmoji ? visibleCandidates[row].id : nil
+        let selected = visibleCandidates.indices.contains(row) && rows[row].isEmoji ? visibleCandidates[row].id : nil
         guard selected != poppedEmoji else { return }
         table.enumerateAvailableRowViews { view, _ in (view.view(atColumn: 0) as? CandidateCell)?.stopPop() }
         poppedEmoji = selected
@@ -643,7 +632,7 @@ private struct CandidatePageSnapshot {
         (table.view(atColumn: 0, row: row, makeIfNecessary: true) as? CandidateCell)?.pop()
     }
     /// A clipped list scrolls under a fixed highlight, so its rows draw their own.
-    private var usesHighlight: Bool { !horizontal && !scroll.hasVerticalScroller }
+    private var usesHighlight: Bool { !scroll.hasVerticalScroller }
     private func updateHighlight() {
         let row = table.selectedRow
         popSelectedEmoji(row)
@@ -673,7 +662,7 @@ private struct CandidatePageSnapshot {
         let resolved = Self.stablePlacement(size: rounded, caret: caret, screens: screens,
             pointer: NSEvent.mouseLocation, previous: proposed, reserveHeight: 334 + chrome, minimumSpace: 126 + chrome)
         placement = resolved
-        let clipped = !horizontal && listHeight < CGFloat(rows.count) * rowHeight
+        let clipped = listHeight < CGFloat(rows.count) * rowHeight
         if scroll.hasVerticalScroller != clipped { scroll.hasVerticalScroller = clipped }
         contentLayout = ContentLayout(width: panel.contentRect(forFrameRect: resolved.frame).width, listHeight: listHeight, footer: footer, header: headerHeight)
         applyFrame(resolved, animated: animated)
@@ -726,8 +715,6 @@ private struct CandidatePageSnapshot {
         phraseBar.frame = NSRect(x: 5, y: bounds.height - 5 - contentLayout.header, width: max(1, width - 10), height: contentLayout.header)
         let scrollFrame = NSRect(x: 5, y: bounds.height - 5 - contentLayout.header - listHeight, width: max(1, width - 10), height: listHeight)
         if scroll.frame != scrollFrame { scroll.frame = scrollFrame }
-        scroll.isHidden = horizontal; horizontalScroll.isHidden = !horizontal
-        horizontalScroll.frame = scrollFrame
         let tableWidth = max(1, scroll.contentSize.width + contentLayout.width - width)
         let tableFrame = NSRect(x: 0, y: 0, width: tableWidth, height: CGFloat(rows.count) * rowHeight)
         if table.frame != tableFrame { table.frame = tableFrame }
@@ -745,7 +732,7 @@ private struct CandidatePageSnapshot {
     /// that gap, and let go only if nothing comes.
     private func holdWidthWhileLoading(_ previousWidth: CGFloat) {
         holdRelease?.cancel(); holdRelease = nil
-        let waiting = allCandidates.isEmpty && lastMessage == nil && panel.isVisible && !horizontal
+        let waiting = allCandidates.isEmpty && lastMessage == nil && panel.isVisible
         guard waiting, previousWidth > naturalWidth else { return }
         contentWidth = max(contentWidth, previousWidth); widthOwner = nil
         holdRelease = Task { @MainActor [weak self] in
@@ -808,19 +795,13 @@ private struct CandidatePageSnapshot {
     /// Closes at once like `hide`, leaving a short glow on the confirmed word.
     func finish() {
         if panel.isVisible, !preview, !suggesting, !reduceMotion(), rows.indices.contains(selectedIndex - pageStart), !allCandidates.isEmpty {
-            farewell.play(over: panel, views: [phraseBar, horizontal ? horizontalScroll : scroll, status, previous, next, actionsButton, undoButton],
+            farewell.play(over: panel, views: [phraseBar, scroll, status, previous, next, actionsButton, undoButton],
                           selection: confirmedRect(), tintOpacity: tint.opacity, towardTop: placement?.side != .above)
         }
         hide()
     }
     private func confirmedRect() -> NSRect? {
         guard let container = highlight.superview else { return nil }
-        if horizontal {
-            guard let group = horizontalStack.arrangedSubviews.first(where: { $0.identifier?.rawValue == "candidateGroup.\(selectedIndex - pageStart)" }) as? NSStackView,
-                  let button = group.arrangedSubviews.first else { return nil }
-            let shown = container.convert(button.bounds, from: button).intersection(horizontalScroll.frame)
-            return shown.isEmpty ? nil : shown
-        }
         let shown = container.convert(table.rect(ofRow: selectedIndex - pageStart), from: table).intersection(scroll.frame)
         return shown.height < rowHeight / 2 ? nil : shown.insetBy(dx: 3, dy: 1)
     }
@@ -843,47 +824,6 @@ private struct CandidatePageSnapshot {
         pageStart = next; browsingPage = true; redisplay()
     }
     func redisplay() { if panel.isVisible { displayPage(selection: selectedIndex) } }
-    private func rebuildHorizontal() {
-        horizontalStack.arrangedSubviews.forEach { horizontalStack.removeArrangedSubview($0); $0.removeFromSuperview() }
-        guard horizontal else { return }
-        let font = NSFont.systemFont(ofSize: 14)
-        var width: CGFloat = 0
-        for (row, surface) in rows.enumerated() {
-            let button = CandidateButton(title: suggesting ? surface : "\(row + 1) \(surface)", target: self, action: #selector(choose(_:)))
-            button.font = font; button.isBordered = false; button.refusesFirstResponder = true; button.tag = row
-            button.cell?.lineBreakMode = .byTruncatingTail
-            button.setAccessibilityIdentifier("OreoreIME.candidate.horizontal.\(row + 1)")
-            button.setAccessibilityLabel(spoken(surface, row))
-            button.toolTip = "\(surface)（クリックで選択、Returnで確定）"
-            configureChoice(button, row: row)
-            let selected = !suggesting && pageStart + row == selectedIndex
-            let title = NSMutableAttributedString(string: button.title, attributes: [.font: font,
-                .foregroundColor: selected ? NSColor.selectedMenuItemTextColor : NSColor.labelColor])
-            let size = min(334, title.size().width + noteWidth(row) + 24)
-            title.append(CandidateNote.attributed(candidate(at: row), marks: marksRegistered, color: selected ? NSColor.selectedMenuItemTextColor : .candidateDetail))
-            button.attributedTitle = title
-            if selected {
-                button.wantsLayer = true; button.layer?.cornerRadius = 5
-                button.layer?.backgroundColor = NSColor.selectedContentBackgroundColor.cgColor
-                button.contentTintColor = .selectedMenuItemTextColor
-            }
-            button.widthAnchor.constraint(equalToConstant: size).isActive = true
-            button.heightAnchor.constraint(equalToConstant: rowHeight).isActive = true
-            let block = CandidateBlockButton()
-            configureBlock(block, row: row)
-            block.widthAnchor.constraint(equalToConstant: 22).isActive = true
-            block.heightAnchor.constraint(equalToConstant: rowHeight).isActive = true
-            let group = NSStackView(views: [button, block])
-            group.orientation = .horizontal; group.spacing = 0
-            group.identifier = NSUserInterfaceItemIdentifier("candidateGroup.\(row)")
-            horizontalStack.addArrangedSubview(group); width += size + 24
-        }
-        horizontalStack.frame = NSRect(x: 0, y: 0, width: width, height: rowHeight)
-        horizontalStack.layoutSubtreeIfNeeded()
-        if let selected = horizontalStack.arrangedSubviews.first(where: { $0.identifier?.rawValue == "candidateGroup.\(selectedIndex - pageStart)" }) {
-            horizontalStack.scrollToVisible(selected.frame)
-        }
-    }
     func select(_ index: Int) -> Bool {
         let row = index - pageStart
         guard rows.indices.contains(row) else { return false }
@@ -891,7 +831,6 @@ private struct CandidatePageSnapshot {
         table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
         table.scrollRowToVisible(row)
         refreshCells()
-        rebuildHorizontal()
         updateHighlight()
         return selectionMatches(index)
     }

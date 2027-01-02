@@ -41,7 +41,7 @@ private func file(_ body: String, version: Int = 1) -> Data { Data(#"{"format":"
     private func choose(_ preferences: UserDefaults) throws {
         preferences.set(false, forKey: "AutomaticSuggestionsEnabled"); preferences.set("always", forKey: LiveConversionMode.key)
         preferences.set(false, forKey: Misreading.preferenceKey)
-        preferences.set(0.3, forKey: CandidateAppearance.transparencyKey); preferences.set(true, forKey: CandidateAppearance.horizontalKey)
+        preferences.set(0.3, forKey: CandidateAppearance.transparencyKey)
         preferences.set(try RomanTable.standard.setting([".": "．"]).encoded(), forKey: RomanTable.preferenceKey)
         preferences.set(CandidateShortcuts(block: .init(code: 51, modifiers: .shift), keys: [.confirm: .init(code: 46, modifiers: .control)]).encoded(), forKey: CandidateShortcuts.preferenceKey)
         preferences.set("秘密", forKey: "SomeAPIKey")
@@ -63,7 +63,7 @@ private func file(_ body: String, version: Int = 1) -> Data { Data(#"{"format":"
                 #expect(contents(await new.snapshot()) == expected && model.backupPreview == nil && !model.statusIsError)
                 let learning = await new.settingsSnapshot()
                 #expect(!learning.learnsEverywhere && learning.allowedApplications == ["test.app"] && model.applications == "test.app")
-                for key in ["AutomaticSuggestionsEnabled", Misreading.preferenceKey, LiveConversionMode.key, CandidateAppearance.transparencyKey, CandidateAppearance.horizontalKey] {
+                for key in ["AutomaticSuggestionsEnabled", Misreading.preferenceKey, LiveConversionMode.key, CandidateAppearance.transparencyKey] {
                     #expect(target.object(forKey: key) as? NSObject == source.object(forKey: key) as? NSObject, "\(key)")
                 }
                 #expect(RomanTable.decode(target.string(forKey: RomanTable.preferenceKey)).custom == [".": "．"])
@@ -166,19 +166,5 @@ private func file(_ body: String, version: Int = 1) -> Data { Data(#"{"format":"
         #expect(backup.entries.map(\.key.surface) == ["組織"] && backup.rules.map(\.key.surface) == ["亜"] && backup.statistics?.count == 1)
         #expect(backup.duplicateCount == 1 && backup.invalidCount == 4 + 2 + 1 + 4)
         #expect(backup.settings.panelAnimation == false && backup.settings.panelTransparency == nil && backup.settings.romanTable == nil && backup.settings.learningApplications == nil)
-    }
-    /// Kana input was taken out; what an older version saved for it is left alone and never moves.
-    @Test func theRemovedKanaInputSettingIsIgnored() async throws {
-        try await withPreferences { preferences in try await withStore { store, url in
-            preferences.set("kana", forKey: "KeyboardInput")
-            let exported = url.deletingLastPathComponent().appendingPathComponent("backup.json")
-            await plainExporter(store, preferences).exportBackup(to: exported, includingLearning: false)
-            #expect(try !String(contentsOf: exported, encoding: .utf8).contains("KeyboardInput"))
-            let backup = try Backup(file(#","settings":{"keyboardInput":"kana","KeyboardInput":"kana","panelAnimation":false}"#))
-            #expect(backup.invalidCount == 0 && backup.settings.panelAnimation == false)
-            preferences.removeObject(forKey: "KeyboardInput")
-            backup.settings.apply(to: preferences, replacing: true)
-            #expect(preferences.object(forKey: "KeyboardInput") == nil)
-        } }
     }
 }

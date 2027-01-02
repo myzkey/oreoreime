@@ -1,0 +1,1104 @@
+{
+  "what": "A blind sample check of the labels of Data/quality/negative-dataset-v2 (issue #70): 50 records labelled invalid and 20 control records labelled otherwise, judged without seeing their labels, then compared. No label was changed.",
+  "date": "2027-01-02",
+  "checked_by": "a model (Claude, claude-opus-5-5), blind; not a person. The owner allowed Claude to make this check instead of a person. The labels were also made by a model of the same family (reviewer claude-model-review), so this is a second model pass, not an independent human audit.",
+  "files": {
+    "labels.train.jsonl": "70bd3e254589cccd3399ccbeb3de4502918e019436b1927e69832e72ee1fe395",
+    "labels.development.jsonl": "abf34fab102a08855bbc9f8b3bc757ea9639601531ed49dae9f312739281c27b"
+  },
+  "not_used": "labels.holdout.jsonl (empty) and every other holdout or closed set were not opened.",
+  "selection": {
+    "seed": 20270102,
+    "population": "the 910 records of labels.train.jsonl (807) and labels.development.jsonl (103): 753 labelled invalid, 157 labelled otherwise (66 context_dependent, 91 unknown)",
+    "key": "for each record, the lowercase hex SHA-256 of the UTF-8 text \"20270102|SPLIT|READING|SURFACE\" (SPLIT is train or development)",
+    "draw": "sort all records by key, ascending; take the first 50 whose label is invalid and the first 20 whose label is not invalid",
+    "sheet_order": "the 70 are shown in ascending order of the hex SHA-256 of \"blind|KEY\", with no group, label, scope, proposal, evidence or review; only reading and surface (the records have no context field; scope was hidden because it reveals the label)",
+    "tools": "jq and shasum -a 256; no Python"
+  },
+  "procedure": "The blind sheet (reading and surface of the 70) was judged first, one line each, as invalid (a broken or unnatural conversion that should never be offered), context_dependent (acceptable only in some context) or valid, and saved. Only then were the labels and the review reasons read and compared.",
+  "results": {
+    "invalid": {
+      "sample": 50,
+      "agreed": 50,
+      "agreement": 1,
+      "wilson_95": [
+        0.9287,
+        1.0
+      ]
+    },
+    "control": {
+      "sample": 20,
+      "agreed": 4,
+      "confusion": [
+        {
+          "label": "context_dependent",
+          "blind": "context_dependent",
+          "count": 4
+        },
+        {
+          "label": "context_dependent",
+          "blind": "invalid",
+          "count": 6
+        },
+        {
+          "label": "unknown",
+          "blind": "invalid",
+          "count": 10
+        }
+      ]
+    },
+    "reading": "No invalid label in the sample was judged acceptable by the blind pass. The blind pass was stricter than the review: it called 16 of the 20 controls invalid. So the check finds no sign that invalid is given too easily, but it cannot tell whether controls hide more negatives, and the two passes are not independent."
+  },
+  "disagreements": [
+    {
+      "n": 4,
+      "split": "train",
+      "reading": "あさからぼr",
+      "surface": "朝日ラボr",
+      "label": "unknown",
+      "review_reason": "model review (claude-opus-5-5, 2027-01-02): not sure; may be a word, a name, a colloquial form or an elongation",
+      "blind": {
+        "label": "invalid",
+        "reason": "朝日 reads あさひ, not あさか; reading and surface do not match, and ラボr is a split"
+      },
+      "after_reveal": "Still invalid in my view: 朝日 reads あさひ, so the surface does not match the (partial) reading. The review's rule sends partial input to unknown."
+    },
+    {
+      "n": 7,
+      "split": "train",
+      "reading": "たなか",
+      "surface": "タナか",
+      "label": "context_dependent",
+      "review_reason": "model review (claude-opus-5-5, 2027-01-02): valid in some context (particle, copula, name or stylistic katakana)",
+      "blind": {
+        "label": "invalid",
+        "reason": "タナか mixes katakana and hiragana inside the name 田中/タナカ"
+      },
+      "after_reveal": "The review reads it as a name plus the particle か; possible but unlikely for たなか. Borderline."
+    },
+    {
+      "n": 8,
+      "split": "development",
+      "reading": "でぱーとしゅうへん",
+      "surface": "でパート周辺",
+      "label": "context_dependent",
+      "review_reason": "model review (claude-opus-5-5, 2027-01-02): valid in some context (particle, copula, name or stylistic katakana)",
+      "blind": {
+        "label": "invalid",
+        "reason": "でパート splits デパート; reads as particle で + パート"
+      },
+      "after_reveal": "The review reads で as a particle before パート; a possible parse. Borderline."
+    },
+    {
+      "n": 10,
+      "split": "train",
+      "reading": "むずか",
+      "surface": "ムズか",
+      "label": "unknown",
+      "review_reason": "model review (claude-opus-5-5, 2027-01-02): not sure; a beginning of input, a typo or a possible word",
+      "blind": {
+        "label": "invalid",
+        "reason": "ムズか is not a word; ムズ(い) slang does not take か here"
+      },
+      "after_reveal": "ムズ (slang for difficult) plus か is a possible casual form; unknown is defensible."
+    },
+    {
+      "n": 20,
+      "split": "train",
+      "reading": "どっとねっと",
+      "surface": "ドットねっと",
+      "label": "unknown",
+      "review_reason": "model review (claude-opus-5-5, 2027-01-02): not sure; a beginning of input, a typo or a possible word",
+      "blind": {
+        "label": "invalid",
+        "reason": "ドットねっと: katakana then hiragana ねっと; broken script split"
+      },
+      "after_reveal": "Still broken to me, but unknown is defensible for a .NET reading."
+    },
+    {
+      "n": 29,
+      "split": "train",
+      "reading": "はーどうぇあ",
+      "surface": "覇悪怒ウェア",
+      "label": "unknown",
+      "review_reason": "model review (claude-opus-5-5, 2027-01-02): not sure; a beginning of input, a typo or a possible word",
+      "blind": {
+        "label": "invalid",
+        "reason": "覇悪怒ウェア breaks ハードウェア into kanji; nonsense"
+      },
+      "after_reveal": "Still clearly broken to me; unknown looks lenient here."
+    },
+    {
+      "n": 31,
+      "split": "train",
+      "reading": "さっかー",
+      "surface": "作歌ー",
+      "label": "unknown",
+      "review_reason": "model review (claude-opus-5-5, 2027-01-02): not sure; may be a word, a name, a colloquial form or an elongation",
+      "blind": {
+        "label": "invalid",
+        "reason": "作歌ー splits サッカー; nonsense"
+      },
+      "after_reveal": "The review's stated rule keeps a word plus a long vowel mark (作家ー) out of invalid; a policy difference."
+    },
+    {
+      "n": 32,
+      "split": "train",
+      "reading": "かいぎたとんうしゃ",
+      "surface": "会議たとんウ者",
+      "label": "unknown",
+      "review_reason": "model review (claude-opus-5-5, 2027-01-02): not sure; a beginning of input, a typo or a possible word",
+      "blind": {
+        "label": "invalid",
+        "reason": "たとんウ者 on a typo reading; broken kana/katakana/kanji mix"
+      },
+      "after_reveal": "Typo reading, sent to unknown by the review's rule; the surface is broken either way."
+    },
+    {
+      "n": 34,
+      "split": "train",
+      "reading": "あんけーとをかくにんしました",
+      "surface": "アンケートを確認しマシた",
+      "label": "context_dependent",
+      "review_reason": "model review (claude-opus-5-5, 2027-01-02): valid in some context (particle, copula, name or stylistic katakana)",
+      "blind": {
+        "label": "invalid",
+        "reason": "しマシた: katakana inside the verb ending ました; broken (stylised robot speech would be all katakana)"
+      },
+      "after_reveal": "The review's rule treats deliberate katakana (確認しマシた) as context_dependent. Borderline."
+    },
+    {
+      "n": 36,
+      "split": "train",
+      "reading": "すきー",
+      "surface": "須岐ー",
+      "label": "unknown",
+      "review_reason": "model review (claude-opus-5-5, 2027-01-02): not sure; may be a word, a name, a colloquial form or an elongation",
+      "blind": {
+        "label": "invalid",
+        "reason": "須岐ー: proper-noun kanji plus long vowel mark for スキー; not a word"
+      },
+      "after_reveal": "A name plus a long vowel mark; kept out of invalid by the review's rule. Policy difference."
+    },
+    {
+      "n": 44,
+      "split": "train",
+      "reading": "すくりぷとをせっていしました",
+      "surface": "スクリプトを設定しマシた",
+      "label": "context_dependent",
+      "review_reason": "model review (claude-opus-5-5, 2027-01-02): valid in some context (particle, copula, name or stylistic katakana)",
+      "blind": {
+        "label": "invalid",
+        "reason": "しマシた: katakana inside ました; broken"
+      },
+      "after_reveal": "Same as 34."
+    },
+    {
+      "n": 49,
+      "split": "train",
+      "reading": "たんまt",
+      "surface": "タンまt",
+      "label": "unknown",
+      "review_reason": "model review (claude-opus-5-5, 2027-01-02): not sure; a beginning of input, a typo or a possible word",
+      "blind": {
+        "label": "invalid",
+        "reason": "タンまt splits 端末 being typed into katakana + hiragana; broken"
+      },
+      "after_reveal": "Partial input (たんまt); unknown by the review's rule."
+    },
+    {
+      "n": 51,
+      "split": "train",
+      "reading": "しゅっちょうたんうしゃ",
+      "surface": "出張炭ウ者",
+      "label": "unknown",
+      "review_reason": "model review (claude-opus-5-5, 2027-01-02): not sure; a beginning of input, a typo or a possible word",
+      "blind": {
+        "label": "invalid",
+        "reason": "炭ウ者 on a typo reading; broken mix"
+      },
+      "after_reveal": "Typo reading; unknown by the review's rule."
+    },
+    {
+      "n": 55,
+      "split": "development",
+      "reading": "でばっぐをてつだいます",
+      "surface": "でバッグを手伝いマス",
+      "label": "context_dependent",
+      "review_reason": "model review (claude-opus-5-5, 2027-01-02): valid in some context (particle, copula, name or stylistic katakana)",
+      "blind": {
+        "label": "invalid",
+        "reason": "でバッグ splits デバッグ, and 手伝いマス has katakana in the ending; broken"
+      },
+      "after_reveal": "The review reads で as a particle before バッグ; with 手伝いマス the sentence makes little sense, so I still lean invalid."
+    },
+    {
+      "n": 58,
+      "split": "development",
+      "reading": "でぱーとにもどりましょう",
+      "surface": "でパートにも取りましょう",
+      "label": "context_dependent",
+      "review_reason": "model review (claude-opus-5-5, 2027-01-02): valid in some context (particle, copula, name or stylistic katakana)",
+      "blind": {
+        "label": "invalid",
+        "reason": "でパート splits デパート, and 取り does not fit もどり; broken"
+      },
+      "after_reveal": "で + パート + にも取りましょう can be parsed; borderline."
+    },
+    {
+      "n": 65,
+      "split": "train",
+      "reading": "すれとらんしゅうへん",
+      "surface": "スレとラン周辺",
+      "label": "unknown",
+      "review_reason": "model review (claude-opus-5-5, 2027-01-02): not sure; a beginning of input, a typo or a possible word",
+      "blind": {
+        "label": "invalid",
+        "reason": "スレとラン on a typo of レストラン; broken script split"
+      },
+      "after_reveal": "Typo reading (すれとらん); unknown by the review's rule."
+    }
+  ],
+  "items": [
+    {
+      "n": 1,
+      "group": "control",
+      "split": "development",
+      "reading": "だいがくからくる",
+      "surface": "大学からクル",
+      "label": "context_dependent",
+      "blind": {
+        "label": "context_dependent",
+        "reason": "Katakana クル for 来る is net-slang style (ジワジワクル); odd but possible in casual text"
+      }
+    },
+    {
+      "n": 2,
+      "group": "invalid",
+      "split": "train",
+      "reading": "もじゅー",
+      "surface": "裳需ー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "Kanji 裳需 forced onto the partial loanword もじゅー(る); not a word"
+      }
+    },
+    {
+      "n": 3,
+      "group": "invalid",
+      "split": "train",
+      "reading": "もじゅー",
+      "surface": "も需ー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "Kana も plus kanji 需 splits the loanword もじゅー; not a word"
+      }
+    },
+    {
+      "n": 4,
+      "group": "control",
+      "split": "train",
+      "reading": "あさからぼr",
+      "surface": "朝日ラボr",
+      "label": "unknown",
+      "blind": {
+        "label": "invalid",
+        "reason": "朝日 reads あさひ, not あさか; reading and surface do not match, and ラボr is a split"
+      }
+    },
+    {
+      "n": 5,
+      "group": "invalid",
+      "split": "development",
+      "reading": "おおきいえでぃた",
+      "surface": "大きいエディた",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "エディ(タ) split with hiragana た after katakana; broken loanword"
+      }
+    },
+    {
+      "n": 6,
+      "group": "invalid",
+      "split": "train",
+      "reading": "どらいばー",
+      "surface": "捕らいばー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "捕ら + いばー splits ドライバー into kanji and kana; not a word"
+      }
+    },
+    {
+      "n": 7,
+      "group": "control",
+      "split": "train",
+      "reading": "たなか",
+      "surface": "タナか",
+      "label": "context_dependent",
+      "blind": {
+        "label": "invalid",
+        "reason": "タナか mixes katakana and hiragana inside the name 田中/タナカ"
+      }
+    },
+    {
+      "n": 8,
+      "group": "control",
+      "split": "development",
+      "reading": "でぱーとしゅうへん",
+      "surface": "でパート周辺",
+      "label": "context_dependent",
+      "blind": {
+        "label": "invalid",
+        "reason": "でパート splits デパート; reads as particle で + パート"
+      }
+    },
+    {
+      "n": 9,
+      "group": "invalid",
+      "split": "development",
+      "reading": "せみなー",
+      "surface": "蝉菜ー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "蝉菜 forced onto セミナー; nonsense kanji"
+      }
+    },
+    {
+      "n": 10,
+      "group": "control",
+      "split": "train",
+      "reading": "むずか",
+      "surface": "ムズか",
+      "label": "unknown",
+      "blind": {
+        "label": "invalid",
+        "reason": "ムズか is not a word; ムズ(い) slang does not take か here"
+      }
+    },
+    {
+      "n": 11,
+      "group": "invalid",
+      "split": "train",
+      "reading": "さっかー",
+      "surface": "差っかー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "差っかー splits サッカー; nonsense"
+      }
+    },
+    {
+      "n": 12,
+      "group": "control",
+      "split": "train",
+      "reading": "どっとねっと",
+      "surface": "どっとネット",
+      "label": "context_dependent",
+      "blind": {
+        "label": "context_dependent",
+        "reason": "どっと and ネット are both real words; strange for .NET but not a broken string"
+      }
+    },
+    {
+      "n": 13,
+      "group": "invalid",
+      "split": "train",
+      "reading": "たくしー",
+      "surface": "宅氏ー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "宅氏ー splits タクシー; nonsense kanji"
+      }
+    },
+    {
+      "n": 14,
+      "group": "invalid",
+      "split": "train",
+      "reading": "らいぶらりー",
+      "surface": "雷ぶらりー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "雷ぶらりー splits ライブラリー; nonsense"
+      }
+    },
+    {
+      "n": 15,
+      "group": "invalid",
+      "split": "train",
+      "reading": "えらー",
+      "surface": "江らー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "江らー splits エラー; nonsense"
+      }
+    },
+    {
+      "n": 16,
+      "group": "invalid",
+      "split": "train",
+      "reading": "てつだってくれてたすかりました",
+      "surface": "手伝ってくれてたスカりました",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "たスカりました breaks 助かりました into kana/katakana; broken"
+      }
+    },
+    {
+      "n": 17,
+      "group": "invalid",
+      "split": "train",
+      "reading": "えねるぎーを",
+      "surface": "絵寝る気ーを",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "絵寝る気ー breaks エネルギー into kanji words; nonsense"
+      }
+    },
+    {
+      "n": 18,
+      "group": "invalid",
+      "split": "train",
+      "reading": "そふぁー",
+      "surface": "素ふぁー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "素ふぁー splits ソファー; nonsense"
+      }
+    },
+    {
+      "n": 19,
+      "group": "invalid",
+      "split": "train",
+      "reading": "もじゅー",
+      "surface": "洩授ー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "洩授ー forced kanji on もじゅー; nonsense"
+      }
+    },
+    {
+      "n": 20,
+      "group": "control",
+      "split": "train",
+      "reading": "どっとねっと",
+      "surface": "ドットねっと",
+      "label": "unknown",
+      "blind": {
+        "label": "invalid",
+        "reason": "ドットねっと: katakana then hiragana ねっと; broken script split"
+      }
+    },
+    {
+      "n": 21,
+      "group": "control",
+      "split": "train",
+      "reading": "しんじゅくからくる",
+      "surface": "新宿からクル",
+      "label": "context_dependent",
+      "blind": {
+        "label": "context_dependent",
+        "reason": "Same as 1: 新宿からクル, katakana クル as slang style"
+      }
+    },
+    {
+      "n": 22,
+      "group": "invalid",
+      "split": "train",
+      "reading": "いっしょにあんけー",
+      "surface": "一緒にアン家ー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "アン家ー splits アンケート; nonsense"
+      }
+    },
+    {
+      "n": 23,
+      "group": "invalid",
+      "split": "train",
+      "reading": "あしたあんけー",
+      "surface": "あしたアン家ー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "アン家ー splits アンケート; nonsense"
+      }
+    },
+    {
+      "n": 24,
+      "group": "invalid",
+      "split": "train",
+      "reading": "もじゅー",
+      "surface": "喪儒ー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "喪儒ー forced kanji on もじゅー; nonsense"
+      }
+    },
+    {
+      "n": 25,
+      "group": "invalid",
+      "split": "train",
+      "reading": "あっぷでーと",
+      "surface": "アップでー十",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "アップでー十 breaks アップデート with 十; nonsense"
+      }
+    },
+    {
+      "n": 26,
+      "group": "invalid",
+      "split": "train",
+      "reading": "かれー",
+      "surface": "架れー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "架れー splits カレー; nonsense"
+      }
+    },
+    {
+      "n": 27,
+      "group": "invalid",
+      "split": "train",
+      "reading": "えねるぎー",
+      "surface": "え寝る議ー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "え寝る議ー breaks エネルギー; nonsense"
+      }
+    },
+    {
+      "n": 28,
+      "group": "invalid",
+      "split": "train",
+      "reading": "たくしー",
+      "surface": "拓しー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "拓しー splits タクシー; nonsense"
+      }
+    },
+    {
+      "n": 29,
+      "group": "control",
+      "split": "train",
+      "reading": "はーどうぇあ",
+      "surface": "覇悪怒ウェア",
+      "label": "unknown",
+      "blind": {
+        "label": "invalid",
+        "reason": "覇悪怒ウェア breaks ハードウェア into kanji; nonsense"
+      }
+    },
+    {
+      "n": 30,
+      "group": "invalid",
+      "split": "train",
+      "reading": "かれんだーをみる",
+      "surface": "枯んだーを見る",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "枯んだー breaks カレンダー (and 枯 is かれ only as 枯れ); nonsense"
+      }
+    },
+    {
+      "n": 31,
+      "group": "control",
+      "split": "train",
+      "reading": "さっかー",
+      "surface": "作歌ー",
+      "label": "unknown",
+      "blind": {
+        "label": "invalid",
+        "reason": "作歌ー splits サッカー; nonsense"
+      }
+    },
+    {
+      "n": 32,
+      "group": "control",
+      "split": "train",
+      "reading": "かいぎたとんうしゃ",
+      "surface": "会議たとんウ者",
+      "label": "unknown",
+      "blind": {
+        "label": "invalid",
+        "reason": "たとんウ者 on a typo reading; broken kana/katakana/kanji mix"
+      }
+    },
+    {
+      "n": 33,
+      "group": "invalid",
+      "split": "train",
+      "reading": "ぶらうざー",
+      "surface": "ぶらう坐ー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "ぶらう坐ー splits ブラウザー; nonsense"
+      }
+    },
+    {
+      "n": 34,
+      "group": "control",
+      "split": "train",
+      "reading": "あんけーとをかくにんしました",
+      "surface": "アンケートを確認しマシた",
+      "label": "context_dependent",
+      "blind": {
+        "label": "invalid",
+        "reason": "しマシた: katakana inside the verb ending ました; broken (stylised robot speech would be all katakana)"
+      }
+    },
+    {
+      "n": 35,
+      "group": "invalid",
+      "split": "train",
+      "reading": "こんぱいらー",
+      "surface": "粉んぱいらー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "粉んぱいらー splits コンパイラー; nonsense"
+      }
+    },
+    {
+      "n": 36,
+      "group": "control",
+      "split": "train",
+      "reading": "すきー",
+      "surface": "須岐ー",
+      "label": "unknown",
+      "blind": {
+        "label": "invalid",
+        "reason": "須岐ー: proper-noun kanji plus long vowel mark for スキー; not a word"
+      }
+    },
+    {
+      "n": 37,
+      "group": "invalid",
+      "split": "train",
+      "reading": "らいぶらりー",
+      "surface": "来ぶら利ー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "来ぶら利ー breaks ライブラリー; nonsense"
+      }
+    },
+    {
+      "n": 38,
+      "group": "invalid",
+      "split": "development",
+      "reading": "せみなー",
+      "surface": "施味なー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "施味なー breaks セミナー; nonsense"
+      }
+    },
+    {
+      "n": 39,
+      "group": "invalid",
+      "split": "train",
+      "reading": "もじゅー",
+      "surface": "喪頌ー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "喪頌ー forced kanji on もじゅー; nonsense"
+      }
+    },
+    {
+      "n": 40,
+      "group": "invalid",
+      "split": "train",
+      "reading": "もじゅーr",
+      "surface": "も寿ーr",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "も寿ーr splits もじゅー(る); nonsense"
+      }
+    },
+    {
+      "n": 41,
+      "group": "invalid",
+      "split": "train",
+      "reading": "もじゅー",
+      "surface": "喪樹ー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "喪樹ー forced kanji on もじゅー; nonsense"
+      }
+    },
+    {
+      "n": 42,
+      "group": "invalid",
+      "split": "train",
+      "reading": "めにゅー",
+      "surface": "眼にゅー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "眼にゅー splits メニュー; nonsense"
+      }
+    },
+    {
+      "n": 43,
+      "group": "invalid",
+      "split": "train",
+      "reading": "もじゅーr",
+      "surface": "も呪ーr",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "も呪ーr splits もじゅー(る); nonsense"
+      }
+    },
+    {
+      "n": 44,
+      "group": "control",
+      "split": "train",
+      "reading": "すくりぷとをせっていしました",
+      "surface": "スクリプトを設定しマシた",
+      "label": "context_dependent",
+      "blind": {
+        "label": "invalid",
+        "reason": "しマシた: katakana inside ました; broken"
+      }
+    },
+    {
+      "n": 45,
+      "group": "invalid",
+      "split": "train",
+      "reading": "すきゃなー",
+      "surface": "漉きゃなー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "漉きゃなー splits スキャナー; nonsense"
+      }
+    },
+    {
+      "n": 46,
+      "group": "invalid",
+      "split": "train",
+      "reading": "あしたさんどいっちをはこびません",
+      "surface": "あしたサンド一致を運びません",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "サンド一致 breaks サンドイッチ into サンド + 一致; nonsense"
+      }
+    },
+    {
+      "n": 47,
+      "group": "invalid",
+      "split": "train",
+      "reading": "もじゅー",
+      "surface": "も咒ー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "も咒ー splits もじゅー; nonsense"
+      }
+    },
+    {
+      "n": 48,
+      "group": "invalid",
+      "split": "train",
+      "reading": "えねるぎー",
+      "surface": "え寝る疑ー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "え寝る疑ー breaks エネルギー; nonsense"
+      }
+    },
+    {
+      "n": 49,
+      "group": "control",
+      "split": "train",
+      "reading": "たんまt",
+      "surface": "タンまt",
+      "label": "unknown",
+      "blind": {
+        "label": "invalid",
+        "reason": "タンまt splits 端末 being typed into katakana + hiragana; broken"
+      }
+    },
+    {
+      "n": 50,
+      "group": "invalid",
+      "split": "development",
+      "reading": "あるく",
+      "surface": "あルク",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "あルク splits 歩く into kana + katakana; broken"
+      }
+    },
+    {
+      "n": 51,
+      "group": "control",
+      "split": "train",
+      "reading": "しゅっちょうたんうしゃ",
+      "surface": "出張炭ウ者",
+      "label": "unknown",
+      "blind": {
+        "label": "invalid",
+        "reason": "炭ウ者 on a typo reading; broken mix"
+      }
+    },
+    {
+      "n": 52,
+      "group": "invalid",
+      "split": "train",
+      "reading": "めんばー",
+      "surface": "麺馬ー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "麺馬ー breaks メンバー; nonsense"
+      }
+    },
+    {
+      "n": 53,
+      "group": "invalid",
+      "split": "train",
+      "reading": "えねるぎー",
+      "surface": "絵寝る技ー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "絵寝る技ー breaks エネルギー; nonsense"
+      }
+    },
+    {
+      "n": 54,
+      "group": "invalid",
+      "split": "train",
+      "reading": "もじゅーr",
+      "surface": "喪樹ーr",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "喪樹ーr forced kanji on もじゅー(る); nonsense"
+      }
+    },
+    {
+      "n": 55,
+      "group": "control",
+      "split": "development",
+      "reading": "でばっぐをてつだいます",
+      "surface": "でバッグを手伝いマス",
+      "label": "context_dependent",
+      "blind": {
+        "label": "invalid",
+        "reason": "でバッグ splits デバッグ, and 手伝いマス has katakana in the ending; broken"
+      }
+    },
+    {
+      "n": 56,
+      "group": "invalid",
+      "split": "train",
+      "reading": "さっかー",
+      "surface": "さっ科ー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "さっ科ー splits サッカー; nonsense"
+      }
+    },
+    {
+      "n": 57,
+      "group": "invalid",
+      "split": "train",
+      "reading": "こんてなー",
+      "surface": "今手なー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "今手なー breaks コンテナー; nonsense"
+      }
+    },
+    {
+      "n": 58,
+      "group": "control",
+      "split": "development",
+      "reading": "でぱーとにもどりましょう",
+      "surface": "でパートにも取りましょう",
+      "label": "context_dependent",
+      "blind": {
+        "label": "invalid",
+        "reason": "でパート splits デパート, and 取り does not fit もどり; broken"
+      }
+    },
+    {
+      "n": 59,
+      "group": "invalid",
+      "split": "train",
+      "reading": "あしたもじゅーr",
+      "surface": "あしたも従ーr",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "も従ーr splits もじゅー(る); nonsense"
+      }
+    },
+    {
+      "n": 60,
+      "group": "invalid",
+      "split": "train",
+      "reading": "もにたー",
+      "surface": "もに多ー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "もに多ー breaks モニター; nonsense"
+      }
+    },
+    {
+      "n": 61,
+      "group": "invalid",
+      "split": "train",
+      "reading": "こんぱいらー",
+      "surface": "こん敗らー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "こん敗らー breaks コンパイラー; nonsense"
+      }
+    },
+    {
+      "n": 62,
+      "group": "invalid",
+      "split": "train",
+      "reading": "そふぁー",
+      "surface": "粗布ぁー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "粗布ぁー breaks ソファー; nonsense"
+      }
+    },
+    {
+      "n": 63,
+      "group": "invalid",
+      "split": "train",
+      "reading": "ぷろぐらまー",
+      "surface": "ぷ露ぐらまー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "ぷ露ぐらまー breaks プログラマー; nonsense"
+      }
+    },
+    {
+      "n": 64,
+      "group": "invalid",
+      "split": "train",
+      "reading": "あさからちょこれー",
+      "surface": "朝からちょ之ー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "ちょ之ー breaks チョコレー(ト); nonsense"
+      }
+    },
+    {
+      "n": 65,
+      "group": "control",
+      "split": "train",
+      "reading": "すれとらんしゅうへん",
+      "surface": "スレとラン周辺",
+      "label": "unknown",
+      "blind": {
+        "label": "invalid",
+        "reason": "スレとラン on a typo of レストラン; broken script split"
+      }
+    },
+    {
+      "n": 66,
+      "group": "invalid",
+      "split": "train",
+      "reading": "もじゅー",
+      "surface": "も寿ー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "も寿ー splits もじゅー; nonsense"
+      }
+    },
+    {
+      "n": 67,
+      "group": "invalid",
+      "split": "train",
+      "reading": "ぶらうざー",
+      "surface": "武ら雨ざー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "武ら雨ざー breaks ブラウザー; nonsense"
+      }
+    },
+    {
+      "n": 68,
+      "group": "invalid",
+      "split": "train",
+      "reading": "えねるぎーを",
+      "surface": "え寝る義ーを",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "え寝る義ー breaks エネルギー; nonsense"
+      }
+    },
+    {
+      "n": 69,
+      "group": "control",
+      "split": "train",
+      "reading": "ぎんこうからくる",
+      "surface": "銀行からクル",
+      "label": "context_dependent",
+      "blind": {
+        "label": "context_dependent",
+        "reason": "Same as 1: 銀行からクル, katakana クル as slang style"
+      }
+    },
+    {
+      "n": 70,
+      "group": "invalid",
+      "split": "development",
+      "reading": "ばってりー",
+      "surface": "ばって李ー",
+      "label": "invalid",
+      "blind": {
+        "label": "invalid",
+        "reason": "ばって李ー breaks バッテリー; nonsense"
+      }
+    }
+  ]
+}

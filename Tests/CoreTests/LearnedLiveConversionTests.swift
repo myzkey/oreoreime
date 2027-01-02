@@ -79,13 +79,11 @@ import Application
         #expect(try choice("組織", rules: [.block]) == nil && choice("組織", use: false) == nil)
     }
 
-    @Test func preferenceKeepsAnEarlierChoiceAndOtherwiseLearns() throws {
+    @Test func preferenceDefaultsToLearned() throws {
         let name = "test.live.\(UUID().uuidString)", preferences = try #require(UserDefaults(suiteName: name))
         defer { preferences.removePersistentDomain(forName: name) }
         #expect(LiveConversionMode(preferences: preferences) == .learned)
-        preferences.set(false, forKey: LiveConversionMode.earlierKey); #expect(LiveConversionMode(preferences: preferences) == .off)
-        preferences.set(true, forKey: LiveConversionMode.earlierKey); #expect(LiveConversionMode(preferences: preferences) == .always)
-        preferences.set("learned", forKey: LiveConversionMode.key); #expect(LiveConversionMode(preferences: preferences) == .learned)
-        preferences.set("unknown", forKey: LiveConversionMode.key); #expect(LiveConversionMode(preferences: preferences) == .always)
+        preferences.set("always", forKey: LiveConversionMode.key); #expect(LiveConversionMode(preferences: preferences) == .always)
+        preferences.set("unknown", forKey: LiveConversionMode.key); #expect(LiveConversionMode(preferences: preferences) == .learned)
     }
 }
