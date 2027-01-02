@@ -10,12 +10,9 @@ mod engines;
 mod exclusions;
 mod failure;
 mod files;
-mod ime_fixture;
 mod input_sources;
 #[cfg(unix)]
 mod install;
-#[cfg(unix)]
-mod installed;
 mod json;
 mod kana;
 mod licenses;
@@ -26,8 +23,6 @@ mod portable;
 mod postal_codes;
 #[cfg(any(target_os = "macos", windows))]
 mod prepare_dictionary;
-mod python_files;
-mod retention;
 mod sparkle;
 #[cfg(any(target_os = "macos", windows))]
 mod sqlite;
@@ -57,13 +52,10 @@ Checks
   supply-chain assets [--record | --engine rust]
                                         compare the dictionaries and models with Data/engine-assets.lock.json
   check-architecture                    dependencies and imports of the Swift targets
-  check-python-files                    no Python, but what is still listed in Tools/xtask/python-files.txt
   compare-benchmarks REPORT [--baseline REPORT] [--budgets FILE] [--set NAME]
                                         exit code 1: slower or larger; 2: measured under other conditions
   compare-engines REFERENCE CANDIDATE [--benchmark FILE] [--sets NAMES] [--most N] [--jobs N] [--output FILE]
                                         the answers of two EngineRuntime.json, by hand (docs/rust-worker.md)
-  check-retention REFERENCE CANDIDATE [--jobs N] [--output FILE]
-                                        whether \"retention\": \"reserved\" may be the default (docs/rust-arrange.md)
 
 Made from the repository
   generate-default-exclusions [--check | --render]
@@ -111,15 +103,7 @@ Tests
                                         the engine as a library, into build/portable
   make-test-dictionary NEW_DIRECTORY    a few made-up words
   check-ui-session                      exit code 77: the screen is locked
-  serve-ime-fixture [--port PORT]       the pages that the probes in Tools/ type into, for a browser here
-  run-test-app APP REPORT               open an app that tests itself, and read its report
-
-Tests of the app installed on this Mac, by hand; without --run they only refuse
-  test-install-recovery --run           replace the installed app for a while, make Scripts/install.sh
-                                        fail on purpose, and check that the old one is back;
-                                        build/qa/install-recovery
-  test-installed-engine --run           the engine of the installed app against the conversion and
-                                        symbol corpora; build/qa/install-runtime";
+  run-test-app APP REPORT               open an app that tests itself, and read its report";
 
 fn run(arguments: &[String]) -> Result<()> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -136,10 +120,8 @@ fn run(arguments: &[String]) -> Result<()> {
     match command.as_str() {
         "supply-chain" => supply_chain::run(&root, rest),
         "check-architecture" => architecture::run(&root, rest),
-        "check-python-files" => python_files::run(&root, rest),
         "compare-benchmarks" => benchmarks::run(rest),
         "compare-engines" => engines::run(&root, rest),
-        "check-retention" => retention::run(&root, rest),
         "generate-default-exclusions" => exclusions::run(&root, rest),
         "collect-licenses" => licenses::collect(&root, rest),
         "collect-rust-licenses" => licenses::collect_rust(&root, rest),
@@ -164,12 +146,7 @@ fn run(arguments: &[String]) -> Result<()> {
         "build-core-library" => portable::build_library(&root, rest),
         "make-test-dictionary" => test_dictionary::run(rest),
         "check-ui-session" => ui::check_session(&root, rest),
-        "serve-ime-fixture" => ime_fixture::run(&root, rest),
         "run-test-app" => ui::run_app(rest),
-        #[cfg(unix)]
-        "test-install-recovery" => installed::recovery(&root, rest),
-        #[cfg(unix)]
-        "test-installed-engine" => installed::engine(&root, rest),
         "help" | "--help" | "-h" => {
             println!("{USAGE}");
             Ok(())

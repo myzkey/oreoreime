@@ -5,7 +5,6 @@ import Domain
 struct PanelPreview: View {
     let transparency: Double
     let animates: Bool
-    let horizontal: Bool
     @State private var selected = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let words = ["透明", "とうめい", "トウメイ", "東名", "唐名"]
@@ -13,7 +12,7 @@ struct PanelPreview: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             page
-            panel.offset(x: horizontal ? 60 : 98, y: 52)
+            panel.offset(x: 98, y: 52)
         }
         .frame(maxWidth: .infinity, minHeight: 264, maxHeight: 264, alignment: .topLeading)
         .clipShape(RoundedRectangle(cornerRadius: 14))
@@ -58,21 +57,11 @@ struct PanelPreview: View {
         .clipShape(UnevenRoundedRectangle(topLeadingRadius: 8, topTrailingRadius: 8))
     }
     private var panel: some View {
-        Group { if horizontal { row } else { column } }
+        column
             .padding(5)
             .background(Color(nsColor: .windowBackgroundColor).opacity(1 - transparency), in: RoundedRectangle(cornerRadius: 10))
             .modifier(PanelGlass())
             .shadow(color: .black.opacity(0.2), radius: 12, y: 5)
-    }
-    private var row: some View {
-        HStack(spacing: 2) {
-            ForEach(words.indices, id: \.self) { index in
-                Text("\(index + 1) \(words[index])").font(.system(size: 14))
-                    .foregroundStyle(index == selected ? Color(nsColor: .selectedMenuItemTextColor) : .primary)
-                    .padding(.horizontal, 10).frame(height: rowHeight)
-                    .background(index == selected ? Color(nsColor: .selectedContentBackgroundColor) : .clear, in: RoundedRectangle(cornerRadius: 5))
-            }
-        }
     }
     private var column: some View {
         VStack(spacing: 0) {

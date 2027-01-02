@@ -159,9 +159,6 @@ public protocol SettingsStore: PolicyStore {
     func resetStatistics(key: CandidateKey?) async throws
 }
 public extension SettingsStore {
-    func importEntries(_ entries: [DictionaryEntry]) async throws -> DictionaryImportResult {
-        try await importEntries(entries, replacingAnnotations: false, source: nil)
-    }
     func importEntries(_ entries: [DictionaryEntry], replacingAnnotations: Bool) async throws -> DictionaryImportResult {
         try await importEntries(entries, replacingAnnotations: replacingAnnotations, source: nil)
     }
