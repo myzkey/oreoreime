@@ -8,6 +8,13 @@
    "name": "datasets/regression.json",
    "role": "regression"
   },
+  "401bc7ca9d0a6f3fffb1f04ddc6c14d27962aac9db18fbd62750261be4dcdba7": {
+   "inputs": 1964,
+   "made": "2027-01-02",
+   "moved": null,
+   "name": "negative-v2/holdout.json",
+   "role": "release"
+  },
   "4b2125b8e001bb28119e4a715a43839fb9508efda4231bdaf2f4f436c3f5af23": {
    "inputs": 4796,
    "made": "2026-12-31",
@@ -139,6 +146,14 @@
    "date": "2026-12-31",
    "purpose": "v1 against the ranking of v2, second time (#82)",
    "sha256": "4b2125b8e001bb28119e4a715a43839fb9508efda4231bdaf2f4f436c3f5af23",
+   "status": "finished"
+  },
+  {
+   "by": "ime-quality-rs negative-holdout",
+   "commit": "e68476472003de5906114e2faff05e614eb48418",
+   "date": "2027-01-02",
+   "purpose": "#70: negative dataset v2.1 against the shipped exclusions and judge (A), declared in docs/negative-dataset.md before measuring",
+   "sha256": "401bc7ca9d0a6f3fffb1f04ddc6c14d27962aac9db18fbd62750261be4dcdba7",
    "status": "finished"
   }
  ],

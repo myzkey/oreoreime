@@ -61,5 +61,18 @@
     "the working database of all candidates",
     "any label for a holdout reading",
     "a new best presented rank of the 116 added negatives: not measured"
-  ]
+  ],
+  "holdout_comparison": {
+    "declared": "docs/negative-dataset.md, section 固定holdoutでの比較, committed before measuring",
+    "result": "Data/quality/negative-dataset-holdout.json",
+    "holdout": "negative-v2/holdout.json (1,964 inputs), a release holdout in Data/quality/dataset-uses.json, spent by this comparison",
+    "verdict": "no difference: adding the 869 invalid labels as exact exclusions drops no place of the first 8 on the holdout (0 harm); 0 of 144 invalid candidates of a blind model-judged sample are caught (Wilson 95% 0 to 2.6%)",
+    "invalid_at_8_of_the_app": "46.3% (Wilson 95% 41.1% to 51.4%), conversion, from 300 candidates judged by a model"
+  },
+  "publication_review": {
+    "date": "2027-01-02",
+    "reviewed_by": "a language model (Claude, claude-opus-5-5), as the owner allowed for #70",
+    "what": "every line of the labels and protected files: each has a source, each source is in manifest.json, every source is synthetic or repository and MIT; no e-mail address, personal path or URL",
+    "left_out": 0
+  }
 }

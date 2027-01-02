@@ -1,0 +1,125 @@
+{
+ "about": "The fixed holdout comparison of the negative dataset (#70), declared in docs/negative-dataset.md before measuring; made by `ime-quality-rs negative-holdout compare`. The labels of the sample are a model's (Claude, claude-opus-5-5), for measuring only.",
+ "holdout": {
+  "name": "negative-v2/holdout.json",
+  "sha256": "401bc7ca9d0a6f3fffb1f04ddc6c14d27962aac9db18fbd62750261be4dcdba7",
+  "inputs": 1964
+ },
+ "dataset": {
+  "count": 10000,
+  "include_prefixes": true,
+  "inputs_sha256": "6b7b80dd726e96d553b4da333d72b0fd32b868ab4cb37bb58a201beeb4997a34",
+  "name": "negative-v2",
+  "part": "0ca356811a8caee08bb470295884ad2e94ca8da85a893dd9706a8e51e349f5f3",
+  "seed": 2027
+ },
+ "run": "run-43a295bf98ae",
+ "seed": 70,
+ "verdict": "no difference",
+ "modes": {
+  "suggestion": {
+   "places": 12739,
+   "families": 241,
+   "dropped": {
+    "places": 0,
+    "candidates": 0,
+    "harm": 0,
+    "by_label": {}
+   },
+   "dropped_per_place": {
+    "part": 0,
+    "of": 12739,
+    "rate": 0.0
+   },
+   "bootstrap_95": [
+    0.0,
+    0.0
+   ],
+   "entered": 0
+  },
+  "conversion": {
+   "places": 15420,
+   "families": 241,
+   "dropped": {
+    "places": 0,
+    "candidates": 0,
+    "harm": 0,
+    "by_label": {}
+   },
+   "dropped_per_place": {
+    "part": 0,
+    "of": 15420,
+    "rate": 0.0
+   },
+   "bootstrap_95": [
+    0.0,
+    0.0
+   ],
+   "entered": 0
+  },
+  "handover": {
+   "places": 15420,
+   "families": 241,
+   "dropped": {
+    "places": 0,
+    "candidates": 0,
+    "harm": 0,
+    "by_label": {}
+   },
+   "dropped_per_place": {
+    "part": 0,
+    "of": 15420,
+    "rate": 0.0
+   },
+   "bootstrap_95": [
+    0.0,
+    0.0
+   ],
+   "entered": 0
+  }
+ },
+ "all_modes": {
+  "places": 0,
+  "candidates": 0,
+  "harm": 0,
+  "by_label": {}
+ },
+ "sample": {
+  "mode": "conversion",
+  "estimate_of_a": {
+   "mode": "conversion",
+   "places": 15420,
+   "knownWrong": 0,
+   "unknown": 13382,
+   "sample": {
+    "places": 300,
+    "invalid": 144,
+    "valid": 126,
+    "unsure": 30,
+    "candidates": 300
+   },
+   "invalidShareOfUnknown": 0.5333333333333333,
+   "interval": [
+    0.47377452821457033,
+    0.5919569019260658
+   ],
+   "invalid@8": {
+    "estimate": 0.46284479031560744,
+    "low": 0.4111576353156537,
+    "high": 0.5137203152772122
+   }
+  },
+  "invalid_candidates": 144,
+  "caught_by_b": {
+   "part": 0,
+   "of": 144,
+   "rate": 0.0
+  },
+  "caught_by_b_wilson_95": [
+   0.0,
+   0.025984567266588023
+  ],
+  "caught_by_a": "0 by construction: the lists of the run are A's"
+ },
+ "dropped": []
+}
