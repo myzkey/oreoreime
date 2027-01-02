@@ -61,8 +61,15 @@ jobs:
             ~/.cargo/git/db
             Packages/target
             Tools/xtask/target
-          key: cargo-all-${{ matrix.os }}-1.91.0-${{ hashFiles('Packages/Cargo.lock', 'Tools/xtask/Cargo.lock') }}
-          restore-keys: cargo-all-${{ matrix.os }}-1.91.0-
+            ~/.cargo/bin/cargo-shear
+            ~/.cargo/.crates.toml
+            ~/.cargo/.crates2.json
+          key: cargo-all-${{ matrix.os }}-1.91.0-shear-1.9.1-${{ hashFiles('Packages/Cargo.lock', 'Tools/xtask/Cargo.lock') }}
+          restore-keys: cargo-all-${{ matrix.os }}-1.91.0-shear-1.9.1-
+      # Kept by the cache above, with the record of Cargo that it is installed.
+      - if: needs.changes.outputs.only-site != 'true'
+        name: Install cargo-shear
+        run: cargo install cargo-shear --version 1.9.1 --locked
       - if: needs.changes.outputs.only-site != 'true'
         id: swift
         run: echo "version=$(swift --version 2>&1 | shasum -a 256 | cut -c1-16)" | tee -a "$GITHUB_OUTPUT"
@@ -134,9 +141,14 @@ jobs:
             ~/.cargo/git/db
             Packages/target
             Tools/xtask/target
+            ~/.cargo/bin/cargo-shear
+            ~/.cargo/.crates.toml
+            ~/.cargo/.crates2.json
           # What main's source-tests keeps on the same system: a pull request may read
           # main's caches, and not those of another pull request.
-          key: cargo-all-${{ matrix.os }}-1.91.0-${{ hashFiles('Packages/Cargo.lock', 'Tools/xtask/Cargo.lock') }}
-          restore-keys: cargo-all-${{ matrix.os }}-1.91.0-
+          key: cargo-all-${{ matrix.os }}-1.91.0-shear-1.9.1-${{ hashFiles('Packages/Cargo.lock', 'Tools/xtask/Cargo.lock') }}
+          restore-keys: cargo-all-${{ matrix.os }}-1.91.0-shear-1.9.1-
+      - name: Install cargo-shear
+        run: cargo install cargo-shear --version 1.9.1 --locked
       - name: Check source contracts and the Rust crates
         run: Scripts/test.sh --rust

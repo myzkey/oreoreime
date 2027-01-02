@@ -111,7 +111,6 @@ impl Request {
             score: 0.0,
             phrases: path.phrases,
             words: None,
-            typed: None,
         };
         Ok(Self {
             reading: normalize(&line.reading),

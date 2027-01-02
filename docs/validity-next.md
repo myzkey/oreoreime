@@ -1,7 +1,7 @@
 # 新しい妥当性の判定
 
 - 状態: 段階として作り、開発用のデータで測りました。Rustのworkerから、頼んだときだけ使えます。**既定では使いません**
-- 関連: [#137](https://github.com/myzkey/oreoreime/issues/137)、[#140](https://github.com/myzkey/oreoreime/issues/140)、[誤りの分析と設計](v2-validity-analysis.md)（この文書はその手順2・3・4・6）、[不正の基準](validity-criteria.md)、[v1の判定](candidate-validity.md)、[学習の道具](trainer.md)、[切り替える決まりの案](validity-next-adoption.md)
+- 関連: [#137](https://github.com/myzkey/oreoreime/issues/137)、[#140](https://github.com/myzkey/oreoreime/issues/140)、[誤りの分析と設計](validity-analysis.md)（この文書はその手順2・3・4・6）、[不正の基準](validity-criteria.md)、[v1の判定](candidate-validity.md)、[学習の道具](trainer.md)、[切り替える決まりの案](validity-next-adoption.md)
 
 ## 結論
 
@@ -12,7 +12,7 @@
 5. **付け直したラベルは、2回目の確認に合格しました。** 確かめたのは人ではなくモデルです。2組の答えが割れた候補は、確認に入っていません。
 6. **それでも既定では使いません。** [採用の決まり](validity-next-adoption.md)の問いは決めましたが、使ってよい誰も見ていない文がなく、測れていないためです。
 7. **同音語の取り違えの見逃しは、はっきり減ったとは言えません。** 76件のうち43件から35件です。
-8. **v2の並べ替えと組み合わせた結果は測っていません。** v2の並べ替えは採用を見送って消しました（[記録](v2-ranking.md)）。その好みの部分は[Rustの好み](preference.md)として作り直し、この判定と一緒に測っています。
+8. **v2の並べ替えと組み合わせた結果は測っていません。** v2の並べ替えは採用を見送って消しました（記録は消した文書。最後にあったコミット: `a9f19b9`）。その好みの部分は[Rustの好み](preference.md)として作り直し、この判定と一緒に測っています。
 
 ## しくみ
 

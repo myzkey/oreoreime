@@ -8,9 +8,8 @@
 //! of output the list of their costs. With it, POOLS.json is a list of such
 //! lists, scored in order, and one JSON report of times is written. `--typing`
 //! scores each request with what the one before computed.
-use super::{kernel::Kernel, Budget, CharacterModel, RustBackend};
+use super::{kernel::Kernel, Budget, CharacterModel, InferenceBackend, RustBackend};
 use crate::options::argument;
-use crate::v2::stages::InferenceBackend;
 use std::{
     io::{self, BufRead, Write},
     path::Path,
@@ -30,7 +29,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             timeout.parse().map_err(|_| "Invalid --timeout-ms")?,
         ));
     }
-    // Through v2's interface, as a stage would call it.
+    // Through the backend's interface, as the ranking calls it.
     let mut backend = RustBackend::new(
         CharacterModel::load(Path::new(&directory), kernel, budget).map_err(|e| e.to_string())?,
     );
@@ -42,7 +41,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             let model = backend.model_mut();
             return model.score_typing(texts, &never).map_err(|e| e.to_string());
         }
-        backend.score(texts, &never).map_err(|e| format!("{e:?}"))
+        backend.score(texts, &never).map_err(|e| e.to_string())
     };
     if let Some(pools) = argument(args, "--bench") {
         let pools: Vec<Vec<String>> =

@@ -4,10 +4,9 @@
 use crate::{
     arrange::{self, Arranger, Found, Settings},
     finish::{self, Extras},
-    inference::{kernel::Kernel, Budget, CharacterModel, RustBackend},
+    inference::{kernel::Kernel, Budget, CharacterModel, InferenceBackend, RustBackend},
     morphology::{Analyser, Lattice},
     normalize, options,
-    v2::{self, stages::InferenceBackend, EngineChoice},
     validity::{
         self,
         features::{self, Tools},
@@ -55,7 +54,7 @@ pub struct Converter {
 }
 
 impl Converter {
-    /// PROFILE is the engine's. This is v1. The search of v2 finds the same.
+    /// PROFILE is the engine's.
     pub fn open(profile: &Value) -> Result<Self, String> {
         let arguments = profile["base_arguments"].as_array().into_iter().flatten();
         let arguments: Vec<String> = arguments
@@ -75,15 +74,7 @@ impl Converter {
     }
 
     pub fn list(&mut self, reading: &str) -> Result<Listed, String> {
-        let mut route = v2::Route::new(EngineChoice::default(), None)?;
-        let nothing = v2::Fields::default();
-        let (_, alternatives) = v2::search(
-            &mut self.engine,
-            reading,
-            &nothing,
-            finish::LONGEST,
-            &mut route,
-        )?;
+        let (_, alternatives) = self.engine.candidates(reading, finish::LONGEST)?;
         let reading = normalize(reading);
         let found = Found {
             reading: &reading,
@@ -95,7 +86,7 @@ impl Converter {
         let texts: Vec<&str> = chosen.iter().map(text).collect();
         let never = || false;
         let scores = self.model.score(&texts, &never);
-        let scores = scores.map_err(|e| format!("{e:?}"))?;
+        let scores = scores.map_err(|e| e.to_string())?;
         let said = |e: arrange::ArrangeError| e.to_string();
         let costs = self
             .arranger
@@ -251,16 +242,8 @@ impl Search {
     }
 
     pub fn candidates(&mut self, reading: &str, words: bool) -> Result<Vec<Candidate>, String> {
-        let mut route = v2::Route::new(EngineChoice::V1, None)?;
         self.engine.paths = words;
-        let nothing = v2::Fields::default();
-        let found = v2::search(
-            &mut self.engine,
-            reading,
-            &nothing,
-            finish::LONGEST,
-            &mut route,
-        );
+        let found = self.engine.candidates(reading, finish::LONGEST);
         self.engine.paths = false;
         let (_, alternatives) = found?;
         let reading = normalize(reading);
@@ -289,10 +272,4 @@ impl Search {
         };
         Ok(alternatives.into_iter().zip(costs).map(candidate).collect())
     }
-}
-
-/// The version and fingerprint of v2's cost contract (`v2::cost`), for learned
-/// weights to record.
-pub fn cost_contract() -> (&'static str, String) {
-    (v2::cost::COST_CONTRACT, v2::cost::fingerprint())
 }

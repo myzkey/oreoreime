@@ -31,6 +31,12 @@ if $task_rust; then
   $task_quality validate --repository
   cargo fmt --manifest-path Packages/Cargo.toml --all --check
   cargo clippy $task_workspace --workspace --all-targets -- -D warnings
+  # Dependencies that no code uses (docs/supply-chain.md).
+  if ! cargo shear --version >/dev/null 2>&1; then
+    print -u2 "cargo-shear is needed: cargo install cargo-shear --version 1.9.1 --locked"; exit 1
+  fi
+  cargo shear --locked Packages
+  cargo shear --locked Tools/xtask
   # Each crate is tested alone, with only the features that it asks for.
   cargo test $task_workspace -p oreoreime-corpus
   # The worker as the app gets it, on Apple's kernels (Scripts/build.sh).

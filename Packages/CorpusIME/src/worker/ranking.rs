@@ -3,12 +3,10 @@
 //! takes as long as the slowest and not as long as all of them.
 use crate::{
     arrange::{preference::Preference, ArrangeError, Arranged, Arranger, Found, Settings},
-    inference::{kernel::Kernel, sha256, Budget, CharacterModel, RustBackend},
-    morphology::{Analyser, Matrix, Recorded},
-    v2::{
-        stages::{Cancel, InferenceBackend},
-        V2Error,
+    inference::{
+        kernel::Kernel, sha256, Budget, Cancel, CharacterModel, InferenceBackend, RustBackend,
     },
+    morphology::{Analyser, Matrix, Recorded},
     validity::{self, next, Validity},
 };
 use serde_json::Value;
@@ -294,8 +292,7 @@ impl Ranking {
             self.model.score(&texts, cancel)?
         } else {
             // While someone types, most of it was computed for the reading before.
-            let scores = self.model.model_mut().score_typing(&texts, cancel);
-            scores.map_err(V2Error::from)?
+            self.model.model_mut().score_typing(&texts, cancel)?
         };
         let costs = self.arranger.costs(found, &chosen, &scores)?;
         let scored = started.elapsed();

@@ -55,7 +55,7 @@ impl World {
         let source = r#"{"model_source_sha256": "98586030ccc14d87c5c2eaacb3a052ff29ae69d45829fd83acb972eddf017dbd","#;
         let manifest = manifest.replacen('{', source, 1);
         fs::write(world.0.join("model/manifest.json"), manifest).unwrap();
-        world.profile("v1");
+        world.profile();
         world
     }
 
@@ -71,12 +71,12 @@ impl World {
         }
     }
 
-    fn profile(&self, engine: &str) {
+    fn profile(&self) {
         let (dictionary, model) = (self.0.join("dictionary"), self.0.join("model"));
         let profile = format!(
             r#"{{"base_arguments": ["--dictionary", {dictionary:?}, "--weights", "[1,1,1,0,0,0,0,0,0]"],
                 "short_weights": [1,1,1,0,0,0,0,0,0,1], "long_weights": [1,1,1,0,0,0,0,0,0,0.5],
-                "short_length": 8, "neural_limit": 128, "engine": {engine:?}, "model": {model:?}, "v2_ranking": {{"model": "x"}},
+                "short_length": 8, "neural_limit": 128, "model": {model:?},
                 "orthography_temperature": 1, "orthography_mode": "lemma"}}"#
         );
         fs::write(self.0.join("profile.json"), profile).unwrap();
@@ -245,11 +245,6 @@ fn it_needs_the_dictionary_but_not_the_model() {
     assert!(answers[0].contains("山川"));
     assert!(answers[0].contains(r#""ranking":"unusable""#));
     assert_eq!(answers[0], answers[1]);
-    // With v2's ranking there is no worker, instead of another order.
-    world.profile("v2");
-    let (well, said) = world.start().end();
-    assert!(!well && said.contains("v2 ranking"), "{said}");
-    world.profile("v1");
     fs::remove_file(world.0.join("dictionary/lexicon.sqlite3")).unwrap();
     assert!(!world.start().end().0);
 }

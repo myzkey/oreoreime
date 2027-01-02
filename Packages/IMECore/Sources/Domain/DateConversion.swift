@@ -82,8 +82,10 @@ public enum DateConversion {
 
 public extension CandidateKey {
     /// Results and dates are right only now: learning them would offer
-    /// yesterday's date for 「きょう」 tomorrow. Addresses are looked up each time.
+    /// yesterday's date for 「きょう」 tomorrow. Addresses are looked up each time,
+    /// and the forms of a number are made from it each time.
     var isMomentary: Bool {
-        Calculation.result(of: reading) == surface || DateConversion.made(surface, for: reading) || PostalCode.made(surface, for: reading)
+        Calculation.result(of: reading).map { $0 == surface || NumberFormat.grouped($0) == surface } == true
+            || NumberFormat.made(surface, for: reading) || DateConversion.made(surface, for: reading) || PostalCode.made(surface, for: reading)
     }
 }

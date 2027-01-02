@@ -15,9 +15,8 @@ pub fn argument(args: &[String], flag: &str) -> Option<String> {
         .cloned()
 }
 
-/// The settings of the engine that take a value: those `open` reads, and
-/// `--engine` and `--v2-*`, which `v2` reads from the same words.
-pub(crate) const VALUED: [&str; 24] = [
+/// The settings of the engine that take a value: those `open` reads.
+pub(crate) const VALUED: [&str; 21] = [
     "--dictionary",
     "--weights",
     "--beam",
@@ -39,18 +38,14 @@ pub(crate) const VALUED: [&str; 24] = [
     "--local-costs",
     "--local-costs-min-length",
     "--local-costs-ramp",
-    "--engine",
-    "--v2-decoder",
-    "--v2-loanwords",
 ];
 /// The settings of the engine that are only named.
 const NAMED: [&str; 1] = ["--unknown-runs"];
 /// What the command line (`cli`, `search_bench`) reads from the same words, and
 /// the engine leaves alone: with a value, and only named.
-const COMMAND_LINE: [&str; 7] = [
+const COMMAND_LINE: [&str; 6] = [
     "--corpus",
     "--output",
-    "--oracle",
     "--search-bench",
     "--scenario",
     "--join",
@@ -162,7 +157,6 @@ pub fn open(args: &[String]) -> Result<Engine, String> {
             _ => return Err("Invalid reference size".into()),
         }
     }
-    engine.v2 = crate::v2::Settings::from_args(args)?;
     engine.unknown_runs = given.has("--unknown-runs");
     if let Some(value) = given.get("--unknown-threshold") {
         let value: f64 = value.parse().map_err(|_| "Invalid unknown threshold")?;
@@ -264,17 +258,14 @@ mod tests {
         };
         assert!(open_with(&[]).is_ok());
         // The command line's own words are left to it.
-        assert!(open_with(&["--engine", "v2", "--corpus", "c", "--output", "o"]).is_ok());
+        assert!(open_with(&["--corpus", "c", "--output", "o"]).is_ok());
         assert!(open_with(&["--trace", "--trace-pool", "--unknown-runs"]).is_ok());
         for (more, error) in [
             (
                 &["--beam-margin", "40"][..],
                 "Unknown setting --beam-margin",
             ),
-            (
-                &["--v2-corrections", "on"],
-                "Unknown setting --v2-corrections",
-            ),
+            (&["--engine", "v1"], "Unknown setting --engine"),
             (&["--pool-margn", "40"], "Unknown setting --pool-margn"),
             (&["40"], "Unknown setting 40"),
             (&["--dictionary", dictionary], "--dictionary is given twice"),

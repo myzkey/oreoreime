@@ -1,9 +1,9 @@
 # Rustで動かす並べ替えモデル（InferenceBackend）
 
 - 状態: 既定の変換worker（[Rustのworker](rust-worker.md)）が使います
-- 関連: #84（この文書）、#75（親）、[CorpusIME v2の構成](corpus-ime-v2.md)、[共通コアとほかのOS](portable-core.md)
+- 関連: #84（この文書）、#75（親）、[共通コアとほかのOS](portable-core.md)
 
-並べ替えに使っている文字のTransformer（もとはPythonの`model.py`。今は[Rustで学習](character-model-trainer.md)します）を、Pythonを使わずにRustの中で動かせるようにしました。v2の`InferenceBackend`として`Packages/CorpusIME/src/inference/`にあります。最終的な一致と速さの判定は、v2で使うモデルが決まってからです。
+並べ替えに使っている文字のTransformer（もとはPythonの`model.py`。今は[Rustで学習](character-model-trainer.md)します）を、Pythonを使わずにRustの中で動かせるようにしました。`InferenceBackend`として`Packages/CorpusIME/src/inference/`にあります。
 
 ## 結論
 
@@ -74,7 +74,7 @@ F32の足し算の順番はMLXとRustで違うので、ビット単位では一�
 
 ## 使い方
 
-変換workerの並べ替え（`src/arrange/`）が、`RustBackend`（`InferenceBackend`）として使います。v2の段階は、今もモデルなし（`NoBackend`）で動きます。モデルを使うはずだったv2の並べ替え（#82）は、採用を見送って消しました。
+変換workerの並べ替え（`src/arrange/`）が、`RustBackend`（`InferenceBackend`）として使います。
 
 試すときは、コマンドラインの`score-texts`を使います。アプリは使いません。
 
@@ -291,12 +291,10 @@ MLXと比べた結果です。許容誤差は変えていません。ランダ�
 | Linux・そのほか | 確認していません |
 
 - 確認していない環境には、既定で配りません。
-- モデルが読めない・壊れている・予算を超えるときは、`RustBackend`を作れません。v2はモデルなし（`NoBackend`）で動き、並べ替えはデコーダーの順番のままです。v2そのものが答えられないときは、今までどおりv1が答えます。
+- モデルが読めない・壊れている・予算を超えるときは、`RustBackend`を作れません。変換workerは辞書だけで答えます（[Rustのworker](rust-worker.md)）。
 - 変換workerはRustだけです。Pythonのworkerと、MLX（GPU）で採点する道（`--engine python`）は消しました。
 
 ## まだしていないこと
 
-- v2の段階から`RustBackend`を使うこと。v2の並べ替え（#82）を消したので、使う段階はまだありません。
-- 採用するv2のモデルが決まってからの、最終の一致と性能の判定。そのモデルの形と演算がここと違えば、改めて調べます。
 - Accelerate以外の加速（Metal、WindowsのDirectML）。加速が要るかどうかは採用するモデルで決めます。
 - 速くする余地: F16や量子化（品質を測ってから）、初めての読みの1スレッド。Windows・iPhone・Intelの実機での速さも測っていません。

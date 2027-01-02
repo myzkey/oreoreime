@@ -105,7 +105,6 @@ impl Chance {
             score: 0.0,
             phrases: Vec::new(),
             words: None,
-            typed: None,
         };
         let mut request = Request {
             reading: "あいやまかわ".into(),
@@ -458,12 +457,13 @@ fn a_model_is_asked_for_the_chosen_ones_only() {
         fn name(&self) -> &'static str {
             "lengths"
         }
-        fn available(&self) -> bool {
-            true
-        }
-        fn score(&mut self, texts: &[&str], cancel: &dyn Cancel) -> Result<Vec<f64>, V2Error> {
+        fn score(
+            &mut self,
+            texts: &[&str],
+            cancel: &dyn Cancel,
+        ) -> Result<Vec<f64>, InferenceError> {
             if cancel.cancelled() {
-                return Err(V2Error::Cancelled);
+                return Err(InferenceError::Cancelled);
             }
             self.0 = texts.len();
             Ok(texts.iter().map(|text| text.len() as f64).collect())

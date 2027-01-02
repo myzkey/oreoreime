@@ -1,7 +1,7 @@
 # Rustで小さなモデルを学習する
 
 - 状態: 土台、v1の妥当性判定の再現、[新しい妥当性の判定](validity-next.md)と[好み](preference.md)の学習まで（[#140](https://github.com/myzkey/oreoreime/issues/140)）
-- 関連: [壊れた候補を後ろへ回す](candidate-validity.md)、[判定の誤りの分析](v2-validity-analysis.md)、[Rustで動かす妥当性の判定](rust-validity.md)
+- 関連: [壊れた候補を後ろへ回す](candidate-validity.md)、[判定の誤りの分析](validity-analysis.md)、[Rustで動かす妥当性の判定](rust-validity.md)
 
 候補の判定や並べ替えに使う小さなモデルを学習する道具です。`Packages/Trainer`にあり、開発だけに使います。アプリには入らず、アプリからこの道具を呼ぶこともありません。
 

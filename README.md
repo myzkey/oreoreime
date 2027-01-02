@@ -91,7 +91,7 @@ Scripts/install.sh --lattice   # 辞書だけで試すとき
 ### 入力の便利機能
 
 - 入力中の候補サジェストと、ライブ変換（「オフ」「学習した語だけ」「常に」）を選べます。
-- 英単語、カタカナ語の英語の綴り（「よっと」→`yacht`）、計算（「1280*1.1=」→1408）、日付、郵便番号、顔文字、絵文字、記号を候補に出します。
+- 英単語、カタカナ語の英語の綴り（「よっと」→`yacht`）、計算（「1280*1.1=」→1408）、数字の桁区切り（1234567→1,234,567）、日付、郵便番号、顔文字、絵文字、記号を候補に出します。
 - 読みが間違っていそうなときは、「もしかして」と付けて正しい語を加えます。自動では置き換えません。
 - 「頭痛が痛い」などの直し方を、理由つきで出せます。はじめはオフです（[校正の候補](docs/proofreading.md)）。
 - 句読点、記号、ローマ字の綴りは、設定の「ローマ字と記号」で変えられます。
@@ -170,8 +170,6 @@ Scripts/install.sh --lattice   # 辞書だけで試すとき
 
 元データ、作った辞書、学習したモデルは、リポジトリに入れていません。今のアプリは開発環境の`build/data`を読むので、アプリだけを別のMacにコピーしても使えません。
 
-次の変換エンジン（v2）は、v1と切り替えられる形で作っています。既定はv1です（[CorpusIME v2の構成](docs/corpus-ime-v2.md)）。
-
 ## 開発者向け
 
 ### テスト
@@ -186,6 +184,8 @@ Scripts/test.sh --engine   # 本物のエンジンでの確認も（OREOREIME_EN
 
 Rustのcrate（`CorpusIME`、`IMEQuality`、`Trainer`）は、`Packages/Cargo.toml`の1つのworkspaceです。ビルドしたものは`Packages/target`に入ります。`cargo xtask`（[Tools/xtask](Tools/xtask)）は別にビルドし、チェックやビルドの手順を受け持ちます。`cargo xtask help`で一覧が出ます。
 
+`Scripts/test.sh --rust`は、使っていない依存を`cargo shear`で確かめます。先に`cargo install cargo-shear --version 1.9.1 --locked`で入れてください。使っていないコードは消します。`#[allow(dead_code)]`を付けるのは、残す理由をその場のコメントに書くときだけです。
+
 ### 品質の道具
 
 - `Scripts/test-quality.sh`: 決まったデータで、本物のエンジンの候補を測ります。
@@ -198,7 +198,6 @@ Rustのcrate（`CorpusIME`、`IMEQuality`、`Trainer`）は、`Packages/Cargo.to
 | --- | --- |
 | [docs/input.md](docs/input.md) | 入力と変換の細かな動き |
 | [docs/rust-worker.md](docs/rust-worker.md) | 変換worker（エンジンの本体） |
-| [docs/corpus-ime-v2.md](docs/corpus-ime-v2.md) | v2の構成 |
 | [docs/trainer.md](docs/trainer.md) | モデルの学習と、エンジンのデータの準備 |
 | [docs/security.md](docs/security.md) | 守るものと確かめ方 |
 | [docs/supply-chain.md](docs/supply-chain.md) | 依存するものの管理 |

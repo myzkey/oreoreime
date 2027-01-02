@@ -2,7 +2,7 @@
 use crate::stats;
 
 /// Kana of a reading. Long readings have to be measured apart: v1 doubted right
-/// spellings eight times as often in them (docs/v2-validity-analysis.md).
+/// spellings eight times as often in them (docs/validity-analysis.md).
 pub const LENGTHS: [(&str, usize, usize); 3] =
     [("1-16", 0, 16), ("17-24", 17, 24), ("25+", 25, usize::MAX)];
 
@@ -95,7 +95,7 @@ mod tests {
     }
     #[test]
     fn shares_have_the_interval_of_the_analysis() {
-        // 122/302 was 35.0 to 46.0 in docs/v2-validity-analysis.md.
+        // 122/302 was 35.0 to 46.0 in docs/validity-analysis.md.
         let share = Share {
             found: 122,
             of: 302,

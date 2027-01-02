@@ -26,11 +26,8 @@ mod tests;
 
 use crate::{
     finish::{self, Extras},
+    inference::{Cancel, InferenceBackend, InferenceError},
     morphology::{Analyser, MorphologyError},
-    v2::{
-        stages::{Cancel, InferenceBackend},
-        V2Error,
-    },
     validity::{
         next::{self, Answer, Costs, Entry, Judgements, Policy},
         Doubts, Validity, ValidityError,
@@ -87,11 +84,11 @@ impl From<MorphologyError> for ArrangeError {
     }
 }
 
-impl From<V2Error> for ArrangeError {
-    fn from(error: V2Error) -> Self {
+impl From<InferenceError> for ArrangeError {
+    fn from(error: InferenceError) -> Self {
         match error {
-            V2Error::Cancelled => Self::Cancelled,
-            other => Self::Scoring(format!("{other:?}")),
+            InferenceError::Cancelled => Self::Cancelled,
+            other => Self::Scoring(other.to_string()),
         }
     }
 }

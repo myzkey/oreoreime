@@ -4,13 +4,8 @@
 //! before it. `compare` puts such runs beside an exact reference run.
 //!
 //! The texts are those of a development set (readings with accepted
-//! spellings), never a user's input. See `docs/search-comparison.md`.
-use crate::{
-    options::argument,
-    reference::Exactness,
-    v2::{self, EngineChoice},
-    Alternative, Engine,
-};
+//! spellings), never a user's input. See `docs/search-beam.md`.
+use crate::{options::argument, reference::Exactness, Alternative, Engine};
 use serde_json::{json, Value};
 use std::{collections::HashMap, fs, path::Path, time::Instant};
 
@@ -80,24 +75,18 @@ struct Searched {
     milliseconds: f64,
     nodes: usize,
     found: Result<(Vec<String>, Vec<Alternative>), String>,
-    fallback: Option<String>,
 }
 
-fn search(engine: &mut Engine, chosen: EngineChoice, reading: &str) -> Result<Searched, String> {
+fn search(engine: &mut Engine, reading: &str) -> Searched {
     engine.peak_nodes = 0;
     let start = Instant::now();
-    let mut route = v2::Route::new(chosen, None)?;
-    let found = v2::search(engine, reading, &v2::Fields::default(), 100, &mut route);
+    let found = engine.candidates(reading, 100);
     let milliseconds = start.elapsed().as_secs_f64() * 1000.0;
-    // Whether v1 answered in place of v2; then it is not v2 that was measured.
-    let mut noted = json!({});
-    route.annotate(&mut noted);
-    Ok(Searched {
+    Searched {
         milliseconds,
         nodes: engine.peak_nodes,
         found,
-        fallback: noted["fallback"].as_str().map(str::to_owned),
-    })
+    }
 }
 
 fn hits(candidates: &[String], accepted: &[String]) -> [bool; 3] {
@@ -116,9 +105,6 @@ fn surfaces(alternatives: &[Alternative]) -> Vec<&str> {
 /// A failure is kept in the row; only a beam search must not fail.
 fn outcome(engine: &Engine, searched: &Searched, pools: bool) -> Result<Value, String> {
     let mut row = json!({"milliseconds": searched.milliseconds, "nodes": searched.nodes});
-    if let Some(reason) = &searched.fallback {
-        row["fallback"] = reason.as_str().into();
-    }
     match &searched.found {
         Ok((candidates, alternatives)) => {
             row["candidates"] = json!(candidates);
@@ -136,7 +122,6 @@ fn outcome(engine: &Engine, searched: &Searched, pools: bool) -> Result<Value, S
 /// Measures `texts` in `scenario`; the rows and what they add up to.
 pub fn measure(
     engine: &mut Engine,
-    chosen: EngineChoice,
     scenario: Scenario,
     texts: &[(String, Vec<String>)],
     pools: bool,
@@ -149,13 +134,13 @@ pub fn measure(
         let mut row = json!({"reading": reading, "accepted": accepted, "chars": chars.len()});
         let last = match scenario {
             Scenario::Cold => {
-                let cold = search(engine, chosen, reading)?;
+                let cold = search(engine, reading);
                 outcome(engine, &cold, pools)?
             }
             Scenario::Whole => {
-                let cold = search(engine, chosen, reading)?;
+                let cold = search(engine, reading);
                 let cold_row = outcome(engine, &cold, pools)?;
-                let warm = search(engine, chosen, reading)?;
+                let warm = search(engine, reading);
                 let warm_row = outcome(engine, &warm, false)?;
                 // The cache must change the time only, never the answer.
                 row["same_when_warm"] = (cold_row["candidates"] == warm_row["candidates"]).into();
@@ -166,7 +151,7 @@ pub fn measure(
                 let mut prefixes = Vec::new();
                 for end in 1..=chars.len() {
                     let prefix: String = chars[..end].iter().collect();
-                    let searched = search(engine, chosen, &prefix)?;
+                    let searched = search(engine, &prefix);
                     let mut one = outcome(engine, &searched, pools)?;
                     one["chars"] = end.into();
                     if end < chars.len() {
@@ -196,7 +181,6 @@ pub fn measure(
     }
     Ok(json!({
         "scenario": match scenario { Scenario::Whole => "whole", Scenario::Cold => "cold", Scenario::Typing => "typing" },
-        "engine": chosen.name(),
         "exactness": match engine.exactness {
             Exactness::Beam => "beam".to_owned(),
             Exactness::Reference(k) => format!("reference {k}"),
@@ -246,12 +230,7 @@ fn peak_resident_bytes() -> Option<u64> {
 }
 
 /// `--search-bench <corpus>`: measures and writes one run.
-pub fn run(
-    engine: &mut Engine,
-    chosen: EngineChoice,
-    args: &[String],
-    corpus: &str,
-) -> Result<(), String> {
+pub fn run(engine: &mut Engine, args: &[String], corpus: &str) -> Result<(), String> {
     let number = |flag: &str, default: usize| -> Result<usize, String> {
         argument(args, flag).map_or(Ok(default), |v| {
             v.parse().map_err(|_| format!("Invalid {flag}"))
@@ -274,7 +253,7 @@ pub fn run(
         return Err("Refusing overwrite".into());
     }
     let pools = args.iter().any(|a| a == "--trace-pool");
-    let mut report = measure(engine, chosen, scenario, &texts, pools)?;
+    let mut report = measure(engine, scenario, &texts, pools)?;
     report["peak_resident_bytes"] = peak_resident_bytes().into();
     report["node_bytes"] = std::mem::size_of::<crate::Node>().into();
     eprintln!("{} texts: {}", texts.len(), report["counts"]);
@@ -380,11 +359,10 @@ pub fn summarize(run: &Value, reference: Option<&Value>, depth: usize) -> Value 
         .collect();
     let (mut first, mut later, mut nodes) = (Vec::new(), Vec::new(), Vec::new());
     let (mut whole, mut prefix) = (Loss::default(), Loss::default());
-    let (mut errors, mut fallbacks, mut reduced, mut changed) = (0, 0, 0, 0);
+    let (mut errors, mut reduced, mut changed) = (0, 0, 0);
     let mut counts = [0usize; 3];
     let mut note = |row: &Value| {
         errors += usize::from(row.get("error").is_some());
-        fallbacks += usize::from(row.get("fallback").is_some());
         reduced += usize::from(row["reduced"] == true);
     };
     for row in &rows {
@@ -433,9 +411,9 @@ pub fn summarize(run: &Value, reference: Option<&Value>, depth: usize) -> Value 
     };
     let typing = run["scenario"] == "typing";
     json!({
-        "scenario": run["scenario"], "engine": run["engine"], "exactness": run["exactness"],
+        "scenario": run["scenario"], "exactness": run["exactness"],
         "adaptive": run["adaptive"], "texts": rows.len(), "counts": counts,
-        "errors": errors, "fallbacks": fallbacks, "reduced": reduced,
+        "errors": errors, "reduced": reduced,
         "changed_when_warm": changed,
         "cold": spread(&grouped(first)),
         (if typing { "per_key" } else { "warm" }): spread(&grouped(later)),
@@ -520,7 +498,7 @@ mod tests {
     fn whole_texts_answer_the_same_cold_and_warm() {
         let (_f, mut e) = open();
         let texts = texts(&corpus(), 1, 1).unwrap();
-        let run = measure(&mut e, EngineChoice::V1, Scenario::Whole, &texts, true).unwrap();
+        let run = measure(&mut e, Scenario::Whole, &texts, true).unwrap();
         for row in run["results"].as_array().unwrap() {
             assert_eq!(row["same_when_warm"], true, "{row}");
             assert!(row["nodes"].as_u64().unwrap() > 1);
@@ -536,8 +514,8 @@ mod tests {
     fn typing_searches_every_prefix_and_ends_with_the_whole_text() {
         let (_f, mut e) = open();
         let texts = texts(&corpus(), 1, 1).unwrap();
-        let typed = measure(&mut e, EngineChoice::V1, Scenario::Typing, &texts, true).unwrap();
-        let whole = measure(&mut e, EngineChoice::V1, Scenario::Whole, &texts, true).unwrap();
+        let typed = measure(&mut e, Scenario::Typing, &texts, true).unwrap();
+        let whole = measure(&mut e, Scenario::Whole, &texts, true).unwrap();
         let (typed_rows, whole_rows) = (
             typed["results"].as_array().unwrap(),
             whole["results"].as_array().unwrap(),
@@ -559,12 +537,6 @@ mod tests {
             summarize(&typed, None, 10)["per_key"]["all"]["n"],
             3 + 3 + 5
         );
-        // v2 answers the same, by itself.
-        let v2 = measure(&mut e, EngineChoice::V2, Scenario::Typing, &texts, true).unwrap();
-        for (a, b) in v2["results"].as_array().unwrap().iter().zip(typed_rows) {
-            assert_eq!(a["pool"], b["pool"]);
-            assert!(a.get("fallback").is_none());
-        }
     }
 
     #[test]
@@ -575,13 +547,13 @@ mod tests {
             vec!["x".to_owned()],
         )];
         e.exactness = Exactness::Reference(100);
-        let reference = measure(&mut e, EngineChoice::V1, Scenario::Typing, &texts, true).unwrap();
+        let reference = measure(&mut e, Scenario::Typing, &texts, true).unwrap();
         let itself = summarize(&reference, Some(&reference), 100);
         assert_eq!(itself["against_reference"]["prefixes"]["spellings_lost"], 0);
         assert_eq!(itself["against_reference"]["texts"]["compared"], 1);
         e.exactness = Exactness::Beam;
         e.beam = 2;
-        let narrow = measure(&mut e, EngineChoice::V1, Scenario::Typing, &texts, true).unwrap();
+        let narrow = measure(&mut e, Scenario::Typing, &texts, true).unwrap();
         let against = summarize(&narrow, Some(&reference), 100);
         let lost = &against["against_reference"];
         assert!(

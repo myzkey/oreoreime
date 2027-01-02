@@ -1,7 +1,7 @@
 //! `oreoreime-trainer COMMAND --name value ...`; see `docs/trainer.md`.
 use oreoreime_trainer::{
-    character, cost_weights, everyday, held_lexicon, lists, local_costs_commands, long_weights,
-    preference, preference_compare, texts, validity_compare, validity_next, validity_v1, Result,
+    character, everyday, held_lexicon, lists, local_costs_commands, long_weights, preference,
+    preference_compare, texts, validity_compare, validity_next, validity_v1, Result,
 };
 
 const HELP: &str = "Usage: oreoreime-trainer COMMAND --name value ...
@@ -16,8 +16,6 @@ const HELP: &str = "Usage: oreoreime-trainer COMMAND --name value ...
   preference    which candidate fits best
   preference-compare  lists with preference against those without
   long-weights  the weights that rank long readings
-  cost-pools, cost-fit, cost-unseen
-                the weights of the cost contract of v2, by three losses compared
   local-costs-sentences, local-costs-pools, local-costs-fit
                 corrections to what single words cost
   validity-v1   the weights of Data/candidate-validity.json, as train_validity.py
@@ -36,9 +34,6 @@ fn run(words: &[String]) -> Result<()> {
         Some((command, rest)) if command == "texts" => texts::run(rest),
         Some((command, rest)) if command == "lists" => lists::run(rest),
         Some((command, rest)) if command == "long-weights" => long_weights::run(rest),
-        Some((command, rest)) if command == "cost-pools" => cost_weights::pools(rest),
-        Some((command, rest)) if command == "cost-fit" => cost_weights::learn(rest),
-        Some((command, rest)) if command == "cost-unseen" => cost_weights::unseen(rest),
         Some((command, rest)) if command == "local-costs-sentences" => {
             local_costs_commands::sentences(rest)
         }
