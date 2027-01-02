@@ -42,6 +42,11 @@ public enum InputBehaviorMode: String, Sendable { case hiragana, direct }
     private struct TemporaryContext { let epoch: UInt64; var resetConfirmed = false }
     private var temporaryContexts: [String: TemporaryContext] = [:]
     private var initialTemporaryModePending = false
+    /// The active field takes secure input. It stays in Roman without
+    /// changing the persistent base, which the next field returns to.
+    public private(set) var isProtected = false
+    /// The person chose Hiragana in this protected field: not taken back.
+    private var protectionWaived = false
 
     public init() {}
     public func isActive(owner: String) -> Bool { self.owner == owner }
@@ -55,6 +60,7 @@ public enum InputBehaviorMode: String, Sendable { case hiragana, direct }
         // must not exhaust the budget of later fields.
         echoes = Array(echoes.filter { $0.owner == owner }.suffix(2))
         lastAcknowledgedSerial = 0
+        isProtected = false; protectionWaived = false
         self.reported = reported
         if temporaryContexts[owner] != nil { base = .hiragana; carryTemporaryDisplay = true }
         else if !carryTemporaryDisplay, let reported { base = reported == .alphabetic ? .direct : .hiragana }
@@ -73,6 +79,10 @@ public enum InputBehaviorMode: String, Sendable { case hiragana, direct }
             temporaryContexts[owner] = TemporaryContext(epoch: epoch)
         }
         carryTemporaryDisplay = carryTemporaryDisplay || temporaryContexts[owner] != nil
+        // The next field may inherit the protected field's Roman display; like
+        // temporary English, that report is taken back to the Hiragana base.
+        if isProtected && base == .hiragana { carryTemporaryDisplay = true }
+        isProtected = false; protectionWaived = false
         self.owner = nil; client = nil; requested = nil; epoch &+= 1
         desired = base == .direct ? .alphabetic : .hiragana
     }
@@ -90,8 +100,12 @@ public enum InputBehaviorMode: String, Sendable { case hiragana, direct }
             temporaryContexts.removeValue(forKey: owner)
             initialTemporaryModePending = false; carryTemporaryDisplay = false
         }
-        self.base = base; self.temporary = temporary
-        let next: InputModeIndicator = base == .direct || temporary ? .alphabetic : .hiragana
+        // In a protected field the session is direct only for that field. A
+        // switch to Hiragana there is the person's own command.
+        if isProtected, base == .hiragana { isProtected = false; protectionWaived = true }
+        if !isProtected { self.base = base }
+        self.temporary = temporary
+        let next: InputModeIndicator = isProtected || base == .direct || temporary ? .alphabetic : .hiragana
         let changed = next != desired
         if changed { desired = next; attempts = 0; needsReconciliation = true }
         // A local behavior transition is a command. A delayed client report
@@ -115,6 +129,18 @@ public enum InputBehaviorMode: String, Sendable { case hiragana, direct }
             }
         }
     }
+    /// Secure input is seen in the active field. It may be enabled only after
+    /// the field's first mode report, which may already have been taken as the
+    /// inherited display and answered with Hiragana. A password field never
+    /// composes kana, so the field becomes direct; the base is kept for the
+    /// fields that follow. Returns whether the field became protected now.
+    public func protect(owner: String) -> Bool {
+        guard isActive(owner: owner), !isProtected, !protectionWaived else { return false }
+        isProtected = true; initialTemporaryModePending = false
+        desired = .alphabetic; requested = nil; attempts = 0
+        needsReconciliation = reported != .alphabetic
+        return true
+    }
     /// `protected` says that the field takes secure input. The system keeps such
     /// a field in Roman, so a Roman report there is never an inherited display.
     public func receive(_ mode: InputModeIndicator, owner: String, client: String, protected: Bool = false) -> Notification {
@@ -134,6 +160,12 @@ public enum InputBehaviorMode: String, Sendable { case hiragana, direct }
         }
         // Neither the user nor the system is overruled in a secure field.
         if protected { initialTemporaryModePending = false }
+        if mode == .alphabetic, protected || isProtected {
+            isProtected = true; protectionWaived = false
+            desired = .alphabetic; requested = nil; attempts = 0; needsReconciliation = false
+            return .external(.direct)
+        }
+        if mode == .hiragana, protected || isProtected { isProtected = false; protectionWaived = true }
         if initialTemporaryModePending {
             initialTemporaryModePending = false
             if mode == .alphabetic, base == .hiragana {

@@ -262,6 +262,19 @@ private final class ModeObservation: @unchecked Sendable {
             }
         }
     }
+    /// A password field turns on secure input only after it has become the
+    /// client, often after its first mode report. Checked again before each
+    /// key, so that no kana is composed there.
+    private func protectIfSecure(_ client: any IMKTextInput) {
+        guard IsSecureEventInputEnabled(), modeSync.protect(owner: diagnosticSession) else { return }
+        IMKDiagnostics.trace("mode.protected", session: diagnosticSession)
+        if session.inputBehaviorMode != .direct || session.isTemporaryLatinInput {
+            applyingSystemMode = true
+            session.selectInputMode(.direct, client: IMKClient(client))
+            applyingSystemMode = false
+        }
+        synchronizeInputMode()
+    }
     private func clientIdentifier(_ client: any IMKTextInput) -> String {
         // uniqueClientIdentifierString wraps globallyUniqueString and is not a
         // stable token across calls. The IMK controller owns the input session;
@@ -411,6 +424,7 @@ private final class ModeObservation: @unchecked Sendable {
             if event.modifierFlags.contains(.option) { modifiers.insert(.option) }
             if event.modifierFlags.contains(.command) { modifiers.insert(.command) }
             if event.modifierFlags.contains(.shift) { modifiers.insert(.shift) }
+            protectIfSecure(client)
             traceMode("handle.begin")
             let handled = session.handle(InputKey(event.keyCode, text: event.characters, modifiers: modifiers, isKeyDown: event.type == .keyDown), client: IMKClient(client))
             traceMode("handle.end")
