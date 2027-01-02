@@ -226,7 +226,7 @@ fn the_model_of_this_repository_is_read() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Data/validity-next.json");
     let model = Model::parse(&std::fs::read(path).unwrap()).unwrap();
     assert!(model.typing < model.conversion);
-    // Costs far beyond all sentences, as those of `3.5` were for v2 (#137), are not
+    // Costs far beyond all sentences, as those of `3.5` were for the ranking of before (#137), are not
     // guessed at.
     let mut row = [0.0; COUNT];
     row[NAMES.iter().position(|n| *n == "lexical").unwrap()] = 5000.0;

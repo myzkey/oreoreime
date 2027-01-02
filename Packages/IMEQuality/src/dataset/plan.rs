@@ -401,7 +401,7 @@ pub mod tests {
 
     #[test]
     fn enough_is_planned_for_the_conditions_of_adoption() {
-        // What docs/validity-next-adoption.md asks of a release set, as the rule of v2
+        // What docs/validity-next-adoption.md asks of a release set, as the rule
         // that it was taken from did.
         const SENTENCES: usize = 15_762;
         const PER_CATEGORY: usize = 513;

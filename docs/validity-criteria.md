@@ -1,7 +1,7 @@
 # 候補が「不正」かどうかを決める基準
 
 - 状態: 第2版。[新しい妥当性の判定](validity-next.md)の学習と評価のラベルに使います
-- 関連: [#137](https://github.com/myzkey/oreoreime/issues/137)、[誤りの分析と設計](v2-validity-analysis.md)（第1版の基準）
+- 関連: [#137](https://github.com/myzkey/oreoreime/issues/137)、[誤りの分析と設計](validity-analysis.md)（第1版の基準）
 
 ## 妥当性と好みの分担
 
@@ -125,7 +125,7 @@
 
 ## 第1版
 
-[誤りの分析](v2-validity-analysis.md)の「ラベルの付け方」の4行が基準のすべてでした。
+[誤りの分析](validity-analysis.md)の「ラベルの付け方」の4行が基準のすべてでした。
 
 - 正しい: その読みの日本語として書ける。別表記、カタカナ書き、かな書き、意味の通る同音語を含む
 - 不正: 語にならない、読みが合わない、切り方が壊れている、文として意味が通らない

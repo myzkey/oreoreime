@@ -137,7 +137,7 @@ v1は、3つの段階を行き来します。同じ答えを返すため、そ�
 ## 二重実装をなくす道筋
 
 - 名前・日常の表記・記号・絵文字を入れるコードは、`finish.rs`の1つだけにしました。前は、探索の答えに足すもの（`symbols.rs`と`emoji.rs`）と、`final`の答えに足すもの（`finish.rs`）が別々でした。
-- `sum`とかなの変換は`python.rs`にまとめ、妥当性の判定と共に使います。v2の`generators.rs`と`request.rs`は、ほかに頼らない決まりなので、自前のものを残しました。
+- `sum`とかなの変換は`python.rs`にまとめ、妥当性の判定と共に使います。v2の`generators.rs`と`request.rs`は、ほかに頼らない決まりなので、自前のものを残しました（v2は#216で消しました）。
 - `worker.py`、`reranking.py`、`orthography.py`は、Pythonのworkerと一緒に消しました（#134）。
 
 ## 計測

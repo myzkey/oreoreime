@@ -1,7 +1,7 @@
 # Rustの好みの段階
 
 - 状態: 実装済み。**既定では使いません。** 頼んだとき（Rustのworkerの`--preference next`）だけ動きます
-- 関連: [#82](https://github.com/myzkey/oreoreime/issues/82)、[#140](https://github.com/myzkey/oreoreime/issues/140)、[v2の並べ替え（Python）](v2-ranking.md)、[誤りの分析と設計](v2-validity-analysis.md)（この文書はその手順6）、[新しい妥当性の判定](validity-next.md)、[学習の道具](trainer.md)
+- 関連: [#82](https://github.com/myzkey/oreoreime/issues/82)、[#140](https://github.com/myzkey/oreoreime/issues/140)、v2の並べ替え（Python）（消した文書。最後にあったコミット: `a9f19b9`）、[誤りの分析と設計](validity-analysis.md)（この文書はその手順6）、[新しい妥当性の判定](validity-next.md)、[学習の道具](trainer.md)
 
 ## 結論
 
@@ -211,4 +211,4 @@ Rustのworkerの中で、アプリの側から見た時間です。文字モデ�
 ## 次にすること
 
 - 採用の前に、一度も開いていない組で1回だけ測ります。どの判定と一緒に使うかを先に決めておく必要があります（[切り替える決まりの案](validity-next-adoption.md)）。
-- `src/v2/ranking.rs`の経路の型の特徴は、使う段階がなくなりました。v2の探索をどうするか決めるときに、残すかを決めます。
+- 経路の型の特徴（`src/v2/ranking.rs`）は、v2と一緒に消しました（#216）。
