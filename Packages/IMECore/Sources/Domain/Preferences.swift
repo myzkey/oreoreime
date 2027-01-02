@@ -24,6 +24,9 @@ public enum Preferences {
     public static let correctionCandidates = Preference("CorrectionCandidatesEnabled", true, backedUp: true)
     /// Off until it is turned on.
     public static let proofreading = Preference("ProofreadingEnabled", false, backedUp: true)
+    /// Words of the field offered with Tab. Off until it is turned on, and a permission
+    /// for this Mac, so not backed up. See docs/field-words.md.
+    public static let fieldWords = Preference("FieldWordCompletionEnabled", false, backedUp: false)
     public static let liveConversion = Preference("LiveConversionMode", LiveConversionMode.learned, backedUp: true)
     public static let candidateShortcuts = Preference("CandidateShortcutsV1", "", backedUp: true)
     public static let romanTable = Preference("RomanTableV1", "", backedUp: true)
@@ -56,7 +59,7 @@ public enum Preferences {
     /// and that the backup carries what it should.
     public static let all: [(key: String, isBackedUp: Bool)] = {
         func entry<Value>(_ preference: Preference<Value>) -> (key: String, isBackedUp: Bool) { (preference.key, preference.isBackedUp) }
-        return [entry(automaticSuggestions), entry(correctionCandidates), entry(proofreading), entry(liveConversion),
+        return [entry(automaticSuggestions), entry(correctionCandidates), entry(proofreading), entry(fieldWords), entry(liveConversion),
                 entry(candidateShortcuts), entry(romanTable), entry(panelTransparency), entry(panelAnimation), entry(panelMarksRegistered),
                 entry(snippets), entry(snippetsByUse), entry(snippetUses), entry(applicationProfiles),
                 entry(privateInput), entry(privateApplications), entry(privateUsesDictionary), entry(privateUsesSnippets),

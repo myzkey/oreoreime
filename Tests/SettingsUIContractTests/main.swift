@@ -447,7 +447,7 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         dismiss(snippetWindow); let applicationWindow = present(.applications, model: model); await settle()
         let addsProfile = press("settings.profile.add")
         let addedProfile = await wait { profiles() == [ApplicationProfile(application: "test.selected-app")] && node("settings.profile.live.test.selected-app") != nil }
-        let everyChoice = ["suggestions", "live", "corrections", "starts", "order", "dictionary", "english", "kaomoji"].allSatisfy { node("settings.profile.\($0).test.selected-app") != nil }
+        let everyChoice = ["suggestions", "live", "corrections", "starts", "order", "dictionary", "english", "kaomoji", "field-words"].allSatisfy { node("settings.profile.\($0).test.selected-app") != nil }
         if let view = applicationWindow.contentView, let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
             view.cacheDisplay(in: view.bounds, to: bitmap)
             try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: CommandLine.arguments[CommandLine.arguments.firstIndex(of: "--output")! + 1]).deletingLastPathComponent()
@@ -485,6 +485,11 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         check("SETUI26B", correctionsToggled && (UserDefaults.standard.object(forKey: Misreading.preferenceKey) as? Bool) == !initialCorrections, "Correction candidates default ON and can be switched off")
         if let oldCorrections { UserDefaults.standard.set(oldCorrections, forKey: Misreading.preferenceKey) }
         else { UserDefaults.standard.removeObject(forKey: Misreading.preferenceKey) }
+        let oldFieldWords = UserDefaults.standard.object(forKey: Preferences.fieldWords.key); UserDefaults.standard.removeObject(forKey: Preferences.fieldWords.key)
+        let fieldWordsToggled = press("settings.field-words"); await settle()
+        let fieldWordsOn = (UserDefaults.standard.object(forKey: Preferences.fieldWords.key) as? Bool) == true
+        check("SETUI76", !Preferences.fieldWords.defaultValue && fieldWordsToggled && fieldWordsOn, "Completing words of the field is off until it is turned on")
+        if let oldFieldWords { UserDefaults.standard.set(oldFieldWords, forKey: Preferences.fieldWords.key) } else { UserDefaults.standard.removeObject(forKey: Preferences.fieldWords.key) }
         let liveKeys = [LiveConversionMode.key]
         let oldLive = liveKeys.map { UserDefaults.standard.object(forKey: $0) }
         liveKeys.forEach { UserDefaults.standard.removeObject(forKey: $0) }
@@ -560,6 +565,7 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
             let explained = await wait { node("settings.keys.notice") != nil }
             check("SETUI39", recorded && explained && shortcutValue() == withKey, "A key that is taken, types or belongs to the application is refused with a reason (key \(code), recorded \(recorded), kept \(shortcutValue() == withKey))")
         }
+        if let button = recorder("settings.keys.convert") { _ = button.scrollToVisible(button.bounds) }; await settle()
         _ = await record("settings.keys.convert", code: 38, modifiers: .control); await settle()
         if let view = recorder("settings.keys.convert")?.window?.contentView, let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
             view.cacheDisplay(in: view.bounds, to: bitmap)

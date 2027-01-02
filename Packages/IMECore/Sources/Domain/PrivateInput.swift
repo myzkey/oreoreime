@@ -129,4 +129,6 @@ public struct InputProtection: Equatable, Sendable {
     public func offersSnippets(usesSnippets: Bool) -> Bool { !isProtected && (!isPrivate || usesSnippets) }
     /// Copies tell what was written elsewhere.
     public var offersClipboard: Bool { !isSheltered }
+    /// Words of the field are read out of it, so neither may be (docs/field-words.md).
+    public var offersFieldWords: Bool { !isSheltered }
 }
