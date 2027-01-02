@@ -36,7 +36,10 @@ public enum Preferences {
     // Candidate panel
     public static let panelTransparency = Preference("CandidatePanelTransparency", 1.0, backedUp: true)
     public static let panelAnimation = Preference("CandidatePanelAnimationEnabled", true, backedUp: true)
-    public static let panelHorizontal = Preference("CandidatePanelHorizontal", false, backedUp: true)
+    /// Candidates side by side, a choice that was taken away. Neither read nor written
+    /// any more, and a value left by an earlier version stays as it is; listed so
+    /// that the name is never given to something else.
+    public static let retiredPanelHorizontal = Preference("CandidatePanelHorizontal", false, backedUp: false)
     /// Whether a word from the user dictionary says so beside it.
     public static let panelMarksRegistered = Preference("CandidatePanelMarksUserDictionary", true, backedUp: true)
     // Snippets and applications
@@ -64,7 +67,7 @@ public enum Preferences {
     public static let all: [(key: String, isBackedUp: Bool)] = {
         func entry<Value>(_ preference: Preference<Value>) -> (key: String, isBackedUp: Bool) { (preference.key, preference.isBackedUp) }
         return [entry(automaticSuggestions), entry(correctionCandidates), entry(proofreading), entry(liveConversion), entry(liveConversionEarlier),
-                entry(candidateShortcuts), entry(romanTable), entry(panelTransparency), entry(panelAnimation), entry(panelHorizontal), entry(panelMarksRegistered),
+                entry(candidateShortcuts), entry(romanTable), entry(panelTransparency), entry(panelAnimation), entry(retiredPanelHorizontal), entry(panelMarksRegistered),
                 entry(snippets), entry(snippetsByUse), entry(snippetUses), entry(applicationProfiles),
                 entry(privateInput), entry(privateApplications), entry(privateUsesDictionary), entry(privateUsesSnippets),
                 entry(clipboardHistory), entry(clipboardHidesPreview), entry(persistentInputMode), entry(imkDiagnostics)]

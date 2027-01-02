@@ -123,7 +123,7 @@ public enum SettingsSection: String, CaseIterable, Identifiable {
         case .clipboard: "コピーした文字を、入力中に呼び出せるようにします。"
         case .privateInput: "学習や履歴を使わずに入力する場面と、データの保存について。"
         case .backup: "辞書・ルール・設定を書き出し、あとから復元します。"
-        case .appearance: "候補パネルの透け具合・並べ方・動きを選びます。"
+        case .appearance: "候補パネルの透け具合と動き、ユーザ辞書の印を選びます。"
         case .updates: "更新をダウンロードし、都合のよいときに適用します。"
         }
     }

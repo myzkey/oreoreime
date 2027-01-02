@@ -41,7 +41,7 @@ private func file(_ body: String, version: Int = 1) -> Data { Data(#"{"format":"
     private func choose(_ preferences: UserDefaults) throws {
         preferences.set(false, forKey: "AutomaticSuggestionsEnabled"); preferences.set("always", forKey: LiveConversionMode.key)
         preferences.set(false, forKey: Misreading.preferenceKey)
-        preferences.set(0.3, forKey: CandidateAppearance.transparencyKey); preferences.set(true, forKey: CandidateAppearance.horizontalKey)
+        preferences.set(0.3, forKey: CandidateAppearance.transparencyKey)
         preferences.set(try RomanTable.standard.setting([".": "．"]).encoded(), forKey: RomanTable.preferenceKey)
         preferences.set(CandidateShortcuts(block: .init(code: 51, modifiers: .shift), keys: [.confirm: .init(code: 46, modifiers: .control)]).encoded(), forKey: CandidateShortcuts.preferenceKey)
         preferences.set("秘密", forKey: "SomeAPIKey")
@@ -63,7 +63,7 @@ private func file(_ body: String, version: Int = 1) -> Data { Data(#"{"format":"
                 #expect(contents(await new.snapshot()) == expected && model.backupPreview == nil && !model.statusIsError)
                 let learning = await new.settingsSnapshot()
                 #expect(!learning.learnsEverywhere && learning.allowedApplications == ["test.app"] && model.applications == "test.app")
-                for key in ["AutomaticSuggestionsEnabled", Misreading.preferenceKey, LiveConversionMode.key, CandidateAppearance.transparencyKey, CandidateAppearance.horizontalKey] {
+                for key in ["AutomaticSuggestionsEnabled", Misreading.preferenceKey, LiveConversionMode.key, CandidateAppearance.transparencyKey] {
                     #expect(target.object(forKey: key) as? NSObject == source.object(forKey: key) as? NSObject, "\(key)")
                 }
                 #expect(RomanTable.decode(target.string(forKey: RomanTable.preferenceKey)).custom == [".": "．"])
@@ -179,6 +179,23 @@ private func file(_ body: String, version: Int = 1) -> Data { Data(#"{"format":"
             preferences.removeObject(forKey: "KeyboardInput")
             backup.settings.apply(to: preferences, replacing: true)
             #expect(preferences.object(forKey: "KeyboardInput") == nil)
+        } }
+    }
+    /// Laying candidates side by side was taken out. Older backups with it still restore,
+    /// new ones leave it out, and what is stored here stays as it was and does nothing.
+    @Test func theRemovedHorizontalLayoutIsIgnored() async throws {
+        try await withPreferences { preferences in try await withStore { store, url in
+            let key = Preferences.retiredPanelHorizontal.key
+            preferences.set(true, forKey: key)
+            #expect(CandidateAppearance(preferences: preferences) == CandidateAppearance())
+            let exported = url.deletingLastPathComponent().appendingPathComponent("backup.json")
+            await plainExporter(store, preferences).exportBackup(to: exported, includingLearning: false)
+            let text = try String(contentsOf: exported, encoding: .utf8)
+            #expect(!text.contains("panelHorizontal") && !text.contains(key))
+            let backup = try Backup(file(#","settings":{"panelHorizontal":false,"panelAnimation":false}"#))
+            #expect(backup.invalidCount == 0 && backup.settings.panelAnimation == false)
+            backup.settings.apply(to: preferences, replacing: true)
+            #expect(preferences.object(forKey: key) as? Bool == true && preferences.object(forKey: Preferences.panelAnimation.key) as? Bool == false)
         } }
     }
 }
