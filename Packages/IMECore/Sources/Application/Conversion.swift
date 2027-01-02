@@ -70,9 +70,10 @@ public struct ConversionService: Sendable {
             Candidate(key: $0.key, span: TextSpan(count: normalized.count), engineRank: 100)
         } : []
         // Neither moves what the reading ordinarily converts to.
-        let result = Calculation.result(of: normalized).map { [$0] } ?? []
+        let result = Calculation.result(of: normalized).map { [$0] + (NumberFormat.grouped($0).map { [$0] } ?? []) } ?? []
         let found = result.isEmpty ? PostalCode.digits(of: normalized).flatMap { addresses?.addresses(postalCode: $0) } ?? [] : []
-        let direct = result + found
+        // A number's other forms come after the addresses that it may be the code of.
+        let direct = result + found + (result.isEmpty ? NumberFormat.candidates(for: normalized) : [])
         let made = direct.isEmpty ? DateConversion.candidates(for: normalized, clock: clock) : direct
         func offered(_ surfaces: [String]) throws -> [Candidate] {
             try surfaces.enumerated().map {
