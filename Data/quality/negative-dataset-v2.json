@@ -1,0 +1,145 @@
+{
+  "about": "Version 2 of our own negative and positive candidate data (#70): what it is made of, where it came from, its counts and its hashes. The data card is docs/negative-dataset.md (section v2). Counts were measured on 2027-01-02 from build/quality/negative-v2/quality.sqlite3, a database apart from v1's build/quality/quality.sqlite3; neither is in Git.",
+  "version": 2,
+  "labels_reviewed_by": "a language model, not a person",
+  "status": "made and reviewed by a model; none of it is in the app's exclusion list; adopting any of it needs its own check declared in advance on a closed set, which is for the owner of the project",
+  "unit": "one reading and one spelling (key_reading, key_surface), normalized as in CandidateKey",
+  "review": {
+    "kind": "model",
+    "reviewer": "claude-model-review",
+    "model": "claude-opus-5-5",
+    "date": "2027-01-02",
+    "decided_by": "the owner of the project on 2027-01-02: Claude may review the candidates instead of a person",
+    "marked_in_each_line": "review.reviewer is claude-model-review and review.reason begins with 'model review (claude-opus-5-5, 2027-01-02)'",
+    "scope": "left undecided (null) in every line, so build-filter adds none of them to Data/default-candidate-exclusions.tsv",
+    "kept_apart_from": "v1's labels approved by a person (Data/quality/negative-dataset-v1/, reviewer myzkey); v1's labels are not in this database and not in these files"
+  },
+  "run": {
+    "id": "run-43a295bf98ae",
+    "created": "2027-01-02T00:17:01+00:00",
+    "commit": "b0e84f4fb0614c53e4b2b2e44979efcbec966d91",
+    "engine_profile": "Data/engine-profile.json (the default profile), Rust worker, data in build/data",
+    "engine": "844d8137e6afdb6388ba226a5d78abad0ca0f592c4f5b757bd3791d6ceeb2319",
+    "model": "2206e44fd5e1e36f6aefd89da33b8b330c4b9a805cb28bc6535af079d9dbce47",
+    "dictionary": "bddf72db27284f47ec76369e2c954bc7312306fa43da4a78a781798e35e5d0db",
+    "profile": "36e4220a586940e7376bde205274a5c0ca7ce9c677b20677cf66564240e51025",
+    "config": "e15704b942eec1164e942e0884010567cd768f1bffa5981e867237821a5a01bb",
+    "input": "9a4cac04017e561c2cb99b5e5c91bc08ea0691ae00d18200cbca00573b2508a8",
+    "manifest": "460372796fa12f81a4d085c406cbba19409b4809e762d1460db1969e611bcfb6",
+    "options": "collect --input build/quality/negative-v2/inputs-10000.jsonl --jobs 4 (diagnostic limit 100, the default)"
+  },
+  "inputs": {
+    "command": "generate --count 10000 --seed 2027 --include-prefixes",
+    "file": "build/quality/negative-v2/inputs-10000.jsonl",
+    "sha256": "6b7b80dd726e96d553b4da333d72b0fd32b868ab4cb37bb58a201beeb4997a34",
+    "vocabulary_sha256": "f1e0100a35dc82d7cc55b34b55a2538ccd7e641a949cb7e0a33c6ae900280aa0",
+    "count": 10000,
+    "prefixes": 3000,
+    "splits": {"train": 5678, "development": 2280, "holdout": 2042},
+    "seed_note": "a new seed (v1 used 42); the split of each word does not depend on the seed",
+    "license": "MIT",
+    "origin": "Written for this project; no input of users, no output of other input methods, no outside corpus"
+  },
+  "sources": [
+    {"name": "Data/default-candidate-exclusions.tsv", "kind": "repository", "license": "MIT", "sha256_when_imported": "d158063e4100546842e7efbe23e21199c3e63b6514fc72d8edf654e67004c012", "records": 345},
+    {"name": "Tests/Fixtures/suggestion-positive-v1.json", "kind": "repository", "license": "MIT", "sha256": "3954c0c684ae31011e0dd5953ce211b182a9abe99720ecd29483eb7163eaa6f1", "cases": 276, "records": 366},
+    {"name": "Tests/Fixtures/suggestion-accepted-variants-v1.json", "kind": "repository", "license": "MIT", "sha256": "c67c10904a595b367a6cbad46c148a4a7d9728f92d569f1c15100824c6793a03", "cases": 115},
+    {"name": "inputs/1/2027/10000/prefixes", "kind": "synthetic", "license": "MIT", "sha256": "6b7b80dd726e96d553b4da333d72b0fd32b868ab4cb37bb58a201beeb4997a34"}
+  ],
+  "collected": {
+    "observations": 3320047,
+    "unique": 1062875,
+    "unique_presented": 313740,
+    "failed_inputs": 0,
+    "best_presented_rank": {"1": 11059, "2-8": 76097, "9-30": 216700, "31-": 9884},
+    "by_split": {
+      "train": {"inputs": 5678, "observations": 1884446, "unique": 602175},
+      "development": {"inputs": 2280, "observations": 757555, "unique": 243387},
+      "holdout": {"inputs": 2042, "observations": 678046, "unique": 217313}
+    },
+    "by_category": {
+      "compound": {"inputs": 1224, "observations": 413029, "unique": 134256, "invalid": 138, "context_dependent": 24, "unknown": 6},
+      "conversation": {"inputs": 39, "observations": 13764, "unique": 4372, "invalid": 1, "context_dependent": 1, "unknown": 0},
+      "fixture": {"inputs": 319, "observations": 79581, "unique": 23388, "invalid": 422, "context_dependent": 5, "unknown": 36},
+      "general": {"inputs": 141, "observations": 47512, "unique": 15203, "invalid": 13, "context_dependent": 1, "unknown": 7},
+      "homophone": {"inputs": 92, "observations": 31194, "unique": 10232, "invalid": 1, "context_dependent": 0, "unknown": 0},
+      "latin": {"inputs": 19, "observations": 5436, "unique": 1705, "invalid": 10, "context_dependent": 0, "unknown": 1},
+      "loanword": {"inputs": 37, "observations": 9137, "unique": 2629, "invalid": 61, "context_dependent": 1, "unknown": 0},
+      "name": {"inputs": 289, "observations": 98439, "unique": 32095, "invalid": 7, "context_dependent": 15, "unknown": 4},
+      "number": {"inputs": 572, "observations": 112307, "unique": 32248, "invalid": 0, "context_dependent": 0, "unknown": 0},
+      "sentence": {"inputs": 6496, "observations": 2247853, "unique": 727870, "invalid": 182, "context_dependent": 17, "unknown": 26},
+      "symbol": {"inputs": 14, "observations": 808, "unique": 96, "invalid": 0, "context_dependent": 0, "unknown": 0},
+      "technical": {"inputs": 58, "observations": 17392, "unique": 5659, "invalid": 1, "context_dependent": 1, "unknown": 0},
+      "typo": {"inputs": 700, "observations": 243595, "unique": 77171, "invalid": 1, "context_dependent": 1, "unknown": 11}
+    },
+    "by_category_note": "a candidate can come up in more than one category, so the sums are larger than the totals"
+  },
+  "judged": {
+    "definition": "a model label other than unknown, or in a source (accepted, variant, held, excluded)",
+    "all": {"unique": 1062875, "model_labels": 819, "in_sources": 11300, "judged": 12119, "rate": "1.14%"},
+    "presented": {"unique": 313740, "model_labels": 737, "in_sources": 10876, "judged": 11613, "rate": "3.70%"},
+    "in_sources": {"accepted": 11211, "accepted and variant": 68, "excluded": 14, "held": 7},
+    "model_labels_in_sources": 0,
+    "unknown_labels": {"all": 91, "presented": 89}
+  },
+  "proposals": {
+    "proposer": "rules 1-1db0f1dfabefe070",
+    "by_label": {"unknown": 752457, "context_dependent": 68565, "valid": 9192, "valid_variant": 7896, "low_quality": 4629, "invalid": 2823, "none (holdout)": 217313},
+    "invalid_by_reason": {"split-loanword": 2809, "excluded": 14}
+  },
+  "reviews": {
+    "tables": {
+      "invalid": {"rows": 2823, "decided": 700, "left_blank": 2123, "which": "every one shown by the app (616) and every one that came up in 2 inputs (84); left blank: 2109 seen in 1 input and never shown, and 14 already excluded"},
+      "low_quality": {"rows": 4629, "decided": 210, "left_blank": 4419, "which": "every one shown at rank 1 to 8"}
+    },
+    "decided": 910,
+    "by_decision": {
+      "approve invalid (proposed invalid)": 650,
+      "relabel unknown (proposed invalid)": 47,
+      "relabel context_dependent (proposed invalid)": 3,
+      "relabel invalid (proposed low_quality)": 103,
+      "relabel context_dependent (proposed low_quality)": 63,
+      "relabel unknown (proposed low_quality)": 44
+    },
+    "rejected": 0,
+    "abstained": 0,
+    "withdrawn": 0,
+    "approved_low_quality": 0,
+    "when": "2027-01-02T00:26:48+00:00 to 2027-01-02T00:26:49+00:00, two tables",
+    "holdout": "no reading of holdout was proposed or reviewed"
+  },
+  "labels": {
+    "count": 910,
+    "by_label": {"invalid": 753, "unknown": 91, "context_dependent": 66},
+    "splits": {"train": 807, "development": 103, "holdout": 0}
+  },
+  "negatives": {
+    "count": 753,
+    "readings": 163,
+    "by_reason": {"split-loanword": 650, "mixed-kana": 80, "split-loanword-into-words": 23},
+    "splits": {"train": 692, "development": 61, "holdout": 0},
+    "best_presented_rank": {"1": 0, "2-8": 148, "9-30": 487, "31-": 36, "not shown": 82},
+    "inputs_seen_in": {"1": 654, "2": 99},
+    "in_the_app": "none; adding any to Data/default-candidate-exclusions.tsv changes the product and is the owner's choice"
+  },
+  "protected": {"records": 13724, "unique": 13287, "kinds": {"accepted": 13609, "variant": 71, "held": 44}, "splits": {"train": 8094, "development": 2893, "holdout": 2737}},
+  "export": {
+    "command": "ime-quality-rs --database build/quality/negative-v2/quality.sqlite3 export --output DIR",
+    "id": "407ecde23e3ad4792308b86917c36659e09a05d0b3166881c7a14f45c7c2b080",
+    "files": {
+      "labels.train.jsonl": {"records": 807, "sha256": "70bd3e254589cccd3399ccbeb3de4502918e019436b1927e69832e72ee1fe395"},
+      "labels.development.jsonl": {"records": 103, "sha256": "abf34fab102a08855bbc9f8b3bc757ea9639601531ed49dae9f312739281c27b"},
+      "labels.holdout.jsonl": {"records": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+      "protected.jsonl": {"records": 13724, "unique": 13287, "sha256": "551b7dda1aa7bbfde09b1b2a3627c2d1bdd57531617a9d2ef2cdf916ed304811"},
+      "manifest.json": {"sha256": "da795265a2bb5df9e251da800db6e738b6e5c8ef1cc9c6890e8104a76cd52fe9"}
+    },
+    "left_out": {},
+    "same_twice": true,
+    "license": "MIT; published in this repository only, never outside GitHub"
+  },
+  "not_in_v2": [
+    "v1's labels approved by a person: they stay in Data/quality/negative-dataset-v1/",
+    "the working database of all candidates (build/quality/negative-v2/quality.sqlite3)",
+    "any label for a holdout reading"
+  ]
+}
