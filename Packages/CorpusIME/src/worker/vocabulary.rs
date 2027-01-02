@@ -5,10 +5,9 @@ use crate::{inference::sha256::Sha256, options::argument};
 use serde_json::Value;
 use std::{collections::HashMap, fs, io::Read, path::Path};
 
-const MODELS: [(&str, &[u8; 8]); 4] = [
+const MODELS: [(&str, &[u8; 8]); 3] = [
     ("--word-model", b"OREWORD5"),
     ("--content-word-model", b"OREWORD5"),
-    ("--semantic-model", b"ORESEM7\0"),
     ("--word-frequency", b"OREFREQ1"),
 ];
 

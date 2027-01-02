@@ -4,7 +4,7 @@ use crate::{
     local_costs::LocalCosts,
     rarity::Rarity,
     reference::{Adaptive, Exactness},
-    Engine, Features, SemanticModel, WordCache, WordModel,
+    Engine, Features, WordCache, WordModel,
 };
 use std::path::Path;
 
@@ -44,7 +44,7 @@ pub fn open(args: &[String]) -> Result<Engine, String> {
             return Err("Invalid search size".into());
         }
     }
-    // A beam that narrows to a margin of its best path; without one it is fixed.
+    // The pool at the end narrows to a margin of its best path; without one it is fixed.
     let margin = |flag: &str| -> Result<Option<f64>, String> {
         match argument(args, flag) {
             None => Ok(None),
@@ -62,12 +62,8 @@ pub fn open(args: &[String]) -> Result<Engine, String> {
         }
     };
     engine.adaptive = Adaptive {
-        margin: margin("--beam-margin")?,
-        floor: floor("--beam-floor", 64, 1)?,
         pool_margin: margin("--pool-margin")?,
         pool_floor: floor("--pool-floor", 128, 100)?,
-        cutoff: margin("--cutoff-margin")?,
-        cutoff_floor: floor("--cutoff-floor", 128, 1)?,
     };
     // Only to measure the beam: see `reference`.
     if let Some(value) = argument(args, "--reference") {
@@ -78,11 +74,6 @@ pub fn open(args: &[String]) -> Result<Engine, String> {
     }
     engine.v2 = crate::v2::Settings::from_args(args)?;
     engine.unknown_runs = args.iter().any(|v| v == "--unknown-runs");
-    engine.numeric_aliases = args.iter().any(|v| v == "--numeric-aliases");
-    engine.diverse_beam = args.iter().any(|v| v == "--diverse-beam");
-    if engine.numeric_aliases && engine.number_grammar.counters.is_empty() {
-        return Err("UniDic number grammar missing".into());
-    }
     if let Some(value) = argument(args, "--unknown-threshold") {
         let value: f64 = value.parse().map_err(|_| "Invalid unknown threshold")?;
         if !value.is_finite() || !(1.0..=100.0).contains(&value) {
@@ -143,12 +134,6 @@ pub fn open(args: &[String]) -> Result<Engine, String> {
     {
         return Err("--local-costs required".into());
     }
-    if let Some(path) = argument(args, "--semantic-model") {
-        engine.semantic = Some(SemanticModel::open(Path::new(&path))?);
-    }
-    if engine.semantic.is_some() && engine.content.is_some() {
-        return Err("Choose exact-content or semantic-class model, not both".into());
-    }
     let short = engine.short_weights.unwrap_or(weights);
     if ((weights[3] != 0.0 || short[3] != 0.0) && engine.language.is_none())
         || ((weights[4] != 0.0 || short[4] != 0.0) && engine.words.is_none())
@@ -156,8 +141,7 @@ pub fn open(args: &[String]) -> Result<Engine, String> {
         return Err("Configured model missing".into());
     }
     if (weights[8] != 0.0 || short[8] != 0.0)
-        && ((engine.content.is_none() && engine.semantic.is_none())
-            || engine.content_lefts.is_empty())
+        && (engine.content.is_none() || engine.content_lefts.is_empty())
     {
         return Err("Content model/grammar metadata missing".into());
     }
