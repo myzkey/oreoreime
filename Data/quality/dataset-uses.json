@@ -176,6 +176,22 @@
    "purpose": "#70: negative dataset v2.1 against the shipped exclusions and judge (A), declared in docs/negative-dataset.md before measuring",
    "sha256": "401bc7ca9d0a6f3fffb1f04ddc6c14d27962aac9db18fbd62750261be4dcdba7",
    "status": "finished"
+  },
+  {
+   "by": "ime-quality-rs proper-nouns",
+   "commit": "2157f899679464ea98fc04eac2f3cf5331eb940e",
+   "date": "2027-01-02",
+   "purpose": "#167 second completion condition: top1 of the names not in any table, person table of 10 sitelinks against 20 (and against no names), declared in docs/proper-nouns.md before opening",
+   "sha256": "ecaac6f35aeef5cc67def282b115b1a0de5a8e6f46d76d59052320f29cb2e414",
+   "status": "finished"
+  },
+  {
+   "by": "ime-quality-rs proper-nouns",
+   "commit": "2157f899679464ea98fc04eac2f3cf5331eb940e",
+   "date": "2027-01-02",
+   "purpose": "#167: names in the table come out, person table of 10 sitelinks against no names, declared in docs/proper-nouns.md before opening",
+   "sha256": "7ba667bf226c0c78666f2971a87ae470628098e2464f14824bc5bd7ebf8a89c5",
+   "status": "finished"
   }
  ],
  "version": 1

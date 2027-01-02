@@ -1,0 +1,1078 @@
+{
+ "about": "The closed part of the new names and the check part of the name list, each used once on 2027-01-02 at commit 2157f89, as declared in docs/proper-nouns.md (commit 3ee33e3) before they were opened (#167). Made by `ime-quality-rs compare-names` from outputs of `ime-quality-rs proper-nouns --release`; counts are top1 and recall@8 with approved variants. Engines: none (no --proper-nouns), person 20 (table 1d53f867...), person 10 (table 1512762d..., the default); the engine fingerprints of reference and candidate are alike because they do not cover the table",
+ "check: none -> person 10 (names in the table come out)": {
+  "candidate": "f4509d70066f40b735712648e7d4b45375ee0560ad71d48bc8d796a22da57fc3",
+  "groups": {
+   "all": {
+    "better": 1200,
+    "candidate": {
+     "recall@8": {
+      "count": 2835,
+      "rate": 0.9860869565217392,
+      "wilson": [
+       0.9811106825626056,
+       0.989765936699809
+      ]
+     },
+     "top1": {
+      "count": 2725,
+      "rate": 0.9478260869565217,
+      "wilson": [
+       0.9390831382811796,
+       0.9553738544203292
+      ]
+     }
+    },
+    "difference": 1197,
+    "increased": true,
+    "interval": [
+     0.3979130434782609,
+     0.4337391304347826
+    ],
+    "names": 2875,
+    "reference": {
+     "recall@8": {
+      "count": 2053,
+      "rate": 0.7140869565217391,
+      "wilson": [
+       0.6972928818638657,
+       0.7303096649382925
+      ]
+     },
+     "top1": {
+      "count": 1528,
+      "rate": 0.5314782608695652,
+      "wilson": [
+       0.5132075442250419,
+       0.5496649667182486
+      ]
+     }
+    },
+    "worse": 3
+   },
+   "facility": {
+    "better": 33,
+    "candidate": {
+     "recall@8": {
+      "count": 714,
+      "rate": 0.9986013986013986,
+      "wilson": [
+       0.9921205159941187,
+       0.9997530761852989
+      ]
+     },
+     "top1": {
+      "count": 697,
+      "rate": 0.9748251748251748,
+      "wilson": [
+       0.9605577484724089,
+       0.9840175237433337
+      ]
+     }
+    },
+    "difference": 31,
+    "increased": true,
+    "interval": [
+     0.027972027972027972,
+     0.06013986013986014
+    ],
+    "names": 715,
+    "reference": {
+     "recall@8": {
+      "count": 698,
+      "rate": 0.9762237762237762,
+      "wilson": [
+       0.9622542374142747,
+       0.9851032889169781
+      ]
+     },
+     "top1": {
+      "count": 666,
+      "rate": 0.9314685314685315,
+      "wilson": [
+       0.9105492499627054,
+       0.9477761446722184
+      ]
+     }
+    },
+    "worse": 2
+   },
+   "organisation": {
+    "better": 12,
+    "candidate": {
+     "recall@8": {
+      "count": 133,
+      "rate": 0.9925373134328358,
+      "wilson": [
+       0.9589394518225883,
+       0.9986814695828512
+      ]
+     },
+     "top1": {
+      "count": 129,
+      "rate": 0.9626865671641791,
+      "wilson": [
+       0.9156245645667548,
+       0.9839587252383549
+      ]
+     }
+    },
+    "difference": 12,
+    "increased": true,
+    "interval": [
+     0.04477611940298507,
+     0.1417910447761194
+    ],
+    "names": 134,
+    "reference": {
+     "recall@8": {
+      "count": 129,
+      "rate": 0.9626865671641791,
+      "wilson": [
+       0.9156245645667548,
+       0.9839587252383549
+      ]
+     },
+     "top1": {
+      "count": 117,
+      "rate": 0.8731343283582089,
+      "wilson": [
+       0.8062083287698836,
+       0.9192620662342371
+      ]
+     }
+    },
+    "worse": 0
+   },
+   "person": {
+    "better": 1127,
+    "candidate": {
+     "recall@8": {
+      "count": 1902,
+      "rate": 0.9824380165289256,
+      "wilson": [
+       0.9755596737619562,
+       0.9874055497903172
+      ]
+     },
+     "top1": {
+      "count": 1818,
+      "rate": 0.9390495867768595,
+      "wilson": [
+       0.9274981942183227,
+       0.9488620199352451
+      ]
+     }
+    },
+    "difference": 1126,
+    "increased": true,
+    "interval": [
+     0.5599173553719008,
+     0.6033057851239669
+    ],
+    "names": 1936,
+    "reference": {
+     "recall@8": {
+      "count": 1162,
+      "rate": 0.6002066115702479,
+      "wilson": [
+       0.5782080336326579,
+       0.6218082975976859
+      ]
+     },
+     "top1": {
+      "count": 692,
+      "rate": 0.3574380165289256,
+      "wilson": [
+       0.33639142140071404,
+       0.37904926200353917
+      ]
+     }
+    },
+    "worse": 1
+   },
+   "work": {
+    "better": 28,
+    "candidate": {
+     "recall@8": {
+      "count": 86,
+      "rate": 0.9555555555555556,
+      "wilson": [
+       0.8912298532290508,
+       0.9825830399867512
+      ]
+     },
+     "top1": {
+      "count": 81,
+      "rate": 0.9,
+      "wilson": [
+       0.8207564910060138,
+       0.9464938542566416
+      ]
+     }
+    },
+    "difference": 28,
+    "increased": true,
+    "interval": [
+     0.2111111111111111,
+     0.4111111111111111
+    ],
+    "names": 90,
+    "reference": {
+     "recall@8": {
+      "count": 64,
+      "rate": 0.7111111111111111,
+      "wilson": [
+       0.610357621849017,
+       0.79458006037294
+      ]
+     },
+     "top1": {
+      "count": 53,
+      "rate": 0.5888888888888889,
+      "wilson": [
+       0.48563048727714275,
+       0.6848695894478918
+      ]
+     }
+    },
+    "worse": 0
+   }
+  },
+  "reference": "f4509d70066f40b735712648e7d4b45375ee0560ad71d48bc8d796a22da57fc3",
+  "resamples": 1999,
+  "seed": 167,
+  "set": "check.json",
+  "sha256": "7ba667bf226c0c78666f2971a87ae470628098e2464f14824bc5bd7ebf8a89c5"
+ },
+ "check: person 20 -> person 10 (reference)": {
+  "candidate": "f4509d70066f40b735712648e7d4b45375ee0560ad71d48bc8d796a22da57fc3",
+  "groups": {
+   "all": {
+    "better": 1,
+    "candidate": {
+     "recall@8": {
+      "count": 2835,
+      "rate": 0.9860869565217392,
+      "wilson": [
+       0.9811106825626056,
+       0.989765936699809
+      ]
+     },
+     "top1": {
+      "count": 2725,
+      "rate": 0.9478260869565217,
+      "wilson": [
+       0.9390831382811796,
+       0.9553738544203292
+      ]
+     }
+    },
+    "difference": -12,
+    "increased": false,
+    "interval": [
+     -0.006956521739130435,
+     -0.0017391304347826088
+    ],
+    "names": 2875,
+    "reference": {
+     "recall@8": {
+      "count": 2836,
+      "rate": 0.9864347826086957,
+      "wilson": [
+       0.9815104447534007,
+       0.9900608983868403
+      ]
+     },
+     "top1": {
+      "count": 2737,
+      "rate": 0.952,
+      "wilson": [
+       0.9435647443817472,
+       0.9592289348536787
+      ]
+     }
+    },
+    "worse": 13
+   },
+   "facility": {
+    "better": 0,
+    "candidate": {
+     "recall@8": {
+      "count": 714,
+      "rate": 0.9986013986013986,
+      "wilson": [
+       0.9921205159941187,
+       0.9997530761852989
+      ]
+     },
+     "top1": {
+      "count": 697,
+      "rate": 0.9748251748251748,
+      "wilson": [
+       0.9605577484724089,
+       0.9840175237433337
+      ]
+     }
+    },
+    "difference": 0,
+    "increased": false,
+    "interval": [
+     0.0,
+     0.0
+    ],
+    "names": 715,
+    "reference": {
+     "recall@8": {
+      "count": 714,
+      "rate": 0.9986013986013986,
+      "wilson": [
+       0.9921205159941187,
+       0.9997530761852989
+      ]
+     },
+     "top1": {
+      "count": 697,
+      "rate": 0.9748251748251748,
+      "wilson": [
+       0.9605577484724089,
+       0.9840175237433337
+      ]
+     }
+    },
+    "worse": 0
+   },
+   "organisation": {
+    "better": 0,
+    "candidate": {
+     "recall@8": {
+      "count": 133,
+      "rate": 0.9925373134328358,
+      "wilson": [
+       0.9589394518225883,
+       0.9986814695828512
+      ]
+     },
+     "top1": {
+      "count": 129,
+      "rate": 0.9626865671641791,
+      "wilson": [
+       0.9156245645667548,
+       0.9839587252383549
+      ]
+     }
+    },
+    "difference": 0,
+    "increased": false,
+    "interval": [
+     0.0,
+     0.0
+    ],
+    "names": 134,
+    "reference": {
+     "recall@8": {
+      "count": 133,
+      "rate": 0.9925373134328358,
+      "wilson": [
+       0.9589394518225883,
+       0.9986814695828512
+      ]
+     },
+     "top1": {
+      "count": 129,
+      "rate": 0.9626865671641791,
+      "wilson": [
+       0.9156245645667548,
+       0.9839587252383549
+      ]
+     }
+    },
+    "worse": 0
+   },
+   "person": {
+    "better": 1,
+    "candidate": {
+     "recall@8": {
+      "count": 1902,
+      "rate": 0.9824380165289256,
+      "wilson": [
+       0.9755596737619562,
+       0.9874055497903172
+      ]
+     },
+     "top1": {
+      "count": 1818,
+      "rate": 0.9390495867768595,
+      "wilson": [
+       0.9274981942183227,
+       0.9488620199352451
+      ]
+     }
+    },
+    "difference": -12,
+    "increased": false,
+    "interval": [
+     -0.010330578512396695,
+     -0.0025826446280991736
+    ],
+    "names": 1936,
+    "reference": {
+     "recall@8": {
+      "count": 1903,
+      "rate": 0.9829545454545454,
+      "wilson": [
+       0.9761589711328595,
+       0.9878372644360651
+      ]
+     },
+     "top1": {
+      "count": 1830,
+      "rate": 0.9452479338842975,
+      "wilson": [
+       0.934203994371936,
+       0.9545283639814469
+      ]
+     }
+    },
+    "worse": 13
+   },
+   "work": {
+    "better": 0,
+    "candidate": {
+     "recall@8": {
+      "count": 86,
+      "rate": 0.9555555555555556,
+      "wilson": [
+       0.8912298532290508,
+       0.9825830399867512
+      ]
+     },
+     "top1": {
+      "count": 81,
+      "rate": 0.9,
+      "wilson": [
+       0.8207564910060138,
+       0.9464938542566416
+      ]
+     }
+    },
+    "difference": 0,
+    "increased": false,
+    "interval": [
+     0.0,
+     0.0
+    ],
+    "names": 90,
+    "reference": {
+     "recall@8": {
+      "count": 86,
+      "rate": 0.9555555555555556,
+      "wilson": [
+       0.8912298532290508,
+       0.9825830399867512
+      ]
+     },
+     "top1": {
+      "count": 81,
+      "rate": 0.9,
+      "wilson": [
+       0.8207564910060138,
+       0.9464938542566416
+      ]
+     }
+    },
+    "worse": 0
+   }
+  },
+  "reference": "f4509d70066f40b735712648e7d4b45375ee0560ad71d48bc8d796a22da57fc3",
+  "resamples": 1999,
+  "seed": 167,
+  "set": "check.json",
+  "sha256": "7ba667bf226c0c78666f2971a87ae470628098e2464f14824bc5bd7ebf8a89c5"
+ },
+ "closed: none -> person 10 (reference)": {
+  "candidate": "f4509d70066f40b735712648e7d4b45375ee0560ad71d48bc8d796a22da57fc3",
+  "groups": {
+   "all": {
+    "better": 2,
+    "candidate": {
+     "recall@8": {
+      "count": 939,
+      "rate": 0.592429022082019,
+      "wilson": [
+       0.5680423589227916,
+       0.6163687239692979
+      ]
+     },
+     "top1": {
+      "count": 615,
+      "rate": 0.38801261829652994,
+      "wilson": [
+       0.36432058321937816,
+       0.4122461934813325
+      ]
+     }
+    },
+    "difference": 0,
+    "increased": false,
+    "interval": [
+     -0.002523659305993691,
+     0.002523659305993691
+    ],
+    "names": 1585,
+    "reference": {
+     "recall@8": {
+      "count": 937,
+      "rate": 0.591167192429022,
+      "wilson": [
+       0.5667720202314266,
+       0.6151215052150371
+      ]
+     },
+     "top1": {
+      "count": 615,
+      "rate": 0.38801261829652994,
+      "wilson": [
+       0.36432058321937816,
+       0.4122461934813325
+      ]
+     }
+    },
+    "worse": 2
+   },
+   "facility": {
+    "better": 0,
+    "candidate": {
+     "recall@8": {
+      "count": 195,
+      "rate": 0.4875,
+      "wilson": [
+       0.4388676214712341,
+       0.536370194543758
+      ]
+     },
+     "top1": {
+      "count": 117,
+      "rate": 0.2925,
+      "wilson": [
+       0.25006128808159916,
+       0.3388864577672683
+      ]
+     }
+    },
+    "difference": 0,
+    "increased": false,
+    "interval": [
+     0.0,
+     0.0
+    ],
+    "names": 400,
+    "reference": {
+     "recall@8": {
+      "count": 195,
+      "rate": 0.4875,
+      "wilson": [
+       0.4388676214712341,
+       0.536370194543758
+      ]
+     },
+     "top1": {
+      "count": 117,
+      "rate": 0.2925,
+      "wilson": [
+       0.25006128808159916,
+       0.3388864577672683
+      ]
+     }
+    },
+    "worse": 0
+   },
+   "organisation": {
+    "better": 0,
+    "candidate": {
+     "recall@8": {
+      "count": 198,
+      "rate": 0.8215767634854771,
+      "wilson": [
+       0.76830824922648,
+       0.8647541061902464
+      ]
+     },
+     "top1": {
+      "count": 151,
+      "rate": 0.6265560165975104,
+      "wilson": [
+       0.5639470802449965,
+       0.6851935886609409
+      ]
+     }
+    },
+    "difference": 0,
+    "increased": false,
+    "interval": [
+     0.0,
+     0.0
+    ],
+    "names": 241,
+    "reference": {
+     "recall@8": {
+      "count": 198,
+      "rate": 0.8215767634854771,
+      "wilson": [
+       0.76830824922648,
+       0.8647541061902464
+      ]
+     },
+     "top1": {
+      "count": 151,
+      "rate": 0.6265560165975104,
+      "wilson": [
+       0.5639470802449965,
+       0.6851935886609409
+      ]
+     }
+    },
+    "worse": 0
+   },
+   "person": {
+    "better": 0,
+    "candidate": {
+     "recall@8": {
+      "count": 228,
+      "rate": 0.57,
+      "wilson": [
+       0.521043416119755,
+       0.6176248141962896
+      ]
+     },
+     "top1": {
+      "count": 129,
+      "rate": 0.3225,
+      "wilson": [
+       0.27856718806945857,
+       0.36980979934342806
+      ]
+     }
+    },
+    "difference": -2,
+    "increased": false,
+    "interval": [
+     -0.0125,
+     0.0
+    ],
+    "names": 400,
+    "reference": {
+     "recall@8": {
+      "count": 228,
+      "rate": 0.57,
+      "wilson": [
+       0.521043416119755,
+       0.6176248141962896
+      ]
+     },
+     "top1": {
+      "count": 131,
+      "rate": 0.3275,
+      "wilson": [
+       0.2833392679681935,
+       0.37494259303869637
+      ]
+     }
+    },
+    "worse": 2
+   },
+   "place": {
+    "better": 0,
+    "candidate": {
+     "recall@8": {
+      "count": 245,
+      "rate": 0.6125,
+      "wilson": [
+       0.563901825022836,
+       0.6589578308422359
+      ]
+     },
+     "top1": {
+      "count": 165,
+      "rate": 0.4125,
+      "wilson": [
+       0.36531130012981505,
+       0.461353411975129
+      ]
+     }
+    },
+    "difference": 0,
+    "increased": false,
+    "interval": [
+     0.0,
+     0.0
+    ],
+    "names": 400,
+    "reference": {
+     "recall@8": {
+      "count": 245,
+      "rate": 0.6125,
+      "wilson": [
+       0.563901825022836,
+       0.6589578308422359
+      ]
+     },
+     "top1": {
+      "count": 165,
+      "rate": 0.4125,
+      "wilson": [
+       0.36531130012981505,
+       0.461353411975129
+      ]
+     }
+    },
+    "worse": 0
+   },
+   "work": {
+    "better": 2,
+    "candidate": {
+     "recall@8": {
+      "count": 73,
+      "rate": 0.5069444444444444,
+      "wilson": [
+       0.426172921713114,
+       0.5873550704081834
+      ]
+     },
+     "top1": {
+      "count": 53,
+      "rate": 0.3680555555555556,
+      "wilson": [
+       0.2936668371177367,
+       0.44930131257761297
+      ]
+     }
+    },
+    "difference": 2,
+    "increased": false,
+    "interval": [
+     0.0,
+     0.034722222222222224
+    ],
+    "names": 144,
+    "reference": {
+     "recall@8": {
+      "count": 71,
+      "rate": 0.4930555555555556,
+      "wilson": [
+       0.41264492959181664,
+       0.5738270782868861
+      ]
+     },
+     "top1": {
+      "count": 51,
+      "rate": 0.3541666666666667,
+      "wilson": [
+       0.2807687889835203,
+       0.43514337646923457
+      ]
+     }
+    },
+    "worse": 0
+   }
+  },
+  "reference": "f4509d70066f40b735712648e7d4b45375ee0560ad71d48bc8d796a22da57fc3",
+  "resamples": 1999,
+  "seed": 167,
+  "set": "closed.json",
+  "sha256": "ecaac6f35aeef5cc67def282b115b1a0de5a8e6f46d76d59052320f29cb2e414"
+ },
+ "closed: person 20 -> person 10 (decides)": {
+  "candidate": "f4509d70066f40b735712648e7d4b45375ee0560ad71d48bc8d796a22da57fc3",
+  "groups": {
+   "all": {
+    "better": 0,
+    "candidate": {
+     "recall@8": {
+      "count": 939,
+      "rate": 0.592429022082019,
+      "wilson": [
+       0.5680423589227916,
+       0.6163687239692979
+      ]
+     },
+     "top1": {
+      "count": 615,
+      "rate": 0.38801261829652994,
+      "wilson": [
+       0.36432058321937816,
+       0.4122461934813325
+      ]
+     }
+    },
+    "difference": -2,
+    "increased": false,
+    "interval": [
+     -0.0031545741324921135,
+     0.0
+    ],
+    "names": 1585,
+    "reference": {
+     "recall@8": {
+      "count": 939,
+      "rate": 0.592429022082019,
+      "wilson": [
+       0.5680423589227916,
+       0.6163687239692979
+      ]
+     },
+     "top1": {
+      "count": 617,
+      "rate": 0.3892744479495268,
+      "wilson": [
+       0.36556522255422996,
+       0.41351911159210664
+      ]
+     }
+    },
+    "worse": 2
+   },
+   "facility": {
+    "better": 0,
+    "candidate": {
+     "recall@8": {
+      "count": 195,
+      "rate": 0.4875,
+      "wilson": [
+       0.4388676214712341,
+       0.536370194543758
+      ]
+     },
+     "top1": {
+      "count": 117,
+      "rate": 0.2925,
+      "wilson": [
+       0.25006128808159916,
+       0.3388864577672683
+      ]
+     }
+    },
+    "difference": 0,
+    "increased": false,
+    "interval": [
+     0.0,
+     0.0
+    ],
+    "names": 400,
+    "reference": {
+     "recall@8": {
+      "count": 195,
+      "rate": 0.4875,
+      "wilson": [
+       0.4388676214712341,
+       0.536370194543758
+      ]
+     },
+     "top1": {
+      "count": 117,
+      "rate": 0.2925,
+      "wilson": [
+       0.25006128808159916,
+       0.3388864577672683
+      ]
+     }
+    },
+    "worse": 0
+   },
+   "organisation": {
+    "better": 0,
+    "candidate": {
+     "recall@8": {
+      "count": 198,
+      "rate": 0.8215767634854771,
+      "wilson": [
+       0.76830824922648,
+       0.8647541061902464
+      ]
+     },
+     "top1": {
+      "count": 151,
+      "rate": 0.6265560165975104,
+      "wilson": [
+       0.5639470802449965,
+       0.6851935886609409
+      ]
+     }
+    },
+    "difference": 0,
+    "increased": false,
+    "interval": [
+     0.0,
+     0.0
+    ],
+    "names": 241,
+    "reference": {
+     "recall@8": {
+      "count": 198,
+      "rate": 0.8215767634854771,
+      "wilson": [
+       0.76830824922648,
+       0.8647541061902464
+      ]
+     },
+     "top1": {
+      "count": 151,
+      "rate": 0.6265560165975104,
+      "wilson": [
+       0.5639470802449965,
+       0.6851935886609409
+      ]
+     }
+    },
+    "worse": 0
+   },
+   "person": {
+    "better": 0,
+    "candidate": {
+     "recall@8": {
+      "count": 228,
+      "rate": 0.57,
+      "wilson": [
+       0.521043416119755,
+       0.6176248141962896
+      ]
+     },
+     "top1": {
+      "count": 129,
+      "rate": 0.3225,
+      "wilson": [
+       0.27856718806945857,
+       0.36980979934342806
+      ]
+     }
+    },
+    "difference": -2,
+    "increased": false,
+    "interval": [
+     -0.0125,
+     0.0
+    ],
+    "names": 400,
+    "reference": {
+     "recall@8": {
+      "count": 228,
+      "rate": 0.57,
+      "wilson": [
+       0.521043416119755,
+       0.6176248141962896
+      ]
+     },
+     "top1": {
+      "count": 131,
+      "rate": 0.3275,
+      "wilson": [
+       0.2833392679681935,
+       0.37494259303869637
+      ]
+     }
+    },
+    "worse": 2
+   },
+   "place": {
+    "better": 0,
+    "candidate": {
+     "recall@8": {
+      "count": 245,
+      "rate": 0.6125,
+      "wilson": [
+       0.563901825022836,
+       0.6589578308422359
+      ]
+     },
+     "top1": {
+      "count": 165,
+      "rate": 0.4125,
+      "wilson": [
+       0.36531130012981505,
+       0.461353411975129
+      ]
+     }
+    },
+    "difference": 0,
+    "increased": false,
+    "interval": [
+     0.0,
+     0.0
+    ],
+    "names": 400,
+    "reference": {
+     "recall@8": {
+      "count": 245,
+      "rate": 0.6125,
+      "wilson": [
+       0.563901825022836,
+       0.6589578308422359
+      ]
+     },
+     "top1": {
+      "count": 165,
+      "rate": 0.4125,
+      "wilson": [
+       0.36531130012981505,
+       0.461353411975129
+      ]
+     }
+    },
+    "worse": 0
+   },
+   "work": {
+    "better": 0,
+    "candidate": {
+     "recall@8": {
+      "count": 73,
+      "rate": 0.5069444444444444,
+      "wilson": [
+       0.426172921713114,
+       0.5873550704081834
+      ]
+     },
+     "top1": {
+      "count": 53,
+      "rate": 0.3680555555555556,
+      "wilson": [
+       0.2936668371177367,
+       0.44930131257761297
+      ]
+     }
+    },
+    "difference": 0,
+    "increased": false,
+    "interval": [
+     0.0,
+     0.0
+    ],
+    "names": 144,
+    "reference": {
+     "recall@8": {
+      "count": 73,
+      "rate": 0.5069444444444444,
+      "wilson": [
+       0.426172921713114,
+       0.5873550704081834
+      ]
+     },
+     "top1": {
+      "count": 53,
+      "rate": 0.3680555555555556,
+      "wilson": [
+       0.2936668371177367,
+       0.44930131257761297
+      ]
+     }
+    },
+    "worse": 0
+   }
+  },
+  "reference": "f4509d70066f40b735712648e7d4b45375ee0560ad71d48bc8d796a22da57fc3",
+  "resamples": 1999,
+  "seed": 167,
+  "set": "closed.json",
+  "sha256": "ecaac6f35aeef5cc67def282b115b1a0de5a8e6f46d76d59052320f29cb2e414"
+ },
+ "verdict": "closed: not increased (617 -> 615, interval -0.0032 to 0), so the second condition of #167 is not met by the rule declared; check: increased (1,528 -> 2,725, interval +0.398 to +0.434), names in the table come out"
+}
