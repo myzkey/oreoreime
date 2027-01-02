@@ -36,6 +36,8 @@ pub mod stages;
 
 pub use adapter::{search, Route};
 pub use request::Fields;
+// The traits of the model are the engine's own; v2 only uses them.
+pub use crate::inference::{Cancel, InferenceBackend, InferenceError};
 
 use serde::{Deserialize, Serialize};
 
@@ -131,6 +133,15 @@ impl V2Error {
         }
     }
 }
+impl From<InferenceError> for V2Error {
+    fn from(error: InferenceError) -> Self {
+        match error {
+            InferenceError::Cancelled => V2Error::Cancelled,
+            InferenceError::Timeout => V2Error::Timeout,
+            other => V2Error::Stage(other.to_string()),
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -154,6 +165,11 @@ mod tests {
                 assert!(!code.contains(word), "{name} uses {word}");
             }
         }
+    }
+    #[test]
+    fn what_the_model_says_is_passed_on() {
+        assert_eq!(V2Error::from(InferenceError::Cancelled), V2Error::Cancelled);
+        assert_eq!(V2Error::from(InferenceError::Timeout), V2Error::Timeout);
     }
     #[test]
     fn v1_is_chosen_unless_v2_is_asked_for() {

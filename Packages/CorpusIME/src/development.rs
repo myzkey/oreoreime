@@ -4,10 +4,10 @@
 use crate::{
     arrange::{self, Arranger, Found, Settings},
     finish::{self, Extras},
-    inference::{kernel::Kernel, Budget, CharacterModel, RustBackend},
+    inference::{kernel::Kernel, Budget, CharacterModel, InferenceBackend, RustBackend},
     morphology::{Analyser, Lattice},
     normalize, options,
-    v2::{self, stages::InferenceBackend, EngineChoice},
+    v2::{self, EngineChoice},
     validity::{
         self,
         features::{self, Tools},
@@ -95,7 +95,7 @@ impl Converter {
         let texts: Vec<&str> = chosen.iter().map(text).collect();
         let never = || false;
         let scores = self.model.score(&texts, &never);
-        let scores = scores.map_err(|e| format!("{e:?}"))?;
+        let scores = scores.map_err(|e| e.to_string())?;
         let said = |e: arrange::ArrangeError| e.to_string();
         let costs = self
             .arranger
