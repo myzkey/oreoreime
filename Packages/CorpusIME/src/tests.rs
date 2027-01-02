@@ -534,7 +534,10 @@ fn text_that_needs_too_much_room_gets_a_simpler_answer() {
     let ordinary = e.candidates(&text, 10).unwrap().0;
     e.nodes = 20_000;
     let simple = e.candidates(&text, 10).unwrap().0;
-    assert_eq!((simple[0].as_str(), e.beam), (ordinary[0].as_str(), 512));
+    assert_eq!(
+        (simple[0].as_str(), e.params.beam),
+        (ordinary[0].as_str(), 512)
+    );
     assert!(e.arena.is_empty() && e.arena.capacity() <= KEPT_NODES);
     e.nodes = 100;
     assert_eq!(e.candidates(&text, 10).err().unwrap(), TOO_LARGE);

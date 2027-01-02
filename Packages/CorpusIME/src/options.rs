@@ -157,13 +157,13 @@ pub fn open(args: &[String]) -> Result<Engine, String> {
             _ => return Err("Invalid reference size".into()),
         }
     }
-    engine.unknown_runs = given.has("--unknown-runs");
+    engine.params.unknown_runs = given.has("--unknown-runs");
     if let Some(value) = given.get("--unknown-threshold") {
         let value: f64 = value.parse().map_err(|_| "Invalid unknown threshold")?;
         if !value.is_finite() || !(1.0..=100.0).contains(&value) {
             return Err("Invalid unknown threshold".into());
         }
-        engine.unknown_threshold = Some(value);
+        engine.params.unknown_threshold = Some(value);
     }
     if let Some(value) = given.get("--short-weights") {
         let weights: Features = serde_json::from_str(&value).map_err(|e| e.to_string())?;

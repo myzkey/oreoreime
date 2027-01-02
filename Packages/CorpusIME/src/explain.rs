@@ -6,7 +6,9 @@
 //! word and feature by feature, tells a path that the beam lost from one that
 //! scores worse than what the search keeps. Without a diagnosis nothing of it
 //! runs; a search only asks whether it is held, and whether its time is up.
-use crate::{normalize, rendered, Engine, Features, Node, Word, CANCELLED, TOO_LARGE};
+use crate::{
+    normalize, rendered, search::SearchParams, Engine, Features, Node, Word, CANCELLED, TOO_LARGE,
+};
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
 use unicode_normalization::UnicodeNormalization;
@@ -186,17 +188,20 @@ fn hold(
     wanted: &[char],
     unknown_runs: bool,
 ) -> Value {
-    let kept = (
-        engine.unknown_runs,
-        engine.unknown_threshold.take(),
-        engine.beam,
-    );
-    engine.unknown_runs = unknown_runs;
-    engine.beam = HELD_BEAM;
+    let params = SearchParams {
+        unknown_runs,
+        unknown_threshold: None,
+        beam: HELD_BEAM,
+        ..engine.params
+    };
     engine.diagnosis.look_for(wanted, true);
-    let result = engine.candidates(input, 100);
+    let result = engine.candidates_with(input, 100, params);
     let found = engine.diagnosis.stop_looking();
-    (engine.unknown_runs, engine.unknown_threshold, engine.beam) = kept;
+    // As the search weighed it.
+    let weighed = SearchParams {
+        weights: engine.weights_for(&normalize(input)).0,
+        ..params
+    };
     let reduced = engine.diagnosis.reduced;
     match (result, found) {
         (Err(e), _) => json!({ "reached": null, "limit": limit(engine, &e) }),
@@ -212,9 +217,9 @@ fn hold(
             }
             json!({
                 "reached": true,
-                "score": engine.score(&sum),
+                "score": weighed.score(&sum),
                 "features": sum,
-                "contributions": contributions(&sum, &engine.weights),
+                "contributions": contributions(&sum, &weighed.weights),
                 "path": found.path,
                 "reducedBeam": reduced,
             })
@@ -301,7 +306,7 @@ fn diagnose(
     reading: &[char],
     wanted: &[char],
 ) -> Result<Value, String> {
-    let limited = engine.homophones;
+    let limited = engine.params.homophones;
     let within = pieces(engine, reading, wanted, limited)?;
     let all = match &within {
         Some(_) => None,
@@ -323,7 +328,7 @@ fn diagnose(
             let pool = json!({
                 "size": alternatives.len(),
                 "beforeRules": finals,
-                "full": finals >= engine.pool,
+                "full": finals >= engine.params.pool,
                 "cutoff": alternatives.last().map(|a| a.score),
                 "index": at.map(|i| i + 1),
                 // Whether it reached the end, and which rules of the search kept it.
@@ -344,7 +349,7 @@ fn diagnose(
         }
         Err(e) => (None, Value::Null, None, Some(limit(engine, e))),
     };
-    let weights = engine.weights;
+    let weights = engine.weights_for(&normalize(input)).0;
     let path = within.as_ref().or(all.as_ref());
     // Only what can be made at all is held to; the rest is not made.
     let reference = match (path, &stopped) {
@@ -383,9 +388,9 @@ fn diagnose(
         "features": FEATURES,
         "weights": weights,
         "limits": {
-            "beam": engine.beam,
+            "beam": engine.params.beam,
             "heldBeam": HELD_BEAM,
-            "pool": engine.pool,
+            "pool": engine.params.pool,
             "homophones": (limited != usize::MAX).then_some(limited),
             "nodes": engine.nodes,
             "unknownRuns": unknown_runs,
@@ -415,7 +420,11 @@ pub(crate) fn pieces(
         if !reached[pos] {
             continue;
         }
-        let edges = engine.edges(reading, pos, homophones)?;
+        let params = SearchParams {
+            homophones,
+            ..engine.params
+        };
+        let edges = engine.edges(reading, pos, &params)?;
         for done in 0..wanted.len() {
             if !cost[pos][done].is_finite() {
                 continue;
@@ -518,7 +527,7 @@ mod tests {
             (Some(false), Some(false))
         );
         assert!(none["pieces"].is_null() && none["rank"].is_null());
-        e.homophones = 1;
+        e.params.homophones = 1;
         let more = explain(&mut e, "かんじをかく", "感じを書く", None).unwrap();
         assert_eq!(
             (
