@@ -90,12 +90,17 @@ public struct LearningHistoryEntry: Identifiable {
         else { clearRuleDraft(); reading = entry.key.reading; surface = entry.key.surface; kind = .pin }
     }
     public var filteredRules: [CandidateRule] {
-        snapshot.rules.values.filter { ruleSearch.isEmpty || $0.key.reading.contains(ruleSearch) || $0.key.surface.contains(ruleSearch) }
-            .sorted { ($0.key.reading, $0.key.surface) < ($1.key.reading, $1.key.surface) }
+        snapshot.rules.values.filter { Self.matches($0.key, ruleSearch) }.sorted { Self.inOrder($0.key, $1.key) }
     }
     public var filteredEntries: [DictionaryEntry] {
-        snapshot.dictionary.filter { dictionarySearch.isEmpty || $0.key.reading.contains(dictionarySearch) || $0.key.surface.contains(dictionarySearch) }
-            .sorted { ($0.key.reading, $0.key.surface) < ($1.key.reading, $1.key.surface) }
+        snapshot.dictionary.filter { Self.matches($0.key, dictionarySearch) }.sorted { Self.inOrder($0.key, $1.key) }
+    }
+    /// Lists of words and rules go by reading, then by spelling.
+    private static func inOrder(_ first: CandidateKey, _ second: CandidateKey) -> Bool {
+        (first.reading, first.surface) < (second.reading, second.surface)
+    }
+    private static func matches(_ key: CandidateKey, _ search: String) -> Bool {
+        search.isEmpty || key.reading.contains(search) || key.surface.contains(search)
     }
     public var dictionaryImportExistingKeys: Set<CandidateKey> { Set(snapshot.dictionary.map(\.key)) }
     public var dictionaryImportNewCount: Int {
@@ -122,7 +127,7 @@ public struct LearningHistoryEntry: Identifiable {
     /// Words that a spreadsheet would take for a formula.
     public var formulaCount: Int { DictionaryTable.formulaCount(snapshot.dictionary) }
     public func exportedDictionary(forSpreadsheets: Bool = false) -> Data {
-        DictionaryTable.csv(snapshot.dictionary.sorted { ($0.key.reading, $0.key.surface) < ($1.key.reading, $1.key.surface) }, forSpreadsheets: forSpreadsheets)
+        DictionaryTable.csv(snapshot.dictionary.sorted { Self.inOrder($0.key, $1.key) }, forSpreadsheets: forSpreadsheets)
     }
     public func exportDictionary(to url: URL, forSpreadsheets: Bool = false) async {
         guard available, !busy else { return }
@@ -278,7 +283,7 @@ public struct LearningHistoryEntry: Identifiable {
             query.isEmpty || $0.key.reading.contains(normalized) || $0.key.surface.localizedStandardContains(query)
         }.sorted {
             if historySort == .count, $0.positiveCount != $1.positiveCount { return $0.positiveCount > $1.positiveCount }
-            return ($0.key.reading, $0.key.surface) < ($1.key.reading, $1.key.surface)
+            return Self.inOrder($0.key, $1.key)
         }.map { LearningHistoryEntry(key: $0.key, positiveCount: $0.positiveCount, negativeCount: $0.negativeCount) }
     }
     @discardableResult public func reload() async -> Bool {
@@ -358,7 +363,7 @@ public struct LearningHistoryEntry: Identifiable {
     @discardableResult public func removeEntry(_ id: UUID) async -> Bool { await perform { try await $0.removeEntry(id) } }
     @discardableResult public func saveLearning() async -> Bool {
         let submitted = learningDraft
-        let allowed = Set(applications.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty })
+        let allowed = Set(applicationIDs)
         let result = await perform { try await $0.setLearning(enabled: submitted.enabled, applications: allowed, everywhere: submitted.everywhere, useSaved: submitted.useSaved) }
         if result, learningDraft == submitted {
             let saved = LearningDraft(enabled: submitted.enabled, useSaved: submitted.useSaved, everywhere: submitted.everywhere, applications: allowed.sorted().joined(separator: "\n"))

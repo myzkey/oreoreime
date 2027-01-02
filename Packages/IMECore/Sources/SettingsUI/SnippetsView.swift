@@ -65,10 +65,10 @@ struct SnippetsView: View {
                     Text("ひらがな入力で、文の最初に「;」を打つと一覧が出ます。「;review」のようにコマンドを続けるか、「;sn」の後に文字を続けて名前を探せます（かなの部分だけ。漢字の読みでは探せません）。")
                     Text("SpaceまたはTabで選び、Returnで入れます。Escapeを押すと、普通の文字に戻ります。")
                     Text("改行を含む定型文は、入力先によっては、入れたときに送信や実行が起きることがあります。パスワードは登録しないでください。内容は暗号化せず、このMacの中だけに保存します。")
-                }.font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }.settingsNote()
                 HStack(alignment: .firstTextBaseline) {
                     Text("内容に「{{clipboard}}」「{{clipboard:select}}」と書くと、コピーした文字を入れられます。")
-                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .settingsNote(.caption)
                     Spacer()
                     Button("コピー履歴…") { openClipboard() }.accessibilityIdentifier("settings.snippet.open-clipboard")
                 }
