@@ -81,6 +81,20 @@ impl Engines for Made<'_> {
     fn contract(&self, _: &Path, _: &str, _: &Path) -> bool {
         false
     }
+
+    fn behaviour(
+        &self,
+        sides: &[Side],
+        _: &[Item],
+        _: &[Variant],
+        _: &Plan,
+        _: &Rules,
+    ) -> Result<Value> {
+        self.asked
+            .borrow_mut()
+            .push(format!("behaviour of {}", sides.len()));
+        unusable("no engine")
+    }
 }
 
 /// A repository with these conditions and sets; the hashes of the sets go into the
@@ -149,6 +163,7 @@ fn settings(root: &Path) -> Settings<'_> {
         change: Some("ranking".into()),
         release: true,
         external: false,
+        behaviour: None,
     }
 }
 

@@ -651,6 +651,40 @@ fn mistakes_in_the_profile_are_refused() {
 }
 
 #[test]
+fn who_answered_is_said_only_to_whoever_measures() {
+    let world = World::new();
+    for engine in ["v1", "v2"] {
+        let mut profile = world.profile();
+        profile["engine"] = engine.into();
+        let mut worker = settled(Worker::open(&profile).unwrap());
+        for more in ["timed", "trace"] {
+            let mut request = json!({"reading": "やまかわ", "limit": 9});
+            request[more] = true.into();
+            let found = ask(&mut worker, request);
+            // v1's answers are as they always were; v2 answered for itself.
+            let noted = (found.get("engine"), found.get("fallback"));
+            match engine {
+                "v1" => assert_eq!(noted, (None, None), "{more}"),
+                _ => assert_eq!(noted, (Some(&json!("v2")), None), "{more}"),
+            }
+            assert!(found.get("ranking").is_none(), "{more}");
+        }
+        // The app's own requests never carry it.
+        let plain = ask(&mut worker, json!({"reading": "かわ", "limit": 9}));
+        assert!(plain.get("engine").is_none() && plain.get("adapter").is_none());
+    }
+    // Before ranking is opened, a timed answer says that the dictionary gave it.
+    let mut profile = world.profile();
+    profile["model"] = world.folder.path("nothing").to_string_lossy().into();
+    let mut worker = settled(Worker::open(&profile).unwrap());
+    let found = ask(
+        &mut worker,
+        json!({"reading": "やま", "limit": 9, "timed": true}),
+    );
+    assert_eq!(found["ranking"], "unusable");
+}
+
+#[test]
 fn a_profile_without_a_judge_or_compression_is_used() {
     let world = World::new();
     let mut profile = world.profile();

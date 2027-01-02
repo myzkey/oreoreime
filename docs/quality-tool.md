@@ -294,6 +294,7 @@ Packages/IMEQuality/target/release/ime-quality-rs estimate MEASUREMENT --labels 
 | `cargo xtask generate-default-exclusions --check` | CI | 除外リストと、アプリに入るSwiftのファイルの食い違い |
 | `ime-quality-rs gate` | CI | アプリの変更で、誤りの候補が戻る、正しい候補が消える、候補が減る |
 | `ime-quality-rs ab --fixed` | CI | CorpusIME v2がv1より1件も悪くなっていないか、v1に戻せるか（[比較と切り替え](v2-ab.md)） |
+| `ime-quality-rs ab --behaviour`、`--ablation` | エンジンのあるMac、手動 | v1とv2（と段階を1つずつ変えたv2）の、入力途中の安定性、起動、取り消し、fallback、メモリ。開発用の文だけ（[ふるまい](v2-behaviour.md)） |
 | `Scripts/test-quality.sh` | エンジンのあるMac | エンジン、モデル、辞書を変えたときの候補の質 |
 
 速さとメモリの上限は[性能の測り方](performance.md)のとおりです。
