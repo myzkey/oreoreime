@@ -107,6 +107,12 @@ mod tests {
     }
 
     #[test]
+    fn every_path_is_a_setting_of_the_engine() {
+        for flag in FLAGS {
+            assert!(crate::options::VALUED.contains(&flag), "{flag}");
+        }
+    }
+    #[test]
     fn paths_are_taken_from_the_folder_of_the_profile() {
         let folder = folder();
         let mut resolved = profile();
