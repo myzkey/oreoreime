@@ -1,0 +1,70 @@
+{
+  "files": {
+    "labels.development.jsonl": {
+      "records": 18,
+      "sha256": "5cb29384dfedc7d48c2e625400172a243558dc916485ce0bd4c6fb4f2d38e879"
+    },
+    "labels.holdout.jsonl": {
+      "records": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "labels.train.jsonl": {
+      "records": 136,
+      "sha256": "42672d8f652ad1567387f7f0b389af7cc4d7fd506b8bdf813cead8f339af4e05"
+    },
+    "protected.jsonl": {
+      "records": 1650,
+      "sha256": "85d0ede127729cf7fe7ba4f58709c5d6adc1bd687985ce5a83d322cd69020cbb"
+    }
+  },
+  "format": 1,
+  "id": "25b28f39be910096370856989fa1b4b0b057306f8f36e0ef67daaca7c4988c32",
+  "labels": {
+    "invalid": 154
+  },
+  "left_out": {},
+  "proposers": [
+    [
+      "rules",
+      "1-c59c8836b57082b4"
+    ]
+  ],
+  "schema": 1,
+  "scopes": {
+    "everywhere": 154
+  },
+  "sources": [
+    {
+      "kind": "repository",
+      "license": "MIT",
+      "name": "Data/default-candidate-exclusions.tsv",
+      "origin": "Data/default-candidate-exclusions.tsv",
+      "sha256": "cf8258938e08e995b10e63b3210eb833881a434196a180375023a84456633f7e"
+    },
+    {
+      "kind": "repository",
+      "license": "MIT",
+      "name": "Tests/Fixtures/suggestion-accepted-variants-v1.json",
+      "origin": "Tests/Fixtures/suggestion-accepted-variants-v1.json",
+      "sha256": "c67c10904a595b367a6cbad46c148a4a7d9728f92d569f1c15100824c6793a03"
+    },
+    {
+      "kind": "repository",
+      "license": "MIT",
+      "name": "Tests/Fixtures/suggestion-positive-v1.json",
+      "origin": "Tests/Fixtures/suggestion-positive-v1.json",
+      "sha256": "3954c0c684ae31011e0dd5953ce211b182a9abe99720ecd29483eb7163eaa6f1"
+    },
+    {
+      "kind": "synthetic",
+      "license": "MIT",
+      "name": "inputs/1/42/1000/prefixes",
+      "origin": "Written for this project; no input of users, no output of other input methods, no outside corpus",
+      "sha256": "abb9742bda1bec536e6439b7aa13854f27e04db466078fcf059400c073d2edf4"
+    }
+  ],
+  "splits": {
+    "development": 18,
+    "train": 136
+  }
+}

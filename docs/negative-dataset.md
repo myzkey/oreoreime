@@ -24,7 +24,7 @@
 | `protected.jsonl` | 除いてはいけない候補。正例、許容表記、保留中、入力の答え | 1,650行（読み×表記で1,562） |
 | `manifest.json` | 件数、ハッシュ、出典と利用条件、規則の版 | |
 
-この5つは`ime-quality-rs export`で作ります。Gitには入れていません。同じ判断からはいつも同じファイルができ、2回作って1バイトも違わないことを確かめました。負例の154件は、除外リストの`source`が`ime-quality:`で始まる154行と同じものです（レビューのIDが一致します）。
+この5つは`ime-quality-rs export`で作り、`Data/quality/negative-dataset-v1/`に置いています。同じ判断からはいつも同じファイルができ、2回作って1バイトも違わないことを確かめました。負例の154件は、除外リストの`source`が`ime-quality:`で始まる154行と同じものです（レビューのIDが一致します）。
 
 各行の形は[承認したものを書き出す](quality-tool.md#承認したものを書き出す)のとおりです。負例の行には、読み、表記、ラベル、効かせる範囲、元の提案と根拠、レビューのID・日時・レビューした人の呼び名、出典、分け方（split）が入ります。
 
@@ -48,7 +48,7 @@
 
 ### 公開のライセンス
 
-まだ決めていません。決めるのはこのプロジェクトの持ち主です。
+MITです。リポジトリと同じライセンスで、このリポジトリの中で公開します（2027-01-02、持ち主が決めました）。Hugging Faceなど、GitHubの外には出しません。
 
 - 入力と、元にしたリポジトリのファイルはMITです。
 - 負例の表記は、エンジンが語を割って作った短い文字列です（アクセ巣、サービ巣など）。エンジンのモデルは外の文章で学習していますが、候補はその文章の写しではありません。
@@ -228,9 +228,9 @@ $Q export --output build/quality/export
 | 実際のrun | 済み。1,000件（`run-6a11e6057f0d`）。10,000件はまだ |
 | 承認済みの負例・正例データv1 | 済み。負例154件、守る候補1,562件 |
 | データカード、manifest | この文書と`negative-dataset-v1.json` |
-| ライセンス | 未定。持ち主が決める |
+| ライセンス | MIT。`Data/quality/negative-dataset-v1/`に置いた |
 | 件数の実測 | 済み（この文書） |
 | 固定holdoutで前の版と比べる | まだ。holdoutの使い方を持ち主が決める |
-| 公開してよいかのレビュー | 出どころはすべてMITで、外した候補は0件。リポジトリの外に出すかは持ち主が決める |
+| 公開してよいかのレビュー | 済み。出どころはすべてMITで、外した候補は0件。GitHubのリポジトリで公開し、外には出さない（持ち主が決めた） |
 
 前にできていたもの：収集（[#63](https://github.com/myzkey/oreoreime/issues/63)）、規則の分類（[#64](https://github.com/myzkey/oreoreime/issues/64)）、レビューと書き出し（[#66](https://github.com/myzkey/oreoreime/issues/66)）、除外リストへの反映と154件の追加（[#67](https://github.com/myzkey/oreoreime/issues/67)）、評価と比較（[#68](https://github.com/myzkey/oreoreime/issues/68)）、CIの検査（[#69](https://github.com/myzkey/oreoreime/issues/69)）。言語モデルに聞く分類（[#65](https://github.com/myzkey/oreoreime/issues/65)）は、Rustに移したときになくなりました。v1のラベルには使っていません。
