@@ -294,6 +294,21 @@ MLXと比べた結果です。許容誤差は変えていません。ランダ�
 - モデルが読めない・壊れている・予算を超えるときは、`RustBackend`を作れません。変換workerは辞書だけで答えます（[Rustのworker](rust-worker.md)）。
 - 変換workerはRustだけです。Pythonのworkerと、MLX（GPU）で採点する道（`--engine python`）は消しました。
 
+## 端から端までの判定（2027-01-02、macOSだけ）
+
+#84は、2027-01-02の持ち主の決定で、いったんmacOS（Apple silicon）だけを対象にします。Intel Mac・iOS実機・Windowsは測らず、未確認と書きます（上の表）。
+
+### 測る前に決めたこと
+
+今のプログラム（Pythonを消し、エンジンは一つ）で、採点の方法を端から端までの予算で判定します。次の決め方は、測る前にこのコミットで書きました。測ったあとで変えません。
+
+- 予算は`Tests/Fixtures/performance-budgets.json`の`reference`のまま使います。いちばん余裕のないキーの予算は、入力途中の`miss-prefixes`（p95 45ms）、速く打った直後の`type-then-convert`（p95 50ms）、文の`miss-sentence`（p95 90ms）です。
+- 測り方は[速さとメモリ](performance.md)の「変換エンジン」のとおり、`EngineContractTests --benchmark`と`cargo xtask compare-benchmarks --budgets`です。手元のMac（Apple M4 Pro）で3回ずつ、方法を交互に走らせ、p95の中央値を記録します。
+- **Accelerate（Apple siliconの既定、1スレッド）**: 3回とも、すべての予算に収まれば、そのまま使います。一つでも超えたら、採用とは書かず、超えた場面を記録します。
+- **MLXのGPU**: Pythonと一緒に消したので、比べる相手は前の記録（[Rustのworker](rust-worker.md)の「速さとメモリ」）です。AccelerateがGPUより遅くても、予算に収まり、起動とメモリがよくなるなら、Accelerateを採ります（#84の決め方）。Metalの経路は、Accelerateが予算を超えたときだけ考えます。
+- **純粋なRust（`accelerate`なしのビルド、4スレッドと入力中の使い回し）**: Apple silicon以外での代わりの道を、このMacで測って記録します。予算を超えても、既定は変えません。確認していない環境には既定で配らないためです。
+- 採点の目標（[速さの目標](#速さの目標測る前に決めたもの)）は、前に決めたものから変えません。
+
 ## まだしていないこと
 
 - Accelerate以外の加速（Metal、WindowsのDirectML）。加速が要るかどうかは採用するモデルで決めます。
