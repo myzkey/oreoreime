@@ -3,6 +3,7 @@
 //!   validity-next --dictionary DIR --lexicon lexicon.bin --held-lexicon FILE
 //!                 --known LISTS.jsonl --labelled LISTS.jsonl --labels FILE.json
 //!                 --output NEW.json [--compare yes] [--doubtful NEW.json]
+//!                 [--pieces NEW.json]
 //!
 //! What is right is known of the lists in `--known`; what is wrong is known only
 //! from labels. Of the sentences that the word model learned from, every pair of
@@ -108,6 +109,23 @@ impl Examples {
             self.table.weights[at] = self.table.len() as f64 / (kinds * same);
         }
     }
+}
+
+/// Candidates in pieces of scripts (`new_script_pieces`) that are neither right nor
+/// labelled: for labels, which are what teaches that such words are wrong.
+fn unlabelled_pieces(
+    describer: &mut Describer,
+    list: &List,
+    labels: &Labels,
+) -> Result<Vec<(String, String)>> {
+    let pieces = NAMES.iter().position(|name| *name == "new_script_pieces");
+    let pieces = pieces.ok_or("No feature new_script_pieces")?;
+    let (right, reading) = (list.right(), &list.item.reading);
+    let rows = describer.rows(&list.entries(), reading);
+    let rows = rows.map_err(|e| e.to_string())?.into_iter();
+    let found = rows.filter(|(at, row)| row[pieces] > 0.0 && !right.contains(at));
+    let pairs = found.map(|(at, _)| (reading.clone(), list.surfaces[at].clone()));
+    Ok(pairs.filter(|pair| !labels.contains_key(pair)).collect())
 }
 
 /// The least and the largest of each column.
@@ -286,6 +304,7 @@ pub fn run(words: &[String]) -> Result<()> {
         "output",
         "compare",
         "doubtful",
+        "pieces",
         "seed",
         "hidden",
         "strength",
@@ -312,12 +331,23 @@ pub fn run(words: &[String]) -> Result<()> {
         table: Table::new(COUNT),
         texts: Vec::new(),
     };
+    let mut pieces = Vec::new();
     for part in ["known", "labelled"] {
         for list in lists::noted(&mut manifest, part, &given.path(part)?)? {
             let learned = list.item.id.starts_with("tatoeba/");
             let describer = if learned { &mut held } else { &mut whole };
             examples.add(describer, &list, &labels)?;
+            if part == "known" {
+                pieces.extend(unlabelled_pieces(describer, &list, &labels)?);
+            }
         }
+    }
+    if let Some(path) = given.get("pieces") {
+        let rows = pieces
+            .iter()
+            .map(|(reading, surface)| json!([reading, surface]));
+        write_new(path.as_ref(), &json!(rows.collect::<Vec<_>>()))?;
+        println!("{} candidates in pieces without labels", pieces.len());
     }
     examples.balance();
     let table = &examples.table;

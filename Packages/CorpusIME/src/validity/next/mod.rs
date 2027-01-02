@@ -165,7 +165,7 @@ impl Judge {
         let list = judged.map(|(at, row)| Judgement {
             surface: entries[*at].surface.to_owned(),
             doubt: self.model.doubt(row),
-            grounds: features::has_grounds(row),
+            grounds: features::has_grounds(row, self.model.has()),
             far: self.model.is_far(row),
         });
         Judgements {

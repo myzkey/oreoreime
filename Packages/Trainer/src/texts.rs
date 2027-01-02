@@ -4,7 +4,7 @@
 //!
 //!   texts --tatoeba FILE.tsv --wikipedia FILE.parquet --seen DOCUMENTS.json[,...]
 //!         --avoid FILE[,...] --dictionary DIR --output NEW.json [--seed N]
-//!         [--for judge|preference]
+//!         [--for judge|preference|pieces]
 //!
 //! For preference there are more of them, and parts of them too: phrases, for that
 //! is how most is typed, and phrases that begin with a figure.
@@ -59,6 +59,73 @@ const WANTED_FOR_PREFERENCE: [(&str, &str, [usize; 3]); 10] = [
     ("wikipedia", "phrase", [2500, 0, 0]),
     ("wikipedia", "figure", [900, 0, 0]),
 ];
+/// For the judge again (#137): words in pieces of scripts are wrong, and for the
+/// judge to learn that, it has to see words that are written in two on purpose, and
+/// acronyms, which it took away too often. Plain sentences are where the engine
+/// cuts words into pieces.
+const WANTED_FOR_PIECES: [(&str, &str, [usize; 3]); 6] = [
+    ("tatoeba", "plain", [300, 300, 200]),
+    ("tatoeba", "acronym", [40, 40, 40]),
+    ("tatoeba", "mixture", [60, 60, 60]),
+    ("wikipedia", "plain", [150, 250, 300]),
+    ("wikipedia", "acronym", [150, 200, 250]),
+    ("wikipedia", "mixture", [60, 80, 100]),
+];
+
+/// Words that newspapers and public writing write half in kana, for the kanji is
+/// not one of everyday use: right, though a word is in two scripts (criteria 1 of
+/// `docs/validity-criteria.md`).
+const MIXTURES: [&str; 28] = [
+    "改ざん",
+    "破たん",
+    "隠ぺい",
+    "危ぐ",
+    "ばん回",
+    "覚せい",
+    "漏えい",
+    "払しょく",
+    "語い",
+    "補てん",
+    "進ちょく",
+    "憂うつ",
+    "充てん",
+    "刺しゅう",
+    "ねつ造",
+    "だ捕",
+    "ら致",
+    "石けん",
+    "洗たく",
+    "完ぺき",
+    "子ども",
+    "友だち",
+    "うつ病",
+    "へき地",
+    "けん引",
+    "ちょう付",
+    "ひっ迫",
+    "そ上",
+];
+
+/// Two capitals side by side, or around an ampersand: DX, PCB, Q&A.
+fn has_acronym(text: &str) -> bool {
+    let all: Vec<char> = text.chars().collect();
+    let upper = |at: usize| all.get(at).is_some_and(char::is_ascii_uppercase);
+    (0..all.len())
+        .any(|at| upper(at) && (upper(at + 1) || all.get(at + 1) == Some(&'&') && upper(at + 2)))
+}
+
+/// What a sentence is for pieces, if it is not plain.
+fn special(text: &str) -> Option<&'static str> {
+    if has_acronym(text) {
+        Some("acronym")
+    } else {
+        MIXTURES
+            .iter()
+            .any(|word| text.contains(word))
+            .then_some("mixture")
+    }
+}
+
 /// Kana of a phrase.
 const PHRASE: std::ops::RangeInclusive<usize> = 2..=12;
 
@@ -120,6 +187,8 @@ struct Chosen<'a> {
     chance: &'a mut Chance,
     left: BTreeMap<(&'static str, &'static str, usize), usize>,
     parts: bool,
+    /// Sentences with acronyms and words in two scripts are kinds of their own.
+    special: bool,
     rows: Vec<Value>,
 }
 
@@ -147,6 +216,10 @@ impl Chosen<'_> {
         };
         let Some(reading) = whole(&words) else {
             return Ok(());
+        };
+        let kind = match self.special {
+            true => special(&surface).unwrap_or(kind),
+            false => kind,
         };
         if !self.parts {
             if (SHORTEST..=LONGEST).contains(&reading.chars().count()) {
@@ -224,10 +297,11 @@ pub fn run(words: &[String]) -> Result<()> {
     ];
     let given = Arguments::parse(words, &known)?;
     let seed = given.number("seed", 137)?;
-    let (parts_too, wanted) = match given.get("for") {
-        None | Some("judge") => (false, &WANTED[..]),
-        Some("preference") => (true, &WANTED_FOR_PREFERENCE[..]),
-        Some(_) => return Err("--for judge or --for preference".into()),
+    let (parts_too, special_too, wanted) = match given.get("for") {
+        None | Some("judge") => (false, false, &WANTED[..]),
+        Some("preference") => (true, false, &WANTED_FOR_PREFERENCE[..]),
+        Some("pieces") => (false, true, &WANTED_FOR_PIECES[..]),
+        Some(_) => return Err("--for judge, preference or pieces".into()),
     };
     let mut manifest = Manifest::default();
     let mut avoid = HashSet::new();
@@ -298,6 +372,7 @@ pub fn run(words: &[String]) -> Result<()> {
         chance: &mut chance,
         left: left.collect(),
         parts: parts_too,
+        special: special_too,
         rows: Vec::new(),
     };
     for (id, written) in everyday {
@@ -318,6 +393,11 @@ pub fn run(words: &[String]) -> Result<()> {
             // Figures like 3.5 are rare, and typed in a way of their own.
             let other = parts.iter().position(|other| has_point(other));
             if let Some(other) = other.filter(|other| parts_too && *other != part) {
+                chosen.offer("wikipedia", &id, &parts[other])?;
+            }
+            // So are acronyms and words in two scripts.
+            let other = parts.iter().position(|other| special(other).is_some());
+            if let Some(other) = other.filter(|other| special_too && *other != part) {
                 chosen.offer("wikipedia", &id, &parts[other])?;
             }
         }
@@ -363,5 +443,19 @@ mod tests {
     fn a_decimal_is_typed_with_its_point_in_kana() {
         assert_eq!(with_points("3.5ばい"), "3てん5ばい");
         assert_eq!(with_points("a.b.1."), "a.b.1.");
+    }
+    #[test]
+    fn acronyms_and_words_in_two_scripts_are_kinds_of_their_own() {
+        for (text, kind) in [
+            ("DXを進める", Some("acronym")),
+            ("Q&Aを見る", Some("acronym")),
+            ("Aさんと話す", None),
+            ("Webで見る", None),
+            ("文書を改ざんした", Some("mixture")),
+            ("子どもが遊ぶ", Some("mixture")),
+            ("子供が遊ぶ", None),
+        ] {
+            assert_eq!(special(text), kind, "{text}");
+        }
     }
 }
