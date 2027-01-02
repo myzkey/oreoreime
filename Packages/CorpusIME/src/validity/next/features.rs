@@ -1,6 +1,6 @@
 //! What a candidate changes of the first one, in numbers that do not grow with
 //! the length of the reading: v1 counted over whole sentences, and doubted half
-//! of the right spellings of long ones (docs/v2-validity-analysis.md).
+//! of the right spellings of long ones (docs/validity-analysis.md).
 use super::super::features::{kind, typed, Kind, Tools, SAID};
 use super::super::Result;
 use crate::python::hiragana;

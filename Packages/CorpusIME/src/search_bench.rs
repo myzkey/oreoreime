@@ -4,7 +4,7 @@
 //! before it. `compare` puts such runs beside an exact reference run.
 //!
 //! The texts are those of a development set (readings with accepted
-//! spellings), never a user's input. See `docs/search-comparison.md`.
+//! spellings), never a user's input. See `docs/search-beam.md`.
 use crate::{options::argument, reference::Exactness, Alternative, Engine};
 use serde_json::{json, Value};
 use std::{collections::HashMap, fs, path::Path, time::Instant};
