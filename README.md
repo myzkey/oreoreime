@@ -186,6 +186,8 @@ Scripts/test.sh --engine   # 本物のエンジンでの確認も（OREOREIME_EN
 
 Rustのcrate（`CorpusIME`、`IMEQuality`、`Trainer`）は、`Packages/Cargo.toml`の1つのworkspaceです。ビルドしたものは`Packages/target`に入ります。`cargo xtask`（[Tools/xtask](Tools/xtask)）は別にビルドし、チェックやビルドの手順を受け持ちます。`cargo xtask help`で一覧が出ます。
 
+`Scripts/test.sh --rust`は、使っていない依存を`cargo shear`で確かめます。先に`cargo install cargo-shear --version 1.9.1 --locked`で入れてください。使っていないコードは消します。`#[allow(dead_code)]`を付けるのは、残す理由をその場のコメントに書くときだけです。
+
 ### 品質の道具
 
 - `Scripts/test-quality.sh`: 決まったデータで、本物のエンジンの候補を測ります。
