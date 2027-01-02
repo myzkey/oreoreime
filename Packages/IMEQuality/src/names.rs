@@ -1,15 +1,20 @@
 //! Proper nouns against the engine and its dictionary (#167, docs/proper-nouns.md):
 //! the names of a development set, and the towns of Japan Post's utf_ken_all.
 use crate::{
+    dataset::ledger::Ledger,
     error::{refused, Error, Result},
     lexicon::{is_kana, Lexicon, Piece},
-    object,
+    object, paths,
     probe::{Answers, Typed},
     sentences::{having, is_kanji, spellings, surfaces, Seen, Variant},
     store::fault,
+    today,
     value::Value,
 };
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::{
+    collections::{BTreeMap, BTreeSet, HashSet},
+    path::{Path, PathBuf},
+};
 
 /// The kinds of a wrong first candidate, in the order in which they are reported.
 pub const KINDS: [&str; 8] = [
@@ -695,9 +700,197 @@ pub fn describe_towns(result: &Value) -> String {
     lines.join("\n")
 }
 
+/// Opens a set that the ledger keeps as a release holdout: notes the use first, at this
+/// commit and for `purpose`, and gives where it is. Another engine may measure it
+/// again for the same purpose at the same commit; once it is finished, never.
+pub fn open_release(root: &Path, given: &Path, purpose: &str) -> Result<PathBuf> {
+    let place = paths::compared(given)?;
+    let sha256 = crate::hash::file(&place).map_err(crate::error::about(&place))?;
+    let mut ledger = Ledger::read(root)?;
+    match ledger.sets.get(&sha256) {
+        Some(set) if set.role == "release" => {}
+        _ => {
+            return refused(format!(
+                "{}: --release is for a release holdout of dataset-uses.json",
+                place.display()
+            ))
+        }
+    }
+    ledger.open(
+        &sha256,
+        &today::commit(root)?,
+        purpose,
+        "ime-quality-rs proper-nouns",
+    )?;
+    ledger.write(root)?;
+    Ok(place)
+}
+
+/// Resamples of the paired difference, and its seed (docs/proper-nouns.md).
+pub const RESAMPLES: usize = 1999;
+pub const SEED: u64 = 167;
+
+/// Whether each name of an output of `proper-nouns` is first, and in the first eight,
+/// by its id, with its kind.
+fn ranks(output: &Value) -> Result<BTreeMap<String, (String, bool, bool)>> {
+    let Some(items) = output["items"].as_list() else {
+        return refused("an output of proper-nouns has items");
+    };
+    let mut found = BTreeMap::new();
+    for item in items {
+        let (Some(id), Some(kind)) = (item["id"].as_str(), item["kind"].as_str()) else {
+            return refused("an item without id or kind");
+        };
+        let rank = item["rank"].as_int();
+        let at = (rank == Some(1), rank.is_some_and(|r| (1..=8).contains(&r)));
+        found.insert(id.to_owned(), (kind.to_owned(), at.0, at.1));
+    }
+    Ok(found)
+}
+
+fn share(part: usize, whole: usize) -> Value {
+    let ends = crate::stats::wilson(part, whole);
+    object! {
+        "count": part,
+        "rate": if whole == 0 { 0.0 } else { part as f64 / whole as f64 },
+        "wilson": ends.map_or(Value::Null, |(low, high)| Value::List(vec![low.into(), high.into()])),
+    }
+}
+
+/// Two outputs of `proper-nouns` on the same set: top1 and recall@8 of each, with
+/// Wilson's intervals, and the paired difference of top1 (candidate less reference)
+/// with its bootstrap interval, overall and by kind.
+pub fn compare(reference: &Value, candidate: &Value) -> Result<Value> {
+    if reference["sha256"].as_str() != candidate["sha256"].as_str() {
+        return refused("the two outputs are not of the same set");
+    }
+    let (before, after) = (ranks(reference)?, ranks(candidate)?);
+    if before.len() != after.len() || before.keys().any(|id| !after.contains_key(id)) {
+        return refused("the two outputs do not have the same names");
+    }
+    let mut kinds: Vec<String> = before.values().map(|(k, _, _)| k.clone()).collect();
+    kinds.sort();
+    kinds.dedup();
+    let mut groups = vec![("all".to_owned(), None)];
+    groups.extend(kinds.into_iter().map(|k| (k.clone(), Some(k))));
+    let mut result = object! {
+        "set": reference["set"].clone(),
+        "sha256": reference["sha256"].clone(),
+        "reference": reference["engine"]["engine"].clone(),
+        "candidate": candidate["engine"]["engine"].clone(),
+        "resamples": RESAMPLES,
+        "seed": SEED as i64,
+    };
+    let mut by = Value::map();
+    for (name, kind) in groups {
+        let ids: Vec<&String> = before
+            .iter()
+            .filter(|(_, (k, _, _))| kind.as_ref().is_none_or(|wanted| k == wanted))
+            .map(|(id, _)| id)
+            .collect();
+        let whole = ids.len();
+        let count = |side: &BTreeMap<String, (String, bool, bool)>, eight: bool| {
+            ids.iter()
+                .filter(|id| {
+                    let (_, first, within) = &side[id.as_str()];
+                    if eight {
+                        *within
+                    } else {
+                        *first
+                    }
+                })
+                .count()
+        };
+        let rows: Vec<(&str, i64, i64)> = ids
+            .iter()
+            .map(|id| {
+                let diff = i64::from(after[id.as_str()].1) - i64::from(before[id.as_str()].1);
+                (id.as_str(), diff, 1)
+            })
+            .collect();
+        let difference: i64 = rows.iter().map(|r| r.1).sum();
+        let ends = crate::stats::bootstrap(&rows, SEED, RESAMPLES, 0.95);
+        by.set(
+            &name,
+            object! {
+                "names": whole,
+                "reference": object! {"top1": share(count(&before, false), whole), "recall@8": share(count(&before, true), whole)},
+                "candidate": object! {"top1": share(count(&after, false), whole), "recall@8": share(count(&after, true), whole)},
+                "better": rows.iter().filter(|r| r.1 > 0).count(),
+                "worse": rows.iter().filter(|r| r.1 < 0).count(),
+                "difference": difference,
+                "interval": ends.map_or(Value::Null, |(low, high)| Value::List(vec![low.into(), high.into()])),
+                "increased": ends.is_some_and(|(low, _)| difference > 0 && low > 0.0),
+            },
+        );
+    }
+    result.set("groups", by);
+    Ok(result)
+}
+
+pub fn describe_comparison(result: &Value) -> String {
+    let mut lines = vec![format!(
+        "{}: reference -> candidate, top1 (recall@8); paired difference of top1 and its 95% interval",
+        result["set"].as_str().unwrap_or("-")
+    )];
+    for (name, group) in result["groups"].pairs() {
+        let number = |v: &Value| v.as_int().unwrap_or_default();
+        let interval = match group["interval"].as_list() {
+            Some([low, high]) => format!(
+                "{:+.4}..{:+.4}",
+                low.as_f64().unwrap_or_default(),
+                high.as_f64().unwrap_or_default()
+            ),
+            _ => "-".into(),
+        };
+        lines.push(format!(
+            "  {name:13} {:>5} names  {} -> {} ({} -> {})  {:+} (better {}, worse {})  {interval}{}",
+            number(&group["names"]),
+            number(&group["reference"]["top1"]["count"]),
+            number(&group["candidate"]["top1"]["count"]),
+            number(&group["reference"]["recall@8"]["count"]),
+            number(&group["candidate"]["recall@8"]["count"]),
+            number(&group["difference"]),
+            number(&group["better"]),
+            number(&group["worse"]),
+            if group["increased"].as_bool() == Some(true) { "  increased" } else { "" },
+        ));
+    }
+    lines.join("\n")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn two_outputs_are_compared_name_by_name() {
+        let output = |ranks: &[Option<i64>]| {
+            let items: Vec<Value> = ranks
+                .iter()
+                .enumerate()
+                .map(|(n, rank)| {
+                    let kind = if n < 3 { "person" } else { "place" };
+                    object! {"id": format!("q{n}"), "kind": kind, "rank": rank.map_or(Value::Null, Value::from)}
+                })
+                .collect();
+            object! {"set": "x.json", "sha256": "s", "items": Value::List(items)}
+        };
+        let before = output(&[Some(2), None, Some(1), Some(1), Some(9)]);
+        let after = output(&[Some(1), Some(1), Some(1), Some(3), Some(8)]);
+        let found = compare(&before, &after).unwrap();
+        let all = &found["groups"]["all"];
+        assert_eq!(all["reference"]["top1"]["count"].as_int(), Some(2));
+        assert_eq!(all["candidate"]["top1"]["count"].as_int(), Some(3));
+        assert_eq!(all["candidate"]["recall@8"]["count"].as_int(), Some(5));
+        assert_eq!(all["difference"].as_int(), Some(1));
+        assert_eq!(
+            (all["better"].as_int(), all["worse"].as_int()),
+            (Some(2), Some(1))
+        );
+        assert_eq!(found["groups"]["person"]["difference"].as_int(), Some(2));
+        assert!(compare(&before, &output(&[Some(1)])).is_err());
+    }
     use crate::lexicon::tests::of;
 
     fn lexicon() -> Lexicon {
