@@ -21,40 +21,6 @@ public enum SettingsSection: String, CaseIterable, Identifiable {
     case learning, clipboard, privateInput, backup
     case appearance, updates
     public var id: Self { self }
-    /// Earlier names of the sections, so that a name kept from before still opens the page its settings are on now.
-    public init?(rawValue: String) {
-        switch rawValue {
-        case "input", "privacy": self = .input
-        case "typing": self = .typing
-        case "applications": self = .applications
-        case "dictionary": self = .dictionary
-        case "rules": self = .rules
-        case "snippets": self = .snippets
-        case "learning", "history": self = .learning
-        case "clipboard": self = .clipboard
-        case "privateInput": self = .privateInput
-        case "backup": self = .backup
-        case "appearance": self = .appearance
-        case "updates": self = .updates
-        default: return nil
-        }
-    }
-    public var rawValue: String {
-        switch self {
-        case .input: "input"
-        case .typing: "typing"
-        case .applications: "applications"
-        case .dictionary: "dictionary"
-        case .rules: "rules"
-        case .snippets: "snippets"
-        case .learning: "learning"
-        case .clipboard: "clipboard"
-        case .privateInput: "privateInput"
-        case .backup: "backup"
-        case .appearance: "appearance"
-        case .updates: "updates"
-        }
-    }
     var group: SettingsGroup {
         switch self {
         case .input, .typing, .applications: .input

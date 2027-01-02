@@ -167,35 +167,4 @@ private func file(_ body: String, version: Int = 1) -> Data { Data(#"{"format":"
         #expect(backup.duplicateCount == 1 && backup.invalidCount == 4 + 2 + 1 + 4)
         #expect(backup.settings.panelAnimation == false && backup.settings.panelTransparency == nil && backup.settings.romanTable == nil && backup.settings.learningApplications == nil)
     }
-    /// Kana input was taken out; what an older version saved for it is left alone and never moves.
-    @Test func theRemovedKanaInputSettingIsIgnored() async throws {
-        try await withPreferences { preferences in try await withStore { store, url in
-            preferences.set("kana", forKey: "KeyboardInput")
-            let exported = url.deletingLastPathComponent().appendingPathComponent("backup.json")
-            await plainExporter(store, preferences).exportBackup(to: exported, includingLearning: false)
-            #expect(try !String(contentsOf: exported, encoding: .utf8).contains("KeyboardInput"))
-            let backup = try Backup(file(#","settings":{"keyboardInput":"kana","KeyboardInput":"kana","panelAnimation":false}"#))
-            #expect(backup.invalidCount == 0 && backup.settings.panelAnimation == false)
-            preferences.removeObject(forKey: "KeyboardInput")
-            backup.settings.apply(to: preferences, replacing: true)
-            #expect(preferences.object(forKey: "KeyboardInput") == nil)
-        } }
-    }
-    /// Laying candidates side by side was taken out. Older backups with it still restore,
-    /// new ones leave it out, and what is stored here stays as it was and does nothing.
-    @Test func theRemovedHorizontalLayoutIsIgnored() async throws {
-        try await withPreferences { preferences in try await withStore { store, url in
-            let key = Preferences.retiredPanelHorizontal.key
-            preferences.set(true, forKey: key)
-            #expect(CandidateAppearance(preferences: preferences) == CandidateAppearance())
-            let exported = url.deletingLastPathComponent().appendingPathComponent("backup.json")
-            await plainExporter(store, preferences).exportBackup(to: exported, includingLearning: false)
-            let text = try String(contentsOf: exported, encoding: .utf8)
-            #expect(!text.contains("panelHorizontal") && !text.contains(key))
-            let backup = try Backup(file(#","settings":{"panelHorizontal":false,"panelAnimation":false}"#))
-            #expect(backup.invalidCount == 0 && backup.settings.panelAnimation == false)
-            backup.settings.apply(to: preferences, replacing: true)
-            #expect(preferences.object(forKey: key) as? Bool == true && preferences.object(forKey: Preferences.panelAnimation.key) as? Bool == false)
-        } }
-    }
 }

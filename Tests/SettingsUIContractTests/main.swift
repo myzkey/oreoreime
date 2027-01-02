@@ -485,7 +485,7 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         check("SETUI26B", correctionsToggled && (UserDefaults.standard.object(forKey: Misreading.preferenceKey) as? Bool) == !initialCorrections, "Correction candidates default ON and can be switched off")
         if let oldCorrections { UserDefaults.standard.set(oldCorrections, forKey: Misreading.preferenceKey) }
         else { UserDefaults.standard.removeObject(forKey: Misreading.preferenceKey) }
-        let liveKeys = [LiveConversionMode.key, LiveConversionMode.earlierKey]
+        let liveKeys = [LiveConversionMode.key]
         let oldLive = liveKeys.map { UserDefaults.standard.object(forKey: $0) }
         liveKeys.forEach { UserDefaults.standard.removeObject(forKey: $0) }
         dismiss(privacy)
@@ -593,8 +593,6 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         let installed = await wait { updateDriver.installs == 1 }
         check("SETUI24", applied && installed && updates.isInstalling, "Idle apply invokes the injected installer exactly once")
         check("SETUI73", SettingsSection.allCases.allSatisfy { node("settings.section.\($0.rawValue)") != nil }, "Every section is listed in the sidebar")
-        check("SETUI74", SettingsSection(rawValue: "privacy") == .input && SettingsSection(rawValue: "history") == .learning && SettingsSection.allCases.allSatisfy { SettingsSection(rawValue: $0.rawValue) == $0 },
-              "Names of sections from before open the page their settings are on now")
         dismiss(updateWindow)
         // Pictures of every section, for looking over the whole window: as large as the test window, and tall enough for the whole page.
         let idleUpdates = UpdateModel(driver: SettingsUpdateDriver(), isInputBusy: { false }, quietPeriod: .zero)
