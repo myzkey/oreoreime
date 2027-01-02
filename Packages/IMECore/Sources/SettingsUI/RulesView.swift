@@ -77,7 +77,4 @@ struct RulesView: View {
     private func title(_ kind: RuleKind) -> String {
         switch kind { case .block: "除外"; case .pin: "ピン留め"; case .boost: "優先度を上げる"; case .demote: "優先度を下げる" }
     }
-    private func perform(_ action: @escaping @MainActor () async -> Void) {
-        Task { @MainActor in await action() }
-    }
 }

@@ -43,7 +43,7 @@ struct DictionaryView: View {
                 if model.formulaCount > 0 {
                     HStack(alignment: .firstTextBaseline) {
                         Text("「=」や「@」などで始まる語が\(model.formulaCount)件あり、表計算ソフトでは数式として扱われます。表計算ソフトで開くときは、先頭に「'」を付けた専用のファイルを使ってください（取り込み直しには使えません）。")
-                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            .settingsNote(.caption)
                         Spacer()
                         Button("表計算ソフト用に書き出す…") {
                             Task { @MainActor in if let url = await chooseExport(forSpreadsheets: true) { await model.exportDictionary(to: url, forSpreadsheets: true) } }
@@ -131,7 +131,7 @@ struct DictionaryView: View {
             }.frame(minHeight: 180, idealHeight: 240, maxHeight: 300)
             if !preview.issues.isEmpty {
                 Text(preview.issueSummary.prefix(4).map { "\($0.reason)：\($0.count)件" }.joined(separator: "、"))
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .settingsNote(.caption)
                     .accessibilityIdentifier("settings.dictionary.import-issue-summary")
                 DisclosureGroup("取り込めない項目の理由（\(preview.issues.count)件）", isExpanded: $showImportIssues) {
                     ScrollView {
@@ -152,7 +152,7 @@ struct DictionaryView: View {
             }
             importSourceFields
                         Text("登録済みの単語は保持します。変換の除外ルールも引き続き適用されます。英字ショートカットの自動置換やiCloudとの自動同期は行いません。")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .settingsNote(.caption)
             if model.statusIsError {
                 Label(model.status, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                     .font(.callout).accessibilityIdentifier("settings.dictionary.import-save-error")
@@ -255,8 +255,5 @@ struct DictionaryView: View {
             picker.begin { continuation.resume(returning: $0) }
         }
         return response == .OK ? picker.url : nil
-    }
-    private func perform(_ action: @escaping @MainActor () async -> Void) {
-        Task { @MainActor in await action() }
     }
 }

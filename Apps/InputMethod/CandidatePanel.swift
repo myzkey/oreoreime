@@ -452,6 +452,8 @@ private struct CandidatePageSnapshot {
         undoButton.toolTip = "直前のルール変更を元に戻す（\(value.undo.display)）"
         refreshCells()
     }
+    /// Candidates shown at once; each page starts at a multiple of it.
+    static let pageSize = 8
     private var page = CandidatePageSnapshot.empty
     private var visibleCandidates: [Candidate] { page.candidates }
     private var generation = UUID()
@@ -468,7 +470,7 @@ private struct CandidatePageSnapshot {
     private var naturalWidth: CGFloat = 176
     /// A vertical list always has room for a whole page, so that typing on
     /// never makes the panel taller or shorter.
-    private let shownRows = 8
+    private let shownRows = CandidatePanel.pageSize
     private var holdRelease: Task<Void, Never>?
     private var contentLayout = ContentLayout()
     private var resize: Resize?
@@ -545,13 +547,13 @@ private struct CandidatePageSnapshot {
     func show(candidates: [Candidate], selected: Int, reading: String, caret: NSRect?, message: String?) {
         let selection = candidates.isEmpty ? 0 : min(max(0, selected), candidates.count - 1)
         allCandidates = candidates; lastReading = reading; lastCaret = caret; lastMessage = message
-        pageStart = selection / 8 * 8; browsingPage = false
+        pageStart = selection / Self.pageSize * Self.pageSize; browsingPage = false
         displayPage(selection: selection)
     }
     private func displayPage(selection: Int) {
         farewell.dismiss()
         let candidates = allCandidates, reading = lastReading, caret = lastCaret, message = lastMessage
-        let visible = Array(candidates.dropFirst(pageStart).prefix(8))
+        let visible = Array(candidates.dropFirst(pageStart).prefix(Self.pageSize))
         let nextPageData = CandidatePageSnapshot(rows: candidates.isEmpty ? [reading] : visible.map(\.key.surface), candidates: visible)
         guard !nextPageData.rows.isEmpty, !reading.isEmpty else { hide(); return }
         table.allowsEmptySelection = suggesting || !nextPageData.rows.indices.contains(selection - pageStart)
@@ -566,7 +568,7 @@ private struct CandidatePageSnapshot {
         let font = NSFont.systemFont(ofSize: 14)
         let previousWidth = contentWidth
         contentWidth = min(360, max(message == nil ? 176 : 280, (rows.enumerated().map { ($1 as NSString).size(withAttributes: [.font: font]).width + noteWidth($0) }.max() ?? 70) + 86))
-        paged = candidates.count > 8
+        paged = candidates.count > Self.pageSize
         if headerHeight > 0 { contentWidth = max(contentWidth, min(480, phraseBar.wantedWidth + 10)) }
         // Paging, excluding and undoing must not move the buttons under the
         // pointer, so one reading's list never gets narrower while it is open.
@@ -584,9 +586,9 @@ private struct CandidatePageSnapshot {
         if rows.indices.contains(selection - pageStart) { table.scrollRowToVisible(suggesting ? 0 : selection - pageStart) }
         refreshCells()
         previous.isHidden = !paged; next.isHidden = !paged
-        previous.isEnabled = pageStart > 0; next.isEnabled = pageStart + 8 < candidates.count
+        previous.isEnabled = pageStart > 0; next.isEnabled = pageStart + Self.pageSize < candidates.count
         undoButton.isHidden = !canUndo; undoButton.isEnabled = canUndo
-        status.stringValue = message ?? "\(pageStart + 1)–\(min(pageStart + 8, candidates.count)) / \(candidates.count)"
+        status.stringValue = message ?? "\(pageStart + 1)–\(min(pageStart + Self.pageSize, candidates.count)) / \(candidates.count)"
         status.toolTip = message
         status.setAccessibilityLabel(isPrivate && message == nil ? "プライベート入力中 " + status.stringValue : nil)
         markPrivate()
@@ -624,7 +626,7 @@ private struct CandidatePageSnapshot {
     }
     /// Emoji differ in small details, so the selected one is drawn larger.
     private func popSelectedEmoji(_ row: Int) {
-        let selected = visibleCandidates.indices.contains(row) && rows[row].isEmoji ? visibleCandidates[row].id : nil
+        let selected = candidate(at: row).flatMap { rows[row].isEmoji ? $0.id : nil }
         guard selected != poppedEmoji else { return }
         table.enumerateAvailableRowViews { view, _ in (view.view(atColumn: 0) as? CandidateCell)?.stopPop() }
         poppedEmoji = selected
@@ -819,7 +821,7 @@ private struct CandidatePageSnapshot {
     }
     func scrollPage(_ delta: Int) {
         guard panel.isVisible, !allCandidates.isEmpty else { return }
-        let next = min(max(0, pageStart / 8 + delta), (allCandidates.count - 1) / 8) * 8
+        let next = min(max(0, pageStart / Self.pageSize + delta), (allCandidates.count - 1) / Self.pageSize) * Self.pageSize
         guard next != pageStart else { return }
         pageStart = next; browsingPage = true; redisplay()
     }
@@ -858,10 +860,8 @@ private struct CandidatePageSnapshot {
         let cell = tableView.makeView(withIdentifier: NSUserInterfaceItemIdentifier("candidateCell"), owner: self) as? CandidateCell ?? CandidateCell()
         guard generation == token else { return nil }
         cell.identifier = NSUserInterfaceItemIdentifier("candidateCell")
-        cell.configure(surface: surface, candidate: candidate(at: row), marks: marksRegistered, number: row + 1, selected: row == table.selectedRow, suggesting: suggesting)
         cell.button.tag = row; cell.button.target = self; cell.button.action = #selector(choose(_:))
-        configureChoice(cell.button, row: row)
-        configureBlock(cell.blockButton, row: row)
+        fill(cell, surface: surface, row: row)
         return cell
     }
     private func refreshCells() {
@@ -869,22 +869,25 @@ private struct CandidatePageSnapshot {
         for row in snapshot.rows.indices {
             if let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? CandidateCell {
                 guard token == generation else { return }
-                cell.configure(surface: snapshot.rows[row], candidate: candidate(at: row), marks: marksRegistered, number: row + 1, selected: row == table.selectedRow, suggesting: suggesting)
-                configureChoice(cell.button, row: row)
-                configureBlock(cell.blockButton, row: row)
+                fill(cell, surface: snapshot.rows[row], row: row)
             }
         }
     }
+    private func fill(_ cell: CandidateCell, surface: String, row: Int) {
+        cell.configure(surface: surface, candidate: candidate(at: row), marks: marksRegistered, number: row + 1, selected: row == table.selectedRow, suggesting: suggesting)
+        configureChoice(cell.button, row: row)
+        configureBlock(cell.blockButton, row: row)
+    }
     private func configureBlock(_ button: CandidateBlockButton, row: Int) {
         guard rows.indices.contains(row) else { button.blockTarget = nil; button.isEnabled = false; return }
-        let candidate = visibleCandidates.indices.contains(row) ? visibleCandidates[row] : nil
-        let target = candidate.flatMap { $0.snippet == nil ? $0 : nil }.map { CandidateBlockTarget(candidate: $0.id, index: pageStart + row, generation: generation) }
-        button.configure(surface: rows[row], reading: candidate?.key.reading ?? lastReading, number: row + 1, target: target, shortcuts: shortcuts)
+        let shown = candidate(at: row)
+        let target = shown.flatMap { $0.snippet == nil ? $0 : nil }.map { CandidateBlockTarget(candidate: $0.id, index: pageStart + row, generation: generation) }
+        button.configure(surface: rows[row], reading: shown?.key.reading ?? lastReading, number: row + 1, target: target, shortcuts: shortcuts)
         button.target = self; button.action = #selector(blockCandidate(_:))
     }
     private func configureChoice(_ button: CandidateButton, row: Int) {
         guard rows.indices.contains(row) else { button.candidateTarget = nil; return }
-        let target = CandidateSelectionTarget(candidate: visibleCandidates.indices.contains(row) ? visibleCandidates[row].id : nil,
+        let target = CandidateSelectionTarget(candidate: candidate(at: row)?.id,
             surface: rows[row], index: pageStart + row, generation: generation)
         button.candidateTarget = target
         button.contextualMenu = { [weak self] in
@@ -920,13 +923,13 @@ private struct CandidatePageSnapshot {
         guard rows.indices.contains(row) else { return nil }
         if selecting { guard select(pageStart + row) else { return nil } }
         let menu = NSMenu(); menu.autoenablesItems = false
-        if visibleCandidates.indices.contains(row), visibleCandidates[row].snippet == nil {
-            let candidate = visibleCandidates[row], token = generation
+        if let shown = candidate(at: row), shown.snippet == nil {
+            let token = generation
             for (title, kind, key) in [("この候補を除外", RuleKind.block, "\u{8}"), ("先頭に固定", .pin, "p"), ("優先度を上げる", .boost, "\u{F700}"), ("優先度を下げる", .demote, "\u{F701}")] {
                 let item = NSMenuItem(title: title, action: #selector(applyMenuRule(_:)), keyEquivalent: key)
                 item.keyEquivalentModifierMask = kind == .block ? [.control] : [.control, .option]
                 if kind == .block { apply(shortcuts.block, to: item) }
-                item.target = self; item.representedObject = MenuRule(candidate: candidate.id, index: pageStart + row, kind: kind, generation: token)
+                item.target = self; item.representedObject = MenuRule(candidate: shown.id, index: pageStart + row, kind: kind, generation: token)
                 menu.addItem(item)
             }
             menu.addItem(.separator())
