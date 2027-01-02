@@ -472,6 +472,8 @@ pub fn slip_reading(
 pub struct Slips<'a> {
     pub lexicon: &'a mut dyn Lexicon,
     pub offer: Offer,
+    /// Added to the word's lexical cost: `SLIP_COST` unless set otherwise.
+    pub cost: f64,
 }
 /// What one request has spent.
 #[derive(Default)]
@@ -601,7 +603,7 @@ impl Generator for Slips<'_> {
                                         rank,
                                         fallback: false,
                                         offer: self.offer,
-                                        cost: w.lexical + SLIP_COST,
+                                        cost: w.lexical + self.cost,
                                         features: EdgeFeatures {
                                             prior: w.prior,
                                             kana: w.kana,
@@ -749,6 +751,7 @@ mod tests {
                 &mut Slips {
                     lexicon: &mut b,
                     offer: Offer::Always,
+                    cost: SLIP_COST,
                 },
             ],
             &|| false,
@@ -820,6 +823,7 @@ mod tests {
         let mut slips = Slips {
             lexicon: &mut table,
             offer: Offer::Always,
+            cost: SLIP_COST,
         };
         let given_up = slips.generate(&request, &analysis, &mut lattice, &|| true);
         assert_eq!(given_up, Err(V2Error::Cancelled));

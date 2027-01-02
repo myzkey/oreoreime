@@ -54,6 +54,11 @@ pub struct Settings {
     pub lattice: bool,
     pub loanwords: candidate::Offer,
     pub corrections: bool,
+    /// What a corrected word costs more than the word typed right, in units of
+    /// the lexical cost (`--v2-correction-cost`, `slips::SLIP_COST` unless given).
+    /// It is the weight of the cost contract's `corrections` over that of
+    /// `lexical`.
+    pub correction_cost: f64,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -61,12 +66,13 @@ impl Default for Settings {
             lattice: true,
             loanwords: candidate::Offer::Analysis,
             corrections: false,
+            correction_cost: slips::SLIP_COST,
         }
     }
 }
 impl Settings {
     /// From `--v2-decoder v1|lattice`, `--v2-loanwords analysis|always` and
-    /// `--v2-corrections off|on`.
+    /// `--v2-corrections off|on` with `--v2-correction-cost C`.
     pub fn from_args(args: &[String]) -> Result<Self, String> {
         let mut settings = Self::default();
         match crate::options::argument(args, "--v2-decoder").as_deref() {
@@ -85,6 +91,12 @@ impl Settings {
             None | Some("off") => settings.corrections = false,
             Some("on") => settings.corrections = true,
             Some(_) => return Err("Invalid v2 corrections".into()),
+        }
+        if let Some(given) = crate::options::argument(args, "--v2-correction-cost") {
+            match given.parse::<f64>() {
+                Ok(cost) if (0.0..=100.0).contains(&cost) => settings.correction_cost = cost,
+                _ => return Err("Invalid v2 correction cost".into()),
+            }
         }
         Ok(settings)
     }
