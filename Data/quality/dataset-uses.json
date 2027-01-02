@@ -8,25 +8,18 @@
    "name": "datasets/regression.json",
    "role": "regression"
   },
-  "123cbc475c3c48cad3df82c0add2b4fe0099556d9d9384243439cb935bf58c30": {
-   "inputs": 6196,
-   "made": "2027-01-01",
-   "moved": null,
-   "name": "validity-next/development.json",
-   "role": "development"
-  },
-  "2187092fa51384528a4b7581d90de47acc322bb9fd2c0a25aab32f6b581a2885": {
-   "inputs": 15572,
-   "made": "2027-01-01",
-   "moved": null,
-   "name": "validity-next/release-holdout.json",
-   "role": "release"
-  },
   "4b2125b8e001bb28119e4a715a43839fb9508efda4231bdaf2f4f436c3f5af23": {
    "inputs": 4796,
    "made": "2026-12-31",
    "moved": null,
    "name": "sentences/fresh-holdout-2.json",
+   "role": "release"
+  },
+  "4daf6b3371ee3ad613907c572e436fc682f0d9fbe5e3464f6e1fbd892b01c7ba": {
+   "inputs": 21491,
+   "made": "2027-01-02",
+   "moved": null,
+   "name": "validity-next/release-holdout.json",
    "role": "release"
   },
   "59b91894b84427c8736a897dd390ae1e946ef1a596b46fbd51e05beeb7c957dd": {
@@ -49,6 +42,13 @@
    "moved": null,
    "name": "name-list/check.json",
    "role": "release"
+  },
+  "7e2018f00518f12764325fa736114fa331fc2bef1e14e86dcfbc58531c0a5034": {
+   "inputs": 8897,
+   "made": "2027-01-02",
+   "moved": null,
+   "name": "validity-next/development.json",
+   "role": "development"
   },
   "9557686415a426e85340c16844ccda2e5ecf843785547ae521a52a97b110334d": {
    "inputs": 1268,
