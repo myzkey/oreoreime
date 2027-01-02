@@ -53,6 +53,19 @@ public struct ClipboardHistory: Equatable, Sendable {
     }
     public mutating func remove(_ id: UUID) { items.removeAll { $0.id == id } }
     public mutating func clear() { items = [] }
+    /// How a copy is looked for, the same after `;cp` as in the settings: the
+    /// query in any case, or the kana it spells when there is one.
+    public static func matches(_ text: String, query: String, kana: String? = nil) -> Bool {
+        let query = query.lowercased()
+        if query.isEmpty { return true }
+        if text.lowercased().contains(query) { return true }
+        guard let kana, !kana.isEmpty else { return false }
+        return text.contains(kana)
+    }
+    /// Newest first, as they are kept.
+    public func items(matching query: String, kana: String? = nil) -> [ClipboardItem] {
+        items.filter { Self.matches($0.text, query: query, kana: kana) }
+    }
 }
 
 public extension Snippet {

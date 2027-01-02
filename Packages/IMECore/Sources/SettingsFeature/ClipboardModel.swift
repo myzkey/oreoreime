@@ -19,6 +19,9 @@ import Application
 @MainActor public final class ClipboardModel: ObservableObject, ClipboardReading {
     @Published public private(set) var history = ClipboardHistory()
     @Published public private(set) var collects: Bool
+    /// What the list in the settings is narrowed to. Like the copies, it is kept
+    /// only in memory.
+    @Published public var search = ""
     private let source: any ClipboardSource, preferences: UserDefaults
     private let now: () -> Date
     /// Asked for the application in front: nothing is remembered where it holds.
@@ -35,10 +38,14 @@ import Application
     /// forgets everything.
     public func setCollects(_ value: Bool) {
         preferences.set(value, forKey: ClipboardHistory.collectsKey)
-        collects = value; seen = source.changeCount; history.clear(); watch()
+        collects = value; seen = source.changeCount; history.clear(); search = ""; watch()
     }
+    /// The copies the search finds, newest first; all of them without a search.
+    public var shownItems: [ClipboardItem] { history.items(matching: search.trimmingCharacters(in: .whitespacesAndNewlines)) }
+    public var isSearching: Bool { !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     public func remove(_ id: UUID) { history.remove(id) }
-    public func clear() { history.clear() }
+    /// Everything goes, whatever is searched for.
+    public func clear() { history.clear(); search = "" }
     /// Nothing runs unless it is turned on.
     public func watch() {
         watching?.cancel(); watching = nil

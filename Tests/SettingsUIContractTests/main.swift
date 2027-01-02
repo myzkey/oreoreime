@@ -418,6 +418,25 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         _ = press("settings.clipboard.remove.0"); let removedCopy = await wait { clipboard.history.items.map(\.text) == ["一つ目"] }
         _ = press("settings.clipboard.clear"); let emptied = await wait { clipboard.history.items.isEmpty && node("settings.clipboard.clear") == nil }
         copied.copy("三つ目"); let third = await wait { clipboard.history.items.count == 1 }
+        // Made-up copies, looked for in the list as after ";cp".
+        copied.copy("https://example.com/docs"); _ = await wait { clipboard.history.items.count == 2 }
+        copied.copy("meeting room B-2"); _ = await wait { clipboard.history.items.count == 3 }
+        copied.copy("Meeting notes for Monday"); _ = await wait { clipboard.history.items.count == 4 && node("settings.clipboard.search") != nil }
+        let searchedCopies = fill("settings.clipboard.search", "MEETING")
+        let narrowedCopies = await wait { clipboard.shownItems.count == 2 && node("settings.clipboard.remove.1") != nil && node("settings.clipboard.remove.2") == nil }
+        _ = press("settings.clipboard.hides"); let hiddenStillFound = await wait { clipboard.hidesPreview && clipboard.shownItems.count == 2 && node("settings.clipboard.remove.1") != nil }
+        _ = press("settings.clipboard.hides"); _ = await wait { !clipboard.hidesPreview }
+        _ = fill("settings.clipboard.search", "一致なし"); let noMatch = await wait { clipboard.shownItems.isEmpty && node("settings.clipboard.no-match") != nil }
+        _ = press("settings.clipboard.clear-search"); let unfiltered = await wait { clipboard.search.isEmpty && node("settings.clipboard.remove.3") != nil }
+        _ = fill("settings.clipboard.search", "meeting"); _ = await wait { clipboard.shownItems.count == 2 }
+        if let view = snippetWindow.contentView, let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: CommandLine.arguments[CommandLine.arguments.firstIndex(of: "--output")! + 1]).deletingLastPathComponent()
+                .appendingPathComponent("settings-ui-tests/clipboard-search-\(appearance.rawValue).png"))
+        }
+        _ = press("settings.clipboard.remove.0"); let removedFound = await wait { clipboard.history.items.map(\.text) == ["meeting room B-2", "https://example.com/docs", "三つ目"] }
+        _ = press("settings.clipboard.clear"); let clearedAll = await wait { clipboard.history.items.isEmpty && clipboard.search.isEmpty }
+        check("SETUI75", searchedCopies && narrowedCopies && hiddenStillFound && noMatch && unfiltered && removedFound && clearedAll, "The copies are searched like after ;cp, hidden previews included, and deleting all clears what the search does not show")
         _ = press("settings.clipboard.enabled"); let forgotten = await wait { !clipboard.collects && clipboard.history.items.isEmpty }
         check("SETUI70", collectsNothing && turnedOn && warned && first && second && removedCopy && emptied && third && forgotten, "Copies are kept only when asked for, can be deleted, and are gone when it is turned off")
         for (key, old) in zip(clipboardKeys, oldClipboard) { if let old { UserDefaults.standard.set(old, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) } }
