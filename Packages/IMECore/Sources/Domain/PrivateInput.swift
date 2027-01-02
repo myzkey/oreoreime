@@ -3,8 +3,8 @@ import Foundation
 /// Input that leaves nothing behind although its field is not protected: what was
 /// chosen before is not used, and nothing new is kept.
 public struct PrivateInput: Equatable, Sendable {
-    public static let enabledKey = "PrivateInputEnabled", applicationsKey = "PrivateInputApplications"
-    public static let dictionaryKey = "PrivateInputUsesDictionary", snippetsKey = "PrivateInputUsesSnippets"
+    public static let enabledKey = Preferences.privateInput.key, applicationsKey = Preferences.privateApplications.key
+    public static let dictionaryKey = Preferences.privateUsesDictionary.key, snippetsKey = Preferences.privateUsesSnippets.key
     /// Switched on by hand, for every application.
     public var enabled: Bool
     public var applications: Set<String>
@@ -16,7 +16,7 @@ public struct PrivateInput: Equatable, Sendable {
     }
     public init(preferences: UserDefaults) {
         self.init(enabled: preferences.bool(forKey: Self.enabledKey), applications: Set(Self.identifiers(preferences.string(forKey: Self.applicationsKey) ?? "")),
-                  usesDictionary: preferences.object(forKey: Self.dictionaryKey) as? Bool ?? true, usesSnippets: preferences.object(forKey: Self.snippetsKey) as? Bool ?? true)
+                  usesDictionary: Preferences.privateUsesDictionary.value(in: preferences), usesSnippets: Preferences.privateUsesSnippets.value(in: preferences))
     }
     /// One identifier for each line.
     public static func identifiers(_ text: String) -> [String] {

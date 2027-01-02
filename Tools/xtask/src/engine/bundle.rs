@@ -27,14 +27,13 @@ const FIELDS: [&str; 8] = [
     "/validity/next/model",
     "/preference/model",
 ];
-const FLAGS: [&str; 7] = [
+const FLAGS: [&str; 6] = [
     "--dictionary",
     "--context-model",
     "--word-model",
     "--content-word-model",
     "--word-frequency",
     "--local-costs",
-    "--semantic-model",
 ];
 /// The folder in `Resources/Engine` that holds them.
 const DATA: &str = "data";

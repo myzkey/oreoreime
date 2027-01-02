@@ -107,7 +107,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             } else {
                 Vec::new()
             };
-            rows.push(serde_json::json!({"item":item,"candidates":candidates,"milliseconds":elapsed,"pool":pool,"widened":engine.widened,"fallback":answered["fallback"],"alternatives":if args.iter().any(|s|s=="--trace"){alternatives}else{Vec::new()}}));
+            rows.push(serde_json::json!({"item":item,"candidates":candidates,"milliseconds":elapsed,"pool":pool,"fallback":answered["fallback"],"alternatives":if args.iter().any(|s|s=="--trace"){alternatives}else{Vec::new()}}));
         }
         fs::write(output,serde_json::to_vec(&serde_json::json!({"results":rows,"counts":counts,"weights":engine.weights,"beam":engine.beam,"pool":engine.pool,"engine":"corpus-ime-v5","external_engine_assets_used":false})).unwrap()).map_err(|e|e.to_string())?;
         eprintln!("{} cases: {:?}", rows.len(), counts);

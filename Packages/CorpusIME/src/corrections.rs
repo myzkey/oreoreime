@@ -23,17 +23,10 @@ impl Engine {
         // Learned corrections choose between spellings of one reading; across
         // readings they would favour those whose words happen to be corrected.
         self.db.set_local_scale(0.0);
-        let saved = (
-            self.beam,
-            self.pool,
-            self.unknown_runs,
-            self.numeric_aliases,
-            self.diverse_beam,
-            self.homophones,
-        );
+        let saved = (self.beam, self.pool, self.unknown_runs, self.homophones);
         (self.beam, self.pool) = (BEAM, BEAM);
         self.homophones = HOMOPHONES;
-        (self.unknown_runs, self.numeric_aliases, self.diverse_beam) = (false, false, false);
+        self.unknown_runs = false;
         let found = readings
             .iter()
             .map(|reading| {
@@ -42,14 +35,7 @@ impl Engine {
                 Ok((best.surface, best.score))
             })
             .collect();
-        (
-            self.beam,
-            self.pool,
-            self.unknown_runs,
-            self.numeric_aliases,
-            self.diverse_beam,
-            self.homophones,
-        ) = saved;
+        (self.beam, self.pool, self.unknown_runs, self.homophones) = saved;
         found
     }
 }

@@ -19,14 +19,17 @@ use crate::{
     items,
     manifest::{write_new, Manifest},
     measure::length_group,
-    parquet,
-    quality::{
+    Result,
+};
+use oreoreime_quality::{
+    dataset::{
         reading::{whole, Reader, Word},
         text::{
             balanced, bare, has_contact, is_kanji, is_mark, is_plain, is_symbol, sentences, tidy,
         },
     },
-    Result,
+    parquet,
+    sentences::is_left_out,
 };
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashSet};
@@ -58,25 +61,6 @@ const WANTED_FOR_PREFERENCE: [(&str, &str, [usize; 3]); 10] = [
 ];
 /// Kana of a phrase.
 const PHRASE: std::ops::RangeInclusive<usize> = 2..=12;
-
-/// CRC-32, as `zlib` has it: what decides which sentences are left out for good.
-fn crc32(bytes: &[u8]) -> u32 {
-    !bytes.iter().fold(!0u32, |mut crc, byte| {
-        crc ^= u32::from(*byte);
-        for _ in 0..8 {
-            crc = (crc >> 1) ^ (0xedb8_8320 & (crc & 1).wrapping_neg());
-        }
-        crc
-    })
-}
-
-/// One in twenty, always the same: `everyday-models` leaves these out of the models.
-pub(crate) fn is_left_out(text: &str) -> bool {
-    use unicode_normalization::UnicodeNormalization;
-    let marks = |c: &char| !"。、！？!?「」 ".contains(*c);
-    let bare: String = text.nfkc().filter(marks).collect();
-    crc32(bare.as_bytes()).is_multiple_of(20)
-}
 
 fn is_usable(text: &str) -> bool {
     let fits = |c: char| is_plain(c) || is_mark(c) || is_symbol(c) || c.is_ascii_alphanumeric();
@@ -279,7 +263,7 @@ pub fn run(words: &[String]) -> Result<()> {
             let mut fields = line.split('\t');
             let id = fields.next()?;
             let written = fields.nth(1)?;
-            (!is_left_out(written)).then_some((id, written))
+            (!is_left_out(&oreoreime_quality::sentences::bare(written))).then_some((id, written))
         })
         .collect();
     chance.shuffle(&mut everyday);
@@ -355,16 +339,8 @@ pub fn run(words: &[String]) -> Result<()> {
 mod tests {
     use super::*;
     #[test]
-    fn what_is_left_out_is_what_python_leaves_out() {
-        assert_eq!(crc32(b"123456789"), 0xcbf4_3926);
-        // By `sentences.is_left_out`.
-        for (text, wanted) in LEFT_OUT {
-            assert_eq!(is_left_out(text), wanted, "{text}");
-        }
-    }
-    #[test]
     fn phrases_begin_where_words_can_stand_alone() {
-        use crate::quality::reading::Word;
+        use oreoreime_quality::dataset::reading::Word;
         let word = |surface: &str, kind: &str, second: &str| Word {
             surface: surface.into(),
             kind: [kind.into(), second.into(), String::new(), String::new()],
@@ -388,10 +364,4 @@ mod tests {
         assert_eq!(with_points("3.5ばい"), "3てん5ばい");
         assert_eq!(with_points("a.b.1."), "a.b.1.");
     }
-    const LEFT_OUT: [(&str, bool); 4] = [
-        ("きみにちょっとしたものをもってきたよ。", false),
-        ("何かしてみましょう。", false),
-        ("「喋りすぎだと思う」。", true),
-        ("ああ、君がやったんだね！", true),
-    ];
 }
