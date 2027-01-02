@@ -29,7 +29,7 @@ enum InputPreference {
     static let shared = Runtime()
     private var positionPermissionTarget:String?
     let store: SQLiteStore?
-    let engine = EngineAdapter()
+    let engine = EngineAdapter(report: IMKDiagnostics.failure)
     let inputModes = InputModeSynchronization()
     private var shortcutCache: (raw: String?, value: CandidateShortcuts) = (nil, .defaults)
     private func configuredShortcuts() -> CandidateShortcuts {
@@ -61,7 +61,7 @@ enum InputPreference {
         return sessions.contains { $0.value?.hasPendingWork == true }
     }
     init() {
-        store = try? SQLiteStore()
+        do { store = try SQLiteStore() } catch { store = nil; IMKDiagnostics.failure(.storeOpen, error) }
         inputModes.onBaseChange = { mode in
             let key = Preferences.persistentInputMode.key
             if UserDefaults.standard.string(forKey: key) != mode.rawValue {
@@ -85,7 +85,7 @@ enum InputPreference {
     private let addresses = Bundle.main.url(forResource: "postal-codes", withExtension: "tsv").flatMap(PostalCodeTable.init(url:))
     private let loanwords = Bundle.main.url(forResource: "loanwords", withExtension: "tsv").flatMap(LoanwordTable.init(url:))
     func makeInputSession(presenter: any CandidatePresenting) -> InputSession {
-        let session = InputSession(composer: RomanComposer(table: romanTable.current), engine: engine, store: store, presenter: presenter, automaticSuggestionsEnabled: { InputPreference.automaticSuggestions.isOn }, liveConversion: { LiveConversionMode(preferences: .standard) }, shortcutSettings: { [weak self] in self?.configuredShortcuts() ?? .defaults }, addresses: addresses, loanwords: loanwords, correctsMistakes: { InputPreference.correctionCandidates.isOn }, snippets: { [snippets] in snippets.current() }, privacy: { PrivateInput(preferences: .standard) }, clipboard: clipboard, profiles: { [profiles] in profiles.current() }, snippetUses: SnippetUsePreference(), proofreads: { InputPreference.proofreading.isOn })
+        let session = InputSession(composer: RomanComposer(table: romanTable.current), engine: engine, store: store, presenter: presenter, automaticSuggestionsEnabled: { InputPreference.automaticSuggestions.isOn }, liveConversion: { LiveConversionMode(preferences: .standard) }, shortcutSettings: { [weak self] in self?.configuredShortcuts() ?? .defaults }, addresses: addresses, loanwords: loanwords, correctsMistakes: { InputPreference.correctionCandidates.isOn }, snippets: { [snippets] in snippets.current() }, privacy: { PrivateInput(preferences: .standard) }, clipboard: clipboard, profiles: { [profiles] in profiles.current() }, snippetUses: SnippetUsePreference(), proofreads: { InputPreference.proofreading.isOn }, report: IMKDiagnostics.failure)
         session.onTogglePrivateInput = { [weak self] in self?.togglePrivateInput() }
         sessions.append(WeakSession(session))
         session.onActivityChanged = { [weak self] in self?.updates.activityChanged() }
