@@ -1,8 +1,12 @@
 //! Readings of written text, for converting it again: the ordinary search turned
 //! round. Words are looked up by their spelling and joined at the least cost.
 use crate::{
-    normalize, sqlite3_bind_text, sqlite3_column_double, sqlite3_column_int, sqlite3_column_text,
-    sqlite3_finalize, sqlite3_prepare_v2, sqlite3_step, BoundText, Engine,
+    normalize,
+    sqlite::{
+        sqlite3_bind_text, sqlite3_column_double, sqlite3_column_int, sqlite3_column_text,
+        sqlite3_finalize, sqlite3_prepare_v2, sqlite3_step,
+    },
+    BoundText, Engine,
 };
 use std::{
     collections::HashMap,
