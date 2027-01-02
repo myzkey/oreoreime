@@ -28,9 +28,6 @@ public enum DefaultCandidateExclusions {
         (key: $0.key, literalReading: try! CandidateKey(reading: $0.key.surface, surface: $0.key.surface).reading)
     }
 
-    /// Only those for suggestions; always matched as a whole.
-    public static func hidesWhileTyping(_ key: CandidateKey) -> Bool { typingOnly.contains(key) }
-
     public static func contains(_ key: CandidateKey, allowing: (CandidateKey) -> Bool = { _ in false }) -> Bool {
         (exactKeys.contains(key) && !allowing(key)) || fragments.contains {
             // A reading may explicitly contain the reported spelling, e.g.

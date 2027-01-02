@@ -38,7 +38,6 @@ private struct FixedEngine: ConversionEngine {
     func teach(_ previous: (String, String), _ word: (String, String), times: Int = 2) async throws {
         for _ in 0..<times { try await confirm(previous.0, previous.1); try await confirm(word.0, word.1) }
     }
-    var contexts: PhraseContexts { get async { await store.snapshot().contexts } }
 }
 private let question = ("shitsumonni", "質問に"), frozen = ("reitoushokuhinwo", "冷凍食品を")
 

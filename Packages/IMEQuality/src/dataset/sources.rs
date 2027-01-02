@@ -1,6 +1,8 @@
 //! Reads the corpora that `Data/quality/dataset-sources.json` names. Files are
 //! compared with the hashes there before anything in them is looked at, and only
 //! the text is taken: who said it, when, and what is known of them is not read.
+#[cfg(test)]
+use super::plan::SourceFile;
 use super::{plan::Source, text, wiki};
 use crate::{
     error::{refused, Error, Result},
@@ -126,6 +128,8 @@ pub fn read(source: &Source, root: &Path, corpora: &Path) -> Result<Vec<Record>>
         }
         "mail" => mail(source, texts()?[0])?,
         "lexemes" => lexemes(source, &files)?,
+        "kokkai" => kokkai(source, &files)?,
+        "html" => html(source, &texts()?),
         // They need to know which words the other corpora use.
         "jmdict" | "jmnedict" => Vec::new(),
         other => return refused(format!("{}: no importer for {other}", source.id)),
@@ -645,6 +649,240 @@ fn lexemes(source: &Source, files: &[Vec<u8>]) -> Result<Vec<Record>> {
     Ok(kept)
 }
 
+/// A meeting as the API of the Diet's minutes (kokkai.ndl.go.jp) gives it: only what
+/// is read here. Who spoke is not read, nor which group they belong to.
+#[derive(Deserialize)]
+struct Minutes {
+    #[serde(rename = "meetingRecord")]
+    meetings: Vec<Minute>,
+}
+#[derive(Deserialize)]
+struct Minute {
+    #[serde(rename = "issueID")]
+    issue: String,
+    #[serde(rename = "speechRecord")]
+    speeches: Vec<Speech>,
+}
+#[derive(Deserialize)]
+struct Speech {
+    #[serde(rename = "speechOrder")]
+    order: u64,
+    speech: String,
+    /// 証人, 参考人 or 公述人: people who were asked to come, not members or the
+    /// government.
+    #[serde(rename = "speakerRole", default)]
+    role: Option<String>,
+    #[serde(rename = "speakerPosition", default)]
+    position: Option<String>,
+}
+
+/// Who chairs, and who is not a member or of the government, by what heads the
+/// speech: `○委員長（山田太郎君）` in the House of Councillors, `○山田委員長` in the
+/// House of Representatives. 政府参考人 are of the government, 参考人 are not.
+fn is_left_out_speaker(head: &str) -> bool {
+    const CHAIRS: [&str; 6] = ["委員長", "会長", "議長", "主査", "理事", "国立国会図書館"];
+    const ASKED: [&str; 3] = ["参考人", "公述人", "証人"];
+    let head = head.replace("政府参考人", "");
+    CHAIRS.iter().any(|chair| head.contains(chair))
+        || ASKED.iter().any(|asked| head.contains(asked))
+}
+
+/// Notes of the minutes in the middle of what was said: 〔拍手〕, （発言する者あり）.
+fn without_notes(line: &str) -> String {
+    const NOTES: [&str; 8] = [
+        "拍手",
+        "発言する者",
+        "笑声",
+        "速記",
+        "議場",
+        "呼ぶ者",
+        "起立",
+        "挙手",
+    ];
+    let mut kept = String::new();
+    let mut rest = line;
+    loop {
+        let open = rest.find(['〔', '（']);
+        let Some(open) = open else {
+            kept.push_str(rest);
+            return kept;
+        };
+        let close = if rest[open..].starts_with('〔') {
+            '〕'
+        } else {
+            '）'
+        };
+        let Some(length) = rest[open..].find(close) else {
+            kept.push_str(rest);
+            return kept;
+        };
+        let end = open + length + close.len_utf8();
+        let note = &rest[open..end];
+        kept.push_str(&rest[..open]);
+        if !(note.starts_with('〔') || NOTES.iter().any(|word| note.contains(word))) {
+            kept.push_str(note);
+        }
+        rest = &rest[end..];
+    }
+}
+
+/// A call of the chair or of the one who asks: 「山田大臣。」「委員長。」
+fn is_call(sentence: &str) -> bool {
+    const CALLED: [&str; 7] = ["君", "大臣", "委員長", "長官", "局長", "参考人", "委員"];
+    let bare = sentence.trim_end_matches('。');
+    bare.chars().count() <= 12 && CALLED.iter().any(|called| bare.ends_with(called))
+}
+
+/// What the members and the government said in the meetings of the Diet, open to
+/// use by Article 40 of the Copyright Act. What the chair said, and what people who
+/// were asked to come said, is left out; so are the name that heads each speech,
+/// the notes of the minutes and the calls to speak. A speech is a record, a meeting
+/// is a group.
+fn kokkai(source: &Source, files: &[Vec<u8>]) -> Result<Vec<Record>> {
+    let mut found = Vec::new();
+    for bytes in files {
+        let minutes: Minutes = json::parse(bytes, &source.id)?;
+        for minute in &minutes.meetings {
+            for speech in &minute.speeches {
+                let asked = speech.role.as_deref().is_some_and(|role| !role.is_empty());
+                let library = speech
+                    .position
+                    .as_deref()
+                    .is_some_and(|position| position.contains("国立国会図書館"));
+                let Some((head, said)) = speech
+                    .speech
+                    .strip_prefix('○')
+                    .and_then(|text| text.split_once('\u{3000}'))
+                else {
+                    continue;
+                };
+                if speech.order == 0 || asked || library || is_left_out_speaker(head) {
+                    continue;
+                }
+                let mut kept = Vec::new();
+                for line in said.lines() {
+                    let line = without_notes(line.trim_matches(|c: char| c.is_whitespace()));
+                    let whole = text::sentences(&line, true);
+                    kept.extend(whole.into_iter().filter(|sentence| !is_call(sentence)));
+                }
+                if !kept.is_empty() {
+                    let place = speech.order.to_string();
+                    found.push(Record::new(source, &minute.issue, &place, &kept.join("\n")));
+                }
+            }
+        }
+    }
+    Ok(found)
+}
+
+/// The paragraphs (`<p>`) of a page of a web site, one line for each line of them.
+/// Headings, menus, lists and tables are not read.
+fn paragraphs(page: &str) -> String {
+    let mut lines = Vec::new();
+    let mut rest = page;
+    while let Some(open) = rest.find("<p") {
+        let after = &rest[open + 2..];
+        if !after.starts_with(['>', ' ']) {
+            rest = after;
+            continue;
+        }
+        let Some(start) = after.find('>') else { break };
+        let inside = &after[start + 1..];
+        let end = inside.find("</p>").unwrap_or(inside.len());
+        let paragraph = inside[..end].replace("<br />", "\n").replace("<br/>", "\n");
+        let paragraph = paragraph.replace("<br>", "\n");
+        lines.extend(paragraph.lines().map(|line| unescaped(&untagged(line))));
+        rest = &inside[end..];
+    }
+    let lines = lines.iter().map(|line| without_label(line.trim()));
+    // What every page of a site says about itself is no text of the page.
+    let own = |line: &&str| !line.contains("JavaScript") && !line.contains("自動翻訳");
+    let lines = lines.filter(|line| !line.is_empty()).filter(own);
+    lines.collect::<Vec<_>>().join("\n")
+}
+
+/// The number of a question or an answer before its text: `Q1.`, `A9:`, `Ａ１－２　`.
+fn without_label(line: &str) -> &str {
+    let Some(rest) = line.strip_prefix(['Q', 'A', 'Ｑ', 'Ａ']) else {
+        return line;
+    };
+    let numbered = rest.trim_start_matches(|c: char| {
+        c.is_ascii_digit() || ('０'..='９').contains(&c) || matches!(c, '-' | '－' | '‐')
+    });
+    let marks = ['.', '．', ':', '：', '、', ')', '）', ' ', '\u{3000}'];
+    // 「A1-2の回答と同様に」 is a sentence about an answer.
+    if numbered.len() == rest.len() || !numbered.starts_with(marks) {
+        return line;
+    }
+    numbered.trim_start_matches(marks).trim_start()
+}
+
+fn untagged(text: &str) -> String {
+    let (mut kept, mut inside) = (String::new(), false);
+    for c in text.chars() {
+        match c {
+            '<' => inside = true,
+            '>' => inside = false,
+            _ if !inside => kept.push(c),
+            _ => {}
+        }
+    }
+    kept
+}
+
+fn unescaped(text: &str) -> String {
+    let mut kept = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find('&') {
+        kept.push_str(&rest[..at]);
+        let after = &rest[at..];
+        let entity = after
+            .find(';')
+            .filter(|end| *end <= 10)
+            .map(|end| &after[..=end]);
+        let made = entity.and_then(|entity| match entity {
+            "&amp;" => Some('&'),
+            "&lt;" => Some('<'),
+            "&gt;" => Some('>'),
+            "&quot;" => Some('"'),
+            "&#39;" | "&apos;" => Some('\''),
+            "&nbsp;" => Some(' '),
+            _ => {
+                let number = entity.strip_prefix("&#")?.strip_suffix(';')?;
+                let code = match number.strip_prefix(['x', 'X']) {
+                    Some(hex) => u32::from_str_radix(hex, 16).ok()?,
+                    None => number.parse().ok()?,
+                };
+                char::from_u32(code)
+            }
+        });
+        match (entity, made) {
+            (Some(entity), Some(c)) => {
+                kept.push(c);
+                rest = &after[entity.len()..];
+            }
+            _ => {
+                kept.push('&');
+                rest = &after[1..];
+            }
+        }
+    }
+    kept.push_str(rest);
+    kept
+}
+
+/// Pages of a web site, a page for each file: its paragraphs, as a group named by
+/// the file.
+fn html(source: &Source, texts: &[&str]) -> Vec<Record> {
+    let pages = source.files.iter().zip(texts);
+    let made = pages.map(|(file, page)| {
+        let name = file.file.rsplit('/').next().unwrap_or(&file.file);
+        let name = name.trim_end_matches(".html").trim_end_matches(".htm");
+        Record::new(source, name, "", &paragraphs(page))
+    });
+    made.filter(|record| !record.text.is_empty()).collect()
+}
+
 /// Those of `wanted` that the texts contain.
 fn used<'w, 'a>(
     wanted: &HashSet<&'w str>,
@@ -789,6 +1027,79 @@ mod tests {
             .map(|r| (r.id.as_str(), r.text.as_str(), r.reading.as_deref()))
             .collect();
         assert_eq!(kept, [("lexemes/L1", "卵白", Some("らんぱく"))]);
+    }
+
+    #[test]
+    fn the_chair_the_names_and_the_notes_of_the_diet_are_left_out() {
+        let speech = |order: u64, text: &str, role: &str| {
+            let role = if role.is_empty() {
+                "null".to_owned()
+            } else {
+                format!("\"{role}\"")
+            };
+            format!(
+                r#"{{"speechOrder": {order}, "speaker": "山田太郎", "speakerRole": {role}, "speakerPosition": null, "speech": "{text}"}}"#
+            )
+        };
+        let speeches = [
+            speech(0, "令和八年十二月十日（木曜日）", ""),
+            speech(1, "○委員長（山田太郎君）　ただいまから委員会を開会いたします。", ""),
+            speech(2, "○鈴木委員長　これより質疑に入ります。", ""),
+            speech(3, "○佐藤（花子）委員　おはようございます。\\n　大臣。\\n　今日は物価について伺います。（拍手）\\n　〔発言する者あり〕", ""),
+            speech(4, "○参考人（田中一郎君）　お答えいたします。", "参考人"),
+            speech(5, "○田中参考人　申し上げます。", ""),
+            speech(6, "○政府参考人（高橋次郎君）　制度の概要を御説明します。", ""),
+        ];
+        let file = format!(
+            r#"{{"numberOfRecords": 1, "meetingRecord": [{{"issueID": "122214080X01020261210", "date": "2026-12-10", "speechRecord": [{}]}}]}}"#,
+            speeches.join(", ")
+        );
+        let made = kokkai(&source("kokkai", "kokkai"), &[file.into_bytes()]).unwrap();
+        let kept: Vec<(&str, &str, &str)> = made
+            .iter()
+            .map(|r| (r.id.as_str(), r.group.as_str(), r.text.as_str()))
+            .collect();
+        assert_eq!(
+            kept,
+            [
+                (
+                    "kokkai/122214080X01020261210/3",
+                    "kokkai/122214080X01020261210",
+                    "おはようございます。\n今日は物価について伺います。"
+                ),
+                (
+                    "kokkai/122214080X01020261210/6",
+                    "kokkai/122214080X01020261210",
+                    "制度の概要を御説明します。"
+                )
+            ]
+        );
+        assert!(made
+            .iter()
+            .all(|r| !r.text.contains("山田") && !r.text.contains("高橋")));
+    }
+
+    #[test]
+    fn only_the_paragraphs_of_a_page_are_read() {
+        let page = "<html><head><title>Q&amp;A</title></head><body><h2>見出し</h2>\
+            <ul><li>一覧の項目です。</li></ul><p class=\"a\">届出は<a href=\"x\">こちら</a>から行います。<br />\
+            期限は&#12300;十日&#12301;です。</p><pre>整形済み。</pre><p>A&amp;Bについて。</p><p>Q1.様式はどこですか。<br>A1-2の回答と同様です。</p>\
+            <p>JavaScriptを有効にしてください。</p></body></html>";
+        let mut source = source("mhlw", "html");
+        source.files = vec![SourceFile {
+            file: "mhlw/0000140565.html".into(),
+            sha256: String::new(),
+            url: None,
+            download_sha256: None,
+            unpack: None,
+        }];
+        let made = html(&source, &[page]);
+        assert_eq!(made.len(), 1);
+        assert_eq!(made[0].group, "mhlw/0000140565");
+        assert_eq!(
+            made[0].text,
+            "届出はこちらから行います。\n期限は「十日」です。\nA&Bについて。\n様式はどこですか。\nA1-2の回答と同様です。"
+        );
     }
 
     #[test]

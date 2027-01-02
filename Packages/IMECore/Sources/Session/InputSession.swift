@@ -464,7 +464,7 @@ public extension CandidatePresenting {
             }
         }
         if event.code == Self.reconvert.code, event.modifiers == Self.reconvert.modifiers, mode == .hiragana {
-            if reconversion != nil { readDifferently(client); return true }
+            if reconversion != nil { readDifferently(); return true }
             if composer.text.isEmpty { return reconvertSelection(client) }
         }
         if modifiers == .control, key == 36 || key == 76, let phrases, selecting {
@@ -915,7 +915,7 @@ public extension CandidatePresenting {
         (try? CandidateKey(reading: reading, surface: text)).map { Candidate(key: $0, span: TextSpan(count: $0.reading.count), engineRank: 0) }
     }
     /// 「方」 may be 「かた」 or 「ほう」: go on to the next reading.
-    private func readDifferently(_ client: any SessionClient) {
+    private func readDifferently() {
         guard var again = reconversion else { return }
         again.index = (again.index + 1) % again.readings.count
         let reading = again.readings[again.index]

@@ -80,7 +80,6 @@ package struct WorkerResponse: Codable {
         }
         return result
     }
-    package var workerPeakResidentBytes: Int? = nil
     package static func decoded(_ data: Data, for request: WorkerRequest) throws -> WorkerResponse {
         guard let response = try? JSONDecoder().decode(WorkerResponse.self, from: data),
               response.surfaces.count <= request.limit, response.surfaces.allSatisfy({ !$0.isEmpty }) else { throw EngineError.invalidResponse }

@@ -57,6 +57,51 @@ fn category(
     }
 }
 
+/// What follows the name of a person, and not of a place or a thing.
+const TITLES: [&str; 33] = [
+    "先生",
+    "さん",
+    "様",
+    "氏",
+    "君",
+    "ちゃん",
+    "記者",
+    "委員",
+    "議員",
+    "大臣",
+    "副大臣",
+    "政務官",
+    "総理",
+    "首相",
+    "長官",
+    "局長",
+    "次官",
+    "審議官",
+    "知事",
+    "市長",
+    "町長",
+    "村長",
+    "区長",
+    "社長",
+    "会長",
+    "理事長",
+    "代表",
+    "教授",
+    "弁護士",
+    "容疑者",
+    "被告",
+    "参考人",
+    "大統領",
+];
+
+/// A proper noun followed by a title: the name of a person, whatever the dictionary
+/// says it is.
+fn is_titled(words: &[Word]) -> bool {
+    words
+        .windows(2)
+        .any(|pair| pair[0].kind[1] == "固有名詞" && TITLES.contains(&pair[1].surface.as_str()))
+}
+
 /// The sentences of a record: one, if it is a word or people gave its reading.
 pub fn texts(source: &Source, record: &Record) -> Vec<String> {
     if record.reading.is_some() {
@@ -65,7 +110,10 @@ pub fn texts(source: &Source, record: &Record) -> Vec<String> {
     // An article has headings and lists; only what ends like a sentence is one.
     text::sentences(
         &record.text,
-        matches!(source.format.as_str(), "wiki" | "ntrex" | "conllu"),
+        matches!(
+            source.format.as_str(),
+            "wiki" | "ntrex" | "conllu" | "kokkai" | "html"
+        ),
     )
 }
 
@@ -110,6 +158,11 @@ pub fn candidate(
     let lexeme = source.format == "lexemes";
     if !by_people || source.private || lexeme {
         if words.iter().any(|word| word.kind[2] == "人名") {
+            return Ok(Err("name-of-a-person"));
+        }
+        // People speak of people by a name and a title, and the dictionary takes many
+        // family names for places: 辻元先生, 今井記者.
+        if matches!(source.format.as_str(), "kokkai" | "html") && is_titled(&words) {
             return Ok(Err("name-of-a-person"));
         }
         if lexeme && words.iter().any(|word| word.kind[1] == "固有名詞") {
@@ -184,4 +237,27 @@ pub fn candidate(
             rule: None,
         },
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn word(surface: &str, second: &str) -> Word {
+        Word {
+            surface: surface.into(),
+            kind: ["名詞".into(), second.into(), String::new(), String::new()],
+            lemma: surface.into(),
+            reading: None,
+        }
+    }
+
+    #[test]
+    fn a_name_is_known_by_its_title() {
+        let titled = [word("今井", "固有名詞"), word("記者", "普通名詞")];
+        let office = [word("防衛", "普通名詞"), word("大臣", "普通名詞")];
+        let place = [word("沖縄", "固有名詞"), word("県", "普通名詞")];
+        assert!(is_titled(&titled));
+        assert!(!is_titled(&office) && !is_titled(&place));
+    }
 }

@@ -100,10 +100,6 @@ if [[ -d "$task_destination" ]] && ! task_unregister "$task_destination"; then e
 if ! task_unregister "$PWD/build/OreoreIME.app"; then exit 1; fi
 "$task_lsregister" -f "$task_destination"
 swift Scripts/input-source.swift register
-# Explicit fault injection exercises rollback without altering user data.
-if [[ "${OREOREIME_INSTALL_TEST_FAILURE:-}" == 'after-register' ]]; then
-    print -u2 'Injected registration-phase failure for the recovery test'; exit 1
-fi
 if ! swift Scripts/input-source.swift enable; then
     print -u2 'アプリの配置は完了しましたが、入力モードの有効化は未確認です。システム設定で追加してください。'
 fi

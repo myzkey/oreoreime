@@ -7,11 +7,8 @@ public enum LiveConversionMode: String, CaseIterable, Sendable {
     case learned
     case always
     public static let key = Preferences.liveConversion.key
-    /// The on/off setting this replaced. A choice made there still counts.
-    public static let earlierKey = Preferences.liveConversionEarlier.key
     public init(preferences: UserDefaults) {
         if let saved = preferences.string(forKey: Self.key).flatMap(Self.init(rawValue:)) { self = saved }
-        else if let earlier = preferences.object(forKey: Self.earlierKey) as? Bool { self = earlier ? .always : .off }
         else { self = Preferences.liveConversion.defaultValue }
     }
 }

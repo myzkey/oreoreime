@@ -8,8 +8,8 @@ import Application
     /// What earlier versions wrote. Renaming one would lose the user's choice.
     @Test func keysAreTheOnesAlreadyStored() {
         #expect(Preferences.all.map(\.key) == [
-            "AutomaticSuggestionsEnabled", "CorrectionCandidatesEnabled", "ProofreadingEnabled", "LiveConversionMode", "LiveConversionEnabled",
-            "CandidateShortcutsV1", "RomanTableV1", "CandidatePanelTransparency", "CandidatePanelAnimationEnabled", "CandidatePanelHorizontal", "CandidatePanelMarksUserDictionary",
+            "AutomaticSuggestionsEnabled", "CorrectionCandidatesEnabled", "ProofreadingEnabled", "LiveConversionMode",
+            "CandidateShortcutsV1", "RomanTableV1", "CandidatePanelTransparency", "CandidatePanelAnimationEnabled", "CandidatePanelMarksUserDictionary",
             "Snippets", "SnippetsByUse", "SnippetUses", "ApplicationProfiles",
             "PrivateInputEnabled", "PrivateInputApplications", "PrivateInputUsesDictionary", "PrivateInputUsesSnippets",
             "ClipboardHistoryEnabled", "ClipboardHidesPreview", "OreoreIMEPersistentInputMode", "IMKDiagnosticsEnabled"])
@@ -32,7 +32,7 @@ import Application
         defer { source.removePersistentDomain(forName: sourceName); target.removePersistentDomain(forName: targetName) }
         func flip(_ preference: Preference<Bool>) { source.set(!preference.defaultValue, forKey: preference.key) }
         for preference in [Preferences.automaticSuggestions, Preferences.correctionCandidates, Preferences.proofreading, Preferences.panelAnimation,
-                           Preferences.panelHorizontal, Preferences.panelMarksRegistered, Preferences.snippetsByUse, Preferences.privateUsesDictionary, Preferences.privateUsesSnippets,
+                           Preferences.panelMarksRegistered, Preferences.snippetsByUse, Preferences.privateUsesDictionary, Preferences.privateUsesSnippets,
                            Preferences.privateInput, Preferences.clipboardHistory, Preferences.clipboardHidesPreview, Preferences.imkDiagnostics] { flip(preference) }
         source.set(LiveConversionMode.always.rawValue, forKey: Preferences.liveConversion.key)
         source.set(0.25, forKey: Preferences.panelTransparency.key)
@@ -43,7 +43,6 @@ import Application
         source.set("test.app", forKey: Preferences.privateApplications.key)
         source.set(Data([1]), forKey: Preferences.snippetUses.key)
         source.set("hiragana", forKey: Preferences.persistentInputMode.key)
-        source.set(true, forKey: Preferences.liveConversionEarlier.key)
 
         let snapshot = SettingsSnapshot(policy: PolicySnapshot(), learningEnabled: true, allowedApplications: [])
         let written = try JSONEncoder().encode(BackupSettings(snapshot, source))
