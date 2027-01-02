@@ -2,8 +2,9 @@
 //! the length of the reading: v1 counted over whole sentences, and doubted half
 //! of the right spellings of long ones (docs/validity-analysis.md).
 use super::super::features::{kind, typed, Kind, Tools, SAID};
-use super::super::Result;
-use crate::python::hiragana;
+use super::super::{Result, ValidityError};
+use crate::{models::WordModel, python::hiragana};
+use std::path::Path;
 
 /// Fields of UniDic.
 const PART_OF_SPEECH: usize = 0;
@@ -13,7 +14,7 @@ pub const SEARCHED: usize = 9;
 /// From this many kana on, a word that is cut was probably one word.
 const LONG: usize = 3;
 
-pub const COUNT: usize = 49;
+pub const COUNT: usize = 51;
 /// The order of the model's inputs. `d_` is held against the first candidate, and
 /// `new_` is about the words that the first one does not have.
 pub const NAMES: [&str; COUNT] = [
@@ -66,9 +67,11 @@ pub const NAMES: [&str; COUNT] = [
     "search_unknown",
     "content_lm",
     "new_script_pieces",
+    "d_local_words",
+    "d_local_content",
 ];
 /// Features that came after models were trained: a model may lack them (#137).
-pub const LATER: [&str; 1] = ["new_script_pieces"];
+pub const LATER: [&str; 3] = ["new_script_pieces", "d_local_words", "d_local_content"];
 
 /// Where `name` is in `NAMES`; wrong names do not compile when used in a constant.
 const fn place(name: &str) -> usize {
@@ -104,6 +107,9 @@ struct Word {
     kana: usize,
     /// A particle or an auxiliary verb, which leans on the word before.
     leans: bool,
+    /// What the model of content words has: not a particle, an auxiliary verb,
+    /// a suffix or a symbol.
+    content: bool,
 }
 
 /// One spelling, taken apart.
@@ -132,7 +138,12 @@ pub fn spelled(tools: &mut Tools, reading: &str, surface: &str) -> Result<Spelle
         let id = tools.lexicon.known(piece);
         let mut characters = piece.chars();
         let alone = characters.next().filter(|_| characters.next().is_none());
+        let part = features.get(PART_OF_SPEECH).map(String::as_str);
         words.push(Word {
+            content: !matches!(
+                part,
+                Some("助詞" | "助動詞" | "接尾辞" | "補助記号" | "記号" | "空白")
+            ),
             id,
             log: tools.lexicon.log(id),
             unknown: token.unknown || id == 0,
@@ -426,6 +437,52 @@ fn phrases_only_in(a: &[(usize, String)], b: &[(usize, String)]) -> f64 {
     ends(a).iter().filter(|end| !b.contains(end)).count() as f64
 }
 
+/// The everyday word models that the search scores paths with: of all words, and
+/// of content words only. Their words are the lexicon's.
+pub struct Associations {
+    words: WordModel,
+    content: WordModel,
+    /// Found this many times fewer: 1 for sentences that the models learned from,
+    /// so that they say what the other sentences say.
+    less: f64,
+}
+
+impl Associations {
+    pub fn open(words: &Path, content: &Path) -> Result<Self> {
+        let open = |path: &Path, what: &str| {
+            WordModel::open(path).map_err(|e| ValidityError::Corrupt(format!("{what}: {e}")))
+        };
+        Ok(Self {
+            words: open(words, "word model")?,
+            content: open(content, "content word model")?,
+            less: 0.0,
+        })
+    }
+    /// The same for sentences that the models learned from.
+    pub fn held(mut self) -> Self {
+        self.less = 1.0;
+        self
+    }
+
+    /// What the pairs with a changed word cost, in the model of all words and in
+    /// that of content words: only the changed words and the word on each side, so
+    /// that one wrong word of a long sentence counts as much as of a short one.
+    fn local(&self, spelled: &Spelled, is_new: &[bool]) -> [f64; 2] {
+        let cost = |model: &WordModel, content: bool| {
+            let words = spelled.words.iter().zip(is_new);
+            let words: Vec<(u32, bool)> = words
+                .filter(|(word, _)| !content || word.content)
+                .map(|(word, new)| (word.id, *new))
+                .collect();
+            let pairs = words.windows(2).filter(|two| two[0].1 || two[1].1);
+            pairs
+                .map(|two| model.cost_without(two[0].0, two[1].0, self.less))
+                .sum()
+        };
+        [cost(&self.words, false), cost(&self.content, true)]
+    }
+}
+
 /// What the search and the character model said of a candidate.
 #[derive(Clone, Copy, Debug)]
 pub struct Costs<'a> {
@@ -441,9 +498,14 @@ pub fn features(
     rank: usize,
     first: (&Spelled, Costs),
     higher: &[&Spelled],
+    associations: Option<&Associations>,
 ) -> [f64; COUNT] {
     let ((own, costs), (first, first_costs)) = (own, first);
     let (new, old) = changed(&own.words, &first.words);
+    let local = associations.map_or([0.0; 2], |words| {
+        let (own, first) = (words.local(own, &new), words.local(first, &old));
+        [own[0] - first[0], own[1] - first[1]]
+    });
     let (new, old) = (New::of(own, &new), New::of(first, &old));
     let (cut, cut_to_single) = cuts(own, first);
     let chars = own.chars().max(1) as f64;
@@ -502,8 +564,36 @@ pub fn features(
         more(7),
         more(8),
         script_pieces(own, first),
+        local[0],
+        local[1],
     ]
 }
+
+/// The words of two spellings as surface, lemma and whether only this one has
+/// it, and whether both read as typed: for finding candidates to label.
+pub struct Aligned {
+    pub own: Vec<(String, String, bool)>,
+    pub other: Vec<(String, String, bool)>,
+    pub fits: bool,
+}
+
+pub fn aligned(own: &Spelled, other: &Spelled) -> Aligned {
+    let (a, b) = changed(&own.words, &other.words);
+    let words = |spelled: &Spelled, new: Vec<bool>| {
+        let words = spelled.words.iter().zip(new);
+        let words = words.map(|(w, new)| (w.surface.clone(), w.lemma.clone(), new));
+        words.collect()
+    };
+    Aligned {
+        fits: own.fits && other.fits,
+        own: words(own, a),
+        other: words(other, b),
+    }
+}
+
+/// From here on, what the pairs with the changed words cost more than those of the
+/// first candidate speaks against it.
+pub const LOCAL_GROUND: f64 = 2.0;
 
 /// Whether anything speaks against it but the model: a word that was cut, a
 /// reading that does not fit, words that were never found side by side, or a
@@ -511,6 +601,7 @@ pub fn features(
 /// knows is no such thing. Only what the model HAS counts.
 pub fn has_grounds(row: &[f64; COUNT], has: &[bool; COUNT]) -> bool {
     const READS: usize = place("readok");
+    const LOCAL: usize = place("d_local_words");
     const GROUNDS: [usize; 5] = [
         place("cut_words"),
         place("new_lone_pairs"),
@@ -518,7 +609,9 @@ pub fn has_grounds(row: &[f64; COUNT], has: &[bool; COUNT]) -> bool {
         place("new_single"),
         place("new_script_pieces"),
     ];
-    row[READS] == 0.0 || GROUNDS.iter().any(|at| has[*at] && row[*at] > 0.0)
+    row[READS] == 0.0
+        || GROUNDS.iter().any(|at| has[*at] && row[*at] > 0.0)
+        || has[LOCAL] && row[LOCAL] >= LOCAL_GROUND
 }
 
 #[cfg(test)]
@@ -538,6 +631,7 @@ mod tests {
                 lemma: (*surface).into(),
                 kana: *kana,
                 leans: *leans,
+                content: !*leans,
             })
             .collect();
         let surface: String = words.iter().map(|w| w.surface.as_str()).collect();

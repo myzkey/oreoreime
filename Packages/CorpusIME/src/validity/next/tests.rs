@@ -29,6 +29,13 @@ pub(crate) fn judge(bias: f64, inputs: &[(&str, f64)]) -> Judge {
     with(&numbers(bias, inputs))
 }
 fn with(model: &Value) -> Judge {
+    without_associations(model).with(associations())
+}
+fn associations() -> Associations {
+    let words = fixtures().join("validity/wordlm.bin");
+    Associations::open(&words, &words).unwrap()
+}
+fn without_associations(model: &Value) -> Judge {
     let analyser = Analyser::open(&fixtures().join("morphology/tiny")).unwrap();
     Judge {
         model: Model::parse(model.to_string().as_bytes()).unwrap(),
@@ -289,4 +296,45 @@ fn a_model_without_a_later_feature_judges_as_before() {
     }
     other["units"][0].as_array_mut().unwrap().remove(0);
     assert!(Model::parse(other.to_string().as_bytes()).is_err());
+}
+
+/// A model that has the costs of the word models judges nothing without them, and
+/// one made before them needs none.
+#[test]
+fn the_word_models_are_needed_only_by_a_model_that_has_them() {
+    let model = numbers(-9.0, &[("readok", -20.0)]);
+    let mut judge = without_associations(&model);
+    assert!(judge.needs_associations());
+    let judged = judge.judge(&entries(&LIST), "あい", &nobody);
+    assert!(matches!(judged, Err(ValidityError::Missing(_))));
+    let mut old = model.clone();
+    let later: Vec<usize> = (NAMES.iter().enumerate())
+        .filter(|(_, n)| n.starts_with("d_local_"))
+        .map(|(at, _)| at)
+        .collect();
+    for at in later.iter().rev() {
+        for field in ["names", "mean", "scale", "low", "high"] {
+            old[field].as_array_mut().unwrap().remove(*at);
+        }
+        old["units"][0].as_array_mut().unwrap().remove(*at);
+    }
+    let mut judge = without_associations(&old);
+    assert!(!judge.needs_associations());
+    assert!(judge.judge(&entries(&LIST), "あい", &nobody).is_ok());
+}
+
+/// Only what the local costs say beyond the margin is a ground.
+#[test]
+fn local_costs_are_a_ground_from_the_margin_on() {
+    let at = NAMES.iter().position(|n| *n == "d_local_words").unwrap();
+    let all = [true; COUNT];
+    let mut row = [0.0; COUNT];
+    row[NAMES.iter().position(|n| *n == "readok").unwrap()] = 1.0;
+    row[at] = features::LOCAL_GROUND - 0.01;
+    assert!(!has_grounds(&row, &all));
+    row[at] = features::LOCAL_GROUND;
+    assert!(has_grounds(&row, &all));
+    let mut before = all;
+    before[at] = false;
+    assert!(!has_grounds(&row, &before));
 }

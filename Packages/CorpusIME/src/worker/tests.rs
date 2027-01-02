@@ -434,6 +434,8 @@ fn with_next(world: &World) -> Value {
     profile["validity"]["next"] = json!({
         "model": world.folder.path("next.json").to_string_lossy(),
         "sha256": sha256::hex(model.as_bytes()),
+        "words": fixtures().join("validity/wordlm.bin").to_string_lossy(),
+        "content": fixtures().join("validity/wordlm.bin").to_string_lossy(),
     });
     profile
 }
@@ -557,6 +559,16 @@ fn a_next_judge_that_is_not_the_recorded_one_is_not_used() {
         assert!(why.contains(wanted), "{wanted}: {why}");
         only_the_dictionary(&world, &mut worker, "unusable");
     }
+    // A model with the costs of the word models is no use without them.
+    let world = World::new();
+    let mut profile = with_next(&world);
+    let next = profile["validity"]["next"].as_object_mut().unwrap();
+    next.remove("words");
+    next.remove("content");
+    let mut worker = settled(Worker::open(&profile).unwrap());
+    let why = worker.unusable().expect("word models").to_string();
+    assert!(why.contains("word models"), "{why}");
+    only_the_dictionary(&world, &mut worker, "unusable");
     let world = World::new();
     for (field, wanted) in [("model", "no model"), ("sha256", "no sha256")] {
         let mut profile = with_next(&world);

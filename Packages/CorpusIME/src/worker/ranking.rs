@@ -60,6 +60,8 @@ struct Judge {
     lexicon: PathBuf,
     /// The next judge in place of v1's (docs/validity-next.md).
     next: Option<ModelFile>,
+    /// The word models that a next model with `d_local_words` needs (#137).
+    associations: Option<(PathBuf, PathBuf)>,
     /// Preference after the judge (docs/preference.md).
     preference: Option<ModelFile>,
 }
@@ -75,6 +77,17 @@ fn model_of(part: &Value, name: &str) -> Result<Option<ModelFile>, String> {
     let sha256 = part["sha256"].as_str();
     let sha256 = sha256.ok_or(format!("The model of {name} has no sha256"))?;
     Ok(Some((path(part, "model")?, sha256.to_owned())))
+}
+
+/// The word models of the next judge, if its part names them.
+fn associations_of(part: &Value) -> Result<Option<(PathBuf, PathBuf)>, String> {
+    let Some(next) = part.get("next").filter(|next| !next.is_null()) else {
+        return Ok(None);
+    };
+    match (next.get("words"), next.get("content")) {
+        (None, None) => Ok(None),
+        _ => Ok(Some((path(next, "words")?, path(next, "content")?))),
+    }
 }
 
 /// The parts of the profile that are about ranking. A mistake in it is an error
@@ -113,6 +126,7 @@ impl Plan {
                 morphology: path(part, "morphology")?,
                 lexicon: path(part, "lexicon_table")?,
                 next: model_of(part, "next")?,
+                associations: associations_of(part)?,
                 preference: model_of(profile, "preference")?,
             }),
         };
@@ -198,9 +212,16 @@ impl Plan {
                     first = Some(judge.map_err(|e| e.to_string())?);
                 }
                 Some((model, sha256)) => {
-                    let judge =
+                    let opened =
                         next::Judge::open_recorded(&model, &sha256, &judge.lexicon, analyser);
-                    next = Some(judge.map_err(|e| e.to_string())?);
+                    let mut opened = opened.map_err(|e| e.to_string())?;
+                    if let Some((words, content)) = &judge.associations {
+                        let words = next::Associations::open(words, content);
+                        opened = opened.with(words.map_err(|e| e.to_string())?);
+                    } else if opened.needs_associations() {
+                        return Err("The next judge needs its word models".into());
+                    }
+                    next = Some(opened);
                 }
             }
         }
