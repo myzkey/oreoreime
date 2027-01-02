@@ -53,7 +53,9 @@ Packages/target/release/ime-quality-rs migrate               # 前の版のデ�
 Packages/target/release/ime-quality-rs schema                # 表の定義
 ```
 
-どのコマンドでも`--database`、`--config`、`--json`が使えます。設定ファイルはJSONで、今は`{"database": "…"}`だけを書けます。終了コードは`--help`にあります。
+どのコマンドでも`--database`、`--config`、`--json`が使えます。設定ファイルはJSONで、今は`{"database": "…"}`だけを書けます。終了コードは`--help`にあります。そのコマンドが知らない指定は、読み飛ばさずに断ります（`dataset`も同じです。ほかの`dataset`の命令が使う指定も断ります）。
+
+命令は`Packages/IMEQuality/src/commands.rs`の`COMMANDS`（`dataset`は`src/dataset/mod.rs`の`COMMANDS`）の1つの表にあります。名前、`--help`に出す行、知っている指定、実行する関数を並べます。`--help`も実行もこの表から作るので、命令を足すときはここに1つ足します。
 
 ## 入力を作る
 
