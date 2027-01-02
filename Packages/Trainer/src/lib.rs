@@ -10,7 +10,6 @@ pub mod calibration;
 pub mod chance;
 pub mod character;
 pub mod character_model;
-pub mod cost_weights;
 pub mod everyday;
 pub mod folds;
 pub mod held_lexicon;
