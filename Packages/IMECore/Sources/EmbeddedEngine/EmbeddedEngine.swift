@@ -8,11 +8,12 @@ import Infrastructure
 /// start another one. It searches the dictionary without a ranking model.
 public actor EmbeddedEngine: ConversionEngine {
     /// Giving up a request does not wait for the answer, so the handle is shared.
-    /// It is closed when nobody can use it any more.
-    private final class Handle: @unchecked Sendable {
-        let engine: OpaquePointer
-        init(_ engine: OpaquePointer) { self.engine = engine }
-        deinit { oreoreime_core_close(engine) }
+    /// It is closed when nobody can use it any more. The library refuses an engine
+    /// that is closed, so a late call can do no harm.
+    private final class Handle: Sendable {
+        let engine: OreoreIMECore
+        init(_ engine: OreoreIMECore) { self.engine = engine }
+        deinit { _ = oreoreime_core_close(engine) }
     }
     private let arguments: [String]
     private var handle: Handle?
@@ -37,16 +38,16 @@ public actor EmbeddedEngine: ConversionEngine {
     public func compare(_ readings: [String], privacy: RequestPrivacy) async throws -> [ReadingCost] {
         try await exchange(.compare(readings).marked(privacy)).comparison(of: readings)
     }
-    public func forgetRequests() { if let handle { oreoreime_core_forget(handle.engine) } }
+    public func forgetRequests() { if let handle { _ = oreoreime_core_forget(handle.engine) } }
 
     private func opened() throws -> Handle {
         if let handle { return handle }
-        guard oreoreime_core_version() == 1 else { throw EngineError.unavailable("Unknown engine version") }
-        var engine: OpaquePointer?, text = OreoreIMEText()
+        guard oreoreime_core_version() == 2 else { throw EngineError.unavailable("Unknown engine version") }
+        var engine: OreoreIMECore = 0, text = OreoreIMEText()
         let settings = [UInt8](try JSONEncoder().encode(arguments))
         let status = oreoreime_core_open(settings, settings.count, &engine, &text)
         let error = Self.taken(&text)
-        guard status == 0, let engine else { throw EngineError.unavailable(String(decoding: error, as: UTF8.self)) }
+        guard status == 0, engine != 0 else { throw EngineError.unavailable(String(decoding: error, as: UTF8.self)) }
         let opened = Handle(engine); handle = opened
         return opened
     }
@@ -60,7 +61,7 @@ public actor EmbeddedEngine: ConversionEngine {
             var text = OreoreIMEText()
             let status = oreoreime_core_answer(handle.engine, bytes, bytes.count, &text)
             return (status, Self.taken(&text))
-        } onCancel: { oreoreime_core_give_up(handle.engine, id) }
+        } onCancel: { _ = oreoreime_core_give_up(handle.engine, id) }
         // An error inside the engine ends it; the next request starts afresh.
         if status == 3 { self.handle = nil }
         guard status == 0 else { throw status == 1 ? EngineError.invalidRequest : EngineError.invalidResponse }
