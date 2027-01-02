@@ -12,7 +12,7 @@ struct ApplicationsView: View {
         SettingsPage {
             SettingsCard(title: "アプリごとの設定") {
                 Text("「全体と同じ」の項目は、「入力」と「学習」の設定に従います。ここにないアプリは、すべて全体の設定で動きます。")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .settingsNote()
                 Button("アプリを追加…", systemImage: "plus") { add() }.accessibilityIdentifier("settings.profile.add")
             }
             ForEach(profiles.profiles) { profile in
@@ -39,11 +39,11 @@ struct ApplicationsView: View {
             }
             if !profiles.profiles.isEmpty {
                 Text("候補の順番と辞書は、そのアプリで使うものを減らすだけです。「学習」の設定やプライベート入力で使わないものは、ここで選んでも使いません。学習するかどうかは「学習」の設定に従います。")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .settingsNote(.caption)
             }
             if profiles.profiles.contains(where: { $0.starts != nil }) {
                 Text("使い始めの入力は、ほかのアプリから移ったときに切り替わります。その後は自由に変えられ、別のアプリへ移ると、前の入力に戻ります。")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .settingsNote(.caption)
             }
         }
     }

@@ -53,3 +53,82 @@ public extension PolicySnapshot {
         }
     }
 }
+
+/// Whether what is typed now is protected, private or neither, and why. It is
+/// worked out in one place, `InputProtection.of`, and everything that decides
+/// what may be shown, learned, kept or sent reads it from there.
+///
+/// Protected input leaves nothing behind and gets nothing personal. Private
+/// input leaves nothing behind but may use what the user registered. Both may
+/// hold at once; protected then decides.
+public struct InputProtection: Equatable, Sendable {
+    public enum ProtectedReason: Equatable, Sendable {
+        /// The field takes secure input now: a password field or a locked screen.
+        case secureField
+        /// No field is known. What cannot be told counts as protected.
+        case unknownField
+        /// Some of the text was typed while the field was protected; that stays so
+        /// until the text is gone.
+        case typedWhileProtected
+    }
+    public enum PrivateReason: Equatable, Sendable {
+        /// Switched on by hand, for every application.
+        case switchedOn
+        /// The application is one of those chosen, or is not known while some are.
+        case application
+        /// Some of the text was typed while it was private; turning it off in the
+        /// middle of a word does not release that.
+        case typedWhilePrivate
+    }
+    public enum State: Equatable, Sendable {
+        case normal
+        case protected(ProtectedReason)
+        case `private`(PrivateReason)
+    }
+    public let protected: ProtectedReason?
+    public let `private`: PrivateReason?
+    public init(protected: ProtectedReason? = nil, private isPrivate: PrivateReason? = nil) {
+        self.protected = protected; self.private = isPrivate
+    }
+    public static let normal = InputProtection()
+
+    /// The one place where the signals become a state. `secureInput` is nil when no
+    /// field is known.
+    public static func of(secureInput: Bool?, typedWhileProtected: Bool, privacy: PrivateInput, application: String?, typedWhilePrivate: Bool) -> InputProtection {
+        let protected: ProtectedReason? = switch secureInput {
+        case nil: .unknownField
+        case true?: .secureField
+        case false?: typedWhileProtected ? .typedWhileProtected : nil
+        }
+        let isPrivate: PrivateReason? = privacy.enabled ? .switchedOn
+            : privacy.applies(to: application) ? .application
+            : typedWhilePrivate ? .typedWhilePrivate : nil
+        return InputProtection(protected: protected, private: isPrivate)
+    }
+
+    public var state: State {
+        if let protected { return .protected(protected) }
+        if let `private` { return .private(`private`) }
+        return .normal
+    }
+    public var isProtected: Bool { protected != nil }
+    public var isPrivate: Bool { `private` != nil }
+    /// Either: nothing of it may be kept.
+    public var isSheltered: Bool { isProtected || isPrivate }
+    /// The field takes secure input at this moment, not only earlier.
+    public var isSecureNow: Bool { protected == .secureField }
+    /// Private at this moment, not only for what was typed earlier.
+    public var isPrivateNow: Bool { `private` == .switchedOn || `private` == .application }
+    /// Goes with every request to the engine.
+    public var request: RequestPrivacy { RequestPrivacy(isProtected: isProtected, isPrivate: isPrivate) }
+    /// How much of what belongs to the user a conversion may use.
+    public func personal(usesDictionary: Bool) -> PersonalData {
+        isProtected ? .none : isPrivate ? .withoutHistory(dictionary: usesDictionary) : .all
+    }
+    /// Snippets are what the user registered; private input may keep them.
+    public func offersSnippets(usesSnippets: Bool) -> Bool { !isProtected && (!isPrivate || usesSnippets) }
+    /// Copies tell what was written elsewhere.
+    public var offersClipboard: Bool { !isSheltered }
+    /// Words of the field are read out of it, so neither may be (docs/field-words.md).
+    public var offersFieldWords: Bool { !isSheltered }
+}

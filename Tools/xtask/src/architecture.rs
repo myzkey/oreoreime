@@ -105,8 +105,10 @@ const IMPORT: &str = r"(?m)^\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:public|internal|p
 
 /// What reaches other applications, the clipboard, the network or a log stays in
 /// one place each, where its limits are. See docs/access.md.
-const GUARDED: [(&str, &[&str]); 7] = [
+const GUARDED: [(&str, &[&str]); 8] = [
     (r"\bAXUIElement", &["AccessibleCaret.swift"]),
+    // Whether a field is protected is asked in one place; see InputProtection.
+    (r"\bIsSecureEventInputEnabled\b", &["SecureInput.swift"]),
     (
         r"\.attributedSubstring\(|firstRect\(forCharacterRange",
         &["Controller.swift"],
@@ -410,6 +412,7 @@ mod tests {
                 "AXUIElementCreateSystemWide()",
                 Some("AccessibleCaret.swift"),
             ),
+            ("IsSecureEventInputEnabled()", Some("SecureInput.swift")),
             (
                 "client.attributedSubstring(from: a)",
                 Some("Controller.swift"),

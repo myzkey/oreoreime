@@ -25,7 +25,7 @@ private struct ClipboardHistoryCards: View {
             SettingsToggleRow(title: "コピーの履歴を使う", detail: "オンの間にコピーした文字を、新しい順に\(ClipboardHistory.maximumCount)件、24時間まで覚えます。メモリだけに置き、オフにするかOreoreIMEが終わると消えます。",
                 identifier: "settings.clipboard.enabled", value: Binding(get: { clipboard.collects }, set: { clipboard.setCollects($0) }))
             Text("機密の印が付いたコピー、パスワード欄やプライベート入力中のコピーは覚えません。印のないパスワードは見分けられません。")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .settingsNote(.caption)
             if clipboard.collects, !clipboard.readsFreely {
                 Label("今は履歴を集められません。「;cp」を一度使ってから、システム設定の「プライバシーとセキュリティ」で、OreoreIMEのペーストを「許可」にしてください。", systemImage: "exclamationmark.triangle")
                     .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("settings.clipboard.blocked")
@@ -70,7 +70,7 @@ private struct ClipboardHistoryCards: View {
         }
         SettingsCard(title: "呼び出し方") {
             Text("ひらがな入力で「;cp」と打つと、今コピーしている文字を入れられます。定型文に「{{clipboard}}」と書くと、呼び出したときにその位置へ入ります。「{{clipboard:select}}」なら、履歴から選んで入れます。")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .settingsNote()
         }
     }
 }

@@ -167,29 +167,6 @@ impl Person for Terminal {
 }
 
 impl Call {
-    /// None when it is not one of the commands here.
-    pub(super) fn data(&self, command: &str) -> Option<Result<Done>> {
-        Some(match command {
-            "init" => self.init(),
-            "status" => self.status(),
-            "generate" => self.generate(),
-            "import" => self.import(),
-            "migrate" => self.migrate(),
-            "backup" => self.backup(),
-            "restore" => self.restore(),
-            "schema" => self.schema(),
-            "collect" => self.collect(),
-            "runs" => self.runs(),
-            "classify" => self.classify(),
-            "proposals" => self.proposals(),
-            "review" => self.review(),
-            "history" => self.history(),
-            "export" => self.export(),
-            "build-filter" => self.build_filter(),
-            _ => return None,
-        })
-    }
-
     fn store_to_write(&self) -> Result<Store> {
         Store::open_to_write(&self.root, &self.database()?)
     }
@@ -207,14 +184,14 @@ impl Call {
         Ok(())
     }
 
-    fn init(&self) -> Result<Done> {
+    pub(super) fn init(&self) -> Result<Done> {
         let database = self.database()?;
         Store::create(&self.root, &database)?;
         let name = name_of(&database);
         done(object! {"database": &name}, format!("Created {name}"))
     }
 
-    fn status(&self) -> Result<Done> {
+    pub(super) fn status(&self) -> Result<Done> {
         // Not read-only: this also finishes what was cut short.
         let counts = self.store_to_write()?.counts()?;
         let line = |(name, n): &(String, Value)| format!("{name:16}{:>10}", count(n));
@@ -227,7 +204,7 @@ impl Call {
         )
     }
 
-    fn generate(&self) -> Result<Done> {
+    pub(super) fn generate(&self) -> Result<Done> {
         let count = self.given.number("count", 1000i64)?;
         let seed = self.given.number("seed", 42i64)?;
         let output = self.path("output", INPUTS);
@@ -255,7 +232,7 @@ impl Call {
         done(manifest, lines.join("\n"))
     }
 
-    fn import(&self) -> Result<Done> {
+    pub(super) fn import(&self) -> Result<Done> {
         let kind = self.given.place(0, "KIND").ok();
         let file = self.given.place(1, "FILE").ok().map(PathBuf::from);
         if let Some(kind) = kind.filter(|kind| !importers::KINDS.contains(kind)) {
@@ -292,7 +269,7 @@ impl Call {
         done(object! {"files": files}, lines.join("\n"))
     }
 
-    fn migrate(&self) -> Result<Done> {
+    pub(super) fn migrate(&self) -> Result<Done> {
         let Migrated {
             before,
             after,
@@ -310,14 +287,14 @@ impl Call {
         )
     }
 
-    fn backup(&self) -> Result<Done> {
+    pub(super) fn backup(&self) -> Result<Done> {
         let target = self.given.place(0, "FILE")?;
         let target = self.store()?.backup(&self.root, target.as_ref())?;
         let name = name_of(&target);
         done(object! {"backup": &name}, format!("Wrote {name}"))
     }
 
-    fn restore(&self) -> Result<Done> {
+    pub(super) fn restore(&self) -> Result<Done> {
         let (source, database) = (self.given.place(0, "FILE")?, self.database()?);
         let kept = Store::restore(&self.root, source.as_ref(), &database)?;
         let (kept, name) = (kept.as_deref().map(name_of), name_of(&database));
@@ -328,7 +305,7 @@ impl Call {
         done(object! {"database": name, "kept": kept}, message)
     }
 
-    fn schema(&self) -> Result<Done> {
+    pub(super) fn schema(&self) -> Result<Done> {
         let script = MIGRATIONS.join("\n").trim().to_owned();
         let sha256 = Value::from(&script).digest();
         let message = format!("-- Version {VERSION}\n{script}");
@@ -338,7 +315,7 @@ impl Call {
         )
     }
 
-    fn collect(&self) -> Result<Done> {
+    pub(super) fn collect(&self) -> Result<Done> {
         let input = PathBuf::from(self.given.need("input")?);
         self.not_both("resume", "again")?;
         let chosen = |name: &str, every: &[&'static str]| -> Result<Vec<&'static str>> {
@@ -426,7 +403,7 @@ impl Call {
         })
     }
 
-    fn runs(&self) -> Result<Done> {
+    pub(super) fn runs(&self) -> Result<Done> {
         let store = self.store()?;
         if let Ok(run) = self.given.place(0, "RUN") {
             let result = collect::summary(&store, run)?;
@@ -447,7 +424,7 @@ impl Call {
         done(object! {"runs": runs}, or(lines, "No runs yet"))
     }
 
-    fn classify(&self) -> Result<Done> {
+    pub(super) fn classify(&self) -> Result<Done> {
         let dry_run = self.given.flag("dry-run");
         let path = lexicon::configured(&self.root)?;
         let lexicon = Lexicon::open(&path)?;
@@ -504,7 +481,7 @@ impl Call {
         })
     }
 
-    fn proposals(&self) -> Result<Done> {
+    pub(super) fn proposals(&self) -> Result<Done> {
         let wanted = self.wanted(None)?;
         let store = self.store()?;
         let run = newest(&store, self.given.get("run"))?;
@@ -528,7 +505,7 @@ impl Call {
         )
     }
 
-    fn review(&self) -> Result<Done> {
+    pub(super) fn review(&self) -> Result<Done> {
         self.not_both("write", "read")?;
         let status = self.one_of("status", &["pending", "abstained", "rejected"])?;
         let sort = self.one_of("sort", &["impact", "reading"])?;
@@ -577,7 +554,7 @@ impl Call {
         done(counts, message)
     }
 
-    fn history(&self) -> Result<Done> {
+    pub(super) fn history(&self) -> Result<Done> {
         if let Some(id) = self.given.get("withdraw") {
             let part = |name| self.given.get(name).filter(|text| !text.is_empty());
             let (Some(reviewer), Some(reason)) = (part("reviewer"), part("reason")) else {
@@ -611,7 +588,7 @@ impl Call {
         done(object! {"reviews": rows}, or(lines, "No decisions"))
     }
 
-    fn export(&self) -> Result<Done> {
+    pub(super) fn export(&self) -> Result<Done> {
         self.one_of("format", &["jsonl"])?;
         let output = self.path("output", EXPORT);
         let manifest = export::export(&self.root, &self.store()?, &output)?;
@@ -629,7 +606,7 @@ impl Call {
         done(manifest, lines.join("\n"))
     }
 
-    fn build_filter(&self) -> Result<Done> {
+    pub(super) fn build_filter(&self) -> Result<Done> {
         self.not_both("dry-run", "write")?;
         let (files, write) = (Files::of(&self.root), self.given.flag("write"));
         let plan = match self.given.path("labels") {

@@ -69,7 +69,7 @@ import Darwin
         return range
     }
     static func focusedField(bundleIdentifier: String?) -> AXUIElement? {
-        guard !IsSecureEventInputEnabled(), let bundleIdentifier, isGranted(for: bundleIdentifier),
+        guard !SecureInput.isEnabled, let bundleIdentifier, isGranted(for: bundleIdentifier),
             let app = NSWorkspace.shared.frontmostApplication, app.bundleIdentifier == bundleIdentifier
         else { return nil }
         let root = AXUIElementCreateApplication(app.processIdentifier)
@@ -177,7 +177,7 @@ import Darwin
             // Chromium can expose visual-order AX text with logical-order
             // selection indices in bidi fields. Reconcile only this line,
             // with a hard UTF-16 cap and an unambiguous owned-preedit match.
-            if !IsSecureEventInputEnabled(), let line = parameter(field, "AXLineTextMarkerRangeForTextMarker", selectedStart),
+            if !SecureInput.isEnabled, let line = parameter(field, "AXLineTextMarkerRangeForTextMarker", selectedStart),
                 let length = parameter(field, "AXLengthForTextMarkerRange", line) as? NSNumber, length.intValue >= 0,
                 length.intValue <= 512,
                 let text = parameter(field, "AXStringForTextMarkerRange", line) as? String, text.utf16.count <= 512,

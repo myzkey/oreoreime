@@ -80,7 +80,7 @@ enum InputPreference {
         startingModes.enter(application, now: now == .direct ? .direct : .hiragana, profiles: profiles.current()).map { $0 == .direct ? .direct : .hiragana }
     }
     private lazy var clipboard = ClipboardModel(source: SystemClipboard(), isPrivate: {
-        IsSecureEventInputEnabled() || PrivateInput(preferences: .standard).applies(to: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
+        SecureInput.protection(application: NSWorkspace.shared.frontmostApplication?.bundleIdentifier).isSheltered
     })
     func watchClipboard() { clipboard.watch() }
     private let addresses = Bundle.main.url(forResource: "postal-codes", withExtension: "tsv").flatMap(PostalCodeTable.init(url:))

@@ -45,7 +45,7 @@ struct InputView: View {
                         Text("常に").tag(LiveConversionMode.always)
                     }.labelsHidden().pickerStyle(.segmented).fixedSize().accessibilityIdentifier("settings.live-conversion")
                 }
-                Text(liveConversionDetail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(liveConversionDetail).settingsNote()
             }
             SettingsCard(title: "候補の調整") {
                 HStack {
