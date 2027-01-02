@@ -1,5 +1,6 @@
 //! Readings whose right spelling is known, from the files that they are kept in.
 use crate::Result;
+use oreoreime_quality::dataset::text::is_kanji;
 use serde_json::Value;
 use std::{collections::HashSet, path::Path};
 use unicode_normalization::UnicodeNormalization;
@@ -104,7 +105,7 @@ impl Variants {
                 for (old, new, free) in [(written, variant, *anywhere), (variant, written, true)] {
                     for (start, _) in current.char_indices() {
                         let before = current[..start].chars().next_back();
-                        let fits = free || !before.is_some_and(crate::quality::text::is_kanji);
+                        let fits = free || !before.is_some_and(is_kanji);
                         let Some(rest) = current[start..].strip_prefix(old.as_str()) else {
                             continue;
                         };

@@ -6,7 +6,7 @@
 
 ```sh
 cargo build --release --manifest-path Packages/Trainer/Cargo.toml
-Packages/Trainer/target/release/oreoreime-trainer long-weights --sentences build/quality/sentences/development.json
+Packages/target/release/oreoreime-trainer long-weights --sentences build/quality/sentences/development.json
 ```
 
 当時の学習はPython（`train_ranking.py`）でした。今は同じ計算を[Rustの学習の道具](trainer.md)でします。結果が同じことは確かめてあります（[Pythonとの比較](trainer.md#pythonとの比較)）。上の重みを学び直すわけではありません。

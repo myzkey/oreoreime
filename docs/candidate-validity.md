@@ -27,7 +27,7 @@
 語の数え方は`build/data/engine/validity/lexicon.bin`にまとめます（語は64ビットのハッシュで引きます）。辞書か日常の文のモデルを作り直したら、作り直します。`Scripts/build.sh`は、ないときに1度だけ作ります。
 
 ```sh
-Packages/CorpusIME/target/release/oreoreime-corpus validity-lexicon \
+Packages/target/release/oreoreime-corpus validity-lexicon \
   --vocabulary build/data/engine/dictionary/vocabulary.json \
   --word-model build/data/engine/everyday/word/wordlm.bin \
   --output build/data/engine/validity/lexicon.bin
@@ -36,7 +36,7 @@ Packages/CorpusIME/target/release/oreoreime-corpus validity-lexicon \
 ## 学習のしかた
 
 ```sh
-Packages/Trainer/target/release/oreoreime-trainer validity-v1 \
+Packages/target/release/oreoreime-trainer validity-v1 \
   --labels LABELS.tsv --dictionary build/data/engine/orthography \
   --lexicon build/data/engine/validity/lexicon.bin --output NEW.json
 ```

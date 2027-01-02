@@ -13,7 +13,7 @@ mod bundle;
 pub const NEXT_JUDGE: &str = "Data/validity-next.json";
 /// What orders the candidates after the judge: `--preference next`.
 pub const PREFERENCE: &str = "Data/preference-next.json";
-const PROGRAM: &str = "Packages/CorpusIME/target/release/oreoreime-corpus";
+const PROGRAM: &str = "Packages/target/release/oreoreime-corpus";
 const TABLE_IS_MADE: &str = "Scripts/build.sh makes this table, or see docs/rust-worker.md.";
 
 #[derive(Clone, Copy, Debug, PartialEq)]

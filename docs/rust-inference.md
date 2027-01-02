@@ -83,7 +83,7 @@ cargo build --release --manifest-path Packages/CorpusIME/Cargo.toml             
 cargo build --release --manifest-path Packages/CorpusIME/Cargo.toml --features accelerate  # macOSでAccelerateも
 
 # 1行に文字列のJSON配列を1つ。費用の配列が1行ずつ返ります
-echo '["今日は","京は"]' | Packages/CorpusIME/target/release/oreoreime-corpus score-texts \
+echo '["今日は","京は"]' | Packages/target/release/oreoreime-corpus score-texts \
   --model build/data/engine/neural [--kernel cpu|portable|accelerate] [--threads N] [--timeout-ms N]
 
 # 候補の組のリストを順に採点して、時間をまとめる

@@ -3,14 +3,25 @@ import AppKit
 import Domain
 import SettingsFeature
 
-struct ClipboardCard: View {
-    @ObservedObject var clipboard: ClipboardModel
-    @AppStorage(ClipboardHistory.hidesPreviewKey) private var hidesPreview = false
+/// The copies kept for typing, and how they are shown.
+struct ClipboardView: View {
+    let clipboard: ClipboardModel?
     var body: some View {
-        SettingsCard(title: "コピーした内容") {
-            Text("ひらがな入力で「;cp」と打つと、今コピーしている文字を入れられます。定型文に「{{clipboard}}」と書くと、呼び出したときにその位置へ入ります。「{{clipboard:select}}」なら、履歴から選んで入れます。")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Divider()
+        SettingsPage {
+            if let clipboard { ClipboardHistoryCards(clipboard: clipboard) }
+            else {
+                Text("この環境ではコピー履歴を使えません。")
+                    .font(.callout).foregroundStyle(.secondary).accessibilityIdentifier("settings.clipboard.unavailable")
+            }
+        }
+    }
+}
+
+private struct ClipboardHistoryCards: View {
+    @ObservedObject var clipboard: ClipboardModel
+    @AppStorage(Preferences.clipboardHidesPreview.key) private var hidesPreview = Preferences.clipboardHidesPreview.defaultValue
+    var body: some View {
+        SettingsCard(title: "コピーの履歴") {
             SettingsToggleRow(title: "コピーの履歴を使う", detail: "オンの間にコピーした文字を、新しい順に\(ClipboardHistory.maximumCount)件、24時間まで覚えます。メモリだけに置き、オフにするかOreoreIMEが終わると消えます。",
                 identifier: "settings.clipboard.enabled", value: Binding(get: { clipboard.collects }, set: { clipboard.setCollects($0) }))
             Text("機密の印が付いたコピー、パスワード欄やプライベート入力中のコピーは覚えません。印のないパスワードは見分けられません。")
@@ -19,11 +30,12 @@ struct ClipboardCard: View {
                 Label("今は履歴を集められません。「;cp」を一度使ってから、システム設定の「プライバシーとセキュリティ」で、OreoreIMEのペーストを「許可」にしてください。", systemImage: "exclamationmark.triangle")
                     .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("settings.clipboard.blocked")
             }
+            Divider()
             SettingsToggleRow(title: "候補に中身を出さない", detail: "画面を見られる場所では、文字数とコピーした時刻だけを出します。", identifier: "settings.clipboard.hides", value: $hidesPreview)
-            if !clipboard.history.items.isEmpty {
-                Divider()
+        }
+        if !clipboard.history.items.isEmpty {
+            SettingsCard(title: "履歴（\(clipboard.history.items.count)件）") {
                 HStack {
-                    Text("履歴（\(clipboard.history.items.count)件）").font(.callout.weight(.semibold))
                     Spacer()
                     Button("すべて消す", role: .destructive) { clipboard.clear() }.accessibilityIdentifier("settings.clipboard.clear")
                 }
@@ -41,6 +53,10 @@ struct ClipboardCard: View {
                     }
                 }.frame(maxHeight: 180)
             }
+        }
+        SettingsCard(title: "呼び出し方") {
+            Text("ひらがな入力で「;cp」と打つと、今コピーしている文字を入れられます。定型文に「{{clipboard}}」と書くと、呼び出したときにその位置へ入ります。「{{clipboard:select}}」なら、履歴から選んで入れます。")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 }

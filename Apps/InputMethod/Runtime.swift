@@ -12,13 +12,17 @@ import ApplicationServices
 import Carbon
 
 /// Switches shared by the input menu, the input session and the settings window.
-enum InputPreference: String {
-    case automaticSuggestions = "AutomaticSuggestionsEnabled"
-    case correctionCandidates = "CorrectionCandidatesEnabled"
-    /// Off until it is turned on.
-    case proofreading = "ProofreadingEnabled"
-    var isOn: Bool { UserDefaults.standard.object(forKey: rawValue) as? Bool ?? (self != .proofreading) }
-    func toggle() { UserDefaults.standard.set(!isOn, forKey: rawValue) }
+enum InputPreference {
+    case automaticSuggestions, correctionCandidates, proofreading
+    private var preference: Preference<Bool> {
+        switch self {
+        case .automaticSuggestions: Preferences.automaticSuggestions
+        case .correctionCandidates: Preferences.correctionCandidates
+        case .proofreading: Preferences.proofreading
+        }
+    }
+    var isOn: Bool { preference.value(in: .standard) }
+    func toggle() { UserDefaults.standard.set(!isOn, forKey: preference.key) }
 }
 
 @MainActor final class Runtime {
@@ -59,7 +63,7 @@ enum InputPreference: String {
     init() {
         store = try? SQLiteStore()
         inputModes.onBaseChange = { mode in
-            let key = "OreoreIMEPersistentInputMode"
+            let key = Preferences.persistentInputMode.key
             if UserDefaults.standard.string(forKey: key) != mode.rawValue {
                 UserDefaults.standard.set(mode.rawValue, forKey: key)
             }

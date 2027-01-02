@@ -10,7 +10,7 @@
 
 ```sh
 cargo build --release --manifest-path Packages/Trainer/Cargo.toml
-T=Packages/Trainer/target/release/oreoreime-trainer
+T=Packages/target/release/oreoreime-trainer
 $T local-costs-sentences --output build/data/local-costs/training.json
 $T local-costs-pools --set build/data/local-costs/training.json --output build/data/local-costs/training-pools.json.gz
 $T local-costs-pools --set build/quality/sentences/development.json --output build/data/local-costs/development-pools.json.gz
@@ -99,7 +99,7 @@ $T local-costs-fit --train build/data/local-costs/training-pools.json.gz --dev b
 - できたもの：`build/quality/sentences/fresh-holdout.json`（3,010文、SHA256 `ea0bcf818c3d1a0d5c717fe1da1e6f36cc02cbb42dbd5ffc97523fc466f67c25`）と、Tatoebaの文の番号・決め方・除いた組のハッシュ・字数ごとの件数を書いた`fresh-holdout.manifest.json`です。文はリポジトリには入れません。同じ元のファイルと組から、次で作り直せます。
 
 ```sh
-Packages/IMEQuality/target/release/ime-quality-rs fresh-sentences \
+Packages/target/release/ime-quality-rs fresh-sentences \
   --used build/quality/sentences/development.json build/quality/sentences/holdout.json build/data/local-costs/training.json
 ```
 

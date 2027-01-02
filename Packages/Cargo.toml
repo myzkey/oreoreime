@@ -1,0 +1,19 @@
+# One workspace for the engine and the tools for development beside it: one
+# Cargo.lock and one target folder, so what is built once is not built again.
+# Tools/xtask stays apart: every script builds it first, and quickly.
+[workspace]
+members = ["CorpusIME", "IMEQuality", "Trainer"]
+resolver = "2"
+
+# The engine that the app ships is built with these. The tools are too.
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+# The checks of every change run these builds of the quality tools, and their
+# tests; without it they take minutes. The rest stays quick to build.
+[profile.dev.package.oreoreime-quality]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 1

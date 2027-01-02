@@ -233,7 +233,7 @@ Apple M4 Pro、macOS。開発用の1,500件で、点数がそろってから表�
 
 ```sh
 cargo build --release --manifest-path Packages/CorpusIME/Cargo.toml
-Packages/CorpusIME/target/release/oreoreime-corpus arrange \
+Packages/target/release/oreoreime-corpus arrange \
   --profile Data/engine-profile.json --lexicon build/validity/lexicon.bin \
   [--model build/data/engine/neural] < requests.jsonl
 ```

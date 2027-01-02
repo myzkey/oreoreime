@@ -31,7 +31,7 @@ Scripts/build.sh
 `lexicon.bin`は、判定が使う辞書の語を、Rustがそのまま参照できる形にしたものです。前にPythonが使っていた`lexicon.npz`と同じ中身です。作ったデータなのでGitには入れません。同じ辞書からは同じファイルができ、SHA-256は`Data/engine-assets.lock.json`にあります。`cargo xtask supply-chain assets`で確かめられます。手で作るときは次のようにします。
 
 ```sh
-Packages/CorpusIME/target/release/oreoreime-corpus validity-lexicon \
+Packages/target/release/oreoreime-corpus validity-lexicon \
   --vocabulary build/data/engine/dictionary/vocabulary.json \
   --word-model build/data/engine/everyday/word/wordlm.bin \
   --output build/data/engine/validity/lexicon.bin

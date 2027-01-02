@@ -6,12 +6,12 @@ import Domain
 /// What is different in single applications.
 struct ApplicationsView: View {
     let resources: SettingsResources
-    @AppStorage(ApplicationProfiles.preferenceKey) private var preference = ""
+    @AppStorage(Preferences.applicationProfiles.key) private var preference = Preferences.applicationProfiles.defaultValue
     private var profiles: ApplicationProfiles { ApplicationProfiles.decode(preference) }
     var body: some View {
         SettingsPage {
             SettingsCard(title: "アプリごとの設定") {
-                Text("「全体と同じ」の項目は、「入力とショートカット」と「学習」の設定に従います。ここにないアプリは、すべて全体の設定で動きます。")
+                Text("「全体と同じ」の項目は、「入力」と「学習」の設定に従います。ここにないアプリは、すべて全体の設定で動きます。")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Button("アプリを追加…", systemImage: "plus") { add() }.accessibilityIdentifier("settings.profile.add")
             }

@@ -94,7 +94,7 @@ RealPersonaChatには、話者の特定となりすましを禁じる条件が�
 
 ```sh
 cargo build --release --locked --manifest-path Packages/IMEQuality/Cargo.toml
-Q=Packages/IMEQuality/target/release/ime-quality-rs
+Q=Packages/target/release/ime-quality-rs
 
 $Q dataset steps                       # 入手の手順をシェルのコマンドで出す
 $Q dataset build --corpora DIR         # 組を作る。出力先に組があれば断る
@@ -108,8 +108,8 @@ $Q dataset record                      # 目録とハッシュをリポジトリ
 ```sh
 mkdir -p build/quality/datasets-input
 bunzip2 -kc build/data/raw/tatoeba-jpn-20261230.tsv.bz2 > build/quality/datasets-input/tatoeba.tsv
-Packages/IMEQuality/target/release/ime-quality-rs generate --count 1000 --seed 42 --include-prefixes --output build/quality/datasets-input/benchmark-v1.jsonl
-Packages/IMEQuality/target/release/ime-quality-rs generate --count 10000 --seed 7 --output build/quality/datasets-input/made.jsonl
+Packages/target/release/ime-quality-rs generate --count 1000 --seed 42 --include-prefixes --output build/quality/datasets-input/benchmark-v1.jsonl
+Packages/target/release/ime-quality-rs generate --count 10000 --seed 7 --output build/quality/datasets-input/made.jsonl
 ```
 
 同じ入力・計画・辞書からは、同じファイルができます（2回作って、1バイトも違わないことを確かめました）。分け方と件数の予定は[`dataset-plan.json`](../Data/quality/dataset-plan.json)、できた組の件数とハッシュは[`dataset-manifest.json`](../Data/quality/dataset-manifest.json)です。

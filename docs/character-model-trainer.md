@@ -7,7 +7,7 @@
 
 ```sh
 cargo build --release --manifest-path Packages/Trainer/Cargo.toml
-nice -n 10 Packages/Trainer/target/release/oreoreime-trainer character-model \
+nice -n 10 Packages/target/release/oreoreime-trainer character-model \
   --data build/data/corpus-neural-data-v5 --output build/character-model \
   --steps 24000 --batch-size 64 --checkpoint-every 2000 --threads 8
 ```

@@ -237,7 +237,9 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         check("SETUI18", node("settings.learning.save")?.isAccessibilityEnabled() == false && !model.learningDirty, "Unchanged preferences cannot be saved again")
         let privateKeys = [PrivateInput.enabledKey, PrivateInput.applicationsKey, PrivateInput.dictionaryKey, PrivateInput.snippetsKey]
         let oldPrivate = privateKeys.map { UserDefaults.standard.object(forKey: $0) }
-        for key in privateKeys { UserDefaults.standard.removeObject(forKey: key) }; await settle()
+        for key in privateKeys { UserDefaults.standard.removeObject(forKey: key) }
+        let learningHasNoPrivate = node("settings.private.enabled") == nil
+        let privateWindow = present(.privateInput, model: model); await settle()
         func privacy() -> PrivateInput { PrivateInput(preferences: .standard) }
         let startsOff = privacy() == PrivateInput()
         let switchedOn = press("settings.private.enabled"), withoutWords = press("settings.private.dictionary"), addsPrivate = press("settings.private.add")
@@ -245,8 +247,9 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         let chosenApplication = privacy().applications.first ?? ""
         let removesPrivate = await wait { node("settings.private.remove.\(chosenApplication)") != nil } && press("settings.private.remove.\(chosenApplication)")
         let applicationGone = await wait { !privacy().applications.contains(chosenApplication) }
-        check("SETUI69", startsOff && switchedOn && withoutWords && addsPrivate && privateState && removesPrivate && applicationGone, "Private input is off at first and can be set by hand and for applications")
+        check("SETUI69", learningHasNoPrivate && startsOff && switchedOn && withoutWords && addsPrivate && privateState && removesPrivate && applicationGone, "Private input has a page of its own, is off at first, and can be set by hand and for applications")
         for (key, old) in zip(privateKeys, oldPrivate) { if let old { UserDefaults.standard.set(old, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) } }
+        dismiss(privateWindow)
         await settle()
         let narrowed = press("settings.learning.everywhere"); _ = await wait { node("settings.learning.add") != nil }
         let picked = press("settings.learning.add")
@@ -271,11 +274,11 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         for key in [sample, data, data, historyOnly] {
             try await store.recordConfirmation(key, application: "test.settings-ui", secure: false)
         }
-        // Opening from Learning must show new confirmations without saving preferences.
-        let openedHistory = press("settings.learning.history")
+        // Refreshing the learning page must show new confirmations without saving preferences.
+        let openedHistory = press("settings.history.refresh")
         let historyVisible = await wait { node("settings.history.search") != nil && model.filteredHistory.count == 3 }
         check("SETUI38", openedHistory && historyVisible && model.filteredHistory.first?.key == data,
-              "Learning links to a dedicated history page, reloads saved confirmations, and defaults to frequency order")
+              "Learning shows its history on the same page, reloads saved confirmations, and defaults to frequency order")
         let searchedReading = fill("settings.history.search", "データ"); await settle()
         check("SETUI39", searchedReading && model.filteredHistory.map(\.key) == [data], "Native history search matches a katakana reading")
         let searchedSurface = fill("settings.history.search", "組織"); await settle()
@@ -293,6 +296,15 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
                 .appendingPathComponent("settings-ui-tests/history-\(appearance.rawValue).png")
             try bitmap.representation(using: .png, properties: [:])?.write(to: imageURL)
         }
+        // The history is below the learning settings on the same page; its rows are made once they are on screen.
+        func table(in view: NSView) -> NSTableView? { view as? NSTableView ?? view.subviews.lazy.compactMap { table(in: $0) }.first }
+        if let history = learning.contentView.flatMap({ table(in: $0) }) {
+            var inner: NSView? = history.enclosingScrollView
+            while let current = inner, let outer = current.superview?.enclosingScrollView, let document = outer.documentView {
+                _ = document.scrollToVisible(current.convert(current.bounds, to: document)); inner = outer
+            }
+        }
+        _ = await wait { node("settings.history.delete.りれき.履歴") != nil }
         let removedHistory = press("settings.history.delete.りれき.履歴")
         let removedHistoryState = await wait { model.snapshot.statistics[historyOnly] == nil && !model.busy }
         check("SETUI43", removedHistory && removedHistoryState && model.snapshot.statistics.count == 2 && model.snapshot.statistics[data]?.positiveCount == 2,
@@ -305,8 +317,8 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         let resetState = await wait { model.snapshot.statistics.isEmpty && !model.busy }
         check("SETUI15", openedConfirm && confirmed && resetState && model.snapshot.rules.count == 1, "Confirmed reset removes statistics while preserving rules")
         await settle()
-        check("SETUI44", node("settings.history.configure") != nil && node("settings.learning.reset-all")?.isAccessibilityEnabled() == false,
-              "Empty history offers learning settings and disables clear all")
+        check("SETUI44", node("settings.history.empty") != nil && node("settings.history.configure") == nil && node("settings.learning.reset-all")?.isAccessibilityEnabled() == false,
+              "Empty history says so and disables clear all")
         dismiss(learning)
         let looks = [CandidateAppearance.transparencyKey, CandidateAppearance.animationKey, CandidateAppearance.horizontalKey]
         let oldLooks = looks.map { UserDefaults.standard.object(forKey: $0) }
@@ -394,6 +406,11 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
             try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: CommandLine.arguments[outputIndex + 1]).deletingLastPathComponent()
                 .appendingPathComponent("settings-ui-tests/snippets-\(appearance.rawValue).png"))
         }
+        // The copies have a page of their own, which the snippets page points to.
+        let snippetsHaveNoClipboard = node("settings.clipboard.enabled") == nil
+        let opensClipboard = press("settings.snippet.open-clipboard")
+        let clipboardShown = await wait { node("settings.clipboard.enabled") != nil && node("settings.snippet.save") == nil }
+        check("SETUI72", snippetsHaveNoClipboard && opensClipboard && clipboardShown, "Snippets point to the copies, which are set on a page of their own")
         let collectsNothing = !clipboard.collects && node("settings.clipboard.clear") == nil
         copied.readsFreely = false; let turnedOn = press("settings.clipboard.enabled"); let warned = await wait { clipboard.collects && node("settings.clipboard.blocked") != nil }
         copied.readsFreely = true; copied.copy("一つ目"); let first = await wait { clipboard.history.items.count == 1 }
@@ -427,9 +444,14 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         check("SETUI68", editsSnippet && changedSnippet && removedSnippet, "A snippet can be changed and deleted")
         if let oldSnippets { UserDefaults.standard.set(oldSnippets, forKey: SnippetLibrary.preferenceKey) } else { UserDefaults.standard.removeObject(forKey: SnippetLibrary.preferenceKey) }
         dismiss(snippetsAgain)
-        let privacy = present(.privacy, model: model); await settle()
-        let labels = elements().compactMap { $0.accessibilityLabel() }
-        check("SETUI16", labels.contains { $0.contains("保存フォルダを開く") } && labels.contains { $0.contains("第三者ライセンスを開く") }, "Privacy/help links are accessible; tests do not open external apps")
+        let storageWindow = present(.privateInput, model: model); await settle()
+        let storageLabels = elements().compactMap { $0.accessibilityLabel() }
+        dismiss(storageWindow)
+        let aboutWindow = present(.updates, model: model); await settle()
+        let aboutLabels = elements().compactMap { $0.accessibilityLabel() }
+        dismiss(aboutWindow)
+        check("SETUI16", storageLabels.contains { $0.contains("保存フォルダを開く") } && aboutLabels.contains { $0.contains("第三者ライセンスを開く") }, "Storage and license links are accessible; tests do not open external apps")
+        let privacy = present(.input, model: model); await settle()
         let oldSuggestions = UserDefaults.standard.object(forKey: "AutomaticSuggestionsEnabled")
         let initialSuggestions = oldSuggestions as? Bool ?? true
         let suggestionsToggled = press("settings.automatic-suggestions"); await settle()
@@ -447,7 +469,7 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         let oldLive = liveKeys.map { UserDefaults.standard.object(forKey: $0) }
         liveKeys.forEach { UserDefaults.standard.removeObject(forKey: $0) }
         dismiss(privacy)
-        let live = present(.privacy, model: model); await settle()
+        let live = present(.input, model: model); await settle()
         func segments(in view: NSView) -> NSSegmentedControl? {
             view as? NSSegmentedControl ?? view.subviews.lazy.compactMap { segments(in: $0) }.first
         }
@@ -505,7 +527,7 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         if let button = recorder("settings.shortcuts.block") { button.performClick(nil); _ = button.window?.makeFirstResponder(nil) }
         check("SETUI33", recorder("settings.shortcuts.block")?.title == "⇧⌫" && shortcutValue() == savedShortcuts, "Leaving the recorder cancels capture")
         dismiss(live)
-        let reloadedShortcuts = present(.privacy, model: model); await settle()
+        let reloadedShortcuts = present(.input, model: model); await settle()
         check("SETUI34", recorder("settings.shortcuts.block")?.title == "⇧⌫" && recorder("settings.shortcuts.undo")?.title == "⌃⇧Z", "A newly opened settings window reloads persisted bindings")
         let resetShortcuts = press("settings.shortcuts.reset"); await settle()
         check("SETUI35", resetShortcuts && shortcutValue() == .defaults && recorder("settings.shortcuts.block")?.title == "⌃⌫", "Reset restores both default shortcuts")
@@ -550,7 +572,27 @@ struct Check: Codable { let id: String; let appearance: String; let passed: Bool
         let applied = press("settings.updates.install")
         let installed = await wait { updateDriver.installs == 1 }
         check("SETUI24", applied && installed && updates.isInstalling, "Idle apply invokes the injected installer exactly once")
-        dismiss(updateWindow); await store.close(); try FileManager.default.removeItem(at: dir)
+        check("SETUI73", SettingsSection.allCases.allSatisfy { node("settings.section.\($0.rawValue)") != nil }, "Every section is listed in the sidebar")
+        check("SETUI74", SettingsSection(rawValue: "privacy") == .input && SettingsSection(rawValue: "history") == .learning && SettingsSection.allCases.allSatisfy { SettingsSection(rawValue: $0.rawValue) == $0 },
+              "Names of sections from before open the page their settings are on now")
+        dismiss(updateWindow)
+        // Pictures of every section, for looking over the whole window: as large as the test window, and tall enough for the whole page.
+        let idleUpdates = UpdateModel(driver: SettingsUpdateDriver(), isInputBusy: { false }, quietPeriod: .zero)
+        let pictureModel = SettingsModel(store: store); await pictureModel.reload()
+        for section in SettingsSection.allCases {
+            for tall in [false, true] {
+                let window = present(section, model: pictureModel, updates: idleUpdates)
+                if tall { window.styleMask = [.borderless]; window.setFrame(NSRect(x: 0, y: 0, width: 900, height: 1800), display: true) }
+                await settle(); await settle()
+                if let view = window.contentView, let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                    view.cacheDisplay(in: view.bounds, to: bitmap)
+                    try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: CommandLine.arguments[CommandLine.arguments.firstIndex(of: "--output")! + 1])
+                        .deletingLastPathComponent().appendingPathComponent("settings-ui-tests/section-\(section.rawValue)\(tall ? "-full" : "")-\(appearance.rawValue).png"))
+                }
+                dismiss(window)
+            }
+        }
+        await store.close(); try FileManager.default.removeItem(at: dir)
     }
     return checks
 }
