@@ -22,13 +22,18 @@
 use super::{
     candidate::{LatticeEdge, Source},
     ranking::TYPED_FEATURES,
-    slips::SLIP_COST,
 };
 
 /// The version of this contract. Learned weights name it, and are refused
 /// when it differs. Any change of a feature's meaning, unit, order, scope or
 /// contribution is a new version.
 pub const COST_CONTRACT: &str = "oreoreime-v2-cost-1";
+
+/// What a corrected edge costs more than the word typed right, in units of the
+/// lexical cost. No generator makes corrected edges now: the typo corrections
+/// that did (`--v2-corrections`) were measured, not adopted, and removed. The
+/// feature stays, so that the contract's version and fingerprint stay.
+pub const SLIP_COST: f64 = 12.0;
 
 /// What part of the cost a feature is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -292,20 +297,9 @@ pub fn from_search(
     corrections: usize,
     neural: Option<f64>,
 ) -> Result<Vector, CostError> {
-    from_search_at(search, corrections, neural, SLIP_COST)
-}
-
-/// As `from_search`, for a search that adds CORRECTION_COST for each corrected
-/// edge (`--v2-correction-cost`).
-pub fn from_search_at(
-    search: &[f64; 9],
-    corrections: usize,
-    neural: Option<f64>,
-    correction_cost: f64,
-) -> Result<Vector, CostError> {
     let mut v = [0.0; FEATURES.len()];
     v[..9].copy_from_slice(search);
-    v[LEXICAL] -= correction_cost * corrections as f64;
+    v[LEXICAL] -= SLIP_COST * corrections as f64;
     v[CORRECTIONS] = corrections as f64;
     v[NEURAL] = neural.unwrap_or(0.0);
     check(&v)?;
@@ -325,12 +319,6 @@ fn check(v: &Vector) -> Result<(), CostError> {
 /// (10, the last for the neural cost). A correction weighs what v1's search
 /// adds for it, so that the total stays v1's score.
 pub fn weights_from(v1: &[f64]) -> Result<Vector, CostError> {
-    weights_from_at(v1, SLIP_COST)
-}
-
-/// As `weights_from`, for a search that adds CORRECTION_COST for each corrected
-/// edge: the weight of `corrections` is that times the weight of `lexical`.
-pub fn weights_from_at(v1: &[f64], correction_cost: f64) -> Result<Vector, CostError> {
     if v1.len() != 9 && v1.len() != 10 {
         return Err(CostError::Length(v1.len()));
     }
@@ -340,7 +328,7 @@ pub fn weights_from_at(v1: &[f64], correction_cost: f64) -> Result<Vector, CostE
             *weight = v1[at];
         }
     }
-    w[CORRECTIONS] = v1[LEXICAL] * correction_cost;
+    w[CORRECTIONS] = v1[LEXICAL] * SLIP_COST;
     if let Some(name) = w
         .iter()
         .zip(&FEATURES)
@@ -418,16 +406,11 @@ pub fn is_kanji(c: char) -> bool {
 }
 
 pub fn edge_local(edge: &LatticeEdge) -> EdgeLocal {
-    edge_local_at(edge, SLIP_COST)
-}
-
-/// As `edge_local`, in a lattice whose corrected edges cost CORRECTION_COST more.
-pub fn edge_local_at(edge: &LatticeEdge, correction_cost: f64) -> EdgeLocal {
     let structural = structural(edge.source);
     let corrected = edge.source == Source::Correction;
     EdgeLocal {
         lexical: if corrected {
-            edge.cost - correction_cost
+            edge.cost - SLIP_COST
         } else {
             edge.cost
         },

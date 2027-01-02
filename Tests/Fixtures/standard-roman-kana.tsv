@@ -1,5 +1,5 @@
 # The kana of the standard romaji table (RomanTable.standardOutputs), keys and kana.
-# RomanTableTests (Swift) and v2::slips (Rust) both check their table against this file.
+# RomanTableTests (Swift) checks the table against this file.
 -	ー
 a	あ
 ba	ば

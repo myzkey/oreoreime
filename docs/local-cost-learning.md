@@ -2,7 +2,7 @@
 
 - 状態: 測定済み。**どの重みも条件を満たさず、既定は変えません**（[結果](#結果2027-01-02開発用の組だけ)）
 - 関連: #79（この文書）、[局所コストの特徴量契約](local-cost-contract.md)、[長い読みの順位の重み](ranking-weights.md)、[語ごとの費用の補正](local-costs.md)、#206（打ち間違いの補正のコスト）
-- コード: `Packages/Trainer/src/cost_weights.rs`（`cost-pools`・`cost-fit`・`cost-unseen`）、`--v2-correction-cost`（`Packages/CorpusIME/src/v2/mod.rs`）
+- コード: `Packages/Trainer/src/cost_weights.rs`（`cost-pools`・`cost-fit`・`cost-unseen`）（`--v2-correction-cost`は2027-01-02に削除。最後にあったコミット: `ef9cd65`）
 
 ## 何を学ぶか
 
@@ -94,6 +94,8 @@ $T cost-fit --train build/data/cost-weights/train-pools.json.gz --select build/d
 - 補正のコスト（下）と、打ち間違いの組の数。
 
 ### 補正のコスト（報告だけ、#206のため）
+
+> `--v2-correction-cost`・`--v2-corrections`・`oreoreime-corpus typos`は、採用されなかった打ち間違いの補正と一緒に、2027-01-02に持ち主の判断で削除しました（最後にあったコミット: `ef9cd65`）。下はそのときの決まりです。
 
 `--v2-correction-cost X`（費用の契約の`corrections`の重みを、`lexical`の重みに対する比で与えるもの。今は12）を、学習用の文で選びます。
 

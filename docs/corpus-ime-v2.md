@@ -162,9 +162,8 @@ ValidatorとRankerはInferenceBackendを通してモデルを使います。モ�
 | `--v2-decoder v1` | v1の探索が自分で辺を引く（#76の骨格と同じ） |
 | `--v2-loanwords analysis` | 既定。`Loanword`の辺は分析だけに使う |
 | `--v2-loanwords always` | `Loanword`の辺を探索にも出す（測るため） |
-| `--v2-corrections off` | 既定。打ち間違いの生成器（`Slips`）を動かさない |
-| `--v2-corrections on` | `Slips`の辺を探索に出す（測るため。[打ち間違いの生成器](#打ち間違いの生成器v2slipsrs78の残り)） |
-| `--v2-correction-cost C` | 打ち間違いの辺に足す費用（既定は`SLIP_COST`の12、0〜100）。費用の契約の`corrections`の重み（[学ぶ](local-cost-learning.md)） |
+
+打ち間違いの生成器（`Slips`、`v2/slips.rs`）と`--v2-corrections`・`--v2-correction-cost`・`oreoreime-corpus typos`は、採用されなかったので、2027-01-02に持ち主の判断で削除しました（最後にあったコミット: `ef9cd65`）。費用の契約の`corrections`は、契約の版を変えないため残しています（どの辺でも0です）。
 
 #### ラティスのoracle
 
@@ -215,6 +214,8 @@ oreoreime-corpus <プロファイルのbase_arguments> --oracle pairs.json --out
 - `Loanword`の辺は探索に出しません。出すと、文全体をカタカナにした候補（「イヌノケハイワバセーターダ」など）が上位に入り、1位が3文減りました。分析の段階として残し、#79のコストで辺ごとの重みを学べるようになってから、もう一度測ります。
 
 #### 打ち間違いの生成器（`v2/slips.rs`、#78の残り）
+
+> この生成器は、2027-01-02に削除しました（上の設定の表の下の注）。下の説明と測定は、削除の前のものです。
 
 ローマ字で打ったときの指の打ち間違いを、ラティスの辺として足す生成器`Slips`です。既定では動きません（`--v2-corrections off`）。`--v2-corrections on`のときだけ動き、`Source::Correction`の辺（`corrected`に意図した読み）を探索に出します。
 

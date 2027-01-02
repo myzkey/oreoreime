@@ -81,8 +81,7 @@ private func typed(_ keys: String, _ custom: [String: String]) -> String {
             #expect(composer.typedText.isEmpty == composer.text.isEmpty && composer.cursorUTF16 <= composer.text.utf16.count)
         }
     }
-    /// The engine's typo generator (`v2/slips.rs`) has its own copy of these
-    /// kana; both are checked against one file.
+    /// The kana of the standard table, written out: a change to them shows here.
     @Test func theStandardKanaMatchTheSharedFile() throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Fixtures/standard-roman-kana.tsv")
         var expected: [String: String] = [:]

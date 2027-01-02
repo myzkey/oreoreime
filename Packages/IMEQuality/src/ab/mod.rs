@@ -1011,7 +1011,7 @@ fn ablations(runtime: &Path, folder: &Path, cpu: Option<&Path>) -> Result<Vec<(S
         ("v1", "as configured: v1", base.clone(), None, true),
         (
             "v2",
-            "as configured: v2 (its lattice; loanwords for the analysis only; no corrections)",
+            "as configured: v2 (its lattice; loanwords for the analysis only)",
             v2(&[]),
             None,
             true,
@@ -1027,13 +1027,6 @@ fn ablations(runtime: &Path, folder: &Path, cpu: Option<&Path>) -> Result<Vec<(S
             "v2-loanwords",
             "generator: the loanwords the analysis suspects are offered to the search",
             v2(&["--v2-loanwords", "always"]),
-            None,
-            true,
-        ),
-        (
-            "v2-corrections",
-            "generator: words one typing slip away (off by default, #199)",
-            v2(&["--v2-corrections", "on"]),
             None,
             true,
         ),
