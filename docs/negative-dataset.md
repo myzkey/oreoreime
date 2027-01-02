@@ -1,8 +1,8 @@
-# 自前の負例・正例データ v1・v2
+# 自前の負例・正例データ v1・v2・v2.1
 
 変換エンジンが実際に出した候補のうち、人が「誤り」と確かめたもの（負例）と、除いてはいけないもの（正例）をまとめたデータの説明です（[#70](https://github.com/myzkey/oreoreime/issues/70)）。件数とハッシュは[`negative-dataset-v1.json`](../Data/quality/negative-dataset-v1.json)にあります。道具の使い方は[変換候補の品質ツール](quality-tool.md)にあります。
 
-**v2のラベルは、人ではなく言語モデルが付けたものです**（[v2](#v2)）。v1のラベルは人が承認したもので、ファイルも別です。
+**v2とv2.1のラベルは、人ではなく言語モデルが付けたものです**（[v2](#v2)、[v2.1](#v21)）。v1のラベルは人が承認したもので、ファイルも別です。
 
 公開の文章から作る評価用の文の組（[評価用の文の組](quality-datasets.md)）とは別のものです。
 
@@ -452,14 +452,76 @@ $Q --database $D export --output build/quality/negative-v2/export
 - 人が一部を確かめるかどうか（たとえば無作為に選んだ100件）。モデルによる50件の抜き取りは済んでいます（上の「v2の抜き取り確認」）。
 - 表示されなかった`invalid`の提案2,109件と、残りの`low_quality`の提案のレビュー。
 
+## v2.1
+
+v2のうち`invalid`でない157件（`context_dependent` 66件、`unknown` 91件）を、**言語モデル**がもう一度レビューした版です（2027-01-02）。件数とハッシュは[`negative-dataset-v2.1.json`](../Data/quality/negative-dataset-v2.1.json)にあり、ファイルは`Data/quality/negative-dataset-v2.1/`にあります。v2（`Data/quality/negative-dataset-v2/`）は比べるために1バイトも変えずに残しています。
+
+**v2.1のラベルも、人が確かめたものではありません。** 候補のレビューを人の代わりにClaudeがしてよいと、持ち主が2027-01-02に決めています。それに従い、モデル（`claude-opus-5-5`、`claude-model-review`）がレビューしました。v2のラベルを付けたのも同じ系統のモデルなので、独立した確認ではありません。
+
+### v2.1で変えた理由
+
+v2の抜き取り確認（上の「v2の抜き取り確認」）で、対照20件のうち16件が、ラベルを見ない判断では`invalid`でした。v2のレビューは「迷えば`unknown`か`context_dependent`」としていたので、負例を控えめに付けすぎていました。
+
+### v2.1のレビューの方法
+
+- 対象はv2の`labels.train.jsonl`と`labels.development.jsonl`のうち、`invalid`でない157件すべてです。holdoutなどの閉じた組は開いていません。
+- 157件を`"blind21|分け方|読み|表記"`のSHA-256の順に並べ、読みと表記だけを見て、1件1行でラベルと理由を先に書いて保存しました。そのあとでv2のラベル、提案、根拠を読んで突き合わせました。読んだあとで変えた判断は0件です。
+- 道具は`jq`と`shasum -a 256`だけです。
+- 1件ずつの判断（v2のラベル、伏せた判断、最後の判断、理由）と決まりは、`Data/quality/negative-dataset-v2.1/rereview-2027-01-02.json`にあります。
+
+決まり：
+
+- `invalid`：その読みに対して出してはいけない変換。語を文字種や別の語で割ったもの（でパート、でバッグ、タンま、イン他）、活用の中にカタカナが入ったもの（しマシた、手伝いマス、借りマs）、外来語の代わりに漢字や漢字の語に長音を付けたもの（隙ー、作家ー、目盛ー）、音に漢字を当てたもの（覇悪怒ウェア、朶雲ロード）、読みと表記が合わないもの（「あさか」に朝日）、ローマ字が残ったもの、意味をなさない組み合わせ。
+- `context_dependent`：実際の文脈で正しいもの。カタカナの名前や語に助詞・接尾辞・だが付いたもの（キムら、フジさん、ヤマだ、シズか）、人が実際に書く、語全体のカタカナ（イイですか、からクル）、名前に「だー」、くだけた「〜んだー」（加恋だー、枯れんだー）、名字に長音を付けた呼びかけ（江良ー）、カタカナの名字に「家」（アン家）。
+- `unknown`：本当に決められないものだけ。
+
+### v2.1で変わったもの
+
+| v2 → v2.1 | 件数 | 例 |
+| --- | --- | --- |
+| `context_dependent` → `invalid` | 37 | でパート周辺、でバッグを手伝いマス、確認しマシた、涼しいサラだ、タナか、とビラ |
+| `unknown` → `invalid` | 79 | 隙ー、作家ー、目盛ー、出張炭ウ者、覇悪怒ウェア、朝日ラボr、借りマs、イン他 |
+| `unknown` → `context_dependent` | 11 | 加恋だー、華蓮だー、離れんだー、江良ー、須木ー、明日アン家 |
+| 変わらない `context_dependent` | 29 | キムら、フジさん、ヤマだ、どうすればイイですか、東京からクル |
+| 変わらない `unknown` | 1 | 一緒にウエ（入力の途中で、ウエブのはじめかもしれない） |
+
+| | v2 | v2.1 |
+| --- | --- | --- |
+| `invalid` | 753 | 869 |
+| `context_dependent` | 66 | 40 |
+| `unknown` | 91 | 1 |
+| 合計 | 910 | 910 |
+
+- 116件が`invalid`になりました。提案の内訳は、`low_quality`の`mixed-kana` 70、`invalid`の`split-loanword` 36、`low_quality`の`split-loanword-into-words` 10です。
+- 負例は869件、230の読みになりました。trainが775、developmentが94です。理由の内訳は、外来語を割ったもの686、1語の中でひらがなとカタカナが混ざるもの150、外来語を別の語の並びに割ったもの33です。
+- v2で`invalid`だった753件と`protected.jsonl`は、1バイトも変えていません。
+- 見直した157行は、どれも新しい`review.id`を持ち、`review.reason`が`model review (claude-opus-5-5, 2027-01-02), v2.1 re-review:`で始まり、v2のラベルで終わります。
+- 範囲（`scope`）はすべて未決定（`null`）のままです。**除外リストには1件も入れていません。** 入れるかどうかは、閉じた組で前もって決めた確認をしてから、持ち主が決めます。
+- 新しく加わった116件の表示順位は測っていません。
+
+### v2.1の作り方
+
+v2のファイルの157行を、判断の表から`jq`で置き換えて書き出しました。行の形は道具の書き出し（`export`）と同じで、`manifest.json`の`id`も同じ方法（`id`を除いたmanifestの正規形のSHA-256）で計算しました。`ime-quality-rs import labels Data/quality/negative-dataset-v2.1`で910件を取り込めることを確かめています。v2とv2.1は同じ読み×表記に別のラベルを持つので、同じデータベースには取り込めません。
+
+### v2.1のSHA-256
+
+| ファイル | SHA-256 |
+| --- | --- |
+| `labels.train.jsonl` | `50381f18309e00aff057d92f8cdd499e886c575c1aaed9fcf19cfe57cb2e617d` |
+| `labels.development.jsonl` | `4c24ef56b6fbda6b3cf788ca2506d9df97e0a5b0da7953197919ec4afa0d704c` |
+| `labels.holdout.jsonl`（空） | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
+| `protected.jsonl`（v2と同じ） | `551b7dda1aa7bbfde09b1b2a3627c2d1bdd57531617a9d2ef2cdf916ed304811` |
+| `manifest.json` | `55082ce2f5a1ed7a456932639efe3c9f84029d625ec21b063c2fb572e97f6c1b` |
+| `rereview-2027-01-02.json` | `3fbb490cebfa14bc0e77e09fd76d21b11ad1ba6f7f1f34481582ac01927cbd43` |
+
 ## #70の完了条件
 
 | 条件 | 状態 |
 | --- | --- |
 | 実際のrun | 済み。1,000件（`run-6a11e6057f0d`）と10,000件（`run-43a295bf98ae`、v2） |
-| 承認済みの負例・正例データv1 | 済み。負例154件、守る候補1,562件。v2はモデルのレビューで、負例753件（除外リストには入れていない） |
-| データカード、manifest | この文書と`negative-dataset-v1.json`、`negative-dataset-v2.json` |
-| ライセンス | MIT。`Data/quality/negative-dataset-v1/`と`Data/quality/negative-dataset-v2/`に置いた |
+| 承認済みの負例・正例データv1 | 済み。負例154件、守る候補1,562件。v2はモデルのレビューで、負例753件。v2.1はv2の残り157件をモデルが見直し、負例869件（どちらも除外リストには入れていない） |
+| データカード、manifest | この文書と`negative-dataset-v1.json`、`negative-dataset-v2.json`、`negative-dataset-v2.1.json` |
+| ライセンス | MIT。`Data/quality/negative-dataset-v1/`、`Data/quality/negative-dataset-v2/`、`Data/quality/negative-dataset-v2.1/`に置いた |
 | 件数の実測 | 済み（この文書） |
 | 固定holdoutで前の版と比べる | まだ。holdoutの使い方を持ち主が決める |
 | 公開してよいかのレビュー | 済み。出どころはすべてMITで、外した候補は0件。GitHubのリポジトリで公開し、外には出さない（持ち主が決めた） |

@@ -1,0 +1,1452 @@
+{
+  "what": "The re-review of the 157 records of Data/quality/negative-dataset-v2 not labelled invalid (66 context_dependent, 91 unknown), made for v2.1 (issue #70). Each was judged blind from reading and surface first, then compared with its v2 label and evidence.",
+  "date": "2027-01-02",
+  "reviewed_by": "a model (Claude, claude-opus-5-5), reviewer claude-model-review; not a person. The owner allowed Claude to review instead of a person. The v2 labels were made by a model of the same family, so this is a second model pass, not an independent human review.",
+  "why": "The blind sample check of v2 (Data/quality/negative-dataset-v2/audit-2027-01-02.json) found 16 of 20 non-invalid controls invalid on a blind pass: the v2 review sent too much to unknown and context_dependent.",
+  "v2_files": {
+    "labels.train.jsonl": "70bd3e254589cccd3399ccbeb3de4502918e019436b1927e69832e72ee1fe395",
+    "labels.development.jsonl": "abf34fab102a08855bbc9f8b3bc757ea9639601531ed49dae9f312739281c27b"
+  },
+  "not_used": "labels.holdout.jsonl (empty) and every other holdout or closed set were not opened.",
+  "criteria": {
+    "invalid": "a conversion of that reading that should never be offered: a loanword or word split across scripts or into unrelated words (でパート, でバッグ, タンま, イン他), katakana inside an inflection (しマシた, 手伝いマス, 借りマs), a kanji or kanji word with a long mark standing for a loanword (隙ー, 作家ー, 目盛ー), kanji for sound (覇悪怒ウェア, 朶雲ロード), a surface that does not match the reading (朝日 for あさか), leftover romaji, nonsense compounds",
+    "context_dependent": "correct in some real context: a name or word in katakana followed by a particle, suffix or copula (キムら, フジさん, ヤマだ, シズか), a whole word in stylistic katakana that people write (イイですか, からクル), a given name plus だー or a colloquial んだー (加恋だー, 枯れんだー), a surname with a long mark as a call (江良ー), katakana surname plus 家 (アン家)",
+    "valid": "correct with no special context; none of the 157 was judged so",
+    "unknown": "kept only when truly undecidable"
+  },
+  "procedure": "The 157 were listed in ascending order of the SHA-256 of \"blind21|SPLIT|READING|SURFACE\", with reading and surface only. A label and a one-line reason were written for each and saved. Then the v2 labels, proposals and evidence were read. No blind judgement was changed after the reveal. Tools: jq and shasum -a 256; no Python.",
+  "results": {
+    "v2": {
+      "context_dependent": 66,
+      "unknown": 91
+    },
+    "final": {
+      "context_dependent": 40,
+      "invalid": 116,
+      "unknown": 1
+    },
+    "changes": {
+      "context_dependent -> context_dependent": 29,
+      "context_dependent -> invalid": 37,
+      "unknown -> context_dependent": 11,
+      "unknown -> invalid": 79,
+      "unknown -> unknown": 1
+    },
+    "changed_after_reveal": 0
+  },
+  "records": [
+    {
+      "split": "train",
+      "reading": "えらー",
+      "surface": "豪ー",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "rare kanji 豪 plus a long mark for エラー; not a word"
+    },
+    {
+      "split": "train",
+      "reading": "すずしいさらだ",
+      "surface": "涼しいサラだ",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "サラダ split into サラ and the copula だ"
+    },
+    {
+      "split": "train",
+      "reading": "さっかー",
+      "surface": "作花ー",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "rare kanji word 作花 plus a long mark for サッカー"
+    },
+    {
+      "split": "train",
+      "reading": "あさから",
+      "surface": "アサから",
+      "v2": "context_dependent",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "アサ is the usual katakana name of the plant (hemp) and から a particle; correct in writing about the plant"
+    },
+    {
+      "split": "train",
+      "reading": "すきー",
+      "surface": "剥ー",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "kanji 剥 plus a long mark for スキー; not a word"
+    },
+    {
+      "split": "development",
+      "reading": "でぱーとにもどりません",
+      "surface": "でパートに戻りません",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "デパート split; で cannot start the phrase without a comma"
+    },
+    {
+      "split": "train",
+      "reading": "えらぶ",
+      "surface": "えラブ",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "選ぶ split into え and ラブ"
+    },
+    {
+      "split": "development",
+      "reading": "でぱーとにもどりません",
+      "surface": "でパートにも取りません",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "デパート split and 戻り misread as も取り"
+    },
+    {
+      "split": "train",
+      "reading": "あさからあんけ",
+      "surface": "朝からアン家",
+      "v2": "unknown",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "partial input; 朝から and アン家 (the An family, katakana surname with 家) can be written"
+    },
+    {
+      "split": "train",
+      "reading": "あしたあんけ",
+      "surface": "アシタアン家",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "katakana アシタ glued to アン家; nonsense compound"
+    },
+    {
+      "split": "train",
+      "reading": "さっかー",
+      "surface": "作家ー",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "作家 plus a long mark for サッカー; not written"
+    },
+    {
+      "split": "train",
+      "reading": "たんま",
+      "surface": "タンま",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "タンマ split with hiragana ま"
+    },
+    {
+      "split": "train",
+      "reading": "すくりぷとをせっていしました",
+      "surface": "スクリプトを設定しマシた",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "katakana inside the inflection しました"
+    },
+    {
+      "split": "train",
+      "reading": "ほっかいどうからくる",
+      "surface": "北海道からクル",
+      "v2": "context_dependent",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "クル written in katakana as a whole word (slang); grammatical"
+    },
+    {
+      "split": "development",
+      "reading": "かまくら",
+      "surface": "かマクラ",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "かまくら/鎌倉 split into か and マクラ"
+    },
+    {
+      "split": "development",
+      "reading": "かごしまからくる",
+      "surface": "鹿児島からクル",
+      "v2": "context_dependent",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "クル written in katakana as a whole word (slang); grammatical"
+    },
+    {
+      "split": "train",
+      "reading": "しゅっちょうたんうしゃ",
+      "surface": "出張炭ウ者",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "担当者 broken into 炭ウ者"
+    },
+    {
+      "split": "train",
+      "reading": "かれんだー",
+      "surface": "花蓮だー",
+      "v2": "unknown",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "花蓮 (a given name or place) plus だー; an exclamation people write"
+    },
+    {
+      "split": "train",
+      "reading": "めもりー",
+      "surface": "目盛ー",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "目盛 plus a long mark for メモリー"
+    },
+    {
+      "split": "train",
+      "reading": "かれんだー",
+      "surface": "加恋だー",
+      "v2": "unknown",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "加恋 (a given name) plus だー; an exclamation people write"
+    },
+    {
+      "split": "train",
+      "reading": "しずか",
+      "surface": "シズか",
+      "v2": "context_dependent",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "シズ is a real (katakana) given name, plus the particle か"
+    },
+    {
+      "split": "development",
+      "reading": "けいやくしょいちららん",
+      "surface": "契約書一等ラン",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "一覧 broken into 一等ラン; nonsense"
+    },
+    {
+      "split": "train",
+      "reading": "もにたーをかりまs",
+      "surface": "モニターを借りマs",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "katakana inside the inflection and leftover romaji s"
+    },
+    {
+      "split": "train",
+      "reading": "すきー",
+      "surface": "数寄ー",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "数寄 plus a long mark for スキー; not written"
+    },
+    {
+      "split": "train",
+      "reading": "いっしょにこんぱいらをかりまs",
+      "surface": "一緒にコンパイラを借りマs",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "katakana inside the inflection and leftover romaji s"
+    },
+    {
+      "split": "development",
+      "reading": "でぱーとしゅうへん",
+      "surface": "でパート周辺",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "デパート split; で cannot start the phrase"
+    },
+    {
+      "split": "development",
+      "reading": "でばっぐをてつだってください",
+      "surface": "でバッグを手伝って下さい",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "デバッグ split into で and バッグ"
+    },
+    {
+      "split": "train",
+      "reading": "いんた",
+      "surface": "イン他",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "インター cut into イン and 他; nonsense"
+    },
+    {
+      "split": "train",
+      "reading": "かいぎたとんうしゃ",
+      "surface": "会議たとんウ者",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "担当者 broken into たとんウ者"
+    },
+    {
+      "split": "train",
+      "reading": "あんけーとをかくにんしました",
+      "surface": "アンケートを確認しマシた",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "katakana inside the inflection しました"
+    },
+    {
+      "split": "train",
+      "reading": "すきー",
+      "surface": "須岐ー",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "須岐 (a rare place and shrine name) plus a long mark for スキー"
+    },
+    {
+      "split": "development",
+      "reading": "でばっぐをてつだいます",
+      "surface": "でバッグを手伝いマス",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "デバッグ split and katakana inside the inflection ます"
+    },
+    {
+      "split": "development",
+      "reading": "でばっぐたんとうしゃ",
+      "surface": "でバッグ担当者",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "デバッグ split into で and バッグ"
+    },
+    {
+      "split": "train",
+      "reading": "かれんだー",
+      "surface": "華蓮だー",
+      "v2": "unknown",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "華蓮 (a given name) plus だー; an exclamation people write"
+    },
+    {
+      "split": "train",
+      "reading": "すくり",
+      "surface": "スクり",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "スクリ(プト) split with hiragana り"
+    },
+    {
+      "split": "development",
+      "reading": "でばっぐけっか",
+      "surface": "でバッグ結果",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "デバッグ split into で and バッグ"
+    },
+    {
+      "split": "train",
+      "reading": "あさからあんけ",
+      "surface": "アサからアン家",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "アサ (hemp) からアン家: nonsense as a phrase"
+    },
+    {
+      "split": "train",
+      "reading": "はーどうぇあ",
+      "surface": "覇悪怒ウェア",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "ハードウェア written with kanji for sound (覇悪怒); not a word"
+    },
+    {
+      "split": "train",
+      "reading": "すずし",
+      "surface": "スズし",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "涼し split into スズ and し"
+    },
+    {
+      "split": "development",
+      "reading": "おもちゃ",
+      "surface": "オモちゃ",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "おもちゃ split into オモ and ちゃ"
+    },
+    {
+      "split": "development",
+      "reading": "でばっぐをてつだ",
+      "surface": "でバッグを鉄だ",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "デバッグ split and 手伝 misread as 鉄だ"
+    },
+    {
+      "split": "train",
+      "reading": "どっとねっと",
+      "surface": "ドッとネット",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "ドットネット split into ドッと and ネット"
+    },
+    {
+      "split": "development",
+      "reading": "りーだーをせつめいしました",
+      "surface": "リーダーを説明しマシた",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "katakana inside the inflection しました"
+    },
+    {
+      "split": "train",
+      "reading": "れすとらんからくる",
+      "surface": "レストランからクル",
+      "v2": "context_dependent",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "クル written in katakana as a whole word (slang); grammatical"
+    },
+    {
+      "split": "development",
+      "reading": "でぱーとにもどりましょう",
+      "surface": "でパートに戻りましょう",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "デパート split; で cannot start the phrase"
+    },
+    {
+      "split": "train",
+      "reading": "すきー",
+      "surface": "次ー",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "次 plus a long mark for スキー; not written"
+    },
+    {
+      "split": "train",
+      "reading": "あしたれすと",
+      "surface": "あしたレスと",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "レストラン cut into レス and と"
+    },
+    {
+      "split": "development",
+      "reading": "でぱーとからくる",
+      "surface": "でパートからくる",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "デパート split; で cannot start the phrase"
+    },
+    {
+      "split": "train",
+      "reading": "ぷるりくえすとをせっていしました",
+      "surface": "プルリクエストを設定しマシた",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "katakana inside the inflection しました"
+    },
+    {
+      "split": "train",
+      "reading": "めんばー",
+      "surface": "面罵ー",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "面罵 plus a long mark for メンバー; not written"
+    },
+    {
+      "split": "train",
+      "reading": "かれー",
+      "surface": "彼ー",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "彼 plus a long mark for カレー; not written"
+    },
+    {
+      "split": "train",
+      "reading": "かれんだー",
+      "surface": "離れんだー",
+      "v2": "unknown",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "colloquial 離れるんだー; people write it"
+    },
+    {
+      "split": "train",
+      "reading": "しらべる",
+      "surface": "しラベル",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "調べる split into し and ラベル"
+    },
+    {
+      "split": "train",
+      "reading": "しょくどうからくる",
+      "surface": "食堂からクル",
+      "v2": "context_dependent",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "クル written in katakana as a whole word (slang); grammatical"
+    },
+    {
+      "split": "development",
+      "reading": "おちゃがすきです",
+      "surface": "おチャが好きです",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "お茶 written お+チャ; katakana inside one word"
+    },
+    {
+      "split": "train",
+      "reading": "ゆーちゅーぶ",
+      "surface": "ユーチュー部",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "ユーチューブ written with 部; not a word"
+    },
+    {
+      "split": "train",
+      "reading": "どっとねっと",
+      "surface": "どっとネット",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "ドットネット half in hiragana as the adverb どっと; nonsense"
+    },
+    {
+      "split": "train",
+      "reading": "とうきょうからくる",
+      "surface": "東京からクル",
+      "v2": "context_dependent",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "クル written in katakana as a whole word (slang); grammatical"
+    },
+    {
+      "split": "development",
+      "reading": "がっこうからくる",
+      "surface": "学校からクル",
+      "v2": "context_dependent",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "クル written in katakana as a whole word (slang); grammatical"
+    },
+    {
+      "split": "train",
+      "reading": "あさからつくえをかりまs",
+      "surface": "朝から机を借りマs",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "katakana inside the inflection and leftover romaji s"
+    },
+    {
+      "split": "train",
+      "reading": "あさからあんけ",
+      "surface": "麻からアン家",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "麻からアン家: nonsense as a phrase"
+    },
+    {
+      "split": "train",
+      "reading": "ちゃん",
+      "surface": "チャん",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "ちゃん split into チャ and ん"
+    },
+    {
+      "split": "train",
+      "reading": "たのしいさらだ",
+      "surface": "楽しいサラだ",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "サラダ split into サラ and the copula だ"
+    },
+    {
+      "split": "train",
+      "reading": "あしたぎじろくをえらんでまいす",
+      "surface": "明日議事録を選んでマイす",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "katakana inside the inflection (選んでまいす as 選んでマイす)"
+    },
+    {
+      "split": "development",
+      "reading": "でばっぐをてつだいます",
+      "surface": "でバッグを手伝います",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "デバッグ split into で and バッグ"
+    },
+    {
+      "split": "development",
+      "reading": "とびら",
+      "surface": "とビラ",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "扉 split into と and ビラ"
+    },
+    {
+      "split": "train",
+      "reading": "びじゅつかんからくる",
+      "surface": "美術館からクル",
+      "v2": "context_dependent",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "クル written in katakana as a whole word (slang); grammatical"
+    },
+    {
+      "split": "train",
+      "reading": "かれんだー",
+      "surface": "狩れんだー",
+      "v2": "context_dependent",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "colloquial 狩れるんだー; people write it"
+    },
+    {
+      "split": "development",
+      "reading": "でばっぐよてい",
+      "surface": "でバッグ予定",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "デバッグ split into で and バッグ"
+    },
+    {
+      "split": "train",
+      "reading": "もにたー",
+      "surface": "も肖たー",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "モニター broken into も肖たー"
+    },
+    {
+      "split": "train",
+      "reading": "あさからぎんこうにくまえに",
+      "surface": "朝から銀行にク前に",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "行く broken into ク前に"
+    },
+    {
+      "split": "train",
+      "reading": "すきー",
+      "surface": "須木ー",
+      "v2": "unknown",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "須木 is a surname; a name with a long mark is how people write a call"
+    },
+    {
+      "split": "development",
+      "reading": "ぜいじゃくいとは",
+      "surface": "脆弱イトは",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "脆弱性 broken into 脆弱イト"
+    },
+    {
+      "split": "train",
+      "reading": "かれんだー",
+      "surface": "枯れんだー",
+      "v2": "context_dependent",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "colloquial 枯れるんだー; people write it"
+    },
+    {
+      "split": "train",
+      "reading": "すれとらんしゅうへん",
+      "surface": "スレとラン周辺",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "レストラン broken into スレとラン"
+    },
+    {
+      "split": "train",
+      "reading": "かなざわからくる",
+      "surface": "金沢からクル",
+      "v2": "context_dependent",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "クル written in katakana as a whole word (slang); grammatical"
+    },
+    {
+      "split": "train",
+      "reading": "あしたぎじろくをえらんでまいす",
+      "surface": "あした議事録を選んでマイす",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "katakana inside the inflection (選んでマイす)"
+    },
+    {
+      "split": "train",
+      "reading": "えあこんをかくにんしました",
+      "surface": "エアコンを確認しマシた",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "katakana inside the inflection しました"
+    },
+    {
+      "split": "train",
+      "reading": "むずかし",
+      "surface": "ムズかし",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "難し split into ムズ and かし"
+    },
+    {
+      "split": "train",
+      "reading": "いのう",
+      "surface": "イノう",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "異能/イノウ split with hiragana う"
+    },
+    {
+      "split": "train",
+      "reading": "きょうかさをかりす",
+      "surface": "強化さを借りス",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "katakana ス at the end of an inflection; 強化さ is not a word"
+    },
+    {
+      "split": "train",
+      "reading": "やまだ",
+      "surface": "ヤマだ",
+      "v2": "context_dependent",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "ヤマ (the crux, in katakana) plus だ: ここがヤマだ"
+    },
+    {
+      "split": "train",
+      "reading": "どうすればいいですか",
+      "surface": "どうすればイイですか",
+      "v2": "context_dependent",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "イイ is a common stylistic katakana of いい"
+    },
+    {
+      "split": "train",
+      "reading": "あしたあんけ",
+      "surface": "明日アン家",
+      "v2": "unknown",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "partial input; 明日 and アン家 can be written"
+    },
+    {
+      "split": "train",
+      "reading": "らいしゅういんた",
+      "surface": "来週イン他",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "インター cut into イン and 他; nonsense"
+    },
+    {
+      "split": "train",
+      "reading": "かれんだー",
+      "surface": "可憐だー",
+      "v2": "context_dependent",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "可憐だー: the adjective with an exclamation"
+    },
+    {
+      "split": "train",
+      "reading": "ぷーるからくる",
+      "surface": "プールからクル",
+      "v2": "context_dependent",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "クル written in katakana as a whole word (slang); grammatical"
+    },
+    {
+      "split": "train",
+      "reading": "ぎんこうからくる",
+      "surface": "銀行からクル",
+      "v2": "context_dependent",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "クル written in katakana as a whole word (slang); grammatical"
+    },
+    {
+      "split": "development",
+      "reading": "よこはまからくる",
+      "surface": "横浜からクル",
+      "v2": "context_dependent",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "クル written in katakana as a whole word (slang); grammatical"
+    },
+    {
+      "split": "train",
+      "reading": "ほっかい",
+      "surface": "ホッかい",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "北海 split into ホッ and かい"
+    },
+    {
+      "split": "development",
+      "reading": "でばっぐをてつだってください",
+      "surface": "でバッグを手伝ってください",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "デバッグ split into で and バッグ"
+    },
+    {
+      "split": "train",
+      "reading": "たくしー",
+      "surface": "多久市ー",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "place name 多久市 plus a long mark for タクシー; not written"
+    },
+    {
+      "split": "development",
+      "reading": "ふるいた",
+      "surface": "フルいた",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "古い split into フル and いた"
+    },
+    {
+      "split": "train",
+      "reading": "はれつ",
+      "surface": "ハレつ",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "破裂 split into ハレ and つ"
+    },
+    {
+      "split": "train",
+      "reading": "やはし",
+      "surface": "やハシ",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "矢橋 or やはし split into や and ハシ"
+    },
+    {
+      "split": "train",
+      "reading": "さっかー",
+      "surface": "作歌ー",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "作歌 plus a long mark for サッカー; not written"
+    },
+    {
+      "split": "train",
+      "reading": "いんた",
+      "surface": "インた",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "インター cut into イン and た"
+    },
+    {
+      "split": "development",
+      "reading": "ふくおかからくる",
+      "surface": "福岡からクル",
+      "v2": "context_dependent",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "クル written in katakana as a whole word (slang); grammatical"
+    },
+    {
+      "split": "train",
+      "reading": "はやし",
+      "surface": "はヤシ",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "林 split into は and ヤシ"
+    },
+    {
+      "split": "train",
+      "reading": "きむら",
+      "surface": "キムら",
+      "v2": "context_dependent",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "キム (a surname) plus ら (and others)"
+    },
+    {
+      "split": "development",
+      "reading": "でばっぐけっか",
+      "surface": "でバッグけっか",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "デバッグ split into で and バッグ"
+    },
+    {
+      "split": "train",
+      "reading": "あさからあんけ",
+      "surface": "浅からアン家",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "浅から is not a word; nonsense phrase"
+    },
+    {
+      "split": "train",
+      "reading": "しずかなさらだ",
+      "surface": "静かなサラだ",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "サラダ split into サラ and the copula だ"
+    },
+    {
+      "split": "train",
+      "reading": "あさからぼらんてぃ",
+      "surface": "朝日ラボランティ",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "朝日 reads あさひ, not あさか; reading and surface do not match"
+    },
+    {
+      "split": "train",
+      "reading": "あさからあんけ",
+      "surface": "あさからアン家",
+      "v2": "unknown",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "partial input; あさから and アン家 can be written"
+    },
+    {
+      "split": "development",
+      "reading": "わらう",
+      "surface": "ワラう",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "笑う split into ワラ and う"
+    },
+    {
+      "split": "development",
+      "reading": "よしだ",
+      "surface": "ヨシだ",
+      "v2": "context_dependent",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "ヨシ is a real (katakana) given name, or これでヨシ; plus だ"
+    },
+    {
+      "split": "train",
+      "reading": "たなか",
+      "surface": "タナか",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "田中 split into タナ and か; タナ is not a name"
+    },
+    {
+      "split": "development",
+      "reading": "いっしょにうえ",
+      "surface": "一緒にウエ",
+      "v2": "unknown",
+      "blind": "unknown",
+      "final": "unknown",
+      "reason": "partial input; ウエ may be the beginning of ウエブ, a real spelling"
+    },
+    {
+      "split": "train",
+      "reading": "ぷりんたーでいんさt",
+      "surface": "プリンターでインさt",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "katakana inside 印刷 and leftover romaji t"
+    },
+    {
+      "split": "development",
+      "reading": "ふじさん",
+      "surface": "フジさん",
+      "v2": "context_dependent",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "フジ (a name or the mountain) plus さん"
+    },
+    {
+      "split": "train",
+      "reading": "いっしょにいんた",
+      "surface": "一緒にインた",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "インター cut into イン and た"
+    },
+    {
+      "split": "train",
+      "reading": "あしたあんけ",
+      "surface": "あしたアン家",
+      "v2": "unknown",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "partial input; あした and アン家 can be written"
+    },
+    {
+      "split": "train",
+      "reading": "すーぱーからくる",
+      "surface": "スーパーからクル",
+      "v2": "context_dependent",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "クル written in katakana as a whole word (slang); grammatical"
+    },
+    {
+      "split": "train",
+      "reading": "すきー",
+      "surface": "主基ー",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "主基 plus a long mark for スキー; not written"
+    },
+    {
+      "split": "development",
+      "reading": "でばっぐ",
+      "surface": "でバッグ",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "デバッグ split into で and バッグ"
+    },
+    {
+      "split": "train",
+      "reading": "おきなわからくる",
+      "surface": "沖縄からクル",
+      "v2": "context_dependent",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "クル written in katakana as a whole word (slang); grammatical"
+    },
+    {
+      "split": "development",
+      "reading": "だいがくからくる",
+      "surface": "大学からクル",
+      "v2": "context_dependent",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "クル written in katakana as a whole word (slang); grammatical"
+    },
+    {
+      "split": "train",
+      "reading": "くすり",
+      "surface": "くスリ",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "薬 split into く and スリ"
+    },
+    {
+      "split": "train",
+      "reading": "かれんだー",
+      "surface": "華恋だー",
+      "v2": "unknown",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "華恋 (a given name) plus だー; an exclamation people write"
+    },
+    {
+      "split": "train",
+      "reading": "むずか",
+      "surface": "ムズか",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "難しい cut into ムズ and か"
+    },
+    {
+      "split": "development",
+      "reading": "でぱーとにもどりましょう",
+      "surface": "でパートにも取りましょう",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "デパート split and 戻り misread as も取り"
+    },
+    {
+      "split": "train",
+      "reading": "もにたー",
+      "surface": "も煮たー",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "モニター broken into も煮たー"
+    },
+    {
+      "split": "train",
+      "reading": "あさからふぉるだをほぞんするま",
+      "surface": "朝からフォルダを保存するマ",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "katakana マ inside the inflection (するま)"
+    },
+    {
+      "split": "development",
+      "reading": "ならまで",
+      "surface": "ナラ間で",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "奈良まで broken into ナラ間で"
+    },
+    {
+      "split": "development",
+      "reading": "でぱーとからくる",
+      "surface": "でパートから来る",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "デパート split; で cannot start the phrase"
+    },
+    {
+      "split": "train",
+      "reading": "おかだ",
+      "surface": "オカだ",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "岡田 split into オカ and だ; オカ is not a usual name"
+    },
+    {
+      "split": "development",
+      "reading": "でばっぐをてつだ",
+      "surface": "でバッグをてつだ",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "デバッグ split into で and バッグ"
+    },
+    {
+      "split": "train",
+      "reading": "ほてるからくる",
+      "surface": "ホテルからクル",
+      "v2": "context_dependent",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "クル written in katakana as a whole word (slang); grammatical"
+    },
+    {
+      "split": "train",
+      "reading": "すきー",
+      "surface": "犂ー",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "犂 plus a long mark for スキー; not written"
+    },
+    {
+      "split": "train",
+      "reading": "あさからぎんこうにくまえに",
+      "surface": "朝から銀行にクマ絵に",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "行く前に broken into クマ絵に"
+    },
+    {
+      "split": "train",
+      "reading": "えらー",
+      "surface": "傑ー",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "傑 plus a long mark for エラー; not written"
+    },
+    {
+      "split": "train",
+      "reading": "しんじゅくからくる",
+      "surface": "新宿からクル",
+      "v2": "context_dependent",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "クル written in katakana as a whole word (slang); grammatical"
+    },
+    {
+      "split": "development",
+      "reading": "でぱーと",
+      "surface": "でパート",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "デパート split into で and パート"
+    },
+    {
+      "split": "train",
+      "reading": "すきー",
+      "surface": "隙ー",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "隙 plus a long mark for スキー; not written"
+    },
+    {
+      "split": "development",
+      "reading": "でばっぐよてい",
+      "surface": "でバッグよてい",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "デバッグ split into で and バッグ"
+    },
+    {
+      "split": "train",
+      "reading": "ぷりんたーでいんさ",
+      "surface": "プリンターでインさ",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "katakana inside 印刷"
+    },
+    {
+      "split": "train",
+      "reading": "いっしょにいんたby",
+      "surface": "一緒にインたby",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "インター cut into イン and た, and leftover romaji by"
+    },
+    {
+      "split": "train",
+      "reading": "えらー",
+      "surface": "江良ー",
+      "v2": "unknown",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "江良 is a surname; a name with a long mark is how people write a call"
+    },
+    {
+      "split": "train",
+      "reading": "すきー",
+      "surface": "鋤ー",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "鋤 plus a long mark for スキー; not written"
+    },
+    {
+      "split": "train",
+      "reading": "たんまt",
+      "surface": "タンまt",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "タンマ split and leftover romaji t"
+    },
+    {
+      "split": "train",
+      "reading": "すきー",
+      "surface": "釁ー",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "rare kanji 釁 plus a long mark for スキー"
+    },
+    {
+      "split": "development",
+      "reading": "りゆうをりかいしました",
+      "surface": "理由を理解しマシた",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "katakana inside the inflection しました"
+    },
+    {
+      "split": "train",
+      "reading": "もにたー",
+      "surface": "も似たー",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "モニター broken into も似たー"
+    },
+    {
+      "split": "train",
+      "reading": "おきる",
+      "surface": "おキル",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "起きる split into お and キル"
+    },
+    {
+      "split": "development",
+      "reading": "でばっぐたんとうしゃ",
+      "surface": "でバッグ担当車",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "デバッグ split and 担当者 as 担当車"
+    },
+    {
+      "split": "train",
+      "reading": "だうんろーど",
+      "surface": "朶雲ロード",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "ダウンロード written with kanji for sound (朶雲); not a word"
+    },
+    {
+      "split": "train",
+      "reading": "さっかー",
+      "surface": "擦過ー",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "擦過 plus a long mark for サッカー; not written"
+    },
+    {
+      "split": "train",
+      "reading": "えすかれー",
+      "surface": "えすカレー",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "エスカレーター cut into えす and カレー"
+    },
+    {
+      "split": "development",
+      "reading": "でぱーとまで",
+      "surface": "でパートまで",
+      "v2": "context_dependent",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "デパート split into で and パート"
+    },
+    {
+      "split": "train",
+      "reading": "あさからぼr",
+      "surface": "朝日ラボr",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "朝日 reads あさひ, not あさか; and leftover romaji r"
+    },
+    {
+      "split": "train",
+      "reading": "いっしょにいんた",
+      "surface": "一緒にイン他",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "インター cut into イン and 他; nonsense"
+    },
+    {
+      "split": "development",
+      "reading": "でぱーとからくる",
+      "surface": "デパートからクル",
+      "v2": "context_dependent",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "クル written in katakana as a whole word (slang); grammatical"
+    },
+    {
+      "split": "train",
+      "reading": "どっとねっと",
+      "surface": "ドットねっと",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "ドットネット half in hiragana; one loanword in two scripts"
+    },
+    {
+      "split": "train",
+      "reading": "すきー",
+      "surface": "数奇ー",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "数奇 plus a long mark for スキー; not written"
+    },
+    {
+      "split": "train",
+      "reading": "あさからえあこんをかりまs",
+      "surface": "朝からエアコンを借りマs",
+      "v2": "unknown",
+      "blind": "invalid",
+      "final": "invalid",
+      "reason": "katakana inside the inflection and leftover romaji s"
+    },
+    {
+      "split": "train",
+      "reading": "くうこうからくる",
+      "surface": "空港からクル",
+      "v2": "context_dependent",
+      "blind": "context_dependent",
+      "final": "context_dependent",
+      "reason": "クル written in katakana as a whole word (slang); grammatical"
+    }
+  ]
+}
