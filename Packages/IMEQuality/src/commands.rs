@@ -2,6 +2,7 @@
 mod data;
 
 use crate::{
+    apple_llm,
     arguments::{Arguments, Known},
     diagnose,
     error::{refused, unusable, Error, Result},
@@ -78,6 +79,9 @@ negative-holdout draw [--run RUN] [--count N] [--seed N]
                                         open it, and write the table to judge to 
 negative-holdout compare --labels FILE  the declared comparison of v2.1 against the app, once; writes
                                         Data/quality/negative-dataset-holdout.json
+apple-llm RESULT [--variants FILE] [--labels FILE] [--output FILE]
+                                        the engine's order against the order after Apple's on-device
+                                        model, from a result of AppleLLMProbe (docs/apple-llm.md)
 sentences FILE [--variants FILE] [--engine FILE] [--output FILE] [--show N]
                                         convert whole sentences; exact spelling, approved variants and
                                         proposed ones apart
@@ -259,6 +263,11 @@ fn known(command: &str) -> Option<Known> {
             places: 1,
             ..Known::NONE
         },
+        "apple-llm" => Known {
+            values: &["variants", "labels", "output"],
+            places: 1,
+            ..Known::NONE
+        },
         "sentences" => Known {
             values: &["variants", "output", "show", "engine"],
             places: 1,
@@ -358,6 +367,7 @@ impl Call {
             "sample" => self.sample(),
             "estimate" => self.estimate(),
             "negative-holdout" => self.negative_holdout(),
+            "apple-llm" => self.apple_llm(),
             "sentences" => self.sentences(),
             "sentence-sets" => self.sentence_sets(),
             "fresh-sentences" => self.fresh_sentences(),
@@ -908,6 +918,31 @@ impl Call {
         Ok(Done {
             message: names::describe_towns(&result),
             result,
+            good: true,
+        })
+    }
+
+    fn apple_llm(&self) -> Result<Done> {
+        let place = self.given.place(0, "RESULT")?;
+        let result = paths::limited(&self.root, place.as_ref(), paths::MAX_FILE)?;
+        let rows = self.path("variants", sentences::VARIANTS);
+        let rows = sentences::variants(&self.root, &rows)?;
+        let labels = match self.given.path("labels") {
+            Some(path) => Some(apple_llm::labels(&paths::limited(
+                &self.root,
+                &path,
+                paths::MAX_FILE,
+            )?)?),
+            None => None,
+        };
+        let found = apple_llm::measure(&result, &rows, labels.as_ref())?;
+        if let Some(output) = self.given.path("output") {
+            let place = paths::new(&self.root, &output)?;
+            paths::put(&place, (found.pretty(1) + "\n").as_bytes())?;
+        }
+        Ok(Done {
+            message: apple_llm::describe(&found),
+            result: found,
             good: true,
         })
     }
