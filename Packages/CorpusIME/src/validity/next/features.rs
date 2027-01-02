@@ -13,7 +13,7 @@ pub const SEARCHED: usize = 9;
 /// From this many kana on, a word that is cut was probably one word.
 const LONG: usize = 3;
 
-pub const COUNT: usize = 48;
+pub const COUNT: usize = 49;
 /// The order of the model's inputs. `d_` is held against the first candidate, and
 /// `new_` is about the words that the first one does not have.
 pub const NAMES: [&str; COUNT] = [
@@ -65,7 +65,10 @@ pub const NAMES: [&str; COUNT] = [
     "search_words",
     "search_unknown",
     "content_lm",
+    "new_script_pieces",
 ];
+/// Features that came after models were trained: a model may lack them (#137).
+pub const LATER: [&str; 1] = ["new_script_pieces"];
 
 /// Where `name` is in `NAMES`; wrong names do not compile when used in a constant.
 const fn place(name: &str) -> usize {
@@ -99,6 +102,8 @@ struct Word {
     lemma: String,
     /// Kana that it reads.
     kana: usize,
+    /// A particle or an auxiliary verb, which leans on the word before.
+    leans: bool,
 }
 
 /// One spelling, taken apart.
@@ -138,6 +143,10 @@ pub fn spelled(tools: &mut Tools, reading: &str, surface: &str) -> Result<Spelle
                 None => piece.to_owned(),
             },
             kana: kana.chars().count(),
+            leans: matches!(
+                features.get(PART_OF_SPEECH).map(String::as_str),
+                Some("助詞" | "助動詞")
+            ),
             surface: piece.to_owned(),
         });
     }
@@ -345,6 +354,64 @@ fn cuts(own: &Spelled, first: &Spelled) -> (f64, f64) {
     (cut, single)
 }
 
+/// Which of the scripts of words a character is in, if any.
+fn script(c: Option<char>) -> Option<Kind> {
+    let kind = kind(c?);
+    matches!(kind, Kind::Kanji | Kind::Hiragana | Kind::Katakana).then_some(kind)
+}
+
+/// Whether two words side by side switch scripts, and not to a particle or an
+/// auxiliary verb in kana.
+fn switches(two: &[Word]) -> bool {
+    let (a, b) = (&two[0], &two[1]);
+    let (left, right) = (
+        script(a.surface.chars().last()),
+        script(b.surface.chars().next()),
+    );
+    let (Some(left), Some(right)) = (left, right) else {
+        return false;
+    };
+    let kana = |kind: Kind| kind != Kind::Kanji;
+    let leans = (kana(left) && a.leans) || (kana(right) && b.leans);
+    left != right && !leans
+}
+
+/// The share of the characters that are in pieces of a word: words of this one
+/// that meet inside a word of two kana or more of the first candidate, in scripts
+/// that switch there between kanji and kana, or hiragana and katakana, as in 年ない
+/// for 年内 and ブッ法 for 仏法. A particle or an auxiliary verb in kana is a word of
+/// its own (家で for 家出), and no piece. Nothing when either does not read as typed.
+fn script_pieces(own: &Spelled, first: &Spelled) -> f64 {
+    if !own.fits || !first.fits {
+        return 0.0;
+    }
+    // Where the words of the first that have two kana or more begin and end.
+    let mut start = 0;
+    let mut inside = Vec::new();
+    for (word, end) in first.words.iter().zip(first.ends()) {
+        if word.kana >= 2 {
+            inside.push(start + 1..end);
+        }
+        start = end;
+    }
+    let ends = own.ends();
+    let mut pieces = vec![false; own.words.len()];
+    for at in 0..own.words.len().saturating_sub(1) {
+        let within = inside.iter().any(|range| range.contains(&ends[at]));
+        if within && switches(&own.words[at..at + 2]) {
+            pieces[at] = true;
+            pieces[at + 1] = true;
+        }
+    }
+    let chars = |word: &Word| word.surface.chars().count();
+    let words = own.words.iter().zip(pieces);
+    let count: usize = words
+        .filter(|(_, piece)| *piece)
+        .map(|(w, _)| chars(w))
+        .sum();
+    count as f64 / own.chars().max(1) as f64
+}
+
 /// Where phrases of A end and none of B does.
 fn phrases_only_in(a: &[(usize, String)], b: &[(usize, String)]) -> f64 {
     let ends = |phrases: &[(usize, String)]| {
@@ -434,19 +501,80 @@ pub fn features(
         more(5),
         more(7),
         more(8),
+        script_pieces(own, first),
     ]
 }
 
 /// Whether anything speaks against it but the model: a word that was cut, a
 /// reading that does not fit, words that were never found side by side, or a
-/// spelling between the scripts. A word nobody knows is no such thing.
-pub fn has_grounds(row: &[f64; COUNT]) -> bool {
+/// spelling between the scripts, or a word in pieces of scripts. A word nobody
+/// knows is no such thing. Only what the model HAS counts.
+pub fn has_grounds(row: &[f64; COUNT], has: &[bool; COUNT]) -> bool {
     const READS: usize = place("readok");
-    const GROUNDS: [usize; 4] = [
+    const GROUNDS: [usize; 5] = [
         place("cut_words"),
         place("new_lone_pairs"),
         place("new_kana_switches"),
         place("new_single"),
+        place("new_script_pieces"),
     ];
-    row[READS] == 0.0 || GROUNDS.iter().any(|at| row[*at] > 0.0)
+    row[READS] == 0.0 || GROUNDS.iter().any(|at| has[*at] && row[*at] > 0.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Words as surface, kana that it reads, and whether it leans.
+    fn spelled(words: &[(&str, usize, bool)]) -> Spelled {
+        let words: Vec<Word> = (words.iter())
+            .map(|(surface, kana, leans)| Word {
+                surface: (*surface).into(),
+                id: 0,
+                log: 0.0,
+                unknown: false,
+                single: false,
+                katakana: false,
+                lemma: (*surface).into(),
+                kana: *kana,
+                leans: *leans,
+            })
+            .collect();
+        let surface: String = words.iter().map(|w| w.surface.as_str()).collect();
+        Spelled {
+            pairs: vec![None; words.len().saturating_sub(1)],
+            kinds: surface.chars().map(kind).collect(),
+            fits: true,
+            words,
+        }
+    }
+
+    #[test]
+    fn a_word_in_pieces_of_scripts_is_found() {
+        let first = spelled(&[("年内", 4, false), ("に", 1, true)]);
+        let own = spelled(&[("年", 2, false), ("ない", 2, false), ("に", 1, true)]);
+        assert!((script_pieces(&own, &first) - 3.0 / 4.0).abs() < 1e-9);
+        let first = spelled(&[("仏法", 4, false)]);
+        let own = spelled(&[("ブッ", 2, false), ("法", 2, false)]);
+        assert_eq!(script_pieces(&own, &first), 1.0);
+    }
+
+    #[test]
+    fn particles_whole_words_and_what_does_not_fit_are_no_pieces() {
+        // 家出 and 家で: で is a word of its own.
+        let first = spelled(&[("家出", 3, false)]);
+        let own = spelled(&[("家", 2, false), ("で", 1, true)]);
+        assert_eq!(script_pieces(&own, &first), 0.0);
+        // A word of its own in kana, between words of the first.
+        let first = spelled(&[("時計", 3, false), ("を", 1, true), ("買う", 2, false)]);
+        let own = spelled(&[("とけい", 3, false), ("を", 1, true), ("買う", 2, false)]);
+        assert_eq!(script_pieces(&own, &first), 0.0);
+        // Cut, but in one script.
+        let first = spelled(&[("部分", 3, false)]);
+        let own = spelled(&[("部", 1, false), ("分", 2, false)]);
+        assert_eq!(script_pieces(&own, &first), 0.0);
+        let mut own = spelled(&[("年", 2, false), ("ない", 2, false)]);
+        own.fits = false;
+        assert_eq!(script_pieces(&own, &spelled(&[("年内", 4, false)])), 0.0);
+    }
 }

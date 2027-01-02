@@ -62,10 +62,10 @@ Packages/target/release/oreoreime-trainer validity-v1 \
 
 | コマンド | すること |
 | --- | --- |
-| `texts` | Tatoebaの学習側と、モデルの学習に使っていないWikipediaの記事から文を選び、読みを付ける |
+| `texts` | Tatoebaの学習側と、モデルの学習に使っていないWikipediaの記事から文を選び、読みを付ける。`--for pieces`で、英字の略語や定着したまぜ書きを含む文も選ぶ（[#137](validity-next.md#切れ端の根拠と英字の略語で学習し直した結果2027-01-02開発用)） |
 | `lists` | 読みごとに、判定の前までの候補の一覧と費用を作る。探索が時間のほとんどを占めるので、1度作って使い回す |
 | `lexicon` | 1回しか出ない語の並びを除いた表を作る。表の元になった文で学習するときに使う |
-| `validity-next` | 学習する。`--compare yes`で、モデルの大きさと特徴の種類ごとの比較を出す |
+| `validity-next` | 学習する。`--compare yes`で、モデルの大きさと特徴の種類ごとの比較を出す。`--pieces`で、語の途中で字の種類が切り替わる候補のうち、正解でもラベルもないものを書き出す |
 | `validity-compare` | v1の判定と比べ、しきい値を選ぶ |
 
 - 候補の一覧は、変換と同じRustのコード（`development::Converter`）で作ります。
