@@ -87,8 +87,14 @@ sentence-sets [--archive FILE] [--output FOLDER]
 fresh-sentences --used FILE... [--archive FILE] [--output FOLDER] [--count N] [--seed N] [--name NAME]
                 [--longest N]           make a new hold-out set from left-out sentences no set has used
 proper-nouns [--set FILE] [--engine FILE] [--variants FILE] [--output FILE] [--show N]
+             [--release --purpose WHY]
                                         convert the names of a development set (category name) and count
                                         top1, recall@8, one entry of the dictionary or not, and kinds of error
+                                        --release opens a release holdout after noting it in the ledger
+compare-names REFERENCE CANDIDATE [--output FILE]
+                                        two outputs of proper-nouns on one set: top1 and recall@8 of each,
+                                        Wilson intervals, and the paired difference of top1 with its
+                                        bootstrap interval (seed 167, 1,999), overall and by kind
 place-names --archive FILE [--engine FILE] [--output FILE]
                                         count the (reading, town) pairs of Japan Post's utf_ken_all.zip that
                                         are not one entry of the dictionary; the archive is the one in
@@ -281,7 +287,8 @@ fn known(command: &str) -> Option<Known> {
             ..Known::NONE
         },
         "proper-nouns" => Known {
-            values: &["set", "engine", "variants", "output", "show"],
+            flags: &["release"],
+            values: &["set", "engine", "variants", "output", "show", "purpose"],
             ..Known::NONE
         },
         "place-names" => Known {
@@ -305,6 +312,11 @@ fn known(command: &str) -> Option<Known> {
                 "evaluation-output",
                 "held-out-output",
             ],
+            ..Known::NONE
+        },
+        "compare-names" => Known {
+            places: 2,
+            values: &["output"],
             ..Known::NONE
         },
         "explain" => Known {
@@ -383,6 +395,7 @@ impl Call {
             "name-list" => self.name_list(),
             "proper-noun-entries" => self.proper_noun_entries(),
             "new-names" => self.new_names(),
+            "compare-names" => self.compare_names(),
             "explain" => self.explain(),
             "diagnose" => self.diagnose(),
             _ => self.report(),
@@ -811,11 +824,32 @@ impl Call {
         Ok(())
     }
 
+    fn compare_names(&self) -> Result<Done> {
+        let read = |at: usize, what: &str| -> Result<Value> {
+            let place = self.readable(Path::new(self.given.place(at, what)?))?;
+            Value::parse(&paths::read(&place)?)
+                .map_err(|e| Error::Refused(format!("{}: {e}", place.display())))
+        };
+        let result = names::compare(&read(0, "REFERENCE")?, &read(1, "CANDIDATE")?)?;
+        self.write_output(&result)?;
+        Ok(Done {
+            message: names::describe_comparison(&result),
+            result,
+            good: true,
+        })
+    }
+
     fn proper_nouns(&self) -> Result<Done> {
         let show = self.given.number("show", 5)?;
-        let set = self.readable(&self.path("set", "build/quality/datasets/development.json"))?;
+        let given = self.path("set", "build/quality/datasets/development.json");
+        // A release holdout is opened only after the ledger notes it, for a purpose.
+        let set = if self.given.flag("release") {
+            names::open_release(&self.root, &given, self.given.need("purpose")?)?
+        } else {
+            self.readable(&given)?
+        };
         let name = set.file_name().unwrap_or_default().to_string_lossy();
-        let names = names::read(&paths::limited(&self.root, &set, paths::LARGEST)?, &name)?;
+        let names = names::read(&paths::read(&set)?, &name)?;
         let rows = self.path("variants", sentences::VARIANTS);
         let rows = sentences::variants(&self.root, &rows)?;
         let engine = self.readable(&self.path("engine", ENGINE))?;

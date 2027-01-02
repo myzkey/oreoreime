@@ -128,6 +128,16 @@ impl Ledger {
         if purpose.trim().is_empty() {
             return refused("say what the set is used for");
         }
+        // Another run for the same, at the same commit, is the same use.
+        let same = |one: &Use| {
+            one.sha256 == sha256
+                && one.status == "started"
+                && one.commit == commit
+                && one.purpose == purpose
+        };
+        if self.uses.iter().any(same) {
+            return Ok(());
+        }
         self.uses.push(Use {
             sha256: sha256.into(),
             date: today::date(),
@@ -238,6 +248,8 @@ mod tests {
         // It stopped: again at the same commit, but not with another program.
         assert!(found.open("a", "c2", "decide", "test").is_err());
         found.open("a", "c1", "decide", "test").unwrap();
+        // Measured again for the same, it is one use.
+        assert_eq!(found.uses.len(), 1);
         found.finish("a").unwrap();
         assert!(found.open("a", "c1", "decide", "test").is_err());
         found.move_to_development("a", "spent").unwrap();
