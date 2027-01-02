@@ -18,13 +18,12 @@
 export OREOREIME_ENGINE_CONFIG=$PWD/build/engine/EngineRuntime.json
 swift run -c release EngineContractTests --benchmark --output build/qa/benchmark.json
 cargo xtask compare-benchmarks build/qa/benchmark.json \
-  --budgets Tests/Fixtures/performance-budgets.json \
-  --baseline Tests/Fixtures/performance-baseline.json
+  --budgets Tests/Fixtures/performance-budgets.json
 ```
 
 - 基準値（`performance-budgets.json`の`reference`）は、Apple M4 Pro・メモリ24GBで測った値に余裕を持たせたものです。
+- 前回の結果と比べるときは、同じMacで測った前回の出力を`--baseline FILE`で渡します。リポジトリには前回の結果を置いていないので、比べたいときは先に1度測って保存してください。
 - 前回の結果とは、機種・メモリ容量・ビルド・エンジンの構成が同じときだけ比べます。違うときは終了コード2で止まります。構成は`profile.json`のハッシュで見ます。中に絶対パスがあるので、リポジトリの場所が違っても止まります。
-- 記録してある前回の結果は、消したPythonのworkerのものです。今のRustのworkerとは比べられないので、いつも測る場所で1度測り直し、`Tests/Fixtures/performance-baseline.json`を置き換えてください。
 - p50が1.25倍かつ2ミリ秒、p95が1.35倍かつ4ミリ秒、メモリが1.15倍かつ24MBを超えて増えると、悪化として終了コード1になります。
 - 入力はリポジトリ内の検証用の文と、合成した履歴だけです。個人の入力や辞書は使いません。
 - 変換の順位が変わっていないことは、`Scripts/test.sh --engine`で併せて確かめます。

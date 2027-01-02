@@ -123,7 +123,6 @@ impl Fixture {
             .env("PATH", format!("{}:/usr/bin:/bin", self.0.display()))
             .env("FIXTURE", &self.0)
             .env("XTASK", env!("CARGO_BIN_EXE_xtask"))
-            .env_remove("OREOREIME_INSTALL_TEST_FAILURE")
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())

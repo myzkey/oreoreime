@@ -26,7 +26,6 @@ cargo build --quiet $task_workspace -p oreoreime-quality
 task_quality=Packages/target/debug/ime-quality-rs
 if $task_rust; then
   $task_xtask check-architecture
-  $task_xtask check-python-files
   $task_xtask generate-default-exclusions --check
   $task_xtask supply-chain check
   $task_quality validate --repository

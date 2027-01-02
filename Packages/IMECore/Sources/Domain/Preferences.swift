@@ -16,10 +16,6 @@ public extension Preference where Value == Bool {
     func value(in preferences: UserDefaults) -> Bool { preferences.object(forKey: key) as? Bool ?? defaultValue }
 }
 
-public extension Preference where Value == Double {
-    func value(in preferences: UserDefaults) -> Double { preferences.object(forKey: key) as? Double ?? defaultValue }
-}
-
 /// Every key this input method keeps in UserDefaults. The names are what earlier
 /// versions wrote, so they must never change; everything else refers to them here.
 public enum Preferences {
