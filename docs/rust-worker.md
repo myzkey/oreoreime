@@ -24,7 +24,7 @@ Scripts/build.sh
 - 語彙の表（下）がなければ、`Scripts/build.sh`が1度だけ作ります。
 - アプリに入るのは`oreoreime-corpus`と`profile.json`だけです。Pythonは要りません。
 - アプリを作らずに試すときは、`cargo build --release --features accelerate --manifest-path Packages/CorpusIME/Cargo.toml`のあと、`cargo xtask configure-engine`で`build/engine`に設定を書きます。`accelerate`を付けないと、採点が数倍遅くなります。
-- 前のv2の並べ替え（`v2_ranking`）は、もうありません。`engine`が`v2`で`v2_ranking`もある設定では、理由を出して起動しません。
+- エンジンは1つだけです。プロファイルの`engine`と`v2_ranking`は読みません。探索の`--engine`、`--v2-decoder`、`--v2-loanwords`は、知らない設定として断ります（#216）。
 
 ### 語彙の表
 
@@ -54,8 +54,6 @@ Packages/target/release/oreoreime-corpus validity-lexicon \
 | まだ読み込んでいる | 0.3秒待ち、間に合わなければ、その回だけ辞書だけで答える |
 
 辞書だけの答えは、`"final": true`の答えと同じです。キャッシュには入れません。`trace`か`timed`を付けた要求には、`ranking`に理由が入ります。標準エラー出力に出す説明にも、読みや候補は入れません。
-
-`trace`か`timed`を付けた要求で、プロファイルが`"engine": "v2"`のときは、答えに`engine`（答えたエンジン）と`adapter`が入り、v1が代わりに答えたときは`fallback`に理由が入ります（#85）。v1の答えと、どちらも付けない要求（アプリのふつうの要求）の答えは、前と同じです。キャッシュから答えたときは入りません。
 
 ### 入力の扱い
 

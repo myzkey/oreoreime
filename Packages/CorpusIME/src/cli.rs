@@ -3,7 +3,6 @@ use crate::{
     options::{argument, open},
     protocol::{requests, respond, Asked},
     reference::Exactness,
-    v2::EngineChoice,
 };
 use std::{
     fs,
@@ -35,23 +34,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
         return crate::validity::cli::make(&args[1..]);
     }
     let mut engine = open(args)?;
-    if let Some(set) = argument(args, "--oracle") {
-        // For development only: is each wanted spelling in the lattice at all?
-        let items: Vec<(String, String)> =
-            serde_json::from_slice(&fs::read(set).map_err(|e| e.to_string())?)
-                .map_err(|e| e.to_string())?;
-        let output = argument(args, "--output").ok_or("--output required")?;
-        if Path::new(&output).exists() {
-            return Err("Refusing overwrite".into());
-        }
-        let found = crate::v2::adapter::oracle_set(&mut engine, &items)?;
-        eprintln!("{} {}", found["counts"], found["edges"]);
-        fs::write(output, serde_json::to_vec(&found).unwrap()).map_err(|e| e.to_string())?;
-        return Ok(());
-    }
-    let chosen = EngineChoice::from_args(args)?;
     if let Some(corpus) = argument(args, "--search-bench") {
-        return crate::search_bench::run(&mut engine, chosen, args, &corpus);
+        return crate::search_bench::run(&mut engine, args, &corpus);
     }
     if let Some(corpus) = argument(args, "--corpus") {
         let items: Vec<serde_json::Value> =
@@ -69,16 +53,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
         for item in items {
             let reading = item["reading"].as_str().ok_or("Missing reading")?;
             let start = Instant::now();
-            // Which engine answered, and why v1 did if v2 was asked for.
-            let mut route = crate::v2::Route::new(chosen, None)?;
             // The reference may run out of room for one text; the rest still count.
-            let searched = match chosen {
-                EngineChoice::V1 => engine.candidates(reading, 100),
-                EngineChoice::V2 => {
-                    let fields = crate::v2::Fields::default();
-                    crate::v2::search(&mut engine, reading, &fields, 100, &mut route)
-                }
-            };
+            let searched = engine.candidates(reading, 100);
             let (candidates, alternatives) = match searched {
                 Err(e) if engine.exactness != Exactness::Beam => {
                     rows.push(serde_json::json!({"item":item,"error":e}));
@@ -87,8 +63,6 @@ pub fn run(args: &[String]) -> Result<(), String> {
                 found => found?,
             };
             let elapsed = start.elapsed().as_secs_f64() * 1000.0;
-            let mut answered = serde_json::json!({});
-            route.annotate(&mut answered);
             let accepted = item["accepted"].as_array().ok_or("Missing labels")?;
             for (i, k) in [1, 10, 100].iter().enumerate() {
                 counts[i] += usize::from(
@@ -104,7 +78,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             } else {
                 Vec::new()
             };
-            rows.push(serde_json::json!({"item":item,"candidates":candidates,"milliseconds":elapsed,"pool":pool,"fallback":answered["fallback"],"alternatives":if args.iter().any(|s|s=="--trace"){alternatives}else{Vec::new()}}));
+            rows.push(serde_json::json!({"item":item,"candidates":candidates,"milliseconds":elapsed,"pool":pool,"alternatives":if args.iter().any(|s|s=="--trace"){alternatives}else{Vec::new()}}));
         }
         fs::write(output,serde_json::to_vec(&serde_json::json!({"results":rows,"counts":counts,"weights":engine.weights,"beam":engine.beam,"pool":engine.pool,"engine":"corpus-ime-v5","external_engine_assets_used":false})).unwrap()).map_err(|e|e.to_string())?;
         eprintln!("{} cases: {:?}", rows.len(), counts);
@@ -112,14 +86,13 @@ pub fn run(args: &[String]) -> Result<(), String> {
         let trace = args.iter().any(|v| v == "--trace");
         let input = io::BufReader::new(io::stdin());
         for request in requests(input, engine.given_up.clone()) {
-            let mut request = match request? {
+            let request = match request? {
                 Asked::Answer(request) => request,
                 Asked::Forget => {
                     engine.forget();
                     continue;
                 }
             };
-            request.engine.get_or_insert(chosen);
             let payload = respond(&mut engine, request, trace)?;
             println!("OREOREIME:{payload}");
             io::stdout().flush().map_err(|e| e.to_string())?;

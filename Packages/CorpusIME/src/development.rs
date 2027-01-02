@@ -7,7 +7,6 @@ use crate::{
     inference::{kernel::Kernel, Budget, CharacterModel, InferenceBackend, RustBackend},
     morphology::{Analyser, Lattice},
     normalize, options,
-    v2::{self, EngineChoice},
     validity::{
         self,
         features::{self, Tools},
@@ -55,7 +54,7 @@ pub struct Converter {
 }
 
 impl Converter {
-    /// PROFILE is the engine's. This is v1. The search of v2 finds the same.
+    /// PROFILE is the engine's.
     pub fn open(profile: &Value) -> Result<Self, String> {
         let arguments = profile["base_arguments"].as_array().into_iter().flatten();
         let arguments: Vec<String> = arguments
@@ -75,15 +74,7 @@ impl Converter {
     }
 
     pub fn list(&mut self, reading: &str) -> Result<Listed, String> {
-        let mut route = v2::Route::new(EngineChoice::default(), None)?;
-        let nothing = v2::Fields::default();
-        let (_, alternatives) = v2::search(
-            &mut self.engine,
-            reading,
-            &nothing,
-            finish::LONGEST,
-            &mut route,
-        )?;
+        let (_, alternatives) = self.engine.candidates(reading, finish::LONGEST)?;
         let reading = normalize(reading);
         let found = Found {
             reading: &reading,
@@ -251,16 +242,8 @@ impl Search {
     }
 
     pub fn candidates(&mut self, reading: &str, words: bool) -> Result<Vec<Candidate>, String> {
-        let mut route = v2::Route::new(EngineChoice::V1, None)?;
         self.engine.paths = words;
-        let nothing = v2::Fields::default();
-        let found = v2::search(
-            &mut self.engine,
-            reading,
-            &nothing,
-            finish::LONGEST,
-            &mut route,
-        );
+        let found = self.engine.candidates(reading, finish::LONGEST);
         self.engine.paths = false;
         let (_, alternatives) = found?;
         let reading = normalize(reading);

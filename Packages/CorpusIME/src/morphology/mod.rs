@@ -1,5 +1,5 @@
 //! Morphological analysis with a compiled dictionary in MeCab's format, for the
-//! stages that use fugashi today: spelling keys, validity and v2's ranking (#131).
+//! stages that used fugashi: spelling keys and validity (#131).
 //! Not used by any conversion yet; see `docs/rust-morphology.md`.
 //!
 //! Only what those stages need: the single cheapest path. Its words, costs, ties

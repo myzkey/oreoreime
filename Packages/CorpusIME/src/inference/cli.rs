@@ -29,7 +29,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             timeout.parse().map_err(|_| "Invalid --timeout-ms")?,
         ));
     }
-    // Through v2's interface, as a stage would call it.
+    // Through the backend's interface, as the ranking calls it.
     let mut backend = RustBackend::new(
         CharacterModel::load(Path::new(&directory), kernel, budget).map_err(|e| e.to_string())?,
     );

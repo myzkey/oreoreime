@@ -16,7 +16,7 @@ mod vocabulary;
 use crate::{
     arrange::{self, ArrangeError, Arranged, Found},
     finish::Extras,
-    normalize, options, v2, Alternative, Engine, CANCELLED,
+    normalize, options, Alternative, Engine, CANCELLED,
 };
 use cache::Cache;
 use ranking::{Event, Plan, Ranking};
@@ -50,8 +50,7 @@ enum Wanted {
     Comparison(Vec<String>),
 }
 
-/// One request, checked. Fields that are not known here are ignored, among them
-/// the `context` of v2's ranking: v1 uses none.
+/// One request, checked. Fields that are not known here are ignored.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Request {
     id: u64,
@@ -130,7 +129,6 @@ fn milliseconds(time: Duration) -> f64 {
 
 pub struct Worker {
     engine: Engine,
-    choice: v2::EngineChoice,
     /// None while it is being opened, and when it cannot be used.
     ranking: Option<Box<Ranking>>,
     events: Option<Receiver<Event>>,
@@ -142,19 +140,6 @@ impl Worker {
     /// PROFILE is what `cargo xtask configure-engine` writes. Without a search
     /// there is no worker; without ranking it answers from the dictionary alone.
     pub fn open(profile: &Value) -> Result<Self, String> {
-        let choice = match profile.get("engine").map(Value::as_str) {
-            None | Some(Some("v1")) => v2::EngineChoice::V1,
-            Some(Some("v2")) => v2::EngineChoice::V2,
-            _ => return Err("Invalid engine".into()),
-        };
-        let ranked = |part: &Value| part.as_object().is_none_or(|part| !part.is_empty());
-        if choice == v2::EngineChoice::V2
-            && profile
-                .get("v2_ranking")
-                .is_some_and(|part| !part.is_null() && ranked(part))
-        {
-            return Err("There is no v2 ranking any more: take v2_ranking out".into());
-        }
         let arguments = profile["base_arguments"].as_array();
         let arguments = arguments.ok_or("The profile has no base_arguments")?.iter();
         let arguments: Option<Vec<String>> =
@@ -171,7 +156,6 @@ impl Worker {
         })?;
         Ok(Self {
             engine,
-            choice,
             ranking: None,
             events: Some(events),
             unusable: None,
@@ -254,13 +238,12 @@ impl Worker {
             let judge = ranking.as_ref().and_then(|r| r.arranger.judge());
             arrange::shown(arranged, judge, request.limit)
         };
-        // Which engine answered, for whoever measures (`timed` or `trace`).
-        let mut route = json!({});
+        // For whoever measures (`timed`): why the dictionary answered alone.
+        let mut noted = json!({});
         let (shown, mut stages, traced) = match known {
             Some(arranged) => (judge(&self.ranking, arranged), json!({}), None),
             None => {
-                let (surfaces, alternatives) =
-                    self.search(&request.reading, request.hidden, &mut route)?;
+                let (surfaces, alternatives) = self.search(&request.reading, request.hidden)?;
                 let searched = started.elapsed();
                 self.wait()?;
                 let extras = Extras::of(&reading);
@@ -294,7 +277,7 @@ impl Worker {
                     self.cache.keep(&reading, arranged);
                 }
                 if let Some(note) = note.filter(|_| request.timed) {
-                    route["ranking"] = note.into();
+                    noted["ranking"] = note.into();
                 }
                 let rest = begun.elapsed().saturating_sub(scored);
                 let stages = json!({
@@ -323,27 +306,22 @@ impl Worker {
             found["timings"] = stages;
         }
         if request.timed || request.trace {
-            for (field, value) in route.as_object().into_iter().flatten() {
+            for (field, value) in noted.as_object().into_iter().flatten() {
                 found[field] = value.clone();
             }
         }
         Ok(found)
     }
 
-    /// What the search found. NOTED is told which engine answered, and why v1
-    /// did if v2 was asked for; nothing for v1.
+    /// What the search found.
     fn search(
         &mut self,
         reading: &str,
         hidden: bool,
-        noted: &mut Value,
     ) -> Result<(Vec<String>, Vec<Alternative>), Stop> {
-        let mut route = v2::Route::new(self.choice, None)?;
-        let nothing = v2::Fields::default();
-        let found = self.engine.apart(hidden, |engine| {
-            v2::search(engine, reading, &nothing, FOUND, &mut route)
-        });
-        route.annotate(noted);
+        let found = self
+            .engine
+            .apart(hidden, |engine| engine.candidates(reading, FOUND));
         Ok(found?)
     }
 

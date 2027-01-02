@@ -105,7 +105,6 @@ impl Chance {
             score: 0.0,
             phrases: Vec::new(),
             words: None,
-            typed: None,
         };
         let mut request = Request {
             reading: "あいやまかわ".into(),
