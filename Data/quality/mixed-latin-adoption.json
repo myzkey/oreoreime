@@ -1,0 +1,51 @@
+{
+  "decided": "2027-01-03, before anything of #266 was measured with the sets of Data/quality/mixed-latin.json",
+  "about": "When words of letters typed among kana (#266) are found by default: the keys of each character go to the engine, which may keep a stretch whose keys spell a word of letters whole. docs/mixed-latin.md says why, in Japanese. Shares are of 1: 0.005 is half a point. Nothing here is changed after the closed sets are opened.",
+  "arms": {
+    "off": "the keys are not given to the engine: what the app did before #266",
+    "on": "the keys are given to the engine",
+    "same": "one build of the app's parts (the probe) and one engine for both arms; each input is asked in both"
+  },
+  "how": "ime-quality-rs through the probe, conversion mode: all keys typed, then the convert key; the first list presented. The engine's answer time is that of the diagnostic mode (the worker's milliseconds) for the same reading and keys.",
+  "right": {
+    "mixed": "the first list has surface (the usual spelling) or typed_surface (the letters as typed): a word that no dictionary has cannot be given its capitals",
+    "japanese": "the first list has the surface of the set",
+    "protected": "the first list has the keys as they were typed"
+  },
+  "false_letters": "the first candidate has a run of ASCII letters that the right surface does not have (letters compared without case)",
+  "conditions": {
+    "mixed": {
+      "sets": "mixed-latin/closed.json once; mixed-latin/development.json while developing",
+      "on_top1_at_least": 0.5,
+      "on_within_8_at_least": 0.75,
+      "on_false_letters_at_most": 0.1,
+      "top1_gain": "the paired difference on - off of top1, 95% percentile bootstrap over inputs, 1999 resamples, seed 266: its lower end above 0"
+    },
+    "protected": {
+      "sets": "mixed-latin/protected-closed.json once; mixed-latin/protected-development.json while developing",
+      "on_typed_within_8": "every input",
+      "first_page_same_on_and_off": "every input: the first 8 candidates, in order"
+    },
+    "japanese": {
+      "sets": {
+        "development": "build/quality/datasets/development.json, as a whole and each of its 8 categories",
+        "regression": "build/quality/datasets/regression.json, as a whole"
+      },
+      "keys": "those of the reading with the app's ordinary table (Packages/IMEQuality/src/keys.rs); a reading that cannot be typed so is left out and counted",
+      "most_fewer": {"top1": 0.005, "within 8": 0.005},
+      "most_more_false_letters": 0.002,
+      "counted": "of each set or category's inputs, rounded down: with 3850 inputs at most 19 fewer first",
+      "why": "The margins that docs/character-model-trainer.md took for a change that is meant to change conversion. The Japanese sets stay those for development: their release holdout belongs to other decisions."
+    },
+    "without_keys": {
+      "how": "cargo xtask compare-engines, the engine before #266 against the engine with it, limit 100, the sets of Data/quality/character-model-acceptance.json",
+      "different_lists": 0,
+      "why": "Without keys the engine must answer as before: an engine that is asked without keys, as the app does with keys off and as other tools do, changes nothing."
+    },
+    "speed": {
+      "sets": "mixed-latin/development.json and build/quality/datasets/development.json, and mixed-latin/closed.json at the one run",
+      "on_p95_at_most": "the larger of 1.10 times and 2 milliseconds more than the p95 of off, of the same inputs"
+    }
+  },
+  "order": "Development sets only, until every condition holds there (the mixed and protected conditions on their development parts too). Then the owner runs the closed parts once at one commit, through the ledger; that run decides. Met: the keys go to the engine by default. Not met: they do not, by default; the work stays for later, and the closed parts become sets for development only when the owner says so."
+}
