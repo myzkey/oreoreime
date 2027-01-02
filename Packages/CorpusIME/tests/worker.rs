@@ -234,8 +234,8 @@ fn it_needs_the_dictionary_but_not_the_model() {
     let mut answers = Vec::new();
     for state in ["damaged", "missing"] {
         let mut running = world.start();
-        running.send(&request(1, r#","trace":true"#));
-        answers.push(running.answer());
+        // Whether the model can be used is known once ranking has opened.
+        answers.push(running.ranked());
         let (well, said) = running.end();
         assert!(well && said.contains("dictionary alone"), "{state}: {said}");
         assert!(said.contains("best.safetensors"), "{state}: {said}");
