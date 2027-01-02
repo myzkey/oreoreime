@@ -290,9 +290,3 @@ impl Search {
         Ok(alternatives.into_iter().zip(costs).map(candidate).collect())
     }
 }
-
-/// The version and fingerprint of v2's cost contract (`v2::cost`), for learned
-/// weights to record.
-pub fn cost_contract() -> (&'static str, String) {
-    (v2::cost::COST_CONTRACT, v2::cost::fingerprint())
-}
