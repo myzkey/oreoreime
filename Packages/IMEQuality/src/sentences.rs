@@ -47,9 +47,7 @@ pub struct Variant {
     pub status: String,
 }
 
-pub fn is_kanji(c: char) -> bool {
-    matches!(c, '\u{3400}'..='\u{9fff}' | '\u{f900}'..='\u{faff}' | '々')
-}
+pub use crate::dataset::text::is_kanji;
 
 /// The table, checked: each row once, every field known.
 pub fn variants(root: &Path, path: &Path) -> Result<Vec<Variant>> {
@@ -142,7 +140,8 @@ pub fn bare(text: &str) -> String {
         .collect()
 }
 
-/// As `everyday-models` decides it: the models never saw these sentences.
+/// The models never saw these sentences. The one rule for this: `everyday-models` and
+/// `texts` of Packages/Trainer leave out what it says, of `bare` text.
 pub fn is_left_out(bare: &str) -> bool {
     gzip::checksum(bare.as_bytes()).is_multiple_of(20)
 }
@@ -695,9 +694,16 @@ pub mod tests {
             ("こんにちは", false),
             ("猫 3匹", true),
             ("猫 27匹", true),
+            // Those of Packages/Trainer, which had a copy of this rule of its own.
+            ("きみにちょっとしたものをもってきたよ。", false),
+            ("何かしてみましょう。", false),
+            ("「喋りすぎだと思う」。", true),
+            ("ああ、君がやったんだね！", true),
         ] {
             assert_eq!(is_left_out(&bare(text)), wanted, "{text}");
         }
+        // The CRC-32 of zlib.
+        assert_eq!(gzip::checksum(b"123456789"), 0xcbf4_3926);
     }
 
     /// Made-up sentences that the models leave out.
