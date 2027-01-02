@@ -67,8 +67,10 @@ struct SnippetsView: View {
                     Text("改行を含む定型文は、入力先によっては、入れたときに送信や実行が起きることがあります。パスワードは登録しないでください。内容は暗号化せず、このMacの中だけに保存します。")
                 }.settingsNote()
                 HStack(alignment: .firstTextBaseline) {
-                    Text("内容に「{{clipboard}}」「{{clipboard:select}}」と書くと、コピーした文字を入れられます。")
-                        .settingsNote(.caption)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("内容に「{{clipboard}}」「{{clipboard:select}}」と書くと、コピーした文字を入れられます。")
+                        Text("「{{cursor}}」と書くと、入れた後にその位置から続けて書けます（一覧では「\(Snippet.caretSymbol)」で示します）。位置を動かせない入力先では末尾のままです。2つ目以降は無視し、「\\{{cursor}}」はそのまま入ります。")
+                    }.settingsNote(.caption)
                     Spacer()
                     Button("コピー履歴…") { openClipboard() }.accessibilityIdentifier("settings.snippet.open-clipboard")
                 }
