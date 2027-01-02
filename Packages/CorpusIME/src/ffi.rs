@@ -1,12 +1,21 @@
 //! The engine for other languages. `include/oreoreime_core.h` is the contract.
-//! Nothing but bytes, numbers and an opaque handle crosses the boundary, and no
-//! panic does.
+//! Nothing but bytes, numbers and a handle crosses the boundary, and no panic
+//! does.
+//!
+//! A handle is a number, not an address: the engines are kept in a table here,
+//! and every call looks its engine up. A handle that was closed, or never
+//! opened, is found nowhere and refused, instead of being read as memory that
+//! may have been freed. Handles are never given out twice, so an old one cannot
+//! reach a newer engine either. A call that found its engine holds it until it
+//! returns: closing takes it out of the table and gives up what runs, and the
+//! engine is freed when its last call is over.
 use crate::{
     options,
     protocol::{respond, Request},
     Engine,
 };
 use std::{
+    collections::BTreeMap,
     panic::{catch_unwind, AssertUnwindSafe},
     sync::{
         atomic::{AtomicU64, Ordering},
@@ -14,20 +23,57 @@ use std::{
     },
 };
 
+// A panic that aborts would end the host instead of becoming `BROKEN`.
+#[cfg(panic = "abort")]
+compile_error!("The C ABI needs panics that unwind");
+
 const OK: i32 = 0;
 const INVALID: i32 = 1;
 const FAILED: i32 = 2;
 const BROKEN: i32 = 3;
+/// The version of the header that this library follows.
+const VERSION: u32 = 2;
 /// Bytes of settings or of a request, and of an answer.
 const LONGEST_INPUT: usize = 1 << 16;
 const LONGEST_OUTPUT: usize = 1 << 26;
 
-pub struct Handle {
+/// An engine that may move to another thread. Its dictionary connection is
+/// used by one thread at a time, under the lock of `Shared`, and `open` makes
+/// sure that SQLite lets a connection do that.
+struct Movable(Engine);
+// SAFETY: see above; the rest of the engine is owned data and read-only maps.
+unsafe impl Send for Movable {}
+impl std::ops::Deref for Movable {
+    type Target = Engine;
+    fn deref(&self) -> &Engine {
+        &self.0
+    }
+}
+impl std::ops::DerefMut for Movable {
+    fn deref_mut(&mut self) -> &mut Engine {
+        &mut self.0
+    }
+}
+struct Shared {
     /// Empty once a panic may have left the engine half changed.
-    engine: Mutex<Option<Engine>>,
+    engine: Mutex<Option<Movable>>,
     /// Outside the lock, so that a request can be given up while it runs.
     given_up: Arc<AtomicU64>,
 }
+/// The open engines by their handles. It is locked only to find, add or take
+/// out one, never while an engine works.
+static OPEN: Mutex<BTreeMap<u64, Arc<Shared>>> = Mutex::new(BTreeMap::new());
+/// The next handle. 0 is none.
+static NEXT: AtomicU64 = AtomicU64::new(1);
+
+fn table() -> std::sync::MutexGuard<'static, BTreeMap<u64, Arc<Shared>>> {
+    // Nothing panics while it is held, but a poisoned table is still whole.
+    OPEN.lock().unwrap_or_else(|e| e.into_inner())
+}
+fn find(handle: u64) -> Option<Arc<Shared>> {
+    table().get(&handle).cloned()
+}
+
 #[repr(C)]
 pub struct Text {
     bytes: *mut u8,
@@ -60,52 +106,64 @@ unsafe fn guarded(output: *mut Text, work: impl FnOnce() -> Result<String, (i32,
     write(output, text);
     status
 }
+/// The same for calls that answer with nothing but their status.
+fn quiet(work: impl FnOnce() -> i32) -> i32 {
+    catch_unwind(AssertUnwindSafe(work)).unwrap_or(BROKEN)
+}
 
 #[no_mangle]
 pub extern "C" fn oreoreime_core_version() -> u32 {
-    1
+    VERSION
 }
 /// # Safety
-/// `settings` has `length` readable bytes; `handle` and `error` can be written.
+/// `settings` has `length` readable bytes, or is NULL; `handle` and `error` can
+/// be written, or are NULL.
 #[no_mangle]
 pub unsafe extern "C" fn oreoreime_core_open(
     settings: *const u8,
     length: usize,
-    handle: *mut *mut Handle,
+    handle: *mut u64,
     error: *mut Text,
 ) -> i32 {
     if handle.is_null() {
         return INVALID;
     }
-    *handle = std::ptr::null_mut();
+    *handle = 0;
     guarded(error, || {
         let args: Vec<String> = input(settings, length)
             .and_then(|text| serde_json::from_str(text).map_err(|e| e.to_string()))
             .map_err(|e| (INVALID, e))?;
+        // SAFETY: a call without arguments that only reads how SQLite was built.
+        if unsafe { crate::sqlite::sqlite3_threadsafe() } == 0 {
+            return Err((FAILED, "SQLite is not built for threads".into()));
+        }
         let engine = options::open(&args).map_err(|e| (FAILED, e))?;
-        *handle = Box::into_raw(Box::new(Handle {
+        let shared = Arc::new(Shared {
             given_up: engine.given_up.clone(),
-            engine: Mutex::new(Some(engine)),
-        }));
+            engine: Mutex::new(Some(Movable(engine))),
+        });
+        let number = NEXT.fetch_add(1, Ordering::Relaxed);
+        table().insert(number, shared);
+        *handle = number;
         Ok(String::new())
     })
 }
 /// # Safety
-/// `handle` is open, `request` has `length` readable bytes, and `answer` can be
-/// written.
+/// `request` has `length` readable bytes, or is NULL, and `answer` can be
+/// written, or is NULL.
 #[no_mangle]
 pub unsafe extern "C" fn oreoreime_core_answer(
-    handle: *const Handle,
+    handle: u64,
     request: *const u8,
     length: usize,
     answer: *mut Text,
 ) -> i32 {
     guarded(answer, || {
-        let handle = handle.as_ref().ok_or((INVALID, "No engine".into()))?;
+        let shared = find(handle).ok_or((INVALID, "No engine".into()))?;
         let request: Request = input(request, length)
             .and_then(|text| serde_json::from_str(text).map_err(|e| e.to_string()))
             .map_err(|e| (INVALID, e))?;
-        let mut slot = handle.engine.lock().unwrap_or_else(|e| e.into_inner());
+        let mut slot = shared.engine.lock().unwrap_or_else(|e| e.into_inner());
         // Put back only if there was no panic.
         let mut engine = slot.take().ok_or((BROKEN, "Engine is broken".into()))?;
         let found = respond(&mut engine, request, true);
@@ -113,47 +171,57 @@ pub unsafe extern "C" fn oreoreime_core_answer(
         found.map(|v| v.to_string()).map_err(|e| (FAILED, e))
     })
 }
-/// # Safety
-/// `handle` is open.
 #[no_mangle]
-pub unsafe extern "C" fn oreoreime_core_give_up(handle: *const Handle, request: u64) {
-    if let Some(handle) = handle.as_ref() {
-        handle.given_up.fetch_max(request, Ordering::Relaxed);
-    }
-}
-/// # Safety
-/// `handle` is open.
-#[no_mangle]
-pub unsafe extern "C" fn oreoreime_core_forget(handle: *const Handle) {
-    if let Some(handle) = handle.as_ref() {
-        let mut slot = handle.engine.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(engine) = slot.as_mut() {
-            engine.forget();
+pub extern "C" fn oreoreime_core_give_up(handle: u64, request: u64) -> i32 {
+    quiet(|| match find(handle) {
+        Some(shared) => {
+            shared.given_up.fetch_max(request, Ordering::Relaxed);
+            OK
         }
-    }
+        None => INVALID,
+    })
+}
+#[no_mangle]
+pub extern "C" fn oreoreime_core_forget(handle: u64) -> i32 {
+    quiet(|| {
+        let Some(shared) = find(handle) else {
+            return INVALID;
+        };
+        let mut slot = shared.engine.lock().unwrap_or_else(|e| e.into_inner());
+        match slot.as_mut() {
+            Some(engine) => {
+                engine.forget();
+                OK
+            }
+            None => BROKEN,
+        }
+    })
 }
 /// # Safety
-/// `text` was written by this library and not freed since.
+/// `text` was written by this library and not freed since, or is NULL, or its
+/// `bytes` are NULL.
 #[no_mangle]
 pub unsafe extern "C" fn oreoreime_core_free(text: *mut Text) {
     if let Some(text) = text.as_mut() {
         if !text.bytes.is_null() {
-            drop(Box::from_raw(std::ptr::slice_from_raw_parts_mut(
-                text.bytes,
-                text.length,
-            )));
+            let bytes = std::ptr::slice_from_raw_parts_mut(text.bytes, text.length);
+            let _ = catch_unwind(AssertUnwindSafe(|| drop(Box::from_raw(bytes))));
         }
         text.bytes = std::ptr::null_mut();
         text.length = 0;
     }
 }
-/// # Safety
-/// `handle` came from `oreoreime_core_open`, and no other call uses it any more.
 #[no_mangle]
-pub unsafe extern "C" fn oreoreime_core_close(handle: *mut Handle) {
-    if !handle.is_null() {
-        let _ = catch_unwind(AssertUnwindSafe(|| drop(Box::from_raw(handle))));
-    }
+pub extern "C" fn oreoreime_core_close(handle: u64) -> i32 {
+    quiet(|| {
+        let Some(shared) = table().remove(&handle) else {
+            return INVALID;
+        };
+        // What runs gives up; the engine goes with the last call that holds it.
+        shared.given_up.store(u64::MAX, Ordering::Relaxed);
+        drop(shared);
+        OK
+    })
 }
 
 #[cfg(test)]
@@ -178,15 +246,15 @@ mod tests {
         assert!(text.bytes.is_null());
         found
     }
-    fn open(args: &[String]) -> (i32, *mut Handle, String) {
+    fn open(args: &[String]) -> (i32, u64, String) {
         let settings = serde_json::to_string(args).unwrap();
-        let (mut handle, mut error) = (std::ptr::null_mut(), EMPTY);
+        let (mut handle, mut error) = (0, EMPTY);
         let status = unsafe {
             oreoreime_core_open(settings.as_ptr(), settings.len(), &mut handle, &mut error)
         };
         (status, handle, taken(error))
     }
-    fn ask(handle: *const Handle, request: &[u8]) -> (i32, String) {
+    fn ask(handle: u64, request: &[u8]) -> (i32, String) {
         let mut answer = EMPTY;
         let status =
             unsafe { oreoreime_core_answer(handle, request.as_ptr(), request.len(), &mut answer) };
@@ -224,7 +292,8 @@ mod tests {
         }
         // Nothing is kept of protected and private input.
         let left = || {
-            let slot = unsafe { &*handle }.engine.lock().unwrap();
+            let shared = find(handle).unwrap();
+            let slot = shared.engine.lock().unwrap();
             crate::tests::left(slot.as_ref().unwrap())
         };
         let before = left();
@@ -235,10 +304,8 @@ mod tests {
         }
         // Nor of ordinary input once it is asked to forget.
         assert!(before.contains('あ'));
-        unsafe {
-            oreoreime_core_forget(handle);
-            oreoreime_core_forget(std::ptr::null());
-        }
+        assert_eq!(oreoreime_core_forget(handle), OK);
+        assert_eq!(oreoreime_core_forget(0), INVALID);
         assert!(!left().contains('あ'));
         // Mistakes are reported, and the next request works.
         for wrong in [
@@ -253,17 +320,16 @@ mod tests {
             ask(handle, r#"{"reading":"","limit":1}"#.as_bytes()).0,
             FAILED
         );
-        assert_eq!(ask(std::ptr::null(), b"{}").0, INVALID);
-        unsafe { oreoreime_core_give_up(handle, 9) };
+        assert_eq!(ask(0, b"{}").0, INVALID);
+        assert_eq!(oreoreime_core_give_up(handle, 9), OK);
         let given_up = ask(handle, r#"{"reading":"あ","limit":1,"id":9}"#.as_bytes());
         assert!(given_up.0 == OK && given_up.1.contains("cancelled"));
         let next = ask(handle, r#"{"reading":"あ","limit":1,"id":10}"#.as_bytes());
         assert!(next.0 == OK && !next.1.contains("cancelled"));
-        unsafe {
-            oreoreime_core_close(handle);
-            oreoreime_core_close(std::ptr::null_mut());
-            oreoreime_core_free(std::ptr::null_mut());
-        }
+        assert_eq!(oreoreime_core_close(handle), OK);
+        assert_eq!(oreoreime_core_close(handle), INVALID);
+        assert_eq!(oreoreime_core_close(0), INVALID);
+        unsafe { oreoreime_core_free(std::ptr::null_mut()) };
     }
     #[test]
     fn there_is_one_engine_to_choose() {
@@ -294,21 +360,54 @@ mod tests {
         // Nor is there a setting for it.
         args.extend(["--engine".into(), "v1".into()]);
         assert_eq!(open(&args).0, FAILED);
-        unsafe { oreoreime_core_close(handle) };
+        assert_eq!(oreoreime_core_close(handle), OK);
     }
     #[test]
     fn failures_and_panics_stay_inside() {
         let (status, handle, error) = open(&["--dictionary".into(), "/nowhere".into()]);
-        assert!(status == FAILED && handle.is_null() && !error.is_empty());
+        assert!(status == FAILED && handle == 0 && !error.is_empty());
         assert_eq!(open(&[]).0, FAILED);
         let mut text = EMPTY;
         assert_eq!(unsafe { guarded(&mut text, || panic!("test")) }, BROKEN);
         assert_eq!(taken(text), "Internal error");
-        let broken = Handle {
+        assert_eq!(quiet(|| panic!("test")), BROKEN);
+        // An engine that a panic left half changed answers nothing more.
+        let broken = Arc::new(Shared {
             engine: Mutex::new(None),
             given_up: Arc::default(),
-        };
+        });
+        let number = NEXT.fetch_add(1, Ordering::Relaxed);
+        table().insert(number, broken);
         let request = r#"{"reading":"あ","limit":1}"#;
-        assert_eq!(ask(&broken, request.as_bytes()).0, BROKEN);
+        assert_eq!(ask(number, request.as_bytes()).0, BROKEN);
+        assert_eq!(oreoreime_core_forget(number), BROKEN);
+        assert_eq!(oreoreime_core_give_up(number, 1), OK);
+        assert_eq!(oreoreime_core_close(number), OK);
+        assert_eq!(ask(number, request.as_bytes()).0, INVALID);
+    }
+    #[test]
+    fn closing_gives_up_what_runs_and_frees_the_engine_after_it() {
+        let f = dictionary();
+        let args = [
+            "--dictionary".to_string(),
+            f.path.to_string_lossy().into_owned(),
+            "--weights".into(),
+            serde_json::to_string(&weights()).unwrap(),
+        ];
+        let (status, handle, _) = open(&args);
+        assert_eq!(status, OK);
+        // As a call does that found the engine before it was closed.
+        let running = find(handle).unwrap();
+        assert_eq!(oreoreime_core_close(handle), OK);
+        assert!(find(handle).is_none());
+        let mut slot = running.engine.lock().unwrap();
+        let engine = slot.as_mut().unwrap();
+        let request = serde_json::from_str(r#"{"reading":"あ","limit":1,"id":1}"#).unwrap();
+        let answer = respond(engine, request, true).unwrap();
+        assert_eq!(answer["cancelled"], true);
+        drop(slot);
+        let weak = Arc::downgrade(&running);
+        drop(running);
+        assert!(weak.upgrade().is_none());
     }
 }

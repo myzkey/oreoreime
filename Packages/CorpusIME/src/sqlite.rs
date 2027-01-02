@@ -32,4 +32,5 @@ extern "C" {
     pub fn sqlite3_column_text(s: *mut c_void, i: c_int) -> *const u8;
     pub fn sqlite3_column_int(s: *mut c_void, i: c_int) -> c_int;
     pub fn sqlite3_column_double(s: *mut c_void, i: c_int) -> f64;
+    pub fn sqlite3_threadsafe() -> c_int;
 }
