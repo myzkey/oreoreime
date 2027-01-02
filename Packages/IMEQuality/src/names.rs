@@ -30,6 +30,9 @@ pub struct Name {
     pub source: String,
     pub reading: String,
     pub surface: String,
+    /// person, work, facility, organisation or place in the Wikidata sets; empty in
+    /// the others.
+    pub kind: String,
 }
 
 /// The items of the category `name`. The caller has asked `paths` whether the file may
@@ -48,6 +51,7 @@ pub fn read(bytes: &[u8], name: &str) -> Result<Vec<Name>> {
             source: text(row, "source"),
             reading: text(row, "reading"),
             surface: text(row, "surface"),
+            kind: text(row, "kind"),
         })
         .collect();
     if names
@@ -215,12 +219,108 @@ pub fn kinds(
         .collect())
 }
 
+/// Where a wrong first candidate comes from, one cause for each name, the first that
+/// holds in the order in which they are reported.
+pub const CAUSES: [&str; 5] = [
+    "no-answer",
+    "unreachable",
+    "whole-word",
+    "partly-right",
+    "all-wrong",
+];
+
+/// Why the first candidate is not the spelling wanted, as one cause:
+///
+/// - `no-answer`: nothing was shown
+/// - `unreachable`: the words of the dictionary (and kana as typed) cannot make the
+///   spelling wanted for this reading; the engine cannot find it by joining words
+/// - `whole-word`: the first candidate is one entry of the dictionary for the whole
+///   reading, as 講師 for 孔子: a word of the same reading wins over joining
+/// - `partly-right`: the first candidate begins or ends as the spelling wanted, as
+///   青木拓也 for 青木拓矢
+/// - `all-wrong`: none of these
+pub fn cause(
+    reading: &str,
+    wanted: &str,
+    first: Option<&str>,
+    lexicon: &Lexicon,
+) -> Result<&'static str> {
+    let Some(first) = first else {
+        return Ok("no-answer");
+    };
+    if lexicon.align(reading, wanted)?.is_none() {
+        return Ok("unreachable");
+    }
+    if lexicon.words(reading)?.contains_key(first) {
+        return Ok("whole-word");
+    }
+    let (ours, theirs) = middle(wanted, first);
+    let kept = wanted.chars().count() - ours.chars().count();
+    if kept > 0 && !theirs.is_empty() {
+        return Ok("partly-right");
+    }
+    Ok("all-wrong")
+}
+
+/// The lengths of readings, in characters, in the groups in which they are reported;
+/// fixed before the first measurement with them (#167).
+pub const LENGTHS: [(&str, usize, usize); 5] = [
+    ("1-4", 1, 4),
+    ("5-6", 5, 6),
+    ("7-8", 7, 8),
+    ("9-10", 9, 10),
+    ("11+", 11, usize::MAX),
+];
+
+fn length_of(reading: &str) -> &'static str {
+    let count = reading.chars().count();
+    LENGTHS
+        .iter()
+        .find(|(_, low, high)| (*low..=*high).contains(&count))
+        .map_or("1-4", |(name, ..)| name)
+}
+
+/// Top1 and Recall@8 with the approved variants, with Wilson's 95% intervals.
+#[derive(Default)]
+struct Share {
+    total: usize,
+    top1: usize,
+    eight: usize,
+}
+
+impl Share {
+    fn add(&mut self, rank: Option<usize>) {
+        self.total += 1;
+        self.top1 += usize::from(rank == Some(1));
+        self.eight += usize::from(rank.is_some_and(|r| r <= 8));
+    }
+
+    fn value(&self) -> Value {
+        let interval = |part: usize| -> Value {
+            match crate::stats::wilson(part, self.total) {
+                Some((low, high)) => vec![Value::from(low), Value::from(high)].into(),
+                None => Value::Null,
+            }
+        };
+        object! {
+            "total": self.total,
+            "top1": self.top1,
+            "recall@8": self.eight,
+            "top1Interval": interval(self.top1),
+            "recall@8Interval": interval(self.eight),
+        }
+    }
+}
+
 /// Top1 and Recall@8, exact and with the approved variants of the spelling, in each
 /// group; whether each name that stands alone is one entry of the dictionary; and why
-/// the first candidate is wrong, by approved variants.
+/// the first candidate is wrong, by approved variants. The names that stand alone are
+/// also counted by their kind, by the length of their reading and by whether they are
+/// one entry, with Wilson's intervals (`breakdown`).
 pub fn score(names: &[Name], shown: &[Seen], rows: &[Variant], lexicon: &Lexicon) -> Result<Value> {
     let approved = having(rows, &["approved"]);
     let mut groups: BTreeMap<&str, Tally> = BTreeMap::new();
+    let mut shares: BTreeMap<String, Share> = BTreeMap::new();
     let mut items = Vec::new();
     for (name, seen) in names.iter().zip(shown) {
         let alone = group(&name.source) != "sentences";
@@ -242,11 +342,38 @@ pub fn score(names: &[Name], shown: &[Seen], rows: &[Variant], lexicon: &Lexicon
             (_, None) => vec!["no-answer"],
             (_, Some(first)) => kinds(&name.reading, &name.surface, first, lexicon)?,
         };
+        let because = match rank {
+            Some(1) => None,
+            _ => Some(cause(
+                &name.reading,
+                &name.surface,
+                first.map(String::as_str),
+                lexicon,
+            )?),
+        };
         for place in ["all", group(&name.source)] {
             groups
                 .entry(place)
                 .or_default()
-                .add(single, exact, rank, &why);
+                .add(single, exact, rank, &why, because);
+        }
+        let kind = if name.kind.is_empty() {
+            group(&name.source).to_owned()
+        } else {
+            name.kind.clone()
+        };
+        if let Some(one) = single {
+            let entry = if one { "one" } else { "joined" };
+            for place in [
+                "all".to_owned(),
+                format!("kind:{kind}"),
+                format!("length:{}", length_of(&name.reading)),
+                format!("entry:{entry}"),
+                format!("kind:{kind}/entry:{entry}"),
+                format!("entry:{entry}/length:{}", length_of(&name.reading)),
+            ] {
+                shares.entry(place).or_default().add(rank);
+            }
         }
         items.push(object! {
             "id": name.id.as_str(),
@@ -256,7 +383,9 @@ pub fn score(names: &[Name], shown: &[Seen], rows: &[Variant], lexicon: &Lexicon
             "single": single,
             "rank": rank,
             "first": first.map(String::as_str),
+            "kind": kind.as_str(),
             "kinds": why.into_iter().map(Value::from).collect::<Vec<_>>(),
+            "cause": because,
         });
     }
     let mut found = Value::map();
@@ -274,6 +403,11 @@ pub fn score(names: &[Name], shown: &[Seen], rows: &[Variant], lexicon: &Lexicon
         counted.set(name, tally.value());
     }
     found.set("groups", counted);
+    let mut broken = Value::map();
+    for (name, share) in &shares {
+        broken.set(name, share.value());
+    }
+    found.set("breakdown", broken);
     found.set("items", items);
     Ok(found)
 }
@@ -296,6 +430,7 @@ struct Tally {
     joined_wrong: usize,
     wrong: usize,
     kinds: BTreeMap<&'static str, usize>,
+    causes: BTreeMap<&'static str, usize>,
 }
 
 impl Tally {
@@ -305,6 +440,7 @@ impl Tally {
         exact: Option<usize>,
         rank: Option<usize>,
         why: &[&'static str],
+        because: Option<&'static str>,
     ) {
         self.total += 1;
         self.alone += usize::from(single.is_some());
@@ -323,12 +459,19 @@ impl Tally {
         for kind in why {
             *self.kinds.entry(kind).or_default() += 1;
         }
+        if let Some(cause) = because {
+            *self.causes.entry(cause).or_default() += 1;
+        }
     }
 
     fn value(&self) -> Value {
         let mut kinds = Value::map();
         for kind in KINDS {
             kinds.set(kind, self.kinds.get(kind).copied().unwrap_or_default());
+        }
+        let mut causes = Value::map();
+        for cause in CAUSES {
+            causes.set(cause, self.causes.get(cause).copied().unwrap_or_default());
         }
         object! {
             "total": self.total,
@@ -342,6 +485,7 @@ impl Tally {
             "joinedWrong": self.joined_wrong,
             "wrong": self.wrong,
             "kinds": kinds,
+            "causes": causes,
         }
     }
 }
@@ -387,6 +531,33 @@ pub fn describe(result: &Value, show: usize) -> String {
             "{:10} {:>4} wrong first, with {kinds}",
             "",
             count(&tally["wrong"])
+        ));
+        let causes = CAUSES
+            .iter()
+            .map(|cause| format!("{cause} {}", count(&tally["causes"][*cause])))
+            .collect::<Vec<_>>()
+            .join(", ");
+        lines.push(format!("{:10} causes: {causes}", ""));
+    }
+    let percent = |ends: &Value| match (
+        ends.as_list()
+            .and_then(|l| l.first())
+            .and_then(Value::as_f64),
+        ends.as_list()
+            .and_then(|l| l.get(1))
+            .and_then(Value::as_f64),
+    ) {
+        (Some(low), Some(high)) => format!("{:.1}-{:.1}%", low * 100.0, high * 100.0),
+        _ => "-".into(),
+    };
+    for (name, share) in result["breakdown"].pairs() {
+        lines.push(format!(
+            "  {name:32} {:>5} names; top1 {:>5} ({}), recall@8 {:>5} ({})",
+            count(&share["total"]),
+            count(&share["top1"]),
+            percent(&share["top1Interval"]),
+            count(&share["recall@8"]),
+            percent(&share["recall@8Interval"]),
         ));
     }
     for kind in KINDS {
@@ -588,6 +759,7 @@ mod tests {
             source: (*source).into(),
             reading: (*reading).into(),
             surface: (*surface).into(),
+            kind: String::new(),
         })
         .collect();
         let list = |words: &[&str]| Some(words.iter().map(|w| (*w).to_owned()).collect());
@@ -620,6 +792,52 @@ mod tests {
         assert_eq!(found["groups"]["sentences"]["alone"].as_int(), Some(0));
         assert_eq!(found["items"].as_list().unwrap()[3]["single"], Value::Null);
         assert!(describe(&found, 3).contains("wanted 大谷翔平  first 大谷祥平"));
+        // 大谷祥平 and 祥平 come first: one begins as wanted, one is a whole entry.
+        assert_eq!(all["causes"]["partly-right"].as_int(), Some(1));
+        assert_eq!(all["causes"]["whole-word"].as_int(), Some(1));
+        assert_eq!(all["causes"]["no-answer"].as_int(), Some(1));
+        let broken = &found["breakdown"];
+        assert_eq!(broken["all"]["total"].as_int(), Some(4));
+        assert_eq!(broken["kind:jmnedict"]["total"].as_int(), Some(3));
+        assert_eq!(broken["kind:jmdict/entry:one"]["total"].as_int(), Some(1));
+        assert_eq!(broken["length:9-10"]["total"].as_int(), Some(1));
+        assert_eq!(broken["length:5-6"]["top1"].as_int(), Some(1));
+        assert_eq!(broken["entry:one"]["recall@8"].as_int(), Some(1));
+        let ends = &broken["all"]["top1Interval"];
+        assert!(
+            ends.as_list()
+                .and_then(|l| l.first())
+                .and_then(Value::as_f64)
+                .unwrap()
+                < 0.25
+                && 0.25
+                    < ends
+                        .as_list()
+                        .and_then(|l| l.get(1))
+                        .and_then(Value::as_f64)
+                        .unwrap()
+        );
+        assert!(describe(&found, 3).contains("partly-right 1"));
+    }
+
+    #[test]
+    fn a_wrong_first_candidate_has_one_cause() {
+        let words = lexicon();
+        let cause = |reading: &str, wanted: &str, first: Option<&str>| {
+            super::cause(reading, wanted, first, &words).unwrap()
+        };
+        let name = "おおたにしょうへい";
+        assert_eq!(cause(name, "大谷翔平", None), "no-answer");
+        assert_eq!(cause(name, "大谷昌平", Some("大谷翔平")), "unreachable");
+        assert_eq!(cause("しょうへい", "翔平", Some("祥平")), "whole-word");
+        assert_eq!(cause(name, "大谷翔平", Some("大谷祥平")), "partly-right");
+        assert_eq!(
+            cause(name, "大谷翔平", Some("おおたにしょうへい")),
+            "all-wrong"
+        );
+        assert_eq!(length_of("おおたにしょうへい"), "9-10");
+        assert_eq!(length_of("か"), "1-4");
+        assert_eq!(length_of("あいうえおかきくけこさ"), "11+");
     }
 
     #[test]
