@@ -8,6 +8,7 @@ struct InputView: View {
     @AppStorage(Preferences.correctionCandidates.key) private var correctionCandidatesEnabled = Preferences.correctionCandidates.defaultValue
     @AppStorage(Preferences.proofreading.key) private var proofreadingEnabled = Preferences.proofreading.defaultValue
     @AppStorage(Preferences.fieldWords.key) private var fieldWordsEnabled = Preferences.fieldWords.defaultValue
+    @AppStorage(Preferences.closingBrackets.key) private var closingBracketsEnabled = Preferences.closingBrackets.defaultValue
     @AppStorage(Preferences.automaticSuggestions.key) private var automaticSuggestionsEnabled = Preferences.automaticSuggestions.defaultValue
     @AppStorage(Preferences.liveConversion.key) private var liveConversion = LiveConversionMode(preferences: .standard)
     @AppStorage(Preferences.candidateShortcuts.key) private var shortcutPreferences = Preferences.candidateShortcuts.defaultValue
@@ -35,6 +36,9 @@ struct InputView: View {
                 Divider()
                 SettingsToggleRow(title: "入力欄の語を補完", detail: "ローマ字で語の始まりや区切りの頭（lid → loadInvoiceDetails）を打ってTabを押すと、同じ入力欄にある英字の語から選べます。読むのはTabを押したときの前後1,000文字だけで、保存・送信・学習はしません。パスワード欄とプライベート入力では読みません。",
                     identifier: "settings.field-words", value: $fieldWordsEnabled)
+                Divider()
+                SettingsToggleRow(title: "対応する閉じかっこを先に表示", detail: "閉じかっこ（」など）を変換したとき、直前に開いたかっこ（『や（など）に対応するものを候補の先頭にします。この入力メソッドで続けて入力した文字だけから判断し、カーソルを動かした後、引用符の対応が分からないとき、パスワード欄とプライベート入力では順番を変えません。",
+                    identifier: "settings.closing-brackets", value: $closingBracketsEnabled)
                 Divider()
                 HStack {
                     Text("ライブ変換").fontWeight(.medium)

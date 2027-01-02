@@ -28,6 +28,7 @@ public struct BackupSettings: Codable, Equatable, Sendable {
     public var automaticSuggestions: Bool?
     public var correctionCandidates: Bool?
     public var proofreading: Bool?
+    public var closingBrackets: Bool?
     public var liveConversion: String?
     public var panelTransparency: Double?
     public var panelAnimation: Bool?
@@ -49,6 +50,7 @@ public struct BackupSettings: Codable, Equatable, Sendable {
         automaticSuggestions = preferences.object(forKey: Preferences.automaticSuggestions.key) as? Bool
         correctionCandidates = preferences.object(forKey: Preferences.correctionCandidates.key) as? Bool
         proofreading = preferences.object(forKey: Preferences.proofreading.key) as? Bool
+        closingBrackets = preferences.object(forKey: Preferences.closingBrackets.key) as? Bool
         liveConversion = LiveConversionMode(preferences: preferences).rawValue
         panelTransparency = preferences.object(forKey: Preferences.panelTransparency.key) as? Double
         panelAnimation = preferences.object(forKey: Preferences.panelAnimation.key) as? Bool
@@ -92,7 +94,7 @@ public struct BackupSettings: Codable, Equatable, Sendable {
     /// What was never chosen returns to the standard only when replacing everything.
     func apply(to preferences: UserDefaults, replacing: Bool) {
         let values: [(String, Any?)] = [
-            (Preferences.automaticSuggestions.key, automaticSuggestions), (Preferences.correctionCandidates.key, correctionCandidates), (Preferences.proofreading.key, proofreading), (Preferences.liveConversion.key, liveConversion), (Preferences.panelTransparency.key, panelTransparency),
+            (Preferences.automaticSuggestions.key, automaticSuggestions), (Preferences.correctionCandidates.key, correctionCandidates), (Preferences.proofreading.key, proofreading), (Preferences.closingBrackets.key, closingBrackets), (Preferences.liveConversion.key, liveConversion), (Preferences.panelTransparency.key, panelTransparency),
             (Preferences.panelAnimation.key, panelAnimation), (Preferences.panelMarksRegistered.key, panelMarksRegistered),
             (Preferences.candidateShortcuts.key, shortcuts?.encoded()), (Preferences.romanTable.key, romanTable?.encoded()),
             (Preferences.privateUsesDictionary.key, privateUsesDictionary), (Preferences.privateUsesSnippets.key, privateUsesSnippets), (Preferences.snippetsByUse.key, snippetsByUse)
