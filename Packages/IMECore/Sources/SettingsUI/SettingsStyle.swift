@@ -61,10 +61,11 @@ struct SettingsSearch: View {
     let label: String
     @Binding var text: String
     var identifier: String? = nil
+    var prompt = "読みまたは表記を検索"
     var body: some View {
         HStack(spacing: 9) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-            TextField("読みまたは表記を検索", text: $text)
+            TextField(prompt, text: $text)
                 .textFieldStyle(.plain).accessibilityLabel(label).accessibilityIdentifier(identifier ?? label)
             if !text.isEmpty {
                 Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }

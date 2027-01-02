@@ -660,7 +660,7 @@ public extension CandidatePresenting {
         } else if let query = composer.command?.dropFirst(1 + SnippetLibrary.clipboardCommand.count).lowercased(), !query.isEmpty {
             var sound = composer.spelled(query) ?? ""
             while let last = sound.last, last.isASCII { sound.removeLast() }
-            items = items.filter { $0.text.lowercased().contains(query) || !sound.isEmpty && $0.text.contains(sound) }
+            items = items.filter { ClipboardHistory.matches($0.text, query: query, kana: sound) }
         }
         let hidden = clipboard?.hidesPreview == true, now = Date()
         candidates = items.compactMap { item in

@@ -127,4 +127,20 @@ private let plain = Snippet(name: "署名", command: "sig", text: "よろしく"
         #expect(history.items.map(\.text.unicodeScalars.count).reduce(0, +) <= ClipboardHistory.maximumTotal && history.items[0].text.hasPrefix("29"))
         history.prune(at: now.addingTimeInterval(-10)); #expect(history.items.isEmpty)
     }
+    @Test func theSettingsSearchTheSameWayAsTyping() async {
+        #expect(ClipboardHistory.matches("Hello World", query: "HELLO") && ClipboardHistory.matches("Hello World", query: "") && !ClipboardHistory.matches("Hello World", query: "bye"))
+        #expect(ClipboardHistory.matches("さくらの資料", query: "sakura", kana: "さくら") && !ClipboardHistory.matches("さくらの資料", query: "sakura") && !ClipboardHistory.matches("さくらの資料", query: "sakura", kana: ""))
+        let h = Fixture(collects: true); defer { h.close() }
+        for text in ["https://example.com", "さくらの資料", "Hello World", "hello again"] { await h.copy(text) }
+        #expect(h.model.shownItems.map(\.text) == ["hello again", "Hello World", "さくらの資料", "https://example.com"] && !h.model.isSearching)
+        h.model.search = "  HELLO "; #expect(h.model.isSearching && h.model.shownItems.map(\.text) == ["hello again", "Hello World"])
+        h.model.search = "さくら"; #expect(h.model.shownItems.map(\.text) == ["さくらの資料"])
+        // The hidden previews are still looked through.
+        h.preferences.set(true, forKey: ClipboardHistory.hidesPreviewKey); #expect(h.model.hidesPreview && h.model.shownItems.count == 1)
+        h.model.search = "zz"; #expect(h.model.shownItems.isEmpty)
+        h.model.search = "hello"; h.model.remove(h.model.shownItems[0].id); #expect(h.model.history.items.map(\.text) == ["Hello World", "さくらの資料", "https://example.com"])
+        // Everything goes, not only what is found, and the search with it.
+        h.model.clear(); #expect(h.model.history.items.isEmpty && h.model.search.isEmpty)
+        await h.copy("もう一度"); h.model.search = "もう"; h.model.setCollects(false); #expect(h.model.search.isEmpty && h.model.history.items.isEmpty)
+    }
 }
