@@ -36,17 +36,17 @@
    "short": 2
   },
   "person": {
-   "entries": 4256,
-   "fewer_links": 7034,
-   "held_out": 501,
-   "held_out_entries": 494,
-   "in_dictionary": 51,
+   "entries": 10490,
+   "fewer_links": 0,
+   "held_out": 1206,
+   "held_out_entries": 1185,
+   "in_dictionary": 99,
    "items": 12311,
    "kept": 11870,
-   "measured": 301,
-   "on_check": 1900,
-   "on_development": 2850,
-   "short": 28
+   "measured": 1006,
+   "on_check": 1901,
+   "on_development": 2853,
+   "short": 75
   },
   "place": {
    "entries": 849,
@@ -80,19 +80,19 @@
   "sha256": "9f23f2b7836b8a540d423d337c3831b64e3c9f4018b75aedf9184861dcfe7691"
  },
  "endpoint": "https://query.wikidata.org/sparql",
- "entries": 8386,
+ "entries": 15311,
  "evaluation": {
-  "entries": 7511,
+  "entries": 13745,
   "file": "build/data/engine/proper-nouns/entries-v2-eval.tsv",
-  "sha256": "3074a1247d31b6c29a6be5f34b4bde500b840930364c59b669d7f6b7917bb708"
+  "sha256": "7586769616095cf5ba95da8a7f8fd02dead27d1bf70a369afff3274579c4f6ed"
  },
  "fetched": "2027-01-01",
  "held_out": {
   "seed": "167-held-out",
   "set": {
    "file": "build/quality/proper-nouns/held-out.json",
-   "inputs": 1268,
-   "sha256": "9557686415a426e85340c16844ccda2e5ecf843785547ae521a52a97b110334d"
+   "inputs": 1973,
+   "sha256": "4087b783ead23f7561d39ce0d48750d34f14287cb28f999582f7eec6eca6ad5c"
   },
   "share": 0.1
  },
@@ -213,7 +213,7 @@
  "license": "CC0 1.0: Wikidata's structured data is in the public domain, and needs no attribution",
  "output": {
   "file": "build/data/engine/proper-nouns/entries-v2.tsv",
-  "sha256": "1d53f867e28b9c4669a92a5a95d01620ba50ca17cf502458870d0f9c15146d3a"
+  "sha256": "1512762df60ad66c0da667e0dab0ad81619cd5f442da77af9edcaeb17d0b6faa"
  },
  "pages": [
   {
@@ -1003,7 +1003,7 @@
   "links": {
    "facility": 5,
    "organisation": 3,
-   "person": 20,
+   "person": 10,
    "place": 5,
    "work": 1
   },

@@ -1341,7 +1341,7 @@
  "sets": [
   {
    "file": "build/quality/proper-nouns/held-out.json",
-   "sha256": "9557686415a426e85340c16844ccda2e5ecf843785547ae521a52a97b110334d"
+   "sha256": "4087b783ead23f7561d39ce0d48750d34f14287cb28f999582f7eec6eca6ad5c"
   },
   {
    "file": "build/quality/datasets/development.json",
@@ -1371,7 +1371,7 @@
  "source": "Wikidata, the labels in Japanese and P1814 (name in kana) of items",
  "table": {
   "file": "build/data/engine/proper-nouns/entries-v2.tsv",
-  "sha256": "1d53f867e28b9c4669a92a5a95d01620ba50ca17cf502458870d0f9c15146d3a"
+  "sha256": "1512762df60ad66c0da667e0dab0ad81619cd5f442da77af9edcaeb17d0b6faa"
  },
  "version": 1
 }

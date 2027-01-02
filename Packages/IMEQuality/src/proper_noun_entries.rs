@@ -304,12 +304,12 @@ pub struct Trial {
     pub newly_held: Option<std::path::PathBuf>,
 }
 
-/// Persons as chosen on the development part of the name list; works, places and
-/// the held-out share decided before anything was measured with them
+/// Persons of 10 sitelinks or more, as the conditions decided before they were
+/// measured let them (Data/quality/proper-noun-person-links-check.json); works, places
+/// and the held-out share decided before anything was measured with them
 /// (Data/quality/proper-noun-places-check.json).
 pub fn default_settings() -> Settings {
     let mut links: BTreeMap<String, u32> = FETCHED.iter().map(|(k, n)| ((*k).into(), *n)).collect();
-    links.insert("person".into(), 20);
     links.insert("place".into(), 5);
     Settings {
         links,
@@ -757,7 +757,7 @@ mod tests {
             None
         );
         assert_eq!(
-            why(entry("person", &kept, "宮崎駿", "みやざきはやお", 19)),
+            why(entry("person", &kept, "宮崎駿", "みやざきはやお", 9)),
             Some("fewer_links")
         );
         assert_eq!(

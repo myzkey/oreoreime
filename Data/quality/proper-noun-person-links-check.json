@@ -26,6 +26,94 @@
   "2. 表は、表にある名前にしか効きません（[表にない名前での数](#表にない名前での数測る組)）。人の誤りの多くは、名前の字の組み合わせを決められないことと、辞書にない字や読みなので、語の費用を変えても直りません。フルネームを1語として持つことが、今わかっている唯一の直し方です。",
   "3. 表の仕組み、ページ、ライセンス（Wikidata、CC0）は今のままで、コードを変えずに試せます（`proper-noun-entries --person-links 10 --output …`）。"
  ],
+ "result": {
+  "1": {
+   "met": "yes",
+   "paired difference": "+395 of 705 (395 better, 0 worse), mean +0.5603, 95% interval +0.5234 to +0.5972 (stats::bootstrap, one item a pair, seed 167, 1,999 draws)",
+   "recall@8": [
+    410,
+    695
+   ],
+   "set": "build/quality/proper-nouns/held-out-person-10-19.json, 705 persons, SHA-256 4736189a28a358e083200508b3bdb6a094d9701d68f6d175b62746fb43da4469, role development",
+   "top1": [
+    278,
+    673
+   ]
+  },
+  "2": {
+   "changed": "one: 中村悠一 rank 1 -> 2 (中村優一, a person of the same reading now in the table)",
+   "met": "yes",
+   "recall@8": [
+    1060,
+    1060
+   ],
+   "set": "build/quality/proper-nouns/held-out.json, 1,268, SHA-256 9557686415a426e85340c16844ccda2e5ecf843785547ae521a52a97b110334d",
+   "top1": [
+    918,
+    917
+   ]
+  },
+  "3": {
+   "changed": "12 worse, all persons beaten by a less known person of the same reading (伊東純也 -> 伊藤純也, 渡邊雄太 -> 渡辺勇大), 1 better (佐々木翔)",
+   "met": "yes",
+   "recall@8": [
+    4277,
+    4277
+   ],
+   "set": "build/quality/name-list/development.json, 4,313, SHA-256 59b91894b84427c8736a897dd390ae1e946ef1a596b46fbd51e05beeb7c957dd",
+   "top1": [
+    4144,
+    4133
+   ]
+  },
+  "4": {
+   "met": "yes",
+   "ordinary": {
+    "recall@8": [
+     2780,
+     2780
+    ],
+    "top1": [
+     2187,
+     2187
+    ]
+   },
+   "regression": {
+    "recall@8": [
+     179,
+     179
+    ],
+    "top1": [
+     168,
+     168
+    ]
+   },
+   "sentences": {
+    "recall@8": [
+     1461,
+     1461
+    ],
+    "top1": [
+     1236,
+     1236
+    ]
+   }
+  },
+  "5": {
+   "benchmark": "three runs with the candidate: 22 of 22 scenarios within the reference budgets each time (cargo xtask compare-benchmarks --set reference); one run with the reference the same day: 22 of 22",
+   "memory": "peak of the worker after typing (memory-typed) 143, 144, 143 MB; the reference the same day 143 MB",
+   "met": "yes"
+  },
+  "as": "[reference, candidate] of top1 and recall@8 with approved variants",
+  "decision": "all conditions met: settings.links.person of Data/proper-nouns.json is 10, recorded with proper-noun-entries --record (the same tables as the candidate); the file name of the shipped table is the same, so Data/engine-profile.json is unchanged, and Data/engine-assets.lock.json and Data/sources.lock.json have its SHA-256 and size. The closed part of the new names is not run: whether to run it once is decided apart",
+  "measured": "2027-01-02, once, after da4db8a was pushed; the worker in Rust of this branch (release, --features accelerate; CorpusIME unchanged), v1, the default profile with only --proper-nouns changed. The first run stopped before any number because QualityProbe was not built (a fault of the path); it was built and everything was run once more. Nothing was run again because of a result",
+  "tables": {
+   "candidate evaluation": "7586769616095cf5ba95da8a7f8fd02dead27d1bf70a369afff3274579c4f6ed, 13,745 lines",
+   "candidate shipped": "1512762df60ad66c0da667e0dab0ad81619cd5f442da77af9edcaeb17d0b6faa, 15,311 lines, 709,270 bytes (persons 10,490)",
+   "reference evaluation": "3074a1247d31b6c29a6be5f34b4bde500b840930364c59b669d7f6b7917bb708, 7,511 lines",
+   "reference shipped": "1d53f867e28b9c4669a92a5a95d01620ba50ca17cf502458870d0f9c15146d3a, 8,386 lines"
+  }
+ },
  "risk": "わかっている危険: 版1を決めたとき、人10以上（費用16）は人20以上より、一覧の開発用の1位が11件少なくなりました（4,133件と4,144件、[設定の決め方](#設定の決め方開発用だけ)）。同じ読みの、あまり知られていない人と競うためです。ただし、この一覧には20以上の人しかいないので、10〜19の人が出るようになる分は測っていません。下の条件では、得る分（条件1）と失う分（条件2、3）を別々に見ます。条件3の幅は、ほかの条件と同じ0.5%で、この11件を知ったうえで決めました。",
  "rule": "採用条件（測る前に決めたもの。測ったあとで緩めません。1回だけ測ります。プログラムや道のりの故障で数が出なかったときだけ、測り直して、そのことを書きます）:",
  "source": "docs/proper-nouns.md at a44048e, the lines of the section 次の一歩の案と、その採用条件（変更の前に書いたもの）; the text in Japanese is what holds. The English of \"in English\" is only a reading aid"
