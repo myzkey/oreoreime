@@ -11,10 +11,48 @@ public struct Snippet: Identifiable, Codable, Hashable, Sendable {
     public init(id: UUID = UUID(), name: String, command: String = "", text: String) {
         self.id = id; self.name = name; self.command = command; self.text = text
     }
-    /// The beginning on one line, for telling it from others.
+    /// The beginning on one line, for telling it from others. Where the caret will
+    /// be is shown by `caretSymbol`.
     public func preview(_ length: Int = 24) -> String {
-        let line = text.prefix(200).split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        return line.count > length || text.count > 200 ? line.prefix(length) + "…" : line
+        let shown = text.contains(Self.cursorMark) ? expanded().marked(Self.caretSymbol) : text
+        let line = shown.prefix(200).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return line.count > length || shown.count > 200 ? line.prefix(length) + "…" : line
+    }
+}
+
+public extension Snippet {
+    /// Where the caret goes once the text is in. Only the first counts; any other is
+    /// left out. `\{{cursor}}` puts the mark itself in.
+    static let cursorMark = "{{cursor}}", literalCursorMark = "\\{{cursor}}"
+    /// Stands for the caret in a preview, and is never put in.
+    static let caretSymbol = "▍"
+
+    /// What goes in, and where the caret is asked to be in it, counted in UTF-16 as
+    /// the client counts it. `copy` takes the place of the copy marks; neither it nor
+    /// a copy itself is ever looked through for marks. The caret is nil without a
+    /// mark, and when it would fall inside a character.
+    struct Expansion: Equatable, Sendable {
+        public let text: String
+        public let caretUTF16: Int?
+        /// The text with `symbol` where the caret will be.
+        public func marked(_ symbol: String) -> String {
+            guard let caretUTF16 else { return text }
+            let index = String.Index(utf16Offset: caretUTF16, in: text)
+            return String(text[..<index]) + symbol + String(text[index...])
+        }
+    }
+    func expanded(with copy: String? = nil) -> Expansion {
+        guard !isCopy, text.contains(Self.cursorMark) || copy != nil else { return Expansion(text: text, caretUTF16: nil) }
+        var result = "", caret: Int?, rest = text[...]
+        while let first = rest.first {
+            if rest.hasPrefix(Self.literalCursorMark) { result += Self.cursorMark; rest = rest.dropFirst(Self.literalCursorMark.count) }
+            else if rest.hasPrefix(Self.cursorMark) { if caret == nil { caret = result.utf16.count }; rest = rest.dropFirst(Self.cursorMark.count) }
+            else if let copy, let mark = [Self.choiceMark, Self.copyMark].first(where: { rest.hasPrefix($0) }) { result += copy; rest = rest.dropFirst(mark.count) }
+            else { result.append(first); rest = rest.dropFirst() }
+        }
+        // What comes on either side may join into one character once the mark is gone.
+        if let offset = caret, String.Index(utf16Offset: offset, in: result).samePosition(in: result) == nil { caret = nil }
+        return Expansion(text: result, caretUTF16: caret)
     }
 }
 

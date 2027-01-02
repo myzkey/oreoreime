@@ -631,16 +631,32 @@ public extension CandidatePresenting {
             guard offersClipboard else { message = "今はコピーした内容を使えません"; render(); return }
             template = snippet; copies = nil; showCopies(selecting: true); return
         }
-        let text = template?.filled(with: snippet.text) ?? snippet.text
         let used = template ?? snippet, counts = !used.isCopy && !isPrivateInput
+        let expansion = used.expanded(with: template == nil ? nil : snippet.text)
         panel.finish(); reset(); previous = nil
-        client.insertText(text)
+        let start = expansion.caretUTF16 == nil ? nil : Self.insertionStart(client)
+        client.insertText(expansion.text)
+        if let start, let caret = expansion.caretUTF16 { placeCaret(client, at: caret, of: expansion.text, from: start) }
         guard counts, let snippetUses, let store else { return }
         let application = client.applicationIdentifier, library = snippets()
         perform { session in
             do { if try await store.learns(from: application) { snippetUses.record(used.id, in: library) } }
             catch { session.report(.learningPermission, error) }
         }
+    }
+    /// Where the text that replaces the marked text begins, or nil when the client
+    /// cannot tell.
+    private static func insertionStart(_ client: any SessionClient) -> Int? {
+        if let marked = client.markedRange, marked.length > 0 { return marked.location }
+        return client.selectedRange?.location
+    }
+    /// Moves the caret back into a snippet only when the field shows that all of it
+    /// went in just there, and the caret is right after it. Anywhere else, the caret
+    /// stays at the end and nothing more is sent: no key, and no other edit.
+    private func placeCaret(_ client: any SessionClient, at caret: Int, of text: String, from start: Int) {
+        let length = text.utf16.count
+        guard caret < length, !secureNow(client), client.selectedRange == NSRange(location: start + length, length: 0) else { return }
+        client.replace(NSRange(location: start + caret, length: 0), withMarkedText: "", cursorUTF16: 0)
     }
     private var resized: Bool { [.halfKatakana, .fullLatin, .halfLatin].contains(mode) }
     private var literal: String { shaped(composer.text) }

@@ -56,7 +56,7 @@ private struct ClipboardHistoryCards: View {
                         LazyVStack(spacing: 8) {
                             ForEach(Array(shown.enumerated()), id: \.element.id) { index, item in
                                 HStack {
-                                    Text(hidesPreview ? "\(item.text.count)文字" : Snippet(name: "", text: item.text).preview(40)).lineLimit(1)
+                                    Text(hidesPreview ? "\(item.text.count)文字" : Snippet(name: "", command: SnippetLibrary.clipboardCommand, text: item.text).preview(40)).lineLimit(1)
                                     Spacer()
                                     Text(item.age(at: Date())).font(.caption).foregroundStyle(.secondary)
                                     Button(role: .destructive) { clipboard.remove(item.id) } label: { Image(systemName: "trash") }

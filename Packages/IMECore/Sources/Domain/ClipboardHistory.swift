@@ -75,8 +75,4 @@ public extension Snippet {
     var isCopy: Bool { command == SnippetLibrary.clipboardCommand }
     var choosesCopy: Bool { text.contains(Self.choiceMark) }
     var usesClipboard: Bool { !isCopy && (choosesCopy || text.contains(Self.copyMark)) }
-    /// What is put in is never looked through for marks itself.
-    func filled(with copy: String) -> String {
-        text.components(separatedBy: Self.choiceMark).map { $0.components(separatedBy: Self.copyMark).joined(separator: copy) }.joined(separator: copy)
-    }
 }
