@@ -32,11 +32,9 @@ pub mod ranking;
 #[allow(dead_code)]
 pub mod request;
 #[allow(dead_code)]
-pub mod slips;
-#[allow(dead_code)]
 pub mod stages;
 
-pub use adapter::{search, typos, Route};
+pub use adapter::{search, Route};
 pub use request::Fields;
 
 use serde::{Deserialize, Serialize};
@@ -47,32 +45,22 @@ pub const ADAPTER_VERSION: u32 = 1;
 
 /// How v2 decodes: with v1's own search over v1's edges, or with v1's search
 /// over v2's typed lattice; and whether borrowed words that the analysis
-/// suspects are offered to the search, or kept for analysis only; and whether
-/// words one typing slip away are offered too (off unless asked for).
+/// suspects are offered to the search, or kept for analysis only.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Settings {
     pub lattice: bool,
     pub loanwords: candidate::Offer,
-    pub corrections: bool,
-    /// What a corrected word costs more than the word typed right, in units of
-    /// the lexical cost (`--v2-correction-cost`, `slips::SLIP_COST` unless given).
-    /// It is the weight of the cost contract's `corrections` over that of
-    /// `lexical`.
-    pub correction_cost: f64,
 }
 impl Default for Settings {
     fn default() -> Self {
         Self {
             lattice: true,
             loanwords: candidate::Offer::Analysis,
-            corrections: false,
-            correction_cost: slips::SLIP_COST,
         }
     }
 }
 impl Settings {
-    /// From `--v2-decoder v1|lattice`, `--v2-loanwords analysis|always` and
-    /// `--v2-corrections off|on` with `--v2-correction-cost C`.
+    /// From `--v2-decoder v1|lattice` and `--v2-loanwords analysis|always`.
     pub fn from_args(args: &[String]) -> Result<Self, String> {
         let mut settings = Self::default();
         match crate::options::argument(args, "--v2-decoder").as_deref() {
@@ -86,17 +74,6 @@ impl Settings {
             Some("analysis") => settings.loanwords = candidate::Offer::Analysis,
             Some("always") => settings.loanwords = candidate::Offer::Always,
             Some(_) => return Err("Invalid v2 loanwords".into()),
-        }
-        match crate::options::argument(args, "--v2-corrections").as_deref() {
-            None | Some("off") => settings.corrections = false,
-            Some("on") => settings.corrections = true,
-            Some(_) => return Err("Invalid v2 corrections".into()),
-        }
-        if let Some(given) = crate::options::argument(args, "--v2-correction-cost") {
-            match given.parse::<f64>() {
-                Ok(cost) if (0.0..=100.0).contains(&cost) => settings.correction_cost = cost,
-                _ => return Err("Invalid v2 correction cost".into()),
-            }
         }
         Ok(settings)
     }
@@ -170,7 +147,6 @@ mod tests {
             ("stages", include_str!("stages.rs")),
             ("analysis", include_str!("analysis.rs")),
             ("generators", include_str!("generators.rs")),
-            ("slips", include_str!("slips.rs")),
             ("ranking", include_str!("ranking.rs")),
         ] {
             for word in ["Engine", "std::fs", "std::path", "crate::"] {

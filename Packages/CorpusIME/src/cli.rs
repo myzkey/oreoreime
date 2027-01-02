@@ -34,9 +34,6 @@ pub fn run(args: &[String]) -> Result<(), String> {
     if args.first().map(String::as_str) == Some("validity-lexicon") {
         return crate::validity::cli::make(&args[1..]);
     }
-    if args.first().map(String::as_str) == Some("typos") {
-        return typos(&args[1..]);
-    }
     let mut engine = open(args)?;
     if let Some(set) = argument(args, "--oracle") {
         // For development only: is each wanted spelling in the lattice at all?
@@ -129,26 +126,4 @@ pub fn run(args: &[String]) -> Result<(), String> {
         }
     }
     Ok(())
-}
-
-/// For development only: inputs with one typing slip each, made from a set of
-/// [reading, spelling] pairs or objects with `reading`, `surface` and `id`,
-/// in the form `--corpus` reads. The same set and seed give the same file.
-/// Items of the category `typo` are slips already and are left out.
-fn typos(args: &[String]) -> Result<(), String> {
-    let set = argument(args, "--set").ok_or("--set required")?;
-    let output = argument(args, "--output").ok_or("--output required")?;
-    let seed: u64 = argument(args, "--seed")
-        .ok_or("--seed required")?
-        .parse()
-        .map_err(|_| "Invalid seed")?;
-    if Path::new(&output).exists() {
-        return Err("Refusing overwrite".into());
-    }
-    let items: Vec<serde_json::Value> =
-        serde_json::from_slice(&fs::read(set).map_err(|e| e.to_string())?)
-            .map_err(|e| e.to_string())?;
-    let made = crate::v2::typos(&items, seed)?;
-    eprintln!("{} of {} items have a slip", made.len(), items.len());
-    fs::write(output, serde_json::to_vec_pretty(&made).unwrap()).map_err(|e| e.to_string())
 }
